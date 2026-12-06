@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796531385239,
+      "tag": "0000_phase1_streaming_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796531608650,
+      "tag": "0001_bootstrap_first_verified_administrator",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796531677221,
+      "tag": "0002_lock_client_financial_writes",
+      "breakpoints": true
+    }
+  ]
+}

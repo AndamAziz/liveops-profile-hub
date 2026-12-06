@@ -1,0 +1,30 @@
+import { createClient } from '@supabase/supabase-js';
+import type { Database } from '@/integrations/supabase/types';
+export async function authenticateAndroid(request: Request) {
+  const authorization = request.headers.get('authorization');
+  if (!authorization?.startsWith('Bearer ') || authorization.length > 8192) return null;
+  const url = process.env['SUPABASE_URL'];
+  const key = process.env['SUPABASE_PUBLISHABLE_KEY'];
+  if (!url || !key) throw new Error('Authentication service unavailable');
+  const token = authorization.slice(7);
+  const client = createClient<Database>(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: authorization }, fetch: (input, init) => {
+      const headers = new Headers(init?.headers); headers.set('apikey', key);
+      if (headers.get('Authorization') === `Bearer ${key}` && key.startsWith('sb_')) headers.delete('Authorization');
+      return fetch(input, { ...init, headers });
+    } },
+  });
+  const { data, error } = await client.auth.getUser(token);
+  if (error || !data.user) return null;
+  return { client, userId: data.user.id };
+}
+export function apiResponse(body: unknown, status = 200) { return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } }); }
+export async function boundedJson(request: Request) {
+  if (!request.headers.get('content-type')?.includes('application/json')) throw new Error('JSON required');
+  const reader = request.body?.getReader(); if (!reader) throw new Error('Body required');
+  let size = 0; const parts: Uint8Array[] = [];
+  try { while (true) { const { done, value } = await reader.read(); if (done) break; size += value.byteLength; if (size > 8192) { await reader.cancel(); throw new Error('Body too large'); } parts.push(value); } } finally { reader.releaseLock(); }
+  const buffer = new Uint8Array(size); let offset=0; for (const part of parts) { buffer.set(part, offset); offset += part.length; }
+  return JSON.parse(new TextDecoder().decode(buffer)) as unknown;
+}

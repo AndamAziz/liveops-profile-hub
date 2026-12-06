@@ -1,0 +1,11 @@
+import { Archive, Users, Radio, Swords, Gift, Wallet, Flag, Settings, type LucideIcon } from 'lucide-react';
+export const sections: Record<string,{title:string;subtitle:string;icon:LucideIcon;columns:string[]}> = {
+  users:{title:'Users',subtitle:'The people behind your live community.',icon:Users,columns:['User','Account ID','Joined','Roles']},
+  'live-rooms':{title:'Live Rooms',subtitle:'A central view of your live spaces.',icon:Radio,columns:['Room','Host','Status','Started']},
+  'pk-battles':{title:'PK Battles',subtitle:'Head-to-head moments, in one place.',icon:Swords,columns:['Battle ID','Participants','Status','Started']},
+  gifts:{title:'Gifts',subtitle:'Your community’s gifting catalog.',icon:Gift,columns:['Gift','Coin cost','Status','Created']},
+  wallets:{title:'Wallets',subtitle:'Coin balances and transaction history.',icon:Wallet,columns:['Wallet ID','User','Balance','Updated']},
+  reports:{title:'Reports',subtitle:'A safer community starts here.',icon:Flag,columns:['Report','Submitted by','Status','Created']},
+  settings:{title:'Settings',subtitle:'Your platform’s administrative settings.',icon:Settings,columns:[]},
+};
+export function EmptySection({section}:{section:string}) { const details=sections[section]; if(!details) return null; const Icon=details.icon; return <main className="workspace"><div className="page-heading"><div><div className="eyebrow">WORKSPACE</div><h1>{details.title}</h1><p>{details.subtitle}</p></div><span className="phase-badge"><span/>Phase 1</span></div><div className="section-tabs"><span className="tab-active">{section==='settings'?'General':`All ${details.title.toLowerCase()}`}</span><span className="section-label">FOUNDATION</span></div>{details.columns.length>0 && <div className="table-header">{details.columns.map(c=><span key={c}>{c}</span>)}</div>}<div className="empty-state"><span className="empty-icon"><Icon size={28} strokeWidth={1.4}/></span><h2>{section==='settings'?'No settings configured':`No ${details.title.toLowerCase()} yet`}</h2><p>{section==='settings'?'Platform settings will appear here.':`Your ${details.title.toLowerCase()} will appear here.`}</p><span className="empty-footnote"><Archive size={13}/>No records to display</span></div><div className="workspace-foot"><span>{details.title}</span><span>LiveOps / Admin</span></div></main>; }

@@ -90,8 +90,8 @@ function StopBattleControl({ battleId }: { battleId: string }) {
           <DialogHeader>
             <DialogTitle>Stop this battle?</DialogTitle>
             <DialogDescription>
-              The battle will stop. Scores and gift history are preserved; an already decided
-              winner or draw remains unchanged.
+              The battle will stop. Scores and gift history are preserved; an already decided winner
+              or draw remains unchanged.
             </DialogDescription>
           </DialogHeader>
           {error && (
@@ -169,8 +169,17 @@ function RoomMonitor({ roomId }: { roomId: string }) {
                 {data.battle?.winner_id === p.user_id && <small>Winner</small>}
                 <div className="mt-3 space-y-2 border-t border-border pt-3">
                   <p className="text-xs text-muted-foreground">Top supporters</p>
-                  {p.top_supporters.length === 0 && <p className="text-xs text-muted-foreground">No supporters yet.</p>}
-                  {p.top_supporters.map((s, index) => <div key={s.user_id} className="flex flex-wrap items-center gap-2 text-xs"><span>{index + 1}.</span><span className="break-words">{s.name || 'User'}</span><LevelBadge level={s.level}/><span className="ml-auto tabular-nums">{s.points.toLocaleString()}</span></div>)}
+                  {p.top_supporters.length === 0 && (
+                    <p className="text-xs text-muted-foreground">No supporters yet.</p>
+                  )}
+                  {p.top_supporters.map((s, index) => (
+                    <div key={s.user_id} className="flex flex-wrap items-center gap-2 text-xs">
+                      <span>{index + 1}.</span>
+                      <span className="break-words">{s.name || "User"}</span>
+                      <LevelBadge level={s.level} />
+                      <span className="ml-auto tabular-nums">{s.points.toLocaleString()}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
             ))}

@@ -33,15 +33,18 @@ use the editor.
 - Keep the seven admin pages under the authenticated admin layout, with a verified server role check before rendering; route guards alone are not an API security boundary.
 - Android uses first-party JSON server routes under `/api/public/v1`; validate its bearer session in every handler, since this prefix bypasses hosting authentication.
 - Gift changes use a service-only PostgreSQL RPC called after verified caller identity; one transaction owns wallet locks, ledger, idempotency, and PK scoring.
-- Operational admin pages cover Gifts, Users/moderation, read-only Wallets, Live Rooms and PK Battles; Reports, Settings, payments and live video remain deferred.
+- Operational admin pages cover Gifts, Users/moderation, read-only Wallets, Live Rooms, view/Stop PK Battles and battle-only Settings; Reports, payments and live video remain deferred.
 - Levels are generated in PostgreSQL from lifetime sent coins; an insert trigger on gift transactions owns total increments and append-only per-level events, preserving atomicity and retry safety.
 - Admin lists use paginated authenticated server functions with a role-checking middleware and route-fed Query caches; wallet writes never have an admin UI endpoint.
 - Reuse the level badge and chat message components for author presentation; client badge grouping never computes or mutates a user level.
 - Kurdish gift artwork is original local SVG line art selected by a validated art key; gift hiding preserves financial history.
 
-- Battle creation, scoring and finalization serialize in PostgreSQL; one self-removing SQL-only deadline job per battle stores the result without a connected client.
+- Host invitations/acceptance and random matching serialize with scoring in PostgreSQL; self-removing SQL-only stage jobs own countdown, scoring deadline and victory-lap ending without connected clients.
 - Realtime uses data-free private room/battle/admin broadcasts and debounced authenticated refetches; never broadcast financial rows or client-authored scores.
 - Chat and moderation share a per-user transaction lock; approved rolling message limits are checked in PostgreSQL, not worker memory.
 - Viewer counts use distinct active non-host users with 60-second leases and 30-second client heartbeats/refetches, so abandoned sessions expire without trusting client counts.
 - Enforce the allowed administrator identity in PostgreSQL role assignment and role reads, so stale roles cannot grant access.
 - The public /test-user surface uses inline sign-in and authenticated account/gift functions; test gifts resolve the seeded room host server-side and reuse the atomic gift RPC.
+- Safe gift presentation events persist behind room access rules; named private data-free broadcasts notify clients to fetch cursored events and authoritative battle/supporter snapshots.
+- Battle settings are snapshotted on invitation; optional first-gift multipliers affect score points only, while supporter ranks derive from immutable scored gifts per receiving host.
+- Main / and /auth render shared normal-user login/signup; /admin-login is an unlisted noindex entry with verified role checks, while all admin data/functions remain protected independently.

@@ -12,8 +12,13 @@
 - [x] Add approved 100 one-time test coins with retry-safe wallet and ledger updates.
 
 # Phase 3 correction
-- [ ] Remove administrator battle creation; keep view/stop and requested battle settings.
-- [ ] Host invite/accept/decline and random matching, server countdown, scoring, victory lap and automatic ending.
-- [ ] Top-three supporters, optional first-gift booster, gift animation types and authenticated named Realtime events.
-- [ ] Android UI specification with original Kurd Tik design.
-- [ ] Test real host/API flow and admin safeguards, document results, then stop without video/payments.
+- [x] Remove administrator battle creation; keep view/stop and requested battle settings.
+- [x] Host invite/accept/decline and random matching, server countdown, scoring, victory lap and automatic ending.
+- [x] Top-three supporters, optional first-gift booster, gift animation types and authenticated named Realtime events.
+- [x] Android UI specification with original Kurd Tik design.
+- [x] Test real host/API flow and admin safeguards, document results, then stop without video/payments.
+
+# Main login correction
+- [x] Compact and center main login/signup for mobile and short screens.
+- [x] Allow everyone to sign up/sign in at / and /auth; keep verified admin login separate at /admin-login.
+- [x] Verify normal-user login and admin-only routing remain correct.

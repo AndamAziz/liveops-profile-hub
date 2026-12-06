@@ -70,8 +70,8 @@ The sender always comes from the verified token. Wallet amounts, totals, and PK 
 - Profiles and social: public profile lookup, follow/unfollow, follower lists.
 - Live rooms: end rooms, discovery and participant/co-host invitations.
 - Chat: richer history pagination, reporting and native Android rendering.
-- PK battles: host invitation/acceptance workflows; direct two-host creation is implemented.
-- Gifts and wallet: active gift catalog, paginated wallet history.
+- PK battles: native Android rendering for implemented host invitation/acceptance and random matching workflows.
+- Gifts and wallet: paginated wallet history; active catalog and animation metadata are implemented.
 - Purchases: package catalog, verified checkout, store receipt or provider webhook processing.
 - Notifications and safety: list/read notifications, reports, moderation decisions, blocks.
 
@@ -113,16 +113,16 @@ See [test results](PHASE2-TEST-RESULT.md). The real test sent one 100-coin Pomeg
 
 ## Limits
 
-Reports and Settings remain placeholders. No payments, live video, streaming integrations or capacity claims were added. Capacity targets require future load testing.
+Reports remains a placeholder. Settings contains only the requested battle duration, victory-lap duration and booster controls. No payments, live video, streaming integrations or capacity claims were added. Capacity targets require future load testing.
 
 
 ## Phase 3 battles and live operations
 
-- A verified host can create a logical live room; this does not provision or transmit video. A host (of the first selected room) or verified admin can create a battle between two distinct verified hosts in live rooms. A host cannot be in overlapping active battles. The default is 300 seconds; supported explicit durations are 60–1800 seconds.
-- The server resolves the recipient's active battle even if the client omits `battleId`. One coin spent equals one point for that receiving host. The server locks the battle before wallets and checks the deadline before accepting the gift. Idempotent retries never add points twice.
-- Each battle registers one SQL-only pg_cron job for its deadline minute; the job sleeps only to that battle's exact second, finalizes, and removes itself. This is one scheduled execution per battle, not a periodic scanner. Actual execution can lag under database load. Read paths also finalize overdue battles as recovery; no browser timer decides a result.
-- Finalization locks the battle and persists `winner_id`, `finished_at` and `result`. Equal scores are a draw, including 0–0. An admin stop before the deadline cancels without awarding a winner; stopping after the deadline records the natural result. Scores and gift history remain intact.
-- Private Realtime topics are `room:<uuid>`, `battle:<uuid>` and `admin:live`. Database statement triggers emit `{}` with event `changed`, at most once per changed topic per statement. List subscriptions live in effects, debounce refetches, and refresh after reconnects. Financial rows are never streamed. Android must join private topics using its existing bearer session and refetch the JSON room snapshot on events/reconnect.
+- A verified host can create a logical live room; no video is provisioned. Only hosts may invite another live host or join a random matching queue. The recipient accepts or declines; direct battle creation, including by admins, is disabled. Invitations expire and queue leases last 60 seconds. Hosts cannot overlap invitations, countdowns, battles or victory laps.
+- The server resolves the recipient's active battle even if the client omits `battleId`. One coin equals one point unless the snapshotted booster is enabled: each host's first scored gift receives x3 points, never x3 wallet credit or charge. Wallet transactions, deadline checks and scores serialize; retries add neither points nor events twice. Top three supporters per host derive from scored gift events, with deterministic ranking.
+- Acceptance snapshots a three-second countdown, then scoring for the configured duration (default 300 seconds), followed by the configured victory lap (default 60 seconds). One invitation-expiry job is removed on acceptance; three self-removing SQL-only stage jobs own the lifecycle. The countdown job is scheduled at one-second resolution, sleeps to its deadline and removes itself; deadline-minute jobs sleep only to the exact stage second. There is no always-running scanner. Execution may lag under database load; read/gift paths recover overdue phases without trusting client clocks.
+- `phase` is the authoritative lifecycle. Scoring-end stores `winner_id` and `result`, freezes scores and enters `victory_lap`; lap-end sets `finished_at` and `ended`. Equal scores are a draw. Admin Stop preserves history and an already-decided lap result, but awards no premature winner. Gifts in countdown/lap transfer coins without battle points.
+- Private Realtime topics are `room:<uuid>`, `battle:<uuid>`, own `host:<uuid>` and `admin:live`. Named lifecycle/score/supporter/gift events and existing chat/viewer `changed` doorbells carry `{}` only. Safe animation payloads persist in append-only `live_events` and are fetched through the authenticated cursored room-event API; wallets/financial rows are never broadcast. Subscriptions live in effects, debounce refetches and refresh after reconnects. See `ANDROID_UI_SPEC.md` for names, data contracts and original Android presentation.
 - All signed-in, non-banned users can read active logical rooms through the verified API. Historical room reads require the host or admin. Read access to private wallets, profiles and financial rows is unchanged. Realtime policy authorizes the same room/battle access; only admins can join `admin:live`.
 - Viewer sessions are server-owned. Join and heartbeat are idempotent per user/room; send a heartbeat every 30 seconds, and leave on exit. Counts include distinct users seen within 60 seconds, excluding the host. Unclean disconnects disappear after the lease; the admin refetches counts every 30 seconds as a fallback. Admin monitoring does not join as a viewer.
 - Chat allows one message per second and five messages in a rolling ten seconds across rooms. A per-user advisory lock makes parallel requests share the same limit. A rejected send returns HTTP 429, does not insert a message, and does not broadcast it. This custom database limiter is the user-approved workaround, not infrastructure-level request limiting.
@@ -133,9 +133,12 @@ Reports and Settings remain placeholders. No payments, live video, streaming int
 | Method | Path | Body / result |
 | --- | --- | --- |
 | POST | `/api/public/v1/rooms` | `{ title }` → `{ roomId }`, host only |
-| GET | `/api/public/v1/rooms?roomId=uuid` | Room, distinct viewerCount, battle with participants/scores/result, last 50 messages with author level |
+| GET | `/api/public/v1/rooms?roomId=uuid` | Room, viewerCount, serverTime, eventCursor, battle phase/scores/top supporters/result, last 50 messages with level/tier |
 | POST | `/api/public/v1/rooms/action` | `{ roomId, action: join\|heartbeat\|leave\|chat, body? }` |
 | POST | `/api/public/v1/chat` | Same chat action contract; GET remains bounded history with optional `before` |
-| POST | `/api/public/v1/pk-battles` | `{ roomA, roomB, duration?: 300 }` → `{ battleId }`, first host or admin |
+| POST | `/api/public/v1/pk-battles` | Host actions: invite, accept, decline, queue_join, queue_leave; no client duration or scores |
+| GET | `/api/public/v1/pk-battles` | Own host inbox/queue, or authenticated battle snapshot with `?battleId=uuid` |
+| GET | `/api/public/v1/gifts` | Active catalog including animation_type |
+| GET | `/api/public/v1/rooms/events?roomId=uuid&after=0` | Up to 100 ordered safe events and nextCursor |
 
 Never send a client score, sender identity, viewer count, winner or wallet amount. Native Android UI/subscription wiring remains a separate Kotlin task. See `PHASE3-TEST-RESULT.md` for this phase's verification.

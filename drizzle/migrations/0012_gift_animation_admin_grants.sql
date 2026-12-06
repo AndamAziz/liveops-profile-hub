@@ -1,0 +1,1 @@
+GRANT INSERT(animation_type),UPDATE(animation_type) ON public.gifts TO authenticated;

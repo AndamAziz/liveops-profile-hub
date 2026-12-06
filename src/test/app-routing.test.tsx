@@ -14,4 +14,13 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
+  it("keeps public login and private administrator login at separate URLs", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    expect(router.matchRoutes("/auth").at(-1)?.routeId).toBe("/auth");
+    expect(router.matchRoutes("/admin-login").at(-1)?.routeId).toBe("/admin-login");
+    expect(router.matchRoutes("/test-user").at(-1)?.routeId).toBe("/test-user");
+    expect(router.matchRoutes("/admin/gifts").map((m) => m.routeId)).toContain(
+      "/_authenticated/admin",
+    );
+  });
 });

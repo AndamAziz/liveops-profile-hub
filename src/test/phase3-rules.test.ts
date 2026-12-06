@@ -193,15 +193,13 @@ describe.skipIf(!db)("Phase 3 corrected real server flow", () => {
         if (!w.data) throw new Error("Wallet missing");
         expect(
           (
-            await db
-              .from("wallet_ledger")
-              .insert({
-                wallet_id: w.data.id,
-                user_id: account.id,
-                delta: 1000,
-                balance_after: 1000,
-                reason: "adjustment",
-              })
+            await db.from("wallet_ledger").insert({
+              wallet_id: w.data.id,
+              user_id: account.id,
+              delta: 1000,
+              balance_after: 1000,
+              reason: "adjustment",
+            })
           ).error,
         ).toBeNull();
       }
@@ -572,5 +570,83 @@ describe.skipIf(!db)("Phase 3 corrected real server flow", () => {
     const r = await row(id);
     expect(r.phase).toBe("stopped");
     expect(r.winner_id).toBeNull();
+  });
+  it("expires unanswered invitations and rejects acceptance after expiry", async () => {
+    if (!db) throw new Error("Database missing");
+    const id = await invite();
+    expect(
+      (
+        await db
+          .from("pk_battles")
+          .update({ invitation_expires_at: new Date(Date.now() - 1000).toISOString() })
+          .eq("id", id)
+      ).error,
+    ).toBeNull();
+    expect((await api(b, "pk-battles", { action: "accept", battleId: id })).status).toBe(409);
+    expect((await db.rpc("finish_pk_battle", { _battle_id: id })).error).toBeNull();
+    expect((await row(id)).phase).toBe("expired");
+  });
+  it("preserves admin-only mute and ban protections for chat and room events", async () => {
+    if (!db) throw new Error("Database missing");
+    const v = viewer(3);
+    expect(
+      (
+        await db.rpc("moderate_live_user", {
+          _actor: v.id,
+          _target: a.id,
+          _action: "mute",
+          _reason: "Denied test",
+        })
+      ).error?.code,
+    ).toBe("42501");
+    expect(
+      (
+        await db.rpc("moderate_live_user", {
+          _actor: operator,
+          _target: v.id,
+          _action: "mute",
+          _reason: "Corrected flow mute test",
+          _minutes: 1,
+        })
+      ).error,
+    ).toBeNull();
+    expect((await api(v, "chat", { action: "chat", roomId: roomA, body: "Muted" })).status).toBe(
+      403,
+    );
+    expect(
+      (
+        await db.rpc("moderate_live_user", {
+          _actor: operator,
+          _target: v.id,
+          _action: "ban",
+          _reason: "Corrected flow ban test",
+        })
+      ).error,
+    ).toBeNull();
+    expect((await api(v, `rooms/events?roomId=${roomA}&after=0`)).status).toBe(403);
+    expect((await api(v, `rooms?roomId=${roomA}`)).status).toBe(403);
+    expect(
+      (
+        await db.rpc("process_gift", {
+          _sender_id: v.id,
+          _recipient_id: a.id,
+          _room_id: roomA,
+          _gift_id: gifts.get("Rose Petal") ?? "",
+          _quantity: 1,
+          _idempotency_key: crypto.randomUUID(),
+        })
+      ).error?.code,
+    ).toBe("42501");
+    expect(
+      (
+        await db.rpc("moderate_live_user", {
+          _actor: operator,
+          _target: v.id,
+          _action: "unban",
+          _reason: "Test complete",
+        })
+      ).error,
+    ).toBeNull();
+    expect((await api(v, `rooms?roomId=${roomA}`)).status).toBe(200);
   });
 });

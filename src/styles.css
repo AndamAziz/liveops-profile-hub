@@ -172,3 +172,5 @@
 @media(min-width:1600px){.login-main{justify-content:center;padding-bottom:60px}}
 @media(max-width:700px){.login-header{height:80px;padding:0 22px}.login-header .secure-label{font-size:0;gap:0}.login-header .secure-label svg{width:19px;height:19px}.login-main{padding-top:36px}.login-intro h1{font-size:29px}.login-footer{padding:20px;gap:12px;flex-wrap:wrap}.login-footer>span:last-child{display:none}.sidebar{transform:translateX(-100%);transition:transform .2s}.sidebar-open{transform:translateX(0)}.admin-content{margin-left:0}.topbar{padding:0 16px}.topbar .secure-label{display:none}.menu-toggle{display:inline-flex}.workspace{padding:30px 20px 20px;min-height:650px}.page-heading h1{font-size:27px}.page-heading p{font-size:12px;max-width:240px}.table-header{padding:15px 8px;grid-template-columns:1.2fr 1fr .8fr .9fr;gap:8px;font-size:9px}.empty-state{min-height:350px;text-align:center;padding:20px}.app-footer{margin:0 20px}.breadcrumbs{gap:8px}}
 @media(prefers-reduced-motion:reduce){.spinner{animation:none}.sidebar{transition:none}}
+
+.form-notice{font-size:12px;line-height:1.5;color:var(--success);margin-top:15px}

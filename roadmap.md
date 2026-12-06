@@ -22,3 +22,8 @@
 - [x] Compact and center main login/signup for mobile and short screens.
 - [x] Allow everyone to sign up/sign in at / and /auth; keep verified admin login separate at /admin-login.
 - [x] Verify normal-user login and admin-only routing remain correct.
+
+# Master project assessment
+- [x] Review the supplied concept against the existing implementation without changing app behavior.
+- [x] Verify official media, Android, billing and UK safety references; calculate capacity and cost scenarios.
+- [x] Deliver a Sorani A–U architecture assessment and phased roadmap, distinguishing proposals from implemented features.

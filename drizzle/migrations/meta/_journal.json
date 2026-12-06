@@ -36,6 +36,27 @@
       "when": 1796532886087,
       "tag": "0004_kurd_tik_levels_and_gift_controls",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796533825457,
+      "tag": "0005_phase3_live_battles",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796533855281,
+      "tag": "0006_phase3_atomic_gift_scoring",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796534354590,
+      "tag": "0007_phase3_room_result_notifications",
+      "breakpoints": true
     }
   ]
 }

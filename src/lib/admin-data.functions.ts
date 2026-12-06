@@ -4,7 +4,7 @@ import { assertAdmin } from './validation';
 import { giftEditSchema, listSchema } from './phase2-schemas';
 import { z } from 'zod';
 
-const adminAccess = createMiddleware({ type: 'function' }).middleware([requireSupabaseAuth]).server(async ({ context, next }) => {
+export const adminAccess = createMiddleware({ type: 'function' }).middleware([requireSupabaseAuth]).server(async ({ context, next }) => {
   const { data, error } = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
   if (error) throw new Error('Unable to verify access.');
   assertAdmin(data);

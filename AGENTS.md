@@ -33,8 +33,13 @@ use the editor.
 - Keep the seven admin pages under the authenticated admin layout, with a verified server role check before rendering; route guards alone are not an API security boundary.
 - Android uses first-party JSON server routes under `/api/public/v1`; validate its bearer session in every handler, since this prefix bypasses hosting authentication.
 - Gift changes use a service-only PostgreSQL RPC called after verified caller identity; one transaction owns wallet locks, ledger, idempotency, and PK scoring.
-- Phase 2 enables Gifts CRUD, read-only Users/Wallets and user chat history; all other admin operations, payments and live video remain deferred.
+- Operational admin pages cover Gifts, Users/moderation, read-only Wallets, Live Rooms and PK Battles; Reports, Settings, payments and live video remain deferred.
 - Levels are generated in PostgreSQL from lifetime sent coins; an insert trigger on gift transactions owns total increments and append-only per-level events, preserving atomicity and retry safety.
 - Admin lists use paginated authenticated server functions with a role-checking middleware and route-fed Query caches; wallet writes never have an admin UI endpoint.
 - Reuse the level badge and chat message components for author presentation; client badge grouping never computes or mutates a user level.
 - Kurdish gift artwork is original local SVG line art selected by a validated art key; gift hiding preserves financial history.
+
+- Battle creation, scoring and finalization serialize in PostgreSQL; one self-removing SQL-only deadline job per battle stores the result without a connected client.
+- Realtime uses data-free private room/battle/admin broadcasts and debounced authenticated refetches; never broadcast financial rows or client-authored scores.
+- Chat and moderation share a per-user transaction lock; approved rolling message limits are checked in PostgreSQL, not worker memory.
+- Viewer counts use distinct active non-host users with 60-second leases and 30-second client heartbeats/refetches, so abandoned sessions expire without trusting client counts.

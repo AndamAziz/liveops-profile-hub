@@ -22,8 +22,11 @@ import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAdminWalletsRouteImport } from './routes/_authenticated/admin/wallets'
 import { Route as ApiPublicV1ChatRouteImport } from './routes/api/public/v1/chat'
 import { Route as ApiPublicV1MeRouteImport } from './routes/api/public/v1/me'
+import { Route as ApiPublicV1PkBattlesRouteImport } from './routes/api/public/v1/pk-battles'
+import { Route as ApiPublicV1RoomsRouteImport } from './routes/api/public/v1/rooms'
 import { Route as ApiPublicV1WalletRouteImport } from './routes/api/public/v1/wallet'
 import { Route as ApiPublicV1GiftsSendRouteImport } from './routes/api/public/v1/gifts.send'
+import { Route as ApiPublicV1RoomsActionRouteImport } from './routes/api/public/v1/rooms.action'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -94,6 +97,16 @@ const ApiPublicV1MeRoute = ApiPublicV1MeRouteImport.update({
   path: '/api/public/v1/me',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1PkBattlesRoute = ApiPublicV1PkBattlesRouteImport.update({
+  id: '/api/public/v1/pk-battles',
+  path: '/api/public/v1/pk-battles',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1RoomsRoute = ApiPublicV1RoomsRouteImport.update({
+  id: '/api/public/v1/rooms',
+  path: '/api/public/v1/rooms',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1WalletRoute = ApiPublicV1WalletRouteImport.update({
   id: '/api/public/v1/wallet',
   path: '/api/public/v1/wallet',
@@ -103,6 +116,11 @@ const ApiPublicV1GiftsSendRoute = ApiPublicV1GiftsSendRouteImport.update({
   id: '/api/public/v1/gifts/send',
   path: '/api/public/v1/gifts/send',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1RoomsActionRoute = ApiPublicV1RoomsActionRouteImport.update({
+  id: '/action',
+  path: '/action',
+  getParentRoute: () => ApiPublicV1RoomsRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -118,8 +136,11 @@ export interface FileRoutesByFullPath {
   '/admin/wallets': typeof AuthenticatedAdminWalletsRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/me': typeof ApiPublicV1MeRoute
+  '/api/public/v1/pk-battles': typeof ApiPublicV1PkBattlesRoute
+  '/api/public/v1/rooms': typeof ApiPublicV1RoomsRouteWithChildren
   '/api/public/v1/wallet': typeof ApiPublicV1WalletRoute
   '/api/public/v1/gifts/send': typeof ApiPublicV1GiftsSendRoute
+  '/api/public/v1/rooms/action': typeof ApiPublicV1RoomsActionRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -134,8 +155,11 @@ export interface FileRoutesByTo {
   '/admin/wallets': typeof AuthenticatedAdminWalletsRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/me': typeof ApiPublicV1MeRoute
+  '/api/public/v1/pk-battles': typeof ApiPublicV1PkBattlesRoute
+  '/api/public/v1/rooms': typeof ApiPublicV1RoomsRouteWithChildren
   '/api/public/v1/wallet': typeof ApiPublicV1WalletRoute
   '/api/public/v1/gifts/send': typeof ApiPublicV1GiftsSendRoute
+  '/api/public/v1/rooms/action': typeof ApiPublicV1RoomsActionRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -152,8 +176,11 @@ export interface FileRoutesById {
   '/_authenticated/admin/wallets': typeof AuthenticatedAdminWalletsRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/me': typeof ApiPublicV1MeRoute
+  '/api/public/v1/pk-battles': typeof ApiPublicV1PkBattlesRoute
+  '/api/public/v1/rooms': typeof ApiPublicV1RoomsRouteWithChildren
   '/api/public/v1/wallet': typeof ApiPublicV1WalletRoute
   '/api/public/v1/gifts/send': typeof ApiPublicV1GiftsSendRoute
+  '/api/public/v1/rooms/action': typeof ApiPublicV1RoomsActionRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -170,8 +197,11 @@ export interface FileRouteTypes {
     | '/admin/wallets'
     | '/api/public/v1/chat'
     | '/api/public/v1/me'
+    | '/api/public/v1/pk-battles'
+    | '/api/public/v1/rooms'
     | '/api/public/v1/wallet'
     | '/api/public/v1/gifts/send'
+    | '/api/public/v1/rooms/action'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -186,8 +216,11 @@ export interface FileRouteTypes {
     | '/admin/wallets'
     | '/api/public/v1/chat'
     | '/api/public/v1/me'
+    | '/api/public/v1/pk-battles'
+    | '/api/public/v1/rooms'
     | '/api/public/v1/wallet'
     | '/api/public/v1/gifts/send'
+    | '/api/public/v1/rooms/action'
   id:
     | '__root__'
     | '/'
@@ -203,8 +236,11 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/wallets'
     | '/api/public/v1/chat'
     | '/api/public/v1/me'
+    | '/api/public/v1/pk-battles'
+    | '/api/public/v1/rooms'
     | '/api/public/v1/wallet'
     | '/api/public/v1/gifts/send'
+    | '/api/public/v1/rooms/action'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -213,6 +249,8 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ApiPublicV1ChatRoute: typeof ApiPublicV1ChatRoute
   ApiPublicV1MeRoute: typeof ApiPublicV1MeRoute
+  ApiPublicV1PkBattlesRoute: typeof ApiPublicV1PkBattlesRoute
+  ApiPublicV1RoomsRoute: typeof ApiPublicV1RoomsRouteWithChildren
   ApiPublicV1WalletRoute: typeof ApiPublicV1WalletRoute
   ApiPublicV1GiftsSendRoute: typeof ApiPublicV1GiftsSendRoute
 }
@@ -310,6 +348,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1MeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/pk-battles': {
+      id: '/api/public/v1/pk-battles'
+      path: '/api/public/v1/pk-battles'
+      fullPath: '/api/public/v1/pk-battles'
+      preLoaderRoute: typeof ApiPublicV1PkBattlesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/rooms': {
+      id: '/api/public/v1/rooms'
+      path: '/api/public/v1/rooms'
+      fullPath: '/api/public/v1/rooms'
+      preLoaderRoute: typeof ApiPublicV1RoomsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/wallet': {
       id: '/api/public/v1/wallet'
       path: '/api/public/v1/wallet'
@@ -323,6 +375,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/public/v1/gifts/send'
       preLoaderRoute: typeof ApiPublicV1GiftsSendRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/rooms/action': {
+      id: '/api/public/v1/rooms/action'
+      path: '/action'
+      fullPath: '/api/public/v1/rooms/action'
+      preLoaderRoute: typeof ApiPublicV1RoomsActionRouteImport
+      parentRoute: typeof ApiPublicV1RoomsRoute
     }
   }
 }
@@ -364,12 +423,25 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface ApiPublicV1RoomsRouteChildren {
+  ApiPublicV1RoomsActionRoute: typeof ApiPublicV1RoomsActionRoute
+}
+
+const ApiPublicV1RoomsRouteChildren: ApiPublicV1RoomsRouteChildren = {
+  ApiPublicV1RoomsActionRoute: ApiPublicV1RoomsActionRoute,
+}
+
+const ApiPublicV1RoomsRouteWithChildren =
+  ApiPublicV1RoomsRoute._addFileChildren(ApiPublicV1RoomsRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ApiPublicV1ChatRoute: ApiPublicV1ChatRoute,
   ApiPublicV1MeRoute: ApiPublicV1MeRoute,
+  ApiPublicV1PkBattlesRoute: ApiPublicV1PkBattlesRoute,
+  ApiPublicV1RoomsRoute: ApiPublicV1RoomsRouteWithChildren,
   ApiPublicV1WalletRoute: ApiPublicV1WalletRoute,
   ApiPublicV1GiftsSendRoute: ApiPublicV1GiftsSendRoute,
 }

@@ -406,6 +406,7 @@ export type Database = {
         Row: {
           id: string
           joined_at: string
+          last_seen_at: string
           left_at: string | null
           room_id: string
           user_id: string
@@ -414,6 +415,7 @@ export type Database = {
         Insert: {
           id?: string
           joined_at?: string
+          last_seen_at?: string
           left_at?: string | null
           room_id: string
           user_id: string
@@ -421,6 +423,7 @@ export type Database = {
         Update: {
           id?: string
           joined_at?: string
+          last_seen_at?: string
           left_at?: string | null
           room_id?: string
           user_id?: string
@@ -542,31 +545,47 @@ export type Database = {
           created_at: string
           created_by: string
           ends_at: string | null
+          finished_at: string | null
           id: string
+          result: string | null
           starts_at: string | null
           status: string
+          winner_id: string | null
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
           ends_at?: string | null
+          finished_at?: string | null
           id?: string
+          result?: string | null
           starts_at?: string | null
           status?: string
+          winner_id?: string | null
         }
         Update: {
           created_at?: string
           created_by?: string
           ends_at?: string | null
+          finished_at?: string | null
           id?: string
+          result?: string | null
           starts_at?: string | null
           status?: string
+          winner_id?: string | null
         }
         Relationships: [
           {
             foreignKeyName: "pk_battles_created_by_fkey"
             columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pk_battles_winner_id_fkey"
+            columns: ["winner_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -938,6 +957,27 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_access_live_room: {
+        Args: { _room_id: string; _user_id: string }
+        Returns: boolean
+      }
+      create_live_room: {
+        Args: { _actor: string; _title: string }
+        Returns: string
+      }
+      create_pk_battle: {
+        Args: {
+          _actor: string
+          _duration?: number
+          _room_a: string
+          _room_b: string
+        }
+        Returns: string
+      }
+      finish_pk_battle: {
+        Args: { _actor?: string; _battle_id: string; _stop?: boolean }
+        Returns: string
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -945,8 +985,26 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_live_banned: { Args: { _user_id: string }; Returns: boolean }
       level_badge: { Args: { level: number }; Returns: string }
       level_for_coins: { Args: { coins: number }; Returns: number }
+      live_room_action: {
+        Args: { _action: string; _actor: string; _body?: string; _room: string }
+        Returns: string
+      }
+      live_snapshot: { Args: { _actor: string; _room: string }; Returns: Json }
+      live_topic_allowed: { Args: { _topic: string }; Returns: boolean }
+      live_viewer_counts: { Args: { _rooms: string[] }; Returns: Json }
+      moderate_live_user: {
+        Args: {
+          _action: string
+          _actor: string
+          _minutes?: number
+          _reason: string
+          _target: string
+        }
+        Returns: string
+      }
       process_gift: {
         Args: {
           _battle_id?: string
@@ -959,6 +1017,7 @@ export type Database = {
         }
         Returns: string
       }
+      run_pk_deadline: { Args: { _battle_id: string }; Returns: undefined }
     }
     Enums: {
       app_role: "user" | "host" | "moderator" | "admin"

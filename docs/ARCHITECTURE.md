@@ -1,6 +1,6 @@
-# Kurd Tik architecture — Phase 2
+# Kurd Tik architecture — Phase 3
 
-The app provides the backend foundation, Android-facing APIs, and a restricted administration console. Phase 2 adds operational gifts, read-only users and wallets, server-owned levels, and chat author badges. It contains no live video, payment processing, CDN delivery, or production capacity claim.
+The app provides the backend foundation, Android-facing APIs, and a restricted administration console. Operational features include gifts, users and moderation, read-only wallets, server-owned levels, two-host PK battles, live chat and viewer counts. It contains no live video, payment processing, CDN delivery, or production capacity claim.
 
 ## Database relationships
 
@@ -30,7 +30,7 @@ profiles 1─* audit_logs (actor)
 - Every public table has row-level security. Clients can read only rows they own or participate in; admins can read all records.
 - Client-writable fields are limited to the owner’s profile display name, avatar URL, and bio; their own follows; and notification read state.
 - Clients cannot write wallets, ledger entries, purchases, gift transactions, PK participants, PK scores, or user level totals. Verified admins may add, edit and hide gifts through role-checked server functions and matching RLS policies; deletion is not exposed.
-- `process_gift()` runs as a single database transaction, locks wallets in a deterministic order, verifies the active room, gift, balance, and optional active PK battle, then writes ledger entries, score events, and audit records.
+- `process_gift()` runs as a single database transaction, locks wallets in a deterministic order, verifies the active room, gift and balance, and automatically finds the recipient’s active PK battle, then writes ledger entries, score events, and audit records.
 - `(sender_id, idempotency_key)` is unique. Retrying the same request returns the original transaction; reusing a key with different details is rejected.
 - Ledger, gift transactions, PK score events, moderation actions, and audit logs reject updates and deletes.
 - The first admin role for the confirmed `andam@outlook.com` account is assigned once and written to the audit log.
@@ -68,9 +68,9 @@ The sender always comes from the verified token. Wallet amounts, totals, and PK 
 
 - Auth/session: sign up, sign in, refresh, sign out, password reset, account deletion.
 - Profiles and social: public profile lookup, follow/unfollow, follower lists.
-- Live rooms: create/start/end rooms, discovery, viewer join/leave, participant/co-host invitations.
-- Chat: sending, broader room membership read rules, real-time subscriptions and moderation filters; existing read access is preserved.
-- PK battles: invite, accept, start, end, scoreboard, result history.
+- Live rooms: end rooms, discovery and participant/co-host invitations.
+- Chat: richer history pagination, reporting and native Android rendering.
+- PK battles: host invitation/acceptance workflows; direct two-host creation is implemented.
 - Gifts and wallet: active gift catalog, paginated wallet history.
 - Purchases: package catalog, verified checkout, store receipt or provider webhook processing.
 - Notifications and safety: list/read notifications, reports, moderation decisions, blocks.
@@ -113,4 +113,29 @@ See [test results](PHASE2-TEST-RESULT.md). The real test sent one 100-coin Pomeg
 
 ## Limits
 
-Other four admin pages remain placeholders. No payments, live video, realtime chat sending, streaming integrations or capacity claims were added. Capacity targets require future load testing.
+Reports and Settings remain placeholders. No payments, live video, streaming integrations or capacity claims were added. Capacity targets require future load testing.
+
+
+## Phase 3 battles and live operations
+
+- A verified host can create a logical live room; this does not provision or transmit video. A host (of the first selected room) or verified admin can create a battle between two distinct verified hosts in live rooms. A host cannot be in overlapping active battles. The default is 300 seconds; supported explicit durations are 60–1800 seconds.
+- The server resolves the recipient's active battle even if the client omits `battleId`. One coin spent equals one point for that receiving host. The server locks the battle before wallets and checks the deadline before accepting the gift. Idempotent retries never add points twice.
+- Each battle registers one SQL-only pg_cron job for its deadline minute; the job sleeps only to that battle's exact second, finalizes, and removes itself. This is one scheduled execution per battle, not a periodic scanner. Actual execution can lag under database load. Read paths also finalize overdue battles as recovery; no browser timer decides a result.
+- Finalization locks the battle and persists `winner_id`, `finished_at` and `result`. Equal scores are a draw, including 0–0. An admin stop before the deadline cancels without awarding a winner; stopping after the deadline records the natural result. Scores and gift history remain intact.
+- Private Realtime topics are `room:<uuid>`, `battle:<uuid>` and `admin:live`. Database statement triggers emit `{}` with event `changed`, at most once per changed topic per statement. List subscriptions live in effects, debounce refetches, and refresh after reconnects. Financial rows are never streamed. Android must join private topics using its existing bearer session and refetch the JSON room snapshot on events/reconnect.
+- All signed-in, non-banned users can read active logical rooms through the verified API. Historical room reads require the host or admin. Read access to private wallets, profiles and financial rows is unchanged. Realtime policy authorizes the same room/battle access; only admins can join `admin:live`.
+- Viewer sessions are server-owned. Join and heartbeat are idempotent per user/room; send a heartbeat every 30 seconds, and leave on exit. Counts include distinct users seen within 60 seconds, excluding the host. Unclean disconnects disappear after the lease; the admin refetches counts every 30 seconds as a fallback. Admin monitoring does not join as a viewer.
+- Chat allows one message per second and five messages in a rolling ten seconds across rooms. A per-user advisory lock makes parallel requests share the same limit. A rejected send returns HTTP 429, does not insert a message, and does not broadcast it. This custom database limiter is the user-approved workaround, not infrastructure-level request limiting.
+- Admin mute defaults to ten minutes (1–1440 allowed), bans are indefinite until lifted. Mutes block chat; bans block room snapshots, joins, new gifts and host creation. Ban checks are enforced by server RPCs, and active viewer sessions are closed. Moderation and audit history are append-only. Existing private data access outside live operations is not revoked by a live ban.
+
+### Additional Android API contracts
+
+| Method | Path | Body / result |
+| --- | --- | --- |
+| POST | `/api/public/v1/rooms` | `{ title }` → `{ roomId }`, host only |
+| GET | `/api/public/v1/rooms?roomId=uuid` | Room, distinct viewerCount, battle with participants/scores/result, last 50 messages with author level |
+| POST | `/api/public/v1/rooms/action` | `{ roomId, action: join\|heartbeat\|leave\|chat, body? }` |
+| POST | `/api/public/v1/chat` | Same chat action contract; GET remains bounded history with optional `before` |
+| POST | `/api/public/v1/pk-battles` | `{ roomA, roomB, duration?: 300 }` → `{ battleId }`, first host or admin |
+
+Never send a client score, sender identity, viewer count, winner or wallet amount. Native Android UI/subscription wiring remains a separate Kotlin task. See `PHASE3-TEST-RESULT.md` for this phase's verification.

@@ -1,11 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import {
-  listLiveRooms,
-  listPkBattles,
-  getLiveRoom,
-  battleRoomOptions,
-  userModeration,
-} from "./live.functions";
+import { listLiveRooms, listPkBattles, getLiveRoom, userModeration } from "./live.functions";
 import type { ListInput } from "./phase2-schemas";
 
 export const liveRoomsQuery = (input: ListInput) =>
@@ -26,8 +20,6 @@ export const liveRoomQuery = (roomId: string) =>
     queryFn: () => getLiveRoom({ data: { roomId } }),
     refetchInterval: 30000,
   });
-export const battleOptionsQuery = () =>
-  queryOptions({ queryKey: ["admin-battle-options"], queryFn: () => battleRoomOptions() });
 export const moderationQuery = (userId: string) =>
   queryOptions({
     queryKey: ["admin-moderation", userId],

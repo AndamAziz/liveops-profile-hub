@@ -2,12 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { adminAccess } from "./admin-data.functions";
 import { listSchema } from "./phase2-schemas";
-import {
-  battleCreateSchema,
-  liveSnapshotSchema,
-  moderationSchema,
-  stopBattleSchema,
-} from "./phase3-schemas";
+import { liveSnapshotSchema, moderationSchema, stopBattleSchema } from "./phase3-schemas";
 
 export const listLiveRooms = createServerFn({ method: "POST" })
   .middleware([adminAccess])
@@ -41,7 +36,7 @@ export const listPkBattles = createServerFn({ method: "POST" })
     let query = context.supabase
       .from("pk_battles")
       .select(
-        "id,status,starts_at,ends_at,finished_at,winner_id,result,created_at,pk_participants(id,user_id,room_id,score,profiles(display_name,level))",
+        "id,status,phase,starts_at,ends_at,victory_ends_at,finished_at,winner_id,result,created_at,pk_participants(id,user_id,room_id,score,profiles(display_name,level))",
         { count: "exact" },
       );
     if (data.q) query = query.ilike("status", `%${data.q.replace(/[\\%_]/g, "")}%`);
@@ -51,7 +46,12 @@ export const listPkBattles = createServerFn({ method: "POST" })
       .range(data.page * 25, (data.page + 1) * 25 - 1);
     if (result.error) throw new Error("Unable to load battles.");
     const expired = (result.data ?? []).filter(
-      (b) => b.status === "active" && b.ends_at && Date.parse(b.ends_at) <= Date.now(),
+      (b) =>
+        (b.phase === "countdown" && b.starts_at && Date.parse(b.starts_at) <= Date.now()) ||
+        (b.phase === "active" && b.ends_at && Date.parse(b.ends_at) <= Date.now()) ||
+        (b.phase === "victory_lap" &&
+          b.victory_ends_at &&
+          Date.parse(b.victory_ends_at) <= Date.now()),
     );
     if (expired.length) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -64,7 +64,7 @@ export const listPkBattles = createServerFn({ method: "POST" })
       const refreshed = await context.supabase
         .from("pk_battles")
         .select(
-          "id,status,starts_at,ends_at,finished_at,winner_id,result,created_at,pk_participants(id,user_id,room_id,score,profiles(display_name,level))",
+          "id,status,phase,starts_at,ends_at,victory_ends_at,finished_at,winner_id,result,created_at,pk_participants(id,user_id,room_id,score,profiles(display_name,level))",
         )
         .in(
           "id",
@@ -75,37 +75,6 @@ export const listPkBattles = createServerFn({ method: "POST" })
       return { rows, count: result.count ?? 0 };
     }
     return { rows: result.data ?? [], count: result.count ?? 0 };
-  });
-export const battleRoomOptions = createServerFn({ method: "POST" })
-  .middleware([adminAccess])
-  .handler(async ({ context }) => {
-    const r = await context.supabase
-      .from("live_rooms")
-      .select("id,title,host_id,profiles(display_name)")
-      .eq("status", "live")
-      .order("created_at", { ascending: false })
-      .limit(100);
-    if (r.error) throw new Error("Unable to load active rooms.");
-    return r.data;
-  });
-export const createBattle = createServerFn({ method: "POST" })
-  .middleware([adminAccess])
-  .inputValidator(battleCreateSchema)
-  .handler(async ({ context, data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const r = await supabaseAdmin.rpc("create_pk_battle", {
-      _actor: context.userId,
-      _room_a: data.roomA,
-      _room_b: data.roomB,
-      _duration: data.duration,
-    });
-    if (r.error)
-      throw new Error(
-        r.error.code === "22023"
-          ? "Choose two available, verified hosts."
-          : "Unable to create battle.",
-      );
-    return { id: r.data };
   });
 export const stopBattle = createServerFn({ method: "POST" })
   .middleware([adminAccess])

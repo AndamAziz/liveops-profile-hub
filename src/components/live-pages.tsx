@@ -1,20 +1,14 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Radio, Users, Swords, Square, Plus, Clock3, Shield, ArrowUpRight } from "lucide-react";
-import {
-  liveRoomsQuery,
-  pkBattlesQuery,
-  liveRoomQuery,
-  battleOptionsQuery,
-} from "@/lib/live-queries";
-import { createBattle, stopBattle } from "@/lib/live.functions";
+import { Radio, Users, Swords, Square, Clock3, Shield, ArrowUpRight } from "lucide-react";
+import { liveRoomsQuery, pkBattlesQuery, liveRoomQuery } from "@/lib/live-queries";
+import { stopBattle } from "@/lib/live.functions";
 import type { ListInput } from "@/lib/phase2-schemas";
 import { useLiveUpdates } from "@/hooks/use-live-updates";
 import { AdminHeading, ListToolbar, Pagination } from "./admin-list";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { LevelBadge } from "./level-badge";
 import { ChatMessage } from "./chat-message";
 import { ModerationPanel } from "./moderation-panel";
@@ -96,8 +90,8 @@ function StopBattleControl({ battleId }: { battleId: string }) {
           <DialogHeader>
             <DialogTitle>Stop this battle?</DialogTitle>
             <DialogDescription>
-              The battle will be cancelled. Scores and gift history are preserved; no winner is
-              awarded before time ends.
+              The battle will stop. Scores and gift history are preserved; an already decided
+              winner or draw remains unchanged.
             </DialogDescription>
           </DialogHeader>
           {error && (
@@ -123,78 +117,6 @@ function StopBattleControl({ battleId }: { battleId: string }) {
         </DialogContent>
       </Dialog>
     </>
-  );
-}
-function CreateBattleDialog({ onClose }: { onClose: () => void }) {
-  const { data: rooms = [], error: loadError } = useQuery(battleOptionsQuery());
-  const [roomA, setA] = useState("");
-  const [roomB, setB] = useState("");
-  const [duration, setDuration] = useState(5);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const run = useServerFn(createBattle);
-  const cache = useQueryClient();
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      await run({ data: { roomA, roomB, duration: duration * 60 } });
-      await cache.invalidateQueries({ queryKey: ["admin-pk-battles"] });
-      onClose();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Unable to create battle.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <form onSubmit={submit} className="battle-editor">
-      {[0, 1].map((i) => (
-        <div key={i}>
-          <label>Host {i + 1}</label>
-          <Select value={i === 0 ? roomA : roomB} onValueChange={i === 0 ? setA : setB}>
-            <SelectTrigger aria-label={`Host ${i + 1}`}>
-              <SelectValue placeholder="Choose live room" />
-            </SelectTrigger>
-            <SelectContent>
-              {rooms
-                .filter((r) => r.id !== (i === 0 ? roomB : roomA))
-                .map((r) => (
-                  <SelectItem key={r.id} value={r.id}>
-                    {r.profiles?.display_name || "Unnamed host"} · {r.title}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
-        </div>
-      ))}
-      <label htmlFor="battle-minutes">Minutes</label>
-      <input
-        id="battle-minutes"
-        className="editor-input"
-        type="number"
-        min={1}
-        max={30}
-        value={duration}
-        onChange={(e) => setDuration(Number(e.target.value))}
-        required
-      />
-      {(loadError || error) && (
-        <p role="alert" className="form-error">
-          {error || "Unable to load rooms."}
-        </p>
-      )}
-      <div className="editor-footer">
-        <Button variant="outline" type="button" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={busy || !roomA || !roomB}>
-          <Swords />
-          {busy ? "Creating…" : "Start battle"}
-        </Button>
-      </div>
-    </form>
   );
 }
 function RoomMonitor({ roomId }: { roomId: string }) {
@@ -223,9 +145,18 @@ function RoomMonitor({ roomId }: { roomId: string }) {
           <div className="room-battle-heading">
             <span>
               <Swords size={16} />
-              PK battle · {data.battle.status}
+              PK battle · {data.battle.phase}
             </span>
-            <BattleTimer end={data.battle.ends_at} active={data.battle.status === "active"} />
+            <BattleTimer
+              end={
+                data.battle.phase === "countdown"
+                  ? data.battle.starts_at
+                  : data.battle.phase === "victory_lap"
+                    ? data.battle.victory_ends_at
+                    : data.battle.ends_at
+              }
+              active={["countdown", "active", "victory_lap"].includes(data.battle.phase)}
+            />
           </div>
           <div className="score-pair">
             {data.battle.participants.map((p) => (
@@ -236,6 +167,11 @@ function RoomMonitor({ roomId }: { roomId: string }) {
                 </span>
                 <strong>{p.score.toLocaleString()}</strong>
                 {data.battle?.winner_id === p.user_id && <small>Winner</small>}
+                <div className="mt-3 space-y-2 border-t border-border pt-3">
+                  <p className="text-xs text-muted-foreground">Top supporters</p>
+                  {p.top_supporters.length === 0 && <p className="text-xs text-muted-foreground">No supporters yet.</p>}
+                  {p.top_supporters.map((s, index) => <div key={s.user_id} className="flex flex-wrap items-center gap-2 text-xs"><span>{index + 1}.</span><span className="break-words">{s.name || 'User'}</span><LevelBadge level={s.level}/><span className="ml-auto tabular-nums">{s.points.toLocaleString()}</span></div>)}
+                </div>
               </div>
             ))}
           </div>
@@ -247,7 +183,9 @@ function RoomMonitor({ roomId }: { roomId: string }) {
                   ? "Stopped by admin"
                   : ""}
             </span>
-            {data.battle.status === "active" && <StopBattleControl battleId={data.battle.id} />}
+            {["invited", "countdown", "active", "victory_lap"].includes(data.battle.phase) && (
+              <StopBattleControl battleId={data.battle.id} />
+            )}
           </div>
         </div>
       )}
@@ -376,18 +314,12 @@ export function PkBattlesPage({
 }) {
   const { data } = useSuspenseQuery(pkBattlesQuery(input));
   const connection = useLiveUpdates("admin:live");
-  const [create, setCreate] = useState(false);
   return (
     <main className="workspace operational-workspace">
       <AdminHeading
         title="PK Battles"
         subtitle="Two hosts. One countdown."
-        action={
-          <Button onClick={() => setCreate(true)}>
-            <Plus />
-            Create battle
-          </Button>
-        }
+        action={<LiveStatus status={connection} />}
       />
       <div className="battle-section-label">
         <Swords size={15} />
@@ -399,9 +331,18 @@ export function PkBattlesPage({
         {data.rows.map((b) => (
           <article className="battle-row" key={b.id}>
             <div className="battle-row-meta">
-              <span className={`room-status status-${b.status}`}>{b.status}</span>
+              <span className={`room-status status-${b.phase}`}>{b.phase}</span>
               <span className="record-id">{b.id.slice(0, 8)}</span>
-              <BattleTimer end={b.ends_at} active={b.status === "active"} />
+              <BattleTimer
+                end={
+                  b.phase === "countdown"
+                    ? b.starts_at
+                    : b.phase === "victory_lap"
+                      ? b.victory_ends_at
+                      : b.ends_at
+                }
+                active={["countdown", "active", "victory_lap"].includes(b.phase)}
+              />
             </div>
             <div className="battle-matchup">
               {b.pk_participants.map((p, i) => (
@@ -430,22 +371,15 @@ export function PkBattlesPage({
             </div>
             <div className="battle-row-foot">
               <span>{new Date(b.created_at).toLocaleString()}</span>
-              {b.status === "active" && <StopBattleControl battleId={b.id} />}
+              {["invited", "countdown", "active", "victory_lap"].includes(b.phase) && (
+                <StopBattleControl battleId={b.id} />
+              )}
             </div>
           </article>
         ))}
       </div>
       {data.rows.length === 0 && <div className="no-results">No battles yet.</div>}
       <Pagination input={input} count={data.count} onChange={onSearch} />
-      <Dialog open={create} onOpenChange={setCreate}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Create PK battle</DialogTitle>
-            <DialogDescription>Choose two live hosts.</DialogDescription>
-          </DialogHeader>
-          {create && <CreateBattleDialog onClose={() => setCreate(false)} />}
-        </DialogContent>
-      </Dialog>
     </main>
   );
 }

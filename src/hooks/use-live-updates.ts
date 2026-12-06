@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { liveEventNames } from "@/lib/phase3-schemas";
 import { supabase } from "@/integrations/supabase/client";
 
 export function useLiveUpdates(topic: string, scope: "admin" | "room" = "admin") {
@@ -24,6 +25,7 @@ export function useLiveUpdates(topic: string, scope: "admin" | "room" = "admin")
     const channel = supabase
       .channel(topic, { config: { private: true } })
       .on("broadcast", { event: "changed" }, refresh);
+    for (const event of liveEventNames) channel.on("broadcast", { event }, refresh);
     void supabase.auth.getSession().then(({ data }) => {
       if (disposed || !data.session) return;
       void supabase.realtime.setAuth(data.session.access_token).then(() => {

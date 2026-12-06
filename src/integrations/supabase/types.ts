@@ -53,6 +53,28 @@ export type Database = {
           },
         ]
       }
+      battle_settings: {
+        Row: {
+          battle_seconds: number
+          booster_enabled: boolean
+          singleton: boolean
+          victory_seconds: number
+        }
+        ComputedFields: never
+        Insert: {
+          battle_seconds?: number
+          booster_enabled?: boolean
+          singleton?: boolean
+          victory_seconds?: number
+        }
+        Update: {
+          battle_seconds?: number
+          booster_enabled?: boolean
+          singleton?: boolean
+          victory_seconds?: number
+        }
+        Relationships: []
+      }
       chat_messages: {
         Row: {
           body: string
@@ -243,6 +265,7 @@ export type Database = {
       gifts: {
         Row: {
           active: boolean
+          animation_type: string
           art_key: string
           coin_cost: number
           created_at: string
@@ -253,6 +276,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active?: boolean
+          animation_type?: string
           art_key?: string
           coin_cost: number
           created_at?: string
@@ -262,6 +286,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          animation_type?: string
           art_key?: string
           coin_cost?: number
           created_at?: string
@@ -316,6 +341,49 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      live_events: {
+        Row: {
+          battle_id: string | null
+          created_at: string
+          event_type: string
+          id: number
+          payload: NonNullable<Json>
+          room_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          battle_id?: string | null
+          created_at?: string
+          event_type: string
+          id?: never
+          payload?: NonNullable<Json>
+          room_id: string
+        }
+        Update: {
+          battle_id?: string | null
+          created_at?: string
+          event_type?: string
+          id?: never
+          payload?: NonNullable<Json>
+          room_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "live_events_battle_id_fkey"
+            columns: ["battle_id"]
+            isOneToOne: false
+            referencedRelation: "pk_battles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "live_events_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "live_rooms"
             referencedColumns: ["id"]
           },
         ]
@@ -542,37 +610,58 @@ export type Database = {
       }
       pk_battles: {
         Row: {
+          accepted_at: string | null
+          battle_seconds: number
+          booster_enabled: boolean
           created_at: string
           created_by: string
           ends_at: string | null
           finished_at: string | null
           id: string
+          invitation_expires_at: string | null
+          phase: string
           result: string | null
           starts_at: string | null
           status: string
+          victory_ends_at: string | null
+          victory_seconds: number
           winner_id: string | null
         }
         ComputedFields: never
         Insert: {
+          accepted_at?: string | null
+          battle_seconds?: number
+          booster_enabled?: boolean
           created_at?: string
           created_by: string
           ends_at?: string | null
           finished_at?: string | null
           id?: string
+          invitation_expires_at?: string | null
+          phase?: string
           result?: string | null
           starts_at?: string | null
           status?: string
+          victory_ends_at?: string | null
+          victory_seconds?: number
           winner_id?: string | null
         }
         Update: {
+          accepted_at?: string | null
+          battle_seconds?: number
+          booster_enabled?: boolean
           created_at?: string
           created_by?: string
           ends_at?: string | null
           finished_at?: string | null
           id?: string
+          invitation_expires_at?: string | null
+          phase?: string
           result?: string | null
           starts_at?: string | null
           status?: string
+          victory_ends_at?: string | null
+          victory_seconds?: number
           winner_id?: string | null
         }
         Relationships: [
@@ -588,6 +677,43 @@ export type Database = {
             columns: ["winner_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pk_match_queue: {
+        Row: {
+          expires_at: string
+          host_id: string
+          queued_at: string
+          room_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at: string
+          host_id: string
+          queued_at?: string
+          room_id: string
+        }
+        Update: {
+          expires_at?: string
+          host_id?: string
+          queued_at?: string
+          room_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pk_match_queue_host_id_fkey"
+            columns: ["host_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pk_match_queue_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "live_rooms"
             referencedColumns: ["id"]
           },
         ]
@@ -960,11 +1086,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      assert_pk_host: {
+        Args: { _actor: string; _room: string }
+        Returns: undefined
+      }
+      battle_snapshot: {
+        Args: { _actor: string; _battle: string }
+        Returns: Json
+      }
       can_access_live_room: {
         Args: { _room_id: string; _user_id: string }
         Returns: boolean
       }
       claim_test_coins: { Args: { _actor: string }; Returns: number }
+      clear_battle_jobs: { Args: { _battle: string }; Returns: undefined }
       create_live_room: {
         Args: { _actor: string; _title: string }
         Returns: string
@@ -978,6 +1113,10 @@ export type Database = {
         }
         Returns: string
       }
+      emit_battle_event: {
+        Args: { _battle: string; _event: string }
+        Returns: undefined
+      }
       finish_pk_battle: {
         Args: { _actor?: string; _battle_id: string; _stop?: boolean }
         Returns: string
@@ -989,6 +1128,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      host_battle_inbox: { Args: { _actor: string }; Returns: Json }
       is_live_banned: { Args: { _user_id: string }; Returns: boolean }
       level_badge: { Args: { level: number }; Returns: string }
       level_for_coins: { Args: { coins: number }; Returns: number }
@@ -1009,6 +1149,16 @@ export type Database = {
         }
         Returns: string
       }
+      pk_host_action: {
+        Args: {
+          _action: string
+          _actor: string
+          _battle?: string
+          _room?: string
+          _target_room?: string
+        }
+        Returns: Json
+      }
       process_gift: {
         Args: {
           _battle_id?: string
@@ -1021,7 +1171,15 @@ export type Database = {
         }
         Returns: string
       }
+      run_battle_stage: {
+        Args: { _battle: string; _stage: string }
+        Returns: undefined
+      }
       run_pk_deadline: { Args: { _battle_id: string }; Returns: undefined }
+      schedule_battle_stage: {
+        Args: { _battle: string; _deadline: string; _stage: string }
+        Returns: undefined
+      }
     }
     Enums: {
       app_role: "user" | "host" | "moderator" | "admin"

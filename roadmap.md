@@ -10,3 +10,10 @@
 - [x] Add /test-user with email/Google access, profile, wallet, level and secure test gifting.
 - [x] Verify normal-user gifting and denied admin access.
 - [x] Add approved 100 one-time test coins with retry-safe wallet and ledger updates.
+
+# Phase 3 correction
+- [ ] Remove administrator battle creation; keep view/stop and requested battle settings.
+- [ ] Host invite/accept/decline and random matching, server countdown, scoring, victory lap and automatic ending.
+- [ ] Top-three supporters, optional first-gift booster, gift animation types and authenticated named Realtime events.
+- [ ] Android UI specification with original Kurd Tik design.
+- [ ] Test real host/API flow and admin safeguards, document results, then stop without video/payments.

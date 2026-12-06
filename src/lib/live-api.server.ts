@@ -1,11 +1,6 @@
 import { z } from "zod";
 import { authenticateAndroid, apiResponse, boundedJson } from "./android-api.server";
-import {
-  battleCreateSchema,
-  roomActionSchema,
-  roomCreateSchema,
-  liveSnapshotSchema,
-} from "./phase3-schemas";
+import { roomActionSchema, roomCreateSchema, liveSnapshotSchema } from "./phase3-schemas";
 
 function failure(error: { code: string }) {
   if (error.code === "42501") return apiResponse({ error: "access_denied_or_muted" }, 403);
@@ -79,31 +74,6 @@ export async function roomAction(request: Request) {
     return apiResponse({ error: "service_unavailable" }, 503);
   }
 }
-export async function battlePost(request: Request) {
-  try {
-    const auth = await authenticateAndroid(request);
-    if (!auth) return apiResponse({ error: "unauthorized" }, 401);
-    let body: unknown;
-    try {
-      body = await boundedJson(request);
-    } catch {
-      return apiResponse({ error: "invalid_json" }, 400);
-    }
-    const parsed = battleCreateSchema.safeParse(body);
-    if (!parsed.success) return apiResponse({ error: "invalid_input" }, 400);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const result = await supabaseAdmin.rpc("create_pk_battle", {
-      _actor: auth.userId,
-      _room_a: parsed.data.roomA,
-      _room_b: parsed.data.roomB,
-      _duration: parsed.data.duration,
-    });
-    if (result.error) return failure(result.error);
-    return apiResponse({ battleId: result.data }, 201);
-  } catch {
-    return apiResponse({ error: "service_unavailable" }, 503);
-  }
-}
 export async function chatGet(request: Request) {
   try {
     const auth = await authenticateAndroid(request);
@@ -138,6 +108,7 @@ export async function chatGet(request: Request) {
           name: m.profiles?.display_name ?? "",
           level: m.profiles?.level ?? 1,
           badge: badgeForLevel(m.profiles?.level ?? 1),
+          badgeTier: badgeForLevel(m.profiles?.level ?? 1),
         },
       })),
     });

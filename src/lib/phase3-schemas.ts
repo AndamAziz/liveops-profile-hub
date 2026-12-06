@@ -26,6 +26,38 @@ export const moderationSchema = z
   .strict();
 export const roomCreateSchema = z.object({ title: z.string().trim().min(1).max(120) }).strict();
 export const stopBattleSchema = z.object({ battleId: z.uuid() }).strict();
+export const liveEventNames = [
+  "battle_invited",
+  "battle_accepted",
+  "battle_declined",
+  "battle_expired",
+  "battle_started",
+  "score_updated",
+  "supporters_updated",
+  "victory_lap_started",
+  "battle_ended",
+  "gift_sent",
+] as const;
+export const hostBattleActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("invite"), roomId: z.uuid(), targetRoomId: z.uuid() }).strict(),
+  z.object({ action: z.literal("queue_join"), roomId: z.uuid() }).strict(),
+  z.object({ action: z.literal("queue_leave") }).strict(),
+  z.object({ action: z.enum(["accept", "decline"]), battleId: z.uuid() }).strict(),
+]);
+export const battleSettingsSchema = z
+  .object({
+    battle_seconds: z.number().int().min(60).max(1800),
+    victory_seconds: z.number().int().min(1).max(300),
+    booster_enabled: z.boolean(),
+  })
+  .strict();
+const supporter = z.object({
+  user_id: z.uuid(),
+  name: z.string(),
+  level: z.number().nullable(),
+  badge_tier: z.string(),
+  points: z.number(),
+});
 const participant = z.object({
   id: z.uuid(),
   user_id: z.uuid(),
@@ -33,27 +65,49 @@ const participant = z.object({
   score: z.number(),
   name: z.string(),
   level: z.number().nullable(),
+  badge_tier: z.string(),
+  top_supporters: z.array(supporter).max(3),
+});
+export const battleSnapshotSchema = z.object({
+  id: z.uuid(),
+  created_by: z.uuid(),
+  status: z.string(),
+  phase: z.enum([
+    "invited",
+    "declined",
+    "expired",
+    "countdown",
+    "active",
+    "victory_lap",
+    "ended",
+    "stopped",
+  ]),
+  starts_at: z.string().nullable(),
+  ends_at: z.string().nullable(),
+  victory_ends_at: z.string().nullable(),
+  invitation_expires_at: z.string().nullable(),
+  accepted_at: z.string().nullable(),
+  winner_id: z.string().nullable(),
+  result: z.string().nullable(),
+  battle_seconds: z.number(),
+  victory_seconds: z.number(),
+  booster_enabled: z.boolean(),
+  serverTime: z.string(),
+  participants: z.array(participant),
 });
 export const liveSnapshotSchema = z.object({
+  serverTime: z.string(),
+  eventCursor: z.number(),
   room: z.object({ id: z.uuid(), title: z.string(), status: z.string(), host_id: z.uuid() }),
   viewerCount: z.number(),
-  battle: z
-    .object({
-      id: z.uuid(),
-      status: z.string(),
-      starts_at: z.string().nullable(),
-      ends_at: z.string().nullable(),
-      winner_id: z.string().nullable(),
-      result: z.string().nullable(),
-      participants: z.array(participant),
-    })
-    .nullable(),
+  battle: battleSnapshotSchema.nullable(),
   messages: z.array(
     z.object({
       id: z.uuid(),
       user_id: z.uuid(),
       name: z.string(),
       level: z.number().nullable(),
+      badge_tier: z.string(),
       body: z.string(),
       created_at: z.string(),
     }),

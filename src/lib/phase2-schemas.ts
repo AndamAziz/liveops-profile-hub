@@ -1,0 +1,21 @@
+import { z } from 'zod';
+
+export const rarities = ['common', 'rare', 'epic', 'legendary'] as const;
+export const artworkKeys = ['gift', 'rose', 'daf', 'fire', 'pomegranate', 'eagle', 'dress', 'dance', 'sun_flag', 'castle'] as const;
+export const giftEditSchema = z.object({
+  id: z.uuid().optional(), name: z.string().trim().min(1).max(80),
+  coin_cost: z.number().int().min(1).max(1000000),
+  rarity: z.enum(rarities), art_key: z.enum(artworkKeys), active: z.boolean(),
+}).strict();
+export const listSchema = z.object({ page: z.number().int().min(0).max(100000).default(0), q: z.string().trim().max(80).default('') }).strict();
+export type ListInput = z.infer<typeof listSchema>;
+export function listSearch(search: Record<string, unknown>): ListInput {
+  const page = Number(search['page'] ?? 0);
+  return { page: Number.isInteger(page) && page >= 0 && page <= 100000 ? page : 0, q: typeof search['q'] === 'string' ? search['q'].slice(0, 80) : '' };
+}
+export const badgeGroups = ['bronze', 'silver', 'gold', 'diamond', 'royal'] as const;
+export type BadgeGroup = typeof badgeGroups[number];
+// Presentation only: the level itself always comes from the database.
+export function badgeForLevel(level: number): BadgeGroup {
+  return level <= 10 ? 'bronze' : level <= 20 ? 'silver' : level <= 30 ? 'gold' : level <= 40 ? 'diamond' : 'royal';
+}

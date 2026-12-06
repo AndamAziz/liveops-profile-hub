@@ -20,6 +20,7 @@ import { Route as AuthenticatedAdminReportsRouteImport } from './routes/_authent
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin/settings'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin/users'
 import { Route as AuthenticatedAdminWalletsRouteImport } from './routes/_authenticated/admin/wallets'
+import { Route as ApiPublicV1ChatRouteImport } from './routes/api/public/v1/chat'
 import { Route as ApiPublicV1MeRouteImport } from './routes/api/public/v1/me'
 import { Route as ApiPublicV1WalletRouteImport } from './routes/api/public/v1/wallet'
 import { Route as ApiPublicV1GiftsSendRouteImport } from './routes/api/public/v1/gifts.send'
@@ -83,6 +84,11 @@ const AuthenticatedAdminWalletsRoute =
     path: '/wallets',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const ApiPublicV1ChatRoute = ApiPublicV1ChatRouteImport.update({
+  id: '/api/public/v1/chat',
+  path: '/api/public/v1/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1MeRoute = ApiPublicV1MeRouteImport.update({
   id: '/api/public/v1/me',
   path: '/api/public/v1/me',
@@ -110,6 +116,7 @@ export interface FileRoutesByFullPath {
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/admin/wallets': typeof AuthenticatedAdminWalletsRoute
+  '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/me': typeof ApiPublicV1MeRoute
   '/api/public/v1/wallet': typeof ApiPublicV1WalletRoute
   '/api/public/v1/gifts/send': typeof ApiPublicV1GiftsSendRoute
@@ -125,6 +132,7 @@ export interface FileRoutesByTo {
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/admin/wallets': typeof AuthenticatedAdminWalletsRoute
+  '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/me': typeof ApiPublicV1MeRoute
   '/api/public/v1/wallet': typeof ApiPublicV1WalletRoute
   '/api/public/v1/gifts/send': typeof ApiPublicV1GiftsSendRoute
@@ -142,6 +150,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/_authenticated/admin/wallets': typeof AuthenticatedAdminWalletsRoute
+  '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/me': typeof ApiPublicV1MeRoute
   '/api/public/v1/wallet': typeof ApiPublicV1WalletRoute
   '/api/public/v1/gifts/send': typeof ApiPublicV1GiftsSendRoute
@@ -159,6 +168,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/users'
     | '/admin/wallets'
+    | '/api/public/v1/chat'
     | '/api/public/v1/me'
     | '/api/public/v1/wallet'
     | '/api/public/v1/gifts/send'
@@ -174,6 +184,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/users'
     | '/admin/wallets'
+    | '/api/public/v1/chat'
     | '/api/public/v1/me'
     | '/api/public/v1/wallet'
     | '/api/public/v1/gifts/send'
@@ -190,6 +201,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/settings'
     | '/_authenticated/admin/users'
     | '/_authenticated/admin/wallets'
+    | '/api/public/v1/chat'
     | '/api/public/v1/me'
     | '/api/public/v1/wallet'
     | '/api/public/v1/gifts/send'
@@ -199,6 +211,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ApiPublicV1ChatRoute: typeof ApiPublicV1ChatRoute
   ApiPublicV1MeRoute: typeof ApiPublicV1MeRoute
   ApiPublicV1WalletRoute: typeof ApiPublicV1WalletRoute
   ApiPublicV1GiftsSendRoute: typeof ApiPublicV1GiftsSendRoute
@@ -283,6 +296,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminWalletsRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/api/public/v1/chat': {
+      id: '/api/public/v1/chat'
+      path: '/api/public/v1/chat'
+      fullPath: '/api/public/v1/chat'
+      preLoaderRoute: typeof ApiPublicV1ChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/me': {
       id: '/api/public/v1/me'
       path: '/api/public/v1/me'
@@ -348,6 +368,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  ApiPublicV1ChatRoute: ApiPublicV1ChatRoute,
   ApiPublicV1MeRoute: ApiPublicV1MeRoute,
   ApiPublicV1WalletRoute: ApiPublicV1WalletRoute,
   ApiPublicV1GiftsSendRoute: ApiPublicV1GiftsSendRoute,

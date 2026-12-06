@@ -1,6 +1,8 @@
-# Welcome to your Lovable project
+# Kurd Tik
 
-This project was built with [Lovable](https://lovable.dev).
+Kurd Tik’s secured administration console and Android-facing backend, built with [Lovable](https://lovable.dev).
+
+Phase 2 includes original Kurdish-themed gifts, server-calculated gifting levels, user activity, and read-only wallets. Payments and live video are not implemented. See [architecture](docs/ARCHITECTURE.md).
 
 ## Build with Lovable
 

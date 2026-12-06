@@ -12,6 +12,13 @@ console.log("LIVEKIT_URL        ", url || "(missing)");
 console.log("LIVEKIT_API_KEY    ", key ? `${key.slice(0, 3)}… ${shape(key)}` : "(missing)");
 console.log("LIVEKIT_API_SECRET ", secret ? shape(secret) : "(missing)");
 if (!url || !key || !secret) process.exit(1);
+if (/[^\x21-\x7e]/.test(key + secret)) {
+  console.log(
+    "\nFAILED ❌  The key or secret contains hidden characters (e.g. •••• copied from the masked field).",
+  );
+  console.log("Create a new API key in LiveKit and copy the secret right when it is shown.");
+  process.exit(1);
+}
 
 const token = await new SignJWT({ video: { roomList: true } })
   .setProtectedHeader({ alg: "HS256" })

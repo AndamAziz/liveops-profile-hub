@@ -1,0 +1,22 @@
+[Unit]
+Description=Kurd Tik web app (TanStack Start, Node server)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/kurdtik
+# Holds SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SERVICE_ROLE_KEY (never committed).
+EnvironmentFile=/etc/kurdtik.env
+Environment=NODE_ENV=production HOST=127.0.0.1 PORT=3210
+ExecStart=/usr/bin/node /var/www/kurdtik/.output/server/index.mjs
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

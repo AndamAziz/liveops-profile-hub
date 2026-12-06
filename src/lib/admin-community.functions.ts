@@ -1,0 +1,127 @@
+import { createServerFn } from "@tanstack/react-start";
+import { adminAccess } from "./admin-data.functions";
+import { adminCommunitySchema } from "./community-schemas";
+
+export const adminCommunity = createServerFn({ method: "POST" })
+  .middleware([adminAccess])
+  .inputValidator(adminCommunitySchema)
+  .handler(async ({ context, data }) => {
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    if (data.op === "analytics") {
+      const r = await db.rpc("admin_community_metrics", { _actor: context.userId });
+      if (r.error) throw new Error("Unable to load metrics");
+      return { metrics: r.data };
+    }
+    if (data.op === "integrations")
+      return {
+        integrations: {
+          livekit: Boolean(
+            process.env["LIVEKIT_URL"] &&
+            process.env["LIVEKIT_API_KEY"] &&
+            process.env["LIVEKIT_API_SECRET"],
+          ),
+          cdn: Boolean(process.env["HLS_PLAYBACK_BASE_URL"]),
+          push: Boolean(
+            process.env["FCM_PROJECT_ID"] &&
+            process.env["FCM_CLIENT_EMAIL"] &&
+            process.env["FCM_PRIVATE_KEY"],
+          ),
+          payments: false,
+        },
+      };
+    if (data.op === "retry_deletion") {
+      const request = await db
+        .from("account_deletions")
+        .select("user_id")
+        .eq("user_id", data.id)
+        .single();
+      if (request.error) throw new Error("Deletion request required");
+      const r = await db.auth.admin.deleteUser(data.id, true);
+      if (r.error) throw new Error("Authentication cleanup unavailable");
+      await db
+        .from("account_deletions")
+        .update({ auth_deleted_at: new Date().toISOString() })
+        .eq("user_id", data.id);
+      const { cleanupAvatarFiles } = await import("./community.server");
+      await cleanupAvatarFiles(data.id);
+      return { ok: true };
+    }
+    if (data.op === "end_room") {
+      const { terminateMediaRoom } = await import("./media.server");
+      const room = await db
+        .from("live_rooms")
+        .select("media_room,media_state")
+        .eq("id", data.id)
+        .single();
+      if (room.error) throw new Error("Room unavailable");
+      if (
+        room.data.media_room &&
+        room.data.media_state !== "none" &&
+        room.data.media_state !== "ended"
+      ) {
+        await terminateMediaRoom(room.data.media_room, {
+          url: process.env["LIVEKIT_URL"],
+          key: process.env["LIVEKIT_API_KEY"],
+          secret: process.env["LIVEKIT_API_SECRET"],
+        });
+      }
+      const r = await db.rpc("end_community_room", { _actor: context.userId, _room: data.id });
+      if (r.error) throw new Error("Unable to end room");
+      return { ok: true };
+    }
+    if (
+      data.op === "report_status" ||
+      data.op === "package_save" ||
+      data.op === "host_grant" ||
+      data.op === "host_revoke"
+    ) {
+      const r = await db.rpc("admin_community_action", {
+        _actor: context.userId,
+        _action: data.op,
+        ...(data.op === "package_save"
+          ? { ...(data.values.id ? { _entity: data.values.id } : {}), _data: data.values }
+          : {
+              _entity: data.id,
+              ...(data.op === "report_status" ? { _data: { status: data.status } } : {}),
+            }),
+      });
+      if (r.error) throw new Error("Admin action rejected");
+      return { id: r.data };
+    }
+    if (!("page" in data)) throw new Error("Invalid admin operation");
+    const table =
+      data.op === "reports"
+        ? "reports"
+        : data.op === "audit"
+          ? "audit_logs"
+          : data.op === "ledger"
+            ? "wallet_ledger"
+            : data.op === "packages"
+              ? "coin_packages"
+              : "account_deletions";
+    const columns =
+      data.op === "reports"
+        ? "id,reporter_id,reported_user_id,room_id,reason,details,status,created_at"
+        : data.op === "audit"
+          ? "id,actor_id,action,entity_type,entity_id,metadata,created_at"
+          : data.op === "ledger"
+            ? "id,user_id,delta,balance_after,reason,created_at"
+            : data.op === "packages"
+              ? "id,name,coins,price_minor,currency,active,created_at"
+              : "user_id,requested_at,auth_deleted_at,storage_deleted_at";
+    let query = db.from(table).select(columns, { count: "exact" });
+    if (data.q && data.op !== "deletions")
+      query = query.ilike(
+        data.op === "reports" || data.op === "ledger"
+          ? "reason"
+          : data.op === "audit"
+            ? "action"
+            : "name",
+        `%${data.q.replace(/[\\%_]/g, "")}%`,
+      );
+    const r = await query
+      .order(data.op === "deletions" ? "requested_at" : "created_at", { ascending: false })
+      .range(data.page * 25, data.page * 25 + 24);
+    if (r.error) throw new Error("Unable to load records");
+    return { rows: r.data, count: r.count ?? 0 };
+  });

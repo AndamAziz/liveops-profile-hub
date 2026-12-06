@@ -1,0 +1,88 @@
+import { SignJWT, jwtVerify } from "jose";
+import { z } from "zod";
+
+export type MediaConfig = {
+  url: string | undefined;
+  key: string | undefined;
+  secret: string | undefined;
+};
+export function requireMediaConfig(c: MediaConfig) {
+  if (!c.url || !c.key || !c.secret) throw new Error("Live video is not configured");
+  const u = new URL(c.url);
+  if (u.protocol !== "wss:" && u.protocol !== "https:")
+    throw new Error("Secure media URL required");
+  return { url: u, key: c.key, secret: new TextEncoder().encode(c.secret) };
+}
+export async function signMediaToken(
+  c: MediaConfig,
+  identity: string,
+  room: string,
+  publish: boolean,
+) {
+  const config = requireMediaConfig(c);
+  // LiveKit's documented HS256 grants; jose uses WebCrypto rather than a Node-only SDK.
+  return new SignJWT({
+    video: {
+      roomJoin: true,
+      room,
+      canPublish: publish,
+      canSubscribe: true,
+      canPublishData: false,
+      ...(publish ? { canPublishSources: ["camera", "microphone"] } : {}),
+    },
+  })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuer(config.key)
+    .setSubject(identity)
+    .setIssuedAt()
+    .setNotBefore(0)
+    .setExpirationTime("5m")
+    .sign(config.secret);
+}
+export async function terminateMediaRoom(room: string, c: MediaConfig) {
+  const config = requireMediaConfig(c);
+  const token = await new SignJWT({ video: { roomCreate: true, room } })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuer(config.key)
+    .setIssuedAt()
+    .setExpirationTime("1m")
+    .sign(config.secret);
+  config.url.protocol = "https:";
+  const response = await fetch(new URL("/twirp/livekit.RoomService/DeleteRoom", config.url), {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ room }),
+    redirect: "manual",
+  });
+  if (!response.ok && response.status !== 404)
+    throw new Error(`Media termination failed (${response.status})`);
+}
+export async function verifiedMediaWebhook(
+  body: string,
+  authorization: string | null,
+  c: MediaConfig,
+) {
+  const config = requireMediaConfig(c);
+  if (!authorization) throw new Error("Webhook signature required");
+  const raw = authorization.startsWith("Bearer ") ? authorization.slice(7) : authorization;
+  const result = await jwtVerify(raw, config.secret, {
+    issuer: config.key,
+    algorithms: ["HS256"],
+    maxTokenAge: "5m",
+  });
+  const digest = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body)),
+  );
+  const hash = btoa(String.fromCharCode(...digest));
+  if (result.payload["sha256"] !== hash) throw new Error("Webhook body mismatch");
+  return z
+    .object({
+      id: z.string().min(1).max(200),
+      event: z.string().min(1).max(80),
+      createdAt: z.coerce.number().int().positive(),
+      room: z.object({ name: z.string(), sid: z.string() }),
+      participant: z.object({ identity: z.string() }).optional(),
+      track: z.object({ type: z.union([z.number(), z.string()]) }).optional(),
+    })
+    .parse(JSON.parse(body));
+}

@@ -45,7 +45,7 @@ const gifts = new Map<string, string>();
 const events: string[] = [];
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function api(user: Account | null, path: string, body?: unknown) {
-  const r = await fetch(`http://localhost:8080/api/public/v1/${path}`, {
+  let r = await fetch(`http://localhost:8080/api/public/v1/${path}`, {
     method: body ? "POST" : "GET",
     headers: {
       ...(user ? { Authorization: `Bearer ${user.token}` } : {}),
@@ -53,6 +53,24 @@ async function api(user: Account | null, path: string, body?: unknown) {
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
+  // Long timed tests and browser checks can expire/revoke a fixture session.
+  // Reauthenticate the test fixture, never weaken the production token check.
+  if (r.status === 401 && user) {
+    const login = await user.client.auth.signInWithPassword({
+      email: user.email,
+      password: user.password,
+    });
+    if (!login.data.session) throw new Error("Fixture reauthentication failed");
+    user.token = login.data.session.access_token;
+    r = await fetch(`http://localhost:8080/api/public/v1/${path}`, {
+      method: body ? "POST" : "GET",
+      headers: {
+        Authorization: `Bearer ${user.token}`,
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+  }
   return { status: r.status, data: (await r.json()) as Record<string, unknown> };
 }
 function viewer(i: number) {

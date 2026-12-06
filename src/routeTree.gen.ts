@@ -13,22 +13,42 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AdminLoginRouteImport } from './routes/admin-login'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as TestUserRouteImport } from './routes/test-user'
+import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
+import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
+import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
+import { Route as AuthenticatedStudioRouteImport } from './routes/_authenticated/studio'
+import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
+import { Route as AuthenticatedAdminAccountCleanupRouteImport } from './routes/_authenticated/admin/account-cleanup'
+import { Route as AuthenticatedAdminAnalyticsRouteImport } from './routes/_authenticated/admin/analytics'
+import { Route as AuthenticatedAdminAuditLogRouteImport } from './routes/_authenticated/admin/audit-log'
+import { Route as AuthenticatedAdminCoinPackagesRouteImport } from './routes/_authenticated/admin/coin-packages'
 import { Route as AuthenticatedAdminGiftsRouteImport } from './routes/_authenticated/admin/gifts'
+import { Route as AuthenticatedAdminIntegrationsRouteImport } from './routes/_authenticated/admin/integrations'
 import { Route as AuthenticatedAdminLiveRoomsRouteImport } from './routes/_authenticated/admin/live-rooms'
 import { Route as AuthenticatedAdminPkBattlesRouteImport } from './routes/_authenticated/admin/pk-battles'
 import { Route as AuthenticatedAdminReportsRouteImport } from './routes/_authenticated/admin/reports'
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin/settings'
+import { Route as AuthenticatedAdminTransactionsRouteImport } from './routes/_authenticated/admin/transactions'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin/users'
 import { Route as AuthenticatedAdminWalletsRouteImport } from './routes/_authenticated/admin/wallets'
+import { Route as AuthenticatedProfileUserIdRouteImport } from './routes/_authenticated/profile.$userId'
+import { Route as AuthenticatedRoomRoomIdRouteImport } from './routes/_authenticated/room.$roomId'
+import { Route as ApiPublicLivekitWebhookRouteImport } from './routes/api/public/livekit.webhook'
 import { Route as ApiPublicV1ChatRouteImport } from './routes/api/public/v1/chat'
+import { Route as ApiPublicV1CommunityRouteImport } from './routes/api/public/v1/community'
 import { Route as ApiPublicV1GiftsRouteImport } from './routes/api/public/v1/gifts'
 import { Route as ApiPublicV1MeRouteImport } from './routes/api/public/v1/me'
+import { Route as ApiPublicV1OpenapiDotjsonRouteImport } from './routes/api/public/v1/openapi[.]json'
 import { Route as ApiPublicV1PkBattlesRouteImport } from './routes/api/public/v1/pk-battles'
 import { Route as ApiPublicV1RoomsRouteImport } from './routes/api/public/v1/rooms'
 import { Route as ApiPublicV1WalletRouteImport } from './routes/api/public/v1/wallet'
 import { Route as ApiPublicV1GiftsSendRouteImport } from './routes/api/public/v1/gifts.send'
+import { Route as ApiPublicV1LiveInteractionsRouteImport } from './routes/api/public/v1/live.interactions'
+import { Route as ApiPublicV1MediaTokenRouteImport } from './routes/api/public/v1/media.token'
 import { Route as ApiPublicV1RoomsActionRouteImport } from './routes/api/public/v1/rooms.action'
 import { Route as ApiPublicV1RoomsEventsRouteImport } from './routes/api/public/v1/rooms.events'
 
@@ -51,21 +71,87 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TestUserRoute = TestUserRouteImport.update({
   id: '/test-user',
   path: '/test-user',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedAdminRouteRoute = AuthenticatedAdminRouteRouteImport.update({
   id: '/admin',
   path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedHomeRoute = AuthenticatedHomeRouteImport.update({
+  id: '/home',
+  path: '/home',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedNotificationsRoute =
+  AuthenticatedNotificationsRouteImport.update({
+    id: '/notifications',
+    path: '/notifications',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedStudioRoute = AuthenticatedStudioRouteImport.update({
+  id: '/studio',
+  path: '/studio',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedWalletRoute = AuthenticatedWalletRouteImport.update({
+  id: '/wallet',
+  path: '/wallet',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAdminAccountCleanupRoute =
+  AuthenticatedAdminAccountCleanupRouteImport.update({
+    id: '/account-cleanup',
+    path: '/account-cleanup',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminAnalyticsRoute =
+  AuthenticatedAdminAnalyticsRouteImport.update({
+    id: '/analytics',
+    path: '/analytics',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminAuditLogRoute =
+  AuthenticatedAdminAuditLogRouteImport.update({
+    id: '/audit-log',
+    path: '/audit-log',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminCoinPackagesRoute =
+  AuthenticatedAdminCoinPackagesRouteImport.update({
+    id: '/coin-packages',
+    path: '/coin-packages',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const AuthenticatedAdminGiftsRoute = AuthenticatedAdminGiftsRouteImport.update({
   id: '/gifts',
   path: '/gifts',
   getParentRoute: () => AuthenticatedAdminRouteRoute,
 } as any)
+const AuthenticatedAdminIntegrationsRoute =
+  AuthenticatedAdminIntegrationsRouteImport.update({
+    id: '/integrations',
+    path: '/integrations',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const AuthenticatedAdminLiveRoomsRoute =
   AuthenticatedAdminLiveRoomsRouteImport.update({
     id: '/live-rooms',
@@ -90,6 +176,12 @@ const AuthenticatedAdminSettingsRoute =
     path: '/settings',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedAdminTransactionsRoute =
+  AuthenticatedAdminTransactionsRouteImport.update({
+    id: '/transactions',
+    path: '/transactions',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -101,9 +193,30 @@ const AuthenticatedAdminWalletsRoute =
     path: '/wallets',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedProfileUserIdRoute =
+  AuthenticatedProfileUserIdRouteImport.update({
+    id: '/profile/$userId',
+    path: '/profile/$userId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedRoomRoomIdRoute = AuthenticatedRoomRoomIdRouteImport.update({
+  id: '/room/$roomId',
+  path: '/room/$roomId',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ApiPublicLivekitWebhookRoute = ApiPublicLivekitWebhookRouteImport.update({
+  id: '/api/public/livekit/webhook',
+  path: '/api/public/livekit/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1ChatRoute = ApiPublicV1ChatRouteImport.update({
   id: '/api/public/v1/chat',
   path: '/api/public/v1/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1CommunityRoute = ApiPublicV1CommunityRouteImport.update({
+  id: '/api/public/v1/community',
+  path: '/api/public/v1/community',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicV1GiftsRoute = ApiPublicV1GiftsRouteImport.update({
@@ -116,6 +229,12 @@ const ApiPublicV1MeRoute = ApiPublicV1MeRouteImport.update({
   path: '/api/public/v1/me',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1OpenapiDotjsonRoute =
+  ApiPublicV1OpenapiDotjsonRouteImport.update({
+    id: '/api/public/v1/openapi.json',
+    path: '/api/public/v1/openapi.json',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicV1PkBattlesRoute = ApiPublicV1PkBattlesRouteImport.update({
   id: '/api/public/v1/pk-battles',
   path: '/api/public/v1/pk-battles',
@@ -136,6 +255,17 @@ const ApiPublicV1GiftsSendRoute = ApiPublicV1GiftsSendRouteImport.update({
   path: '/send',
   getParentRoute: () => ApiPublicV1GiftsRoute,
 } as any)
+const ApiPublicV1LiveInteractionsRoute =
+  ApiPublicV1LiveInteractionsRouteImport.update({
+    id: '/api/public/v1/live/interactions',
+    path: '/api/public/v1/live/interactions',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicV1MediaTokenRoute = ApiPublicV1MediaTokenRouteImport.update({
+  id: '/api/public/v1/media/token',
+  path: '/api/public/v1/media/token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1RoomsActionRoute = ApiPublicV1RoomsActionRouteImport.update({
   id: '/action',
   path: '/action',
@@ -151,22 +281,42 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
+  '/forgot-password': typeof ForgotPasswordRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/test-user': typeof TestUserRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
+  '/account': typeof AuthenticatedAccountRoute
+  '/home': typeof AuthenticatedHomeRoute
+  '/notifications': typeof AuthenticatedNotificationsRoute
+  '/studio': typeof AuthenticatedStudioRoute
+  '/wallet': typeof AuthenticatedWalletRoute
+  '/admin/account-cleanup': typeof AuthenticatedAdminAccountCleanupRoute
+  '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
+  '/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
+  '/admin/coin-packages': typeof AuthenticatedAdminCoinPackagesRoute
   '/admin/gifts': typeof AuthenticatedAdminGiftsRoute
+  '/admin/integrations': typeof AuthenticatedAdminIntegrationsRoute
   '/admin/live-rooms': typeof AuthenticatedAdminLiveRoomsRoute
   '/admin/pk-battles': typeof AuthenticatedAdminPkBattlesRoute
   '/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
+  '/admin/transactions': typeof AuthenticatedAdminTransactionsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/admin/wallets': typeof AuthenticatedAdminWalletsRoute
+  '/profile/$userId': typeof AuthenticatedProfileUserIdRoute
+  '/room/$roomId': typeof AuthenticatedRoomRoomIdRoute
+  '/api/public/livekit/webhook': typeof ApiPublicLivekitWebhookRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
+  '/api/public/v1/community': typeof ApiPublicV1CommunityRoute
   '/api/public/v1/gifts': typeof ApiPublicV1GiftsRouteWithChildren
   '/api/public/v1/me': typeof ApiPublicV1MeRoute
+  '/api/public/v1/openapi.json': typeof ApiPublicV1OpenapiDotjsonRoute
   '/api/public/v1/pk-battles': typeof ApiPublicV1PkBattlesRoute
   '/api/public/v1/rooms': typeof ApiPublicV1RoomsRouteWithChildren
   '/api/public/v1/wallet': typeof ApiPublicV1WalletRoute
   '/api/public/v1/gifts/send': typeof ApiPublicV1GiftsSendRoute
+  '/api/public/v1/live/interactions': typeof ApiPublicV1LiveInteractionsRoute
+  '/api/public/v1/media/token': typeof ApiPublicV1MediaTokenRoute
   '/api/public/v1/rooms/action': typeof ApiPublicV1RoomsActionRoute
   '/api/public/v1/rooms/events': typeof ApiPublicV1RoomsEventsRoute
 }
@@ -174,22 +324,42 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
+  '/forgot-password': typeof ForgotPasswordRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/test-user': typeof TestUserRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
+  '/account': typeof AuthenticatedAccountRoute
+  '/home': typeof AuthenticatedHomeRoute
+  '/notifications': typeof AuthenticatedNotificationsRoute
+  '/studio': typeof AuthenticatedStudioRoute
+  '/wallet': typeof AuthenticatedWalletRoute
+  '/admin/account-cleanup': typeof AuthenticatedAdminAccountCleanupRoute
+  '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
+  '/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
+  '/admin/coin-packages': typeof AuthenticatedAdminCoinPackagesRoute
   '/admin/gifts': typeof AuthenticatedAdminGiftsRoute
+  '/admin/integrations': typeof AuthenticatedAdminIntegrationsRoute
   '/admin/live-rooms': typeof AuthenticatedAdminLiveRoomsRoute
   '/admin/pk-battles': typeof AuthenticatedAdminPkBattlesRoute
   '/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
+  '/admin/transactions': typeof AuthenticatedAdminTransactionsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/admin/wallets': typeof AuthenticatedAdminWalletsRoute
+  '/profile/$userId': typeof AuthenticatedProfileUserIdRoute
+  '/room/$roomId': typeof AuthenticatedRoomRoomIdRoute
+  '/api/public/livekit/webhook': typeof ApiPublicLivekitWebhookRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
+  '/api/public/v1/community': typeof ApiPublicV1CommunityRoute
   '/api/public/v1/gifts': typeof ApiPublicV1GiftsRouteWithChildren
   '/api/public/v1/me': typeof ApiPublicV1MeRoute
+  '/api/public/v1/openapi.json': typeof ApiPublicV1OpenapiDotjsonRoute
   '/api/public/v1/pk-battles': typeof ApiPublicV1PkBattlesRoute
   '/api/public/v1/rooms': typeof ApiPublicV1RoomsRouteWithChildren
   '/api/public/v1/wallet': typeof ApiPublicV1WalletRoute
   '/api/public/v1/gifts/send': typeof ApiPublicV1GiftsSendRoute
+  '/api/public/v1/live/interactions': typeof ApiPublicV1LiveInteractionsRoute
+  '/api/public/v1/media/token': typeof ApiPublicV1MediaTokenRoute
   '/api/public/v1/rooms/action': typeof ApiPublicV1RoomsActionRoute
   '/api/public/v1/rooms/events': typeof ApiPublicV1RoomsEventsRoute
 }
@@ -199,22 +369,42 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
+  '/forgot-password': typeof ForgotPasswordRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/test-user': typeof TestUserRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
+  '/_authenticated/account': typeof AuthenticatedAccountRoute
+  '/_authenticated/home': typeof AuthenticatedHomeRoute
+  '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
+  '/_authenticated/studio': typeof AuthenticatedStudioRoute
+  '/_authenticated/wallet': typeof AuthenticatedWalletRoute
+  '/_authenticated/admin/account-cleanup': typeof AuthenticatedAdminAccountCleanupRoute
+  '/_authenticated/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
+  '/_authenticated/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
+  '/_authenticated/admin/coin-packages': typeof AuthenticatedAdminCoinPackagesRoute
   '/_authenticated/admin/gifts': typeof AuthenticatedAdminGiftsRoute
+  '/_authenticated/admin/integrations': typeof AuthenticatedAdminIntegrationsRoute
   '/_authenticated/admin/live-rooms': typeof AuthenticatedAdminLiveRoomsRoute
   '/_authenticated/admin/pk-battles': typeof AuthenticatedAdminPkBattlesRoute
   '/_authenticated/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
+  '/_authenticated/admin/transactions': typeof AuthenticatedAdminTransactionsRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/_authenticated/admin/wallets': typeof AuthenticatedAdminWalletsRoute
+  '/_authenticated/profile/$userId': typeof AuthenticatedProfileUserIdRoute
+  '/_authenticated/room/$roomId': typeof AuthenticatedRoomRoomIdRoute
+  '/api/public/livekit/webhook': typeof ApiPublicLivekitWebhookRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
+  '/api/public/v1/community': typeof ApiPublicV1CommunityRoute
   '/api/public/v1/gifts': typeof ApiPublicV1GiftsRouteWithChildren
   '/api/public/v1/me': typeof ApiPublicV1MeRoute
+  '/api/public/v1/openapi.json': typeof ApiPublicV1OpenapiDotjsonRoute
   '/api/public/v1/pk-battles': typeof ApiPublicV1PkBattlesRoute
   '/api/public/v1/rooms': typeof ApiPublicV1RoomsRouteWithChildren
   '/api/public/v1/wallet': typeof ApiPublicV1WalletRoute
   '/api/public/v1/gifts/send': typeof ApiPublicV1GiftsSendRoute
+  '/api/public/v1/live/interactions': typeof ApiPublicV1LiveInteractionsRoute
+  '/api/public/v1/media/token': typeof ApiPublicV1MediaTokenRoute
   '/api/public/v1/rooms/action': typeof ApiPublicV1RoomsActionRoute
   '/api/public/v1/rooms/events': typeof ApiPublicV1RoomsEventsRoute
 }
@@ -224,22 +414,42 @@ export interface FileRouteTypes {
     | '/'
     | '/admin-login'
     | '/auth'
+    | '/forgot-password'
+    | '/reset-password'
     | '/test-user'
     | '/admin'
+    | '/account'
+    | '/home'
+    | '/notifications'
+    | '/studio'
+    | '/wallet'
+    | '/admin/account-cleanup'
+    | '/admin/analytics'
+    | '/admin/audit-log'
+    | '/admin/coin-packages'
     | '/admin/gifts'
+    | '/admin/integrations'
     | '/admin/live-rooms'
     | '/admin/pk-battles'
     | '/admin/reports'
     | '/admin/settings'
+    | '/admin/transactions'
     | '/admin/users'
     | '/admin/wallets'
+    | '/profile/$userId'
+    | '/room/$roomId'
+    | '/api/public/livekit/webhook'
     | '/api/public/v1/chat'
+    | '/api/public/v1/community'
     | '/api/public/v1/gifts'
     | '/api/public/v1/me'
+    | '/api/public/v1/openapi.json'
     | '/api/public/v1/pk-battles'
     | '/api/public/v1/rooms'
     | '/api/public/v1/wallet'
     | '/api/public/v1/gifts/send'
+    | '/api/public/v1/live/interactions'
+    | '/api/public/v1/media/token'
     | '/api/public/v1/rooms/action'
     | '/api/public/v1/rooms/events'
   fileRoutesByTo: FileRoutesByTo
@@ -247,22 +457,42 @@ export interface FileRouteTypes {
     | '/'
     | '/admin-login'
     | '/auth'
+    | '/forgot-password'
+    | '/reset-password'
     | '/test-user'
     | '/admin'
+    | '/account'
+    | '/home'
+    | '/notifications'
+    | '/studio'
+    | '/wallet'
+    | '/admin/account-cleanup'
+    | '/admin/analytics'
+    | '/admin/audit-log'
+    | '/admin/coin-packages'
     | '/admin/gifts'
+    | '/admin/integrations'
     | '/admin/live-rooms'
     | '/admin/pk-battles'
     | '/admin/reports'
     | '/admin/settings'
+    | '/admin/transactions'
     | '/admin/users'
     | '/admin/wallets'
+    | '/profile/$userId'
+    | '/room/$roomId'
+    | '/api/public/livekit/webhook'
     | '/api/public/v1/chat'
+    | '/api/public/v1/community'
     | '/api/public/v1/gifts'
     | '/api/public/v1/me'
+    | '/api/public/v1/openapi.json'
     | '/api/public/v1/pk-battles'
     | '/api/public/v1/rooms'
     | '/api/public/v1/wallet'
     | '/api/public/v1/gifts/send'
+    | '/api/public/v1/live/interactions'
+    | '/api/public/v1/media/token'
     | '/api/public/v1/rooms/action'
     | '/api/public/v1/rooms/events'
   id:
@@ -271,22 +501,42 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/admin-login'
     | '/auth'
+    | '/forgot-password'
+    | '/reset-password'
     | '/test-user'
     | '/_authenticated/admin'
+    | '/_authenticated/account'
+    | '/_authenticated/home'
+    | '/_authenticated/notifications'
+    | '/_authenticated/studio'
+    | '/_authenticated/wallet'
+    | '/_authenticated/admin/account-cleanup'
+    | '/_authenticated/admin/analytics'
+    | '/_authenticated/admin/audit-log'
+    | '/_authenticated/admin/coin-packages'
     | '/_authenticated/admin/gifts'
+    | '/_authenticated/admin/integrations'
     | '/_authenticated/admin/live-rooms'
     | '/_authenticated/admin/pk-battles'
     | '/_authenticated/admin/reports'
     | '/_authenticated/admin/settings'
+    | '/_authenticated/admin/transactions'
     | '/_authenticated/admin/users'
     | '/_authenticated/admin/wallets'
+    | '/_authenticated/profile/$userId'
+    | '/_authenticated/room/$roomId'
+    | '/api/public/livekit/webhook'
     | '/api/public/v1/chat'
+    | '/api/public/v1/community'
     | '/api/public/v1/gifts'
     | '/api/public/v1/me'
+    | '/api/public/v1/openapi.json'
     | '/api/public/v1/pk-battles'
     | '/api/public/v1/rooms'
     | '/api/public/v1/wallet'
     | '/api/public/v1/gifts/send'
+    | '/api/public/v1/live/interactions'
+    | '/api/public/v1/media/token'
     | '/api/public/v1/rooms/action'
     | '/api/public/v1/rooms/events'
   fileRoutesById: FileRoutesById
@@ -296,13 +546,20 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AdminLoginRoute: typeof AdminLoginRoute
   AuthRoute: typeof AuthRoute
+  ForgotPasswordRoute: typeof ForgotPasswordRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   TestUserRoute: typeof TestUserRoute
+  ApiPublicLivekitWebhookRoute: typeof ApiPublicLivekitWebhookRoute
   ApiPublicV1ChatRoute: typeof ApiPublicV1ChatRoute
+  ApiPublicV1CommunityRoute: typeof ApiPublicV1CommunityRoute
   ApiPublicV1GiftsRoute: typeof ApiPublicV1GiftsRouteWithChildren
   ApiPublicV1MeRoute: typeof ApiPublicV1MeRoute
+  ApiPublicV1OpenapiDotjsonRoute: typeof ApiPublicV1OpenapiDotjsonRoute
   ApiPublicV1PkBattlesRoute: typeof ApiPublicV1PkBattlesRoute
   ApiPublicV1RoomsRoute: typeof ApiPublicV1RoomsRouteWithChildren
   ApiPublicV1WalletRoute: typeof ApiPublicV1WalletRoute
+  ApiPublicV1LiveInteractionsRoute: typeof ApiPublicV1LiveInteractionsRoute
+  ApiPublicV1MediaTokenRoute: typeof ApiPublicV1MediaTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -335,12 +592,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/test-user': {
       id: '/test-user'
       path: '/test-user'
       fullPath: '/test-user'
       preLoaderRoute: typeof TestUserRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/account': {
+      id: '/_authenticated/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AuthenticatedAccountRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/admin': {
       id: '/_authenticated/admin'
@@ -349,11 +627,74 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRouteRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/home': {
+      id: '/_authenticated/home'
+      path: '/home'
+      fullPath: '/home'
+      preLoaderRoute: typeof AuthenticatedHomeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/notifications': {
+      id: '/_authenticated/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof AuthenticatedNotificationsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/studio': {
+      id: '/_authenticated/studio'
+      path: '/studio'
+      fullPath: '/studio'
+      preLoaderRoute: typeof AuthenticatedStudioRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/wallet': {
+      id: '/_authenticated/wallet'
+      path: '/wallet'
+      fullPath: '/wallet'
+      preLoaderRoute: typeof AuthenticatedWalletRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin/account-cleanup': {
+      id: '/_authenticated/admin/account-cleanup'
+      path: '/account-cleanup'
+      fullPath: '/admin/account-cleanup'
+      preLoaderRoute: typeof AuthenticatedAdminAccountCleanupRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/analytics': {
+      id: '/_authenticated/admin/analytics'
+      path: '/analytics'
+      fullPath: '/admin/analytics'
+      preLoaderRoute: typeof AuthenticatedAdminAnalyticsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/audit-log': {
+      id: '/_authenticated/admin/audit-log'
+      path: '/audit-log'
+      fullPath: '/admin/audit-log'
+      preLoaderRoute: typeof AuthenticatedAdminAuditLogRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/coin-packages': {
+      id: '/_authenticated/admin/coin-packages'
+      path: '/coin-packages'
+      fullPath: '/admin/coin-packages'
+      preLoaderRoute: typeof AuthenticatedAdminCoinPackagesRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/_authenticated/admin/gifts': {
       id: '/_authenticated/admin/gifts'
       path: '/gifts'
       fullPath: '/admin/gifts'
       preLoaderRoute: typeof AuthenticatedAdminGiftsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/integrations': {
+      id: '/_authenticated/admin/integrations'
+      path: '/integrations'
+      fullPath: '/admin/integrations'
+      preLoaderRoute: typeof AuthenticatedAdminIntegrationsRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
     '/_authenticated/admin/live-rooms': {
@@ -384,6 +725,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminSettingsRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/admin/transactions': {
+      id: '/_authenticated/admin/transactions'
+      path: '/transactions'
+      fullPath: '/admin/transactions'
+      preLoaderRoute: typeof AuthenticatedAdminTransactionsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/_authenticated/admin/users': {
       id: '/_authenticated/admin/users'
       path: '/users'
@@ -398,11 +746,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminWalletsRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/profile/$userId': {
+      id: '/_authenticated/profile/$userId'
+      path: '/profile/$userId'
+      fullPath: '/profile/$userId'
+      preLoaderRoute: typeof AuthenticatedProfileUserIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/room/$roomId': {
+      id: '/_authenticated/room/$roomId'
+      path: '/room/$roomId'
+      fullPath: '/room/$roomId'
+      preLoaderRoute: typeof AuthenticatedRoomRoomIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/public/livekit/webhook': {
+      id: '/api/public/livekit/webhook'
+      path: '/api/public/livekit/webhook'
+      fullPath: '/api/public/livekit/webhook'
+      preLoaderRoute: typeof ApiPublicLivekitWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/chat': {
       id: '/api/public/v1/chat'
       path: '/api/public/v1/chat'
       fullPath: '/api/public/v1/chat'
       preLoaderRoute: typeof ApiPublicV1ChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/community': {
+      id: '/api/public/v1/community'
+      path: '/api/public/v1/community'
+      fullPath: '/api/public/v1/community'
+      preLoaderRoute: typeof ApiPublicV1CommunityRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/v1/gifts': {
@@ -417,6 +793,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/v1/me'
       fullPath: '/api/public/v1/me'
       preLoaderRoute: typeof ApiPublicV1MeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/openapi.json': {
+      id: '/api/public/v1/openapi.json'
+      path: '/api/public/v1/openapi.json'
+      fullPath: '/api/public/v1/openapi.json'
+      preLoaderRoute: typeof ApiPublicV1OpenapiDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/v1/pk-battles': {
@@ -447,6 +830,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1GiftsSendRouteImport
       parentRoute: typeof ApiPublicV1GiftsRoute
     }
+    '/api/public/v1/live/interactions': {
+      id: '/api/public/v1/live/interactions'
+      path: '/api/public/v1/live/interactions'
+      fullPath: '/api/public/v1/live/interactions'
+      preLoaderRoute: typeof ApiPublicV1LiveInteractionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/media/token': {
+      id: '/api/public/v1/media/token'
+      path: '/api/public/v1/media/token'
+      fullPath: '/api/public/v1/media/token'
+      preLoaderRoute: typeof ApiPublicV1MediaTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/rooms/action': {
       id: '/api/public/v1/rooms/action'
       path: '/action'
@@ -465,22 +862,35 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedAdminRouteRouteChildren {
+  AuthenticatedAdminAccountCleanupRoute: typeof AuthenticatedAdminAccountCleanupRoute
+  AuthenticatedAdminAnalyticsRoute: typeof AuthenticatedAdminAnalyticsRoute
+  AuthenticatedAdminAuditLogRoute: typeof AuthenticatedAdminAuditLogRoute
+  AuthenticatedAdminCoinPackagesRoute: typeof AuthenticatedAdminCoinPackagesRoute
   AuthenticatedAdminGiftsRoute: typeof AuthenticatedAdminGiftsRoute
+  AuthenticatedAdminIntegrationsRoute: typeof AuthenticatedAdminIntegrationsRoute
   AuthenticatedAdminLiveRoomsRoute: typeof AuthenticatedAdminLiveRoomsRoute
   AuthenticatedAdminPkBattlesRoute: typeof AuthenticatedAdminPkBattlesRoute
   AuthenticatedAdminReportsRoute: typeof AuthenticatedAdminReportsRoute
   AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRoute
+  AuthenticatedAdminTransactionsRoute: typeof AuthenticatedAdminTransactionsRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
   AuthenticatedAdminWalletsRoute: typeof AuthenticatedAdminWalletsRoute
 }
 
 const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren =
   {
+    AuthenticatedAdminAccountCleanupRoute:
+      AuthenticatedAdminAccountCleanupRoute,
+    AuthenticatedAdminAnalyticsRoute: AuthenticatedAdminAnalyticsRoute,
+    AuthenticatedAdminAuditLogRoute: AuthenticatedAdminAuditLogRoute,
+    AuthenticatedAdminCoinPackagesRoute: AuthenticatedAdminCoinPackagesRoute,
     AuthenticatedAdminGiftsRoute: AuthenticatedAdminGiftsRoute,
+    AuthenticatedAdminIntegrationsRoute: AuthenticatedAdminIntegrationsRoute,
     AuthenticatedAdminLiveRoomsRoute: AuthenticatedAdminLiveRoomsRoute,
     AuthenticatedAdminPkBattlesRoute: AuthenticatedAdminPkBattlesRoute,
     AuthenticatedAdminReportsRoute: AuthenticatedAdminReportsRoute,
     AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRoute,
+    AuthenticatedAdminTransactionsRoute: AuthenticatedAdminTransactionsRoute,
     AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
     AuthenticatedAdminWalletsRoute: AuthenticatedAdminWalletsRoute,
   }
@@ -492,10 +902,24 @@ const AuthenticatedAdminRouteRouteWithChildren =
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRouteRoute: typeof AuthenticatedAdminRouteRouteWithChildren
+  AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
+  AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
+  AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
+  AuthenticatedStudioRoute: typeof AuthenticatedStudioRoute
+  AuthenticatedWalletRoute: typeof AuthenticatedWalletRoute
+  AuthenticatedProfileUserIdRoute: typeof AuthenticatedProfileUserIdRoute
+  AuthenticatedRoomRoomIdRoute: typeof AuthenticatedRoomRoomIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRouteRoute: AuthenticatedAdminRouteRouteWithChildren,
+  AuthenticatedAccountRoute: AuthenticatedAccountRoute,
+  AuthenticatedHomeRoute: AuthenticatedHomeRoute,
+  AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
+  AuthenticatedStudioRoute: AuthenticatedStudioRoute,
+  AuthenticatedWalletRoute: AuthenticatedWalletRoute,
+  AuthenticatedProfileUserIdRoute: AuthenticatedProfileUserIdRoute,
+  AuthenticatedRoomRoomIdRoute: AuthenticatedRoomRoomIdRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -530,13 +954,20 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AdminLoginRoute: AdminLoginRoute,
   AuthRoute: AuthRoute,
+  ForgotPasswordRoute: ForgotPasswordRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   TestUserRoute: TestUserRoute,
+  ApiPublicLivekitWebhookRoute: ApiPublicLivekitWebhookRoute,
   ApiPublicV1ChatRoute: ApiPublicV1ChatRoute,
+  ApiPublicV1CommunityRoute: ApiPublicV1CommunityRoute,
   ApiPublicV1GiftsRoute: ApiPublicV1GiftsRouteWithChildren,
   ApiPublicV1MeRoute: ApiPublicV1MeRoute,
+  ApiPublicV1OpenapiDotjsonRoute: ApiPublicV1OpenapiDotjsonRoute,
   ApiPublicV1PkBattlesRoute: ApiPublicV1PkBattlesRoute,
   ApiPublicV1RoomsRoute: ApiPublicV1RoomsRouteWithChildren,
   ApiPublicV1WalletRoute: ApiPublicV1WalletRoute,
+  ApiPublicV1LiveInteractionsRoute: ApiPublicV1LiveInteractionsRoute,
+  ApiPublicV1MediaTokenRoute: ApiPublicV1MediaTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

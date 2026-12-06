@@ -1,0 +1,153 @@
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { UserRound, Flag, ShieldBan, UserPlus } from "lucide-react";
+import { community } from "@/lib/community.functions";
+import { profileQuery } from "@/lib/community-queries";
+import { useI18n } from "@/lib/i18n";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
+import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader } from "./ui/dialog";
+import { LevelBadge } from "./level-badge";
+export function ProfilePreview({ id, onClose }: { id: string | null; onClose: () => void }) {
+  return (
+    <Dialog
+      open={Boolean(id)}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Profile · Kurd Tik</DialogTitle>
+          <DialogDescription>{id?.slice(0, 8)}</DialogDescription>
+        </DialogHeader>
+        {id && <PersonDetails id={id} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+export function PersonDetails({ id }: { id: string }) {
+  const query = useQuery(profileQuery(id));
+  const run = useServerFn(community);
+  const cache = useQueryClient();
+  const { t } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const [report, setReport] = useState(false);
+  const [reason, setReason] = useState("");
+  const [details, setDetails] = useState("");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const p = query.data?.profiles.find((v) => v.id === id);
+  async function action(a: "follow" | "unfollow" | "block") {
+    setBusy(true);
+    setError("");
+    try {
+      await run({ data: { op: "social", action: a, target: id } });
+      await cache.invalidateQueries({ queryKey: ["community-profile"] });
+      await cache.invalidateQueries({ queryKey: ["community-directory"] });
+    } catch {
+      setError(t("Try again"));
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (query.isPending) return <p role="status">{t("Loading…")}</p>;
+  if (!p || query.error) return <p>{t("No results")}</p>;
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center gap-4">
+        <span className="user-avatar w-16 h-16">
+          {p.avatar_url ? (
+            <img src={p.avatar_url} alt="" className="w-full h-full object-cover rounded-md" />
+          ) : (
+            <UserRound />
+          )}
+        </span>
+        <div className="min-w-0">
+          <h2 className="flex flex-wrap items-center gap-2 text-xl font-semibold">
+            {p.display_name || p.username}
+            <LevelBadge level={p.level} />
+          </h2>
+          <p className="text-sm text-muted-foreground" dir="ltr">
+            @{p.username}
+          </p>
+        </div>
+      </div>
+      <p className="break-words text-sm">{p.bio}</p>
+      <div className="flex gap-6 text-sm">
+        <span>
+          {p.followers_count} {t("Followers")}
+        </span>
+        <Button asChild variant="ghost" size="sm">
+          <Link to="/profile/$userId" params={{ userId: id }}>
+            {t("Profile")}
+          </Link>
+        </Button>
+      </div>
+      {query.data?.self.id !== id && (
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={busy} onClick={() => action(p.following ? "unfollow" : "follow")}>
+            <UserPlus />
+            {t(p.following ? "Unfollow" : "Follow")}
+          </Button>
+          <Button variant="outline" disabled={busy} onClick={() => action("block")}>
+            <ShieldBan />
+            {t("Block")}
+          </Button>
+          <Button variant="ghost" onClick={() => setReport(!report)}>
+            <Flag />
+            {t("Report")}
+          </Button>
+        </div>
+      )}
+      {report && (
+        <form
+          className="space-y-3 border-t border-border pt-4"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            setError("");
+            try {
+              await run({ data: { op: "report", target: id, reason, details } });
+              setReport(false);
+              setNotice(t("Report sent"));
+            } catch {
+              setError(t("Try again"));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <label className="block text-sm">
+            {t("Reason")}
+            <Input
+              required
+              maxLength={120}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </label>
+          <label className="block text-sm">
+            {t("Details")}
+            <Input maxLength={2000} value={details} onChange={(e) => setDetails(e.target.value)} />
+          </label>
+          <Button disabled={busy} type="submit">
+            {t("Send")}
+          </Button>
+        </form>
+      )}
+      {notice && (
+        <p role="status" className="text-primary text-sm">
+          {notice}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-destructive text-sm">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

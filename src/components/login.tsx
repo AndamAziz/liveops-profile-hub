@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, ShieldCheck, LockKeyhole, Eye, EyeOff, LoaderCircle } from "lucide-react";
@@ -9,6 +9,8 @@ import { verifyAdmin } from "@/lib/admin.functions";
 import { loginSchema } from "@/lib/validation";
 import { Button } from "./ui/button";
 import { Brand } from "./brand";
+import { useI18n } from "@/lib/i18n";
+import { LanguagePicker } from "./language-picker";
 export function Login({
   denied = false,
   adminOnly = false,
@@ -17,6 +19,7 @@ export function Login({
   adminOnly?: boolean;
 }) {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const checkAdmin = useServerFn(verifyAdmin);
   const [email, setEmail] = useState("");
@@ -40,7 +43,7 @@ export function Login({
   }, []);
   async function enter() {
     if (!adminOnly) {
-      await navigate({ to: "/test-user" });
+      await navigate({ to: "/home" });
       return;
     }
     try {
@@ -128,9 +131,10 @@ export function Login({
     <div className="login-page compact-login">
       <header className="login-header">
         <Brand admin={adminOnly} />
+        <LanguagePicker />
         <span className="secure-label">
           <ShieldCheck size={15} />
-          {adminOnly ? "Administrator access only" : "Secure sign in"}
+          {adminOnly ? "Administrator access only" : t("Secure sign in")}
         </span>
       </header>
       <main className="login-main">
@@ -144,7 +148,7 @@ export function Login({
           aria-label={adminOnly ? "Administrator sign in" : "User sign in"}
         >
           <div className="panel-title">
-            <h2>{mode === "signup" ? "Create your account" : "Sign in to Kurd Tik"}</h2>
+            <h2>{t(mode === "signup" ? "Create account" : "Sign in to Kurd Tik")}</h2>
             <LockKeyhole size={17} />
           </div>
           {account ? (
@@ -165,7 +169,7 @@ export function Login({
                   setBusy(false);
                 }}
               >
-                {adminOnly ? "Open admin console" : "Continue"}
+                {adminOnly ? "Open admin console" : t("Continue")}
                 <ArrowRight />
               </Button>
               <Button variant="ghost" className="switch-account" disabled={busy} onClick={signOut}>
@@ -175,7 +179,7 @@ export function Login({
           ) : (
             <>
               <form onSubmit={submit} noValidate>
-                <label htmlFor="email">Email address</label>
+                <label htmlFor="email">{t("Email address")}</label>
                 <input
                   id="email"
                   name="email"
@@ -187,7 +191,7 @@ export function Login({
                   placeholder="you@company.com"
                   required
                 />
-                <label htmlFor="password">Password</label>
+                <label htmlFor="password">{t("Password")}</label>
                 <div className="password-field">
                   <input
                     id="password"
@@ -228,7 +232,7 @@ export function Login({
                     <LoaderCircle className="spinner" />
                   ) : (
                     <>
-                      {mode === "signup" ? "Create account" : "Sign in"}
+                      {t(mode === "signup" ? "Create account" : "Sign in")}
                       <ArrowRight />
                     </>
                   )}
@@ -244,10 +248,13 @@ export function Login({
                     setNotice("");
                   }}
                 >
-                  {mode === "signup"
-                    ? "Already have an account? Sign in"
-                    : "New here? Create account"}
+                  {t(mode === "signup" ? "Sign in" : "Create account")}
                 </Button>
+                {mode === "signin" && (
+                  <Button asChild variant="ghost" className="switch-account">
+                    <Link to="/forgot-password">{t("Forgot password?")}</Link>
+                  </Button>
+                )}
               </form>
               <div className="login-divider">
                 <span>or continue with</span>
@@ -272,7 +279,7 @@ export function Login({
                       d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
                     />
                   </svg>
-                  Continue with Google
+                  {t("Continue with Google")}
                 </Button>
               </div>
             </>

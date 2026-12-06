@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { liveEventNames } from "@/lib/phase3-schemas";
 import { supabase } from "@/integrations/supabase/client";
 
-export function useLiveUpdates(topic: string, scope: "admin" | "room" = "admin") {
+export function useLiveUpdates(topic: string, scope: "admin" | "room" | "community" = "admin") {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState("Connecting");
   useEffect(() => {
@@ -11,9 +11,9 @@ export function useLiveUpdates(topic: string, scope: "admin" | "room" = "admin")
     let subscribed = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const keys =
-      scope === "admin"
+      scope === "community" ? ["community-directory", "community-notifications", "community-room", "community-inbox", "community-viewers"] : scope === "admin"
         ? ["admin-live-rooms", "admin-pk-battles", "admin-battle-options"]
-        : ["admin-live-room"];
+        : ["admin-live-room", "admin-pk-battles"];
     const refresh = () => {
       if (timer) return;
       timer = setTimeout(() => {

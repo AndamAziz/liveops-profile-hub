@@ -1,0 +1,93 @@
+import { queryOptions } from "@tanstack/react-query";
+import { community } from "./community.functions";
+import { directorySchema } from "./community-schemas";
+import { z } from "zod";
+export const directoryQuery = (
+  q = "",
+  feed: "recommended" | "popular" | "following" | "pk" | "followers" | "followed" = "recommended",
+  page = 0,
+  target?: string,
+) =>
+  queryOptions({
+    queryKey: ["community-directory", q, feed, page, target],
+    queryFn: async () =>
+      directorySchema.parse(
+        await community({
+          data: { op: "directory", q, feed, page, ...(target ? { target } : {}) },
+        }),
+      ),
+    staleTime: 10000,
+  });
+export const profileQuery = (target: string) =>
+  queryOptions({
+    queryKey: ["community-profile", target],
+    queryFn: async () =>
+      directorySchema.parse(await community({ data: { op: "profile", target } })),
+  });
+export const historyQuery = (page = 0) =>
+  queryOptions({
+    queryKey: ["community-history", page],
+    queryFn: async () => {
+      const r = await community({ data: { op: "history", page } });
+      if (!("wallet" in r) || !r.wallet || !r.ledger || !r.purchases || !r.gifts)
+        throw new Error("Wallet unavailable");
+      return { wallet: r.wallet, ledger: r.ledger, purchases: r.purchases, gifts: r.gifts };
+    },
+  });
+export const notificationsQuery = () =>
+  queryOptions({
+    queryKey: ["community-notifications"],
+    queryFn: async () => {
+      const r = await community({ data: { op: "notifications" } });
+      if (!("notifications" in r)) throw new Error("Notifications unavailable");
+      return r.notifications;
+    },
+    refetchInterval: 30000,
+  });
+export const roomQuery = (room: string) =>
+  queryOptions({
+    queryKey: ["community-room", room],
+    queryFn: async () => {
+      const r = await community({ data: { op: "room", room } });
+      if (!("presentation" in r)) throw new Error("Room unavailable");
+      return r;
+    },
+    refetchInterval: 30000,
+  });
+export const presentationSchema = z.object({
+  media_state: z.string(),
+  test_only: z.boolean(),
+  comments_enabled: z.boolean(),
+  category: z.string(),
+  host_name: z.string(),
+  host_username: z.string().nullable(),
+  host_avatar: z.string().nullable(),
+  can_moderate: z.boolean(),
+  is_host: z.boolean(),
+  keyword_filters: z.array(z.string()),
+  likes: z.number(),
+  liked: z.boolean(),
+});
+export async function authenticatedApi(path: string, body?: unknown) {
+  const { supabase } = await import("@/integrations/supabase/client");
+  const session = await supabase.auth.getSession();
+  if (!session.data.session) throw new Error("Sign in required");
+  const r = await fetch(`/api/public/v1/${path}`, {
+    method: body ? "POST" : "GET",
+    headers: {
+      Authorization: `Bearer ${session.data.session.access_token}`,
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const data: unknown = await r.json();
+  if (!r.ok)
+    throw new Error(
+      r.status === 429
+        ? "Please wait before sending another message"
+        : r.status === 503
+          ? "Service is not configured or unavailable"
+          : "Action not permitted",
+    );
+  return data;
+}

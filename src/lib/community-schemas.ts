@@ -1,0 +1,132 @@
+import { z } from "zod";
+
+const id = z.uuid();
+export const communityProfileSchema = z
+  .object({
+    display_name: z.string().trim().max(80),
+    bio: z.string().trim().max(500),
+    username: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z0-9_]{3,34}$/),
+    avatar_url: z.url().max(2048).nullable(),
+  })
+  .strict();
+export const communityRequestSchema = z.discriminatedUnion("op", [
+  z
+    .object({
+      op: z.literal("directory"),
+      q: z.string().trim().max(80).default(""),
+      page: z.number().int().min(0).max(100000).default(0),
+      feed: z
+        .enum(["recommended", "popular", "following", "pk", "followers", "followed"])
+        .default("recommended"),
+      target: id.optional(),
+    })
+    .strict(),
+  z.object({ op: z.literal("profile"), target: id }).strict(),
+  z.object({ op: z.literal("save_profile"), profile: communityProfileSchema }).strict(),
+  z
+    .object({ op: z.literal("history"), page: z.number().int().min(0).max(100000).default(0) })
+    .strict(),
+  z.object({ op: z.literal("notifications") }).strict(),
+  z.object({ op: z.literal("blocked") }).strict(),
+  z.object({ op: z.literal("close_account"), confirmation: z.literal("DELETE") }).strict(),
+  z
+    .object({
+      op: z.literal("social"),
+      action: z.enum(["follow", "unfollow", "block", "unblock"]),
+      target: id,
+    })
+    .strict(),
+  z
+    .object({
+      op: z.literal("report"),
+      target: id.optional(),
+      room: id.optional(),
+      reason: z.string().trim().min(1).max(120),
+      details: z.string().trim().max(2000).default(""),
+    })
+    .strict()
+    .refine((d) => Boolean(d.target || d.room)),
+  z.object({ op: z.literal("notification_read"), id }).strict(),
+  z.object({ op: z.literal("room"), room: id }).strict(),
+]);
+export type CommunityRequest = z.infer<typeof communityRequestSchema>;
+export const personSchema = z.object({
+  id,
+  display_name: z.string(),
+  username: z.string().nullable(),
+  avatar_url: z.string().nullable(),
+  bio: z.string(),
+  level: z.number().nullable(),
+  badge_tier: z.string(),
+  following: z.boolean(),
+  followers_count: z.number(),
+});
+export const directorySchema = z.object({
+  self: z.object({
+    id,
+    display_name: z.string(),
+    username: z.string().nullable(),
+    avatar_url: z.string().nullable(),
+    bio: z.string(),
+    level: z.number().nullable(),
+    total_coins_sent: z.number(),
+  }),
+  profiles: z.array(personSchema),
+  rooms: z.array(
+    z.object({
+      id,
+      title: z.string(),
+      host_id: id,
+      created_at: z.string(),
+      display_name: z.string(),
+      username: z.string().nullable(),
+      avatar_url: z.string().nullable(),
+      level: z.number().nullable(),
+      viewer_count: z.number(),
+      battle_active: z.boolean(),
+    }),
+  ),
+  serverTime: z.string(),
+});
+export const packageSchema = z
+  .object({
+    id: id.optional(),
+    name: z.string().trim().min(1).max(80),
+    coins: z.number().int().min(1).max(1000000000),
+    price_minor: z.number().int().min(1).max(1000000000),
+    currency: z.string().regex(/^[A-Z]{3}$/),
+    active: z.boolean(),
+  })
+  .strict();
+export const adminCommunitySchema = z.discriminatedUnion("op", [
+  z
+    .object({
+      op: z.enum([
+        "reports",
+        "audit",
+        "ledger",
+        "packages",
+        "analytics",
+        "integrations",
+        "deletions",
+      ]),
+      page: z.number().int().min(0).max(100000).default(0),
+      q: z.string().trim().max(80).default(""),
+    })
+    .strict(),
+  z
+    .object({
+      op: z.literal("report_status"),
+      id,
+      status: z.enum(["open", "reviewed", "resolved", "dismissed"]),
+    })
+    .strict(),
+  z.object({ op: z.literal("package_save"), values: packageSchema }).strict(),
+  z.object({ op: z.enum(["host_grant", "host_revoke", "retry_deletion"]), id }).strict(),
+  z.object({ op: z.literal("end_room"), id }).strict(),
+]);
+export type AdminCommunityRequest = z.infer<typeof adminCommunitySchema>;

@@ -1,0 +1,48 @@
+import { z } from "zod";
+const id = z.uuid();
+export const interactionSchema = z.discriminatedUnion("op", [
+  z
+    .object({
+      op: z.literal("chat"),
+      roomId: id,
+      body: z.string().trim().min(1).max(500),
+      idempotencyKey: id,
+    })
+    .strict(),
+  z
+    .object({
+      op: z.literal("control"),
+      roomId: id,
+      action: z.enum([
+        "like",
+        "unlike",
+        "mute",
+        "unmute",
+        "block",
+        "unblock",
+        "hide_message",
+        "moderator_add",
+        "moderator_remove",
+        "settings",
+      ]),
+      targetId: id.optional(),
+      messageId: id.optional(),
+      minutes: z.number().int().min(1).max(1440).default(10),
+      keywords: z.array(z.string().trim().min(1).max(40)).max(50).default([]),
+      enabled: z.boolean().default(true),
+    })
+    .strict(),
+  z
+    .object({
+      op: z.literal("guest"),
+      action: z.enum(["invite", "accept", "reject", "cancel", "leave"]),
+      roomId: id.optional(),
+      receiverId: id.optional(),
+      invitationId: id.optional(),
+    })
+    .strict(),
+  z.object({ op: z.literal("inbox") }).strict(),
+  z.object({ op: z.literal("viewers"), roomId: id }).strict(),
+  z.object({ op: z.literal("end_room"), roomId: id }).strict(),
+  z.object({ op: z.literal("preferences"), live: z.boolean(), social: z.boolean() }).strict(),
+]);

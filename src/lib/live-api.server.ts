@@ -16,7 +16,7 @@ export async function roomGet(request: Request) {
     const roomId = z.uuid().safeParse(new URL(request.url).searchParams.get("roomId"));
     if (!roomId.success) return apiResponse({ error: "invalid_input" }, 400);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const result = await supabaseAdmin.rpc("live_snapshot", {
+    const result = await supabaseAdmin.rpc("room_presentation", {
       _actor: auth.userId,
       _room: roomId.data,
     });
@@ -92,25 +92,45 @@ export async function chatGet(request: Request) {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     let query = supabaseAdmin
       .from("chat_messages")
-      .select("id,body,created_at,user_id,profiles(display_name,level)")
+      .select(
+        "id,body,created_at,user_id,profiles(display_name,level,username,avatar_url,closed_at)",
+      )
       .eq("room_id", input.data.roomId);
+    const [hidden, blocks] = await Promise.all([
+      supabaseAdmin.from("chat_visibility").select("message_id").eq("room_id", input.data.roomId),
+      supabaseAdmin
+        .from("user_blocks")
+        .select("blocker_id,blocked_id")
+        .or(`blocker_id.eq.${auth.userId},blocked_id.eq.${auth.userId}`),
+    ]);
+    if (hidden.error || blocks.error) return apiResponse({ error: "access_check_failed" }, 503);
+    if (hidden.data.length)
+      query = query.not("id", "in", `(${hidden.data.map((h) => h.message_id).join(",")})`);
+    const excluded = blocks.data.map((b) =>
+      b.blocker_id === auth.userId ? b.blocked_id : b.blocker_id,
+    );
+    if (excluded.length) query = query.not("user_id", "in", `(${excluded.join(",")})`);
     if (input.data.before) query = query.lt("created_at", input.data.before);
     const result = await query.order("created_at", { ascending: false }).order("id").limit(50);
     if (result.error) return apiResponse({ error: "chat_unavailable" }, 503);
     const { badgeForLevel } = await import("./phase2-schemas");
     return apiResponse({
-      messages: result.data.map((m) => ({
-        id: m.id,
-        body: m.body,
-        createdAt: m.created_at,
-        author: {
-          id: m.user_id,
-          name: m.profiles?.display_name ?? "",
-          level: m.profiles?.level ?? 1,
-          badge: badgeForLevel(m.profiles?.level ?? 1),
-          badgeTier: badgeForLevel(m.profiles?.level ?? 1),
-        },
-      })),
+      messages: result.data
+        .filter((m) => m.profiles?.closed_at == null)
+        .map((m) => ({
+          id: m.id,
+          body: m.body,
+          createdAt: m.created_at,
+          author: {
+            id: m.user_id,
+            name: m.profiles?.display_name ?? "",
+            username: m.profiles?.username ?? null,
+            avatarUrl: m.profiles?.avatar_url ?? null,
+            level: m.profiles?.level ?? 1,
+            badge: badgeForLevel(m.profiles?.level ?? 1),
+            badgeTier: badgeForLevel(m.profiles?.level ?? 1),
+          },
+        })),
     });
   } catch {
     return apiResponse({ error: "service_unavailable" }, 503);

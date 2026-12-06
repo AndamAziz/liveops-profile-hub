@@ -29,8 +29,17 @@
 - [x] Deliver a Sorani A–U architecture assessment and phased roadmap, distinguishing proposals from implemented features.
 
 # Approved roadmap implementation
-- [ ] Complete the Lovable foundation package: explicit Android API contracts, request validation/security tests and integration handoff.
-- [ ] Validate the existing normal-user account/gift flow and admin boundary against the running app.
+- [x] Audit all application modules, migrations, authentication, integrations and current tests before implementation.
+- [x] Add profiles/social/report/notification/history APIs and normal-user web screens; database workflows and normal-user access verified.
+- [x] Add recovery, avatar storage, tombstoned account closure and session/cache clearing; email delivery and avatar upload not release-tested.
+- [x] Add real role-checked admin reports, counts, audit, ledger and coin-package controls; signed-in admin browser checks remain unverified.
+- [x] Add fail-closed media tokens, signed lifecycle callbacks and logical room termination; provider-side disconnection remains gated on provider setup.
+- [x] Add Sorani-first RTL, English/Arabic selection and OpenAPI/Android handoff; localization is partial, not a full translation certificate.
+- [x] Run security/database/API/browser checks and record A–J results in docs/ADVANCED_LIVE_VERIFICATION.md.
+- [x] Add advanced LIVE foundations: profile previews preserving room state, likes without PK points, scoped moderation, chat settings and explicit guest consent.
+- [x] Preserve the current coin economy as explicitly confirmed by the user for now; document recycling risk before production payments.
 - [ ] Native Android client and device tests — blocked on a separate Android development environment.
 - [ ] Live media provisioning and load tests — blocked on media-provider credentials, approved usage budget and native playback.
 - [ ] Play Billing and production rollout — blocked on the native client, Play configuration and legal/safety approval.
+- [ ] Provider-side room/guest/ban termination, token refresh, two-room PK video and playback tests — blocked on media-provider setup and devices.
+- [ ] Production email delivery, admin browser access, full translation/device/accessibility review and security/load approval — not verified; external services/account access required before release.

@@ -30,10 +30,10 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Application architecture
-- Keep the seven admin pages under the authenticated admin layout, with a verified server role check before rendering; route guards alone are not an API security boundary.
+- Keep all admin pages under the authenticated admin layout, with a verified server role check before rendering; route guards alone are not an API security boundary.
 - Android uses first-party JSON server routes under `/api/public/v1`; validate its bearer session in every handler, since this prefix bypasses hosting authentication.
 - Gift changes use a service-only PostgreSQL RPC called after verified caller identity; one transaction owns wallet locks, ledger, idempotency, and PK scoring.
-- Operational admin pages cover Gifts, Users/moderation, read-only Wallets, Live Rooms, view/Stop PK Battles and battle-only Settings; Reports, payments and live video remain deferred.
+- Operational admin pages include role-checked report, audit, ledger, analytics, integration and coin-package views; real payments and configured video remain externally gated so the interface never fabricates broadcasts or receipts.
 - Levels are generated in PostgreSQL from lifetime sent coins; an insert trigger on gift transactions owns total increments and append-only per-level events, preserving atomicity and retry safety.
 - Admin lists use paginated authenticated server functions with a role-checking middleware and route-fed Query caches; wallet writes never have an admin UI endpoint.
 - Reuse the level badge and chat message components for author presentation; client badge grouping never computes or mutates a user level.
@@ -48,3 +48,8 @@ use the editor.
 - Safe gift presentation events persist behind room access rules; named private data-free broadcasts notify clients to fetch cursored events and authoritative battle/supporter snapshots.
 - Battle settings are snapshotted on invitation; optional first-gift multipliers affect score points only, while supporter ranks derive from immutable scored gifts per receiving host.
 - Main / and /auth render shared normal-user login/signup; /admin-login is an unlisted noindex entry with verified role checks, while all admin data/functions remain protected independently.
+- Community reads use service-only caller-verified RPC projections rather than broadening private profile RLS, so discovery never exposes email, balances or role rows.
+- Account closure tombstones profiles and retries auth/storage cleanup while preserving immutable financial evidence; never claim closure deletes all retained personal history.
+- Room moderation and guest consent are room-scoped service-only operations; moderator assignments never create administrative or wallet authority.
+- Media discovery requires a verified host video callback; WebCrypto token/webhook helpers fail closed without provider configuration, keeping logical room status separate from broadcast status.
+- Public OpenAPI derives input schemas from the same validators used by the first-party Android handlers, preventing contract drift.

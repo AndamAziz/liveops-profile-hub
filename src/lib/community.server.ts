@@ -1,0 +1,182 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import type { CommunityRequest } from "./community-schemas";
+import { directorySchema } from "./community-schemas";
+import { liveSnapshotSchema } from "./phase3-schemas";
+
+export async function communityOperation(
+  actor: string,
+  client: SupabaseClient<Database>,
+  data: CommunityRequest,
+) {
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  const active = await client.from("profiles").select("closed_at").eq("id", actor).single();
+  if (active.error || active.data.closed_at) throw new Error("Account unavailable");
+  if (data.op === "directory" || data.op === "profile") {
+    const r = await db.rpc("community_snapshot", {
+      _actor: actor,
+      ...(data.op === "directory"
+        ? {
+            _q: data.q,
+            _page: data.page,
+            _feed: data.feed,
+            ...(data.target ? { _target: data.target } : {}),
+          }
+        : { _target: data.target }),
+    });
+    if (r.error) throw new Error("Unable to load community");
+    return directorySchema.parse(r.data);
+  }
+  if (data.op === "save_profile") {
+    const p = data.profile;
+    if (p.avatar_url) {
+      const avatar = new URL(p.avatar_url);
+      const base = new URL(import.meta.env["VITE_SUPABASE_URL"]);
+      if (
+        avatar.origin !== base.origin ||
+        !avatar.pathname.startsWith(`/storage/v1/object/public/profile-avatars/${actor}/`) ||
+        avatar.search ||
+        avatar.hash
+      )
+        throw new Error("Use your own uploaded profile photo");
+    }
+    const r = await db.rpc("update_community_profile", {
+      _actor: actor,
+      _name: p.display_name,
+      _bio: p.bio,
+      _username: p.username,
+      _avatar: p.avatar_url ?? "",
+    });
+    if (r.error)
+      throw new Error(
+        r.error.code === "23505" ? "Username already in use" : "Unable to save profile",
+      );
+    return { ok: true };
+  }
+  if (data.op === "history") {
+    const [wallet, ledger, purchases, gifts] = await Promise.all([
+      client.from("wallets").select("balance,test_coins_claimed").eq("user_id", actor).single(),
+      client
+        .from("wallet_ledger")
+        .select("id,delta,balance_after,reason,created_at,gift_transaction_id")
+        .eq("user_id", actor)
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(data.page * 25, data.page * 25 + 24),
+      client
+        .from("purchases")
+        .select("id,status,coins,amount_minor,currency,created_at")
+        .eq("user_id", actor)
+        .order("created_at", { ascending: false })
+        .range(data.page * 25, data.page * 25 + 24),
+      client
+        .from("gift_transactions")
+        .select("id,sender_id,recipient_id,quantity,total_coins,created_at,gifts(name)")
+        .or(`sender_id.eq.${actor},recipient_id.eq.${actor}`)
+        .order("created_at", { ascending: false })
+        .range(data.page * 25, data.page * 25 + 24),
+    ]);
+    if (wallet.error || ledger.error || purchases.error || gifts.error)
+      throw new Error("Unable to load wallet history");
+    return {
+      wallet: wallet.data,
+      ledger: ledger.data,
+      purchases: purchases.data,
+      gifts: gifts.data,
+    };
+  }
+  if (data.op === "notifications") {
+    const r = await client
+      .from("notifications")
+      .select("id,kind,title,body,read_at,created_at")
+      .eq("user_id", actor)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (r.error) throw new Error("Unable to load notifications");
+    return { notifications: r.data };
+  }
+  if (data.op === "blocked") {
+    const r = await db
+      .from("user_blocks")
+      .select("blocked_id,profiles!user_blocks_blocked_id_fkey(display_name,username)")
+      .eq("blocker_id", actor)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (r.error) throw new Error("Unable to load blocked users");
+    return { blocked: r.data };
+  }
+  if (data.op === "room") {
+    const r = await db.rpc("room_presentation", { _actor: actor, _room: data.room });
+    if (r.error) throw new Error("Room access denied");
+    const snapshot = liveSnapshotSchema.parse(r.data);
+    const blocks = await db
+      .from("user_blocks")
+      .select("blocker_id,blocked_id")
+      .or(`blocker_id.eq.${actor},blocked_id.eq.${actor}`);
+    if (blocks.error) throw new Error("Unable to verify room access");
+    const hidden = new Set(
+      (blocks.data ?? []).map((b) => (b.blocker_id === actor ? b.blocked_id : b.blocker_id)),
+    );
+    const media = await db
+      .from("live_rooms")
+      .select("media_state,test_only")
+      .eq("id", data.room)
+      .single();
+    if (media.error) throw new Error("Unable to load media state");
+    const presentation =
+      r.data && typeof r.data === "object" && !Array.isArray(r.data)
+        ? r.data["presentation"]
+        : null;
+    return {
+      ...snapshot,
+      media: media.data,
+      presentation,
+      messages: snapshot.messages.filter((m) => !hidden.has(m.user_id)),
+    };
+  }
+  if (data.op === "close_account") {
+    const r = await db.rpc("close_community_account", { _actor: actor });
+    if (r.error)
+      throw new Error("Unable to close account. Administrator accounts cannot be deleted here.");
+    const auth = await db.auth.admin.deleteUser(actor, true);
+    if (!auth.error)
+      await db
+        .from("account_deletions")
+        .update({ auth_deleted_at: new Date().toISOString() })
+        .eq("user_id", actor);
+    await cleanupAvatarFiles(actor);
+    return { closed: true, authCleanupPending: Boolean(auth.error) };
+  }
+  const action =
+    data.op === "social" ? data.action : data.op === "report" ? "report" : "notification_read";
+  const r = await db.rpc("community_action", {
+    _actor: actor,
+    _action: action,
+    ...(data.op === "social"
+      ? { _target: data.target }
+      : data.op === "report"
+        ? {
+            ...(data.target ? { _target: data.target } : {}),
+            ...(data.room ? { _room: data.room } : {}),
+            _reason: data.reason,
+            _details: data.details,
+          }
+        : { _entity: data.id }),
+  });
+  if (r.error) throw new Error("Action not permitted");
+  return { id: r.data };
+}
+
+export async function cleanupAvatarFiles(actor: string) {
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  // Bounded batch; unfinished storage cleanup remains in the durable admin queue.
+  const files = await db.storage.from("profile-avatars").list(actor, { limit: 1000 });
+  if (files.error) return;
+  const paths = files.data.map((f) => `${actor}/${f.name}`);
+  if (paths.length && (await db.storage.from("profile-avatars").remove(paths)).error) return;
+  if (files.data.length < 1000)
+    await db
+      .from("account_deletions")
+      .update({ storage_deleted_at: new Date().toISOString() })
+      .eq("user_id", actor);
+}

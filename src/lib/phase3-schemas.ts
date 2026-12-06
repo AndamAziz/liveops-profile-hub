@@ -106,6 +106,8 @@ export const liveSnapshotSchema = z.object({
       id: z.uuid(),
       user_id: z.uuid(),
       name: z.string(),
+      username: z.string().nullable().optional(),
+      avatar_url: z.string().nullable().optional(),
       level: z.number().nullable(),
       badge_tier: z.string(),
       body: z.string(),

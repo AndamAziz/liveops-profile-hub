@@ -14,6 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_deletions: {
+        Row: {
+          auth_deleted_at: string | null
+          requested_at: string
+          storage_deleted_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth_deleted_at?: string | null
+          requested_at?: string
+          storage_deleted_at?: string | null
+          user_id: string
+        }
+        Update: {
+          auth_deleted_at?: string | null
+          requested_at?: string
+          storage_deleted_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_deletions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_logs: {
         Row: {
           action: string
@@ -78,6 +108,7 @@ export type Database = {
       chat_messages: {
         Row: {
           body: string
+          client_message_id: string | null
           created_at: string
           id: string
           room_id: string
@@ -86,6 +117,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           body: string
+          client_message_id?: string | null
           created_at?: string
           id?: string
           room_id: string
@@ -93,6 +125,7 @@ export type Database = {
         }
         Update: {
           body?: string
+          client_message_id?: string | null
           created_at?: string
           id?: string
           room_id?: string
@@ -111,6 +144,50 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chat_visibility: {
+        Row: {
+          actor_id: string
+          hidden_at: string
+          message_id: string
+          room_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          hidden_at?: string
+          message_id: string
+          room_id: string
+        }
+        Update: {
+          actor_id?: string
+          hidden_at?: string
+          message_id?: string
+          room_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_visibility_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chat_visibility_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: true
+            referencedRelation: "chat_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chat_visibility_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "live_rooms"
             referencedColumns: ["id"]
           },
         ]
@@ -265,6 +342,8 @@ export type Database = {
       gifts: {
         Row: {
           active: boolean
+          animation_duration_ms: number
+          animation_priority: number
           animation_type: string
           art_key: string
           coin_cost: number
@@ -276,6 +355,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active?: boolean
+          animation_duration_ms?: number
+          animation_priority?: number
           animation_type?: string
           art_key?: string
           coin_cost: number
@@ -286,6 +367,8 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          animation_duration_ms?: number
+          animation_priority?: number
           animation_type?: string
           art_key?: string
           coin_cost?: number
@@ -388,6 +471,59 @@ export type Database = {
           },
         ]
       }
+      live_invitations: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          receiver_id: string
+          room_id: string
+          sender_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          receiver_id: string
+          room_id: string
+          sender_id: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          receiver_id?: string
+          room_id?: string
+          sender_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "live_invitations_receiver_id_fkey"
+            columns: ["receiver_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "live_invitations_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "live_rooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "live_invitations_sender_id_fkey"
+            columns: ["sender_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       live_participants: {
         Row: {
           id: string
@@ -433,31 +569,55 @@ export type Database = {
       }
       live_rooms: {
         Row: {
+          category: string
+          comments_enabled: boolean
           created_at: string
           ended_at: string | null
           host_id: string
           id: string
+          keyword_filters: string[]
+          media_event_at: number
+          media_room: string | null
+          media_session: string | null
+          media_state: string
           started_at: string | null
           status: string
+          test_only: boolean
           title: string
         }
         ComputedFields: never
         Insert: {
+          category?: string
+          comments_enabled?: boolean
           created_at?: string
           ended_at?: string | null
           host_id: string
           id?: string
+          keyword_filters?: string[]
+          media_event_at?: number
+          media_room?: string | null
+          media_session?: string | null
+          media_state?: string
           started_at?: string | null
           status?: string
+          test_only?: boolean
           title: string
         }
         Update: {
+          category?: string
+          comments_enabled?: boolean
           created_at?: string
           ended_at?: string | null
           host_id?: string
           id?: string
+          keyword_filters?: string[]
+          media_event_at?: number
+          media_room?: string | null
+          media_session?: string | null
+          media_state?: string
           started_at?: string | null
           status?: string
+          test_only?: boolean
           title?: string
         }
         Relationships: [
@@ -509,6 +669,39 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      media_webhook_events: {
+        Row: {
+          created_at: string
+          event_id: string
+          event_time: number
+          event_type: string
+          room_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_id: string
+          event_time: number
+          event_type: string
+          room_id: string
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          event_time?: number
+          event_type?: string
+          room_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_webhook_events_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "live_rooms"
             referencedColumns: ["id"]
           },
         ]
@@ -832,30 +1025,42 @@ export type Database = {
         Row: {
           avatar_url: string | null
           bio: string
+          closed_at: string | null
           created_at: string
           display_name: string
           id: string
           level: number | null
+          notify_live: boolean
+          notify_social: boolean
           total_coins_sent: number
+          username: string | null
         }
         ComputedFields: never
         Insert: {
           avatar_url?: string | null
           bio?: string
+          closed_at?: string | null
           created_at?: string
           display_name?: string
           id: string
           level?: never
+          notify_live?: boolean
+          notify_social?: boolean
           total_coins_sent?: number
+          username?: string | null
         }
         Update: {
           avatar_url?: string | null
           bio?: string
+          closed_at?: string | null
           created_at?: string
           display_name?: string
           id?: string
           level?: never
+          notify_live?: boolean
+          notify_social?: boolean
           total_coins_sent?: number
+          username?: string | null
         }
         Relationships: []
       }
@@ -966,6 +1171,165 @@ export type Database = {
             columns: ["room_id"]
             isOneToOne: false
             referencedRelation: "live_rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      room_likes: {
+        Row: {
+          created_at: string
+          room_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          room_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          room_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "room_likes_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "live_rooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_likes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      room_moderators: {
+        Row: {
+          assigned_by: string
+          created_at: string
+          room_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_by: string
+          created_at?: string
+          room_id: string
+          user_id: string
+        }
+        Update: {
+          assigned_by?: string
+          created_at?: string
+          room_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "room_moderators_assigned_by_fkey"
+            columns: ["assigned_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_moderators_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "live_rooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_moderators_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      room_user_controls: {
+        Row: {
+          actor_id: string
+          blocked: boolean
+          muted_until: string | null
+          room_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          blocked?: boolean
+          muted_until?: string | null
+          room_id: string
+          user_id: string
+        }
+        Update: {
+          actor_id?: string
+          blocked?: boolean
+          muted_until?: string | null
+          room_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "room_user_controls_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_user_controls_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "live_rooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_user_controls_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_blocks: {
+        Row: {
+          blocked_id: string
+          blocker_id: string
+          created_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          blocked_id: string
+          blocker_id: string
+          created_at?: string
+        }
+        Update: {
+          blocked_id?: string
+          blocker_id?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_blocks_blocked_id_fkey"
+            columns: ["blocked_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_blocks_blocker_id_fkey"
+            columns: ["blocker_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -1086,6 +1450,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accounts_blocked: { Args: { _a: string; _b: string }; Returns: boolean }
+      admin_community_action: {
+        Args: {
+          _action: string
+          _actor: string
+          _data?: Json
+          _entity?: string
+        }
+        Returns: string
+      }
+      admin_community_metrics: { Args: { _actor: string }; Returns: Json }
       assert_pk_host: {
         Args: { _actor: string; _room: string }
         Returns: undefined
@@ -1098,8 +1473,35 @@ export type Database = {
         Args: { _room_id: string; _user_id: string }
         Returns: boolean
       }
+      can_moderate_room: {
+        Args: { _actor: string; _room: string }
+        Returns: boolean
+      }
       claim_test_coins: { Args: { _actor: string }; Returns: number }
       clear_battle_jobs: { Args: { _battle: string }; Returns: undefined }
+      close_community_account: { Args: { _actor: string }; Returns: undefined }
+      community_action: {
+        Args: {
+          _action: string
+          _actor: string
+          _details?: string
+          _entity?: string
+          _reason?: string
+          _room?: string
+          _target?: string
+        }
+        Returns: string
+      }
+      community_snapshot: {
+        Args: {
+          _actor: string
+          _feed?: string
+          _page?: number
+          _q?: string
+          _target?: string
+        }
+        Returns: Json
+      }
       create_live_room: {
         Args: { _actor: string; _title: string }
         Returns: string
@@ -1117,8 +1519,22 @@ export type Database = {
         Args: { _battle: string; _event: string }
         Returns: undefined
       }
+      end_community_room: {
+        Args: { _actor: string; _room: string }
+        Returns: undefined
+      }
       finish_pk_battle: {
         Args: { _actor?: string; _battle_id: string; _stop?: boolean }
+        Returns: string
+      }
+      guest_action: {
+        Args: {
+          _action: string
+          _actor: string
+          _invitation?: string
+          _receiver?: string
+          _room?: string
+        }
         Returns: string
       }
       has_role: {
@@ -1171,6 +1587,35 @@ export type Database = {
         }
         Returns: string
       }
+      record_media_event: {
+        Args: {
+          _event: string
+          _event_id: string
+          _identity?: string
+          _room_name: string
+          _sid: string
+          _time: number
+          _video?: boolean
+        }
+        Returns: undefined
+      }
+      room_control: {
+        Args: {
+          _action: string
+          _actor: string
+          _enabled?: boolean
+          _keywords?: string[]
+          _message?: string
+          _minutes?: number
+          _room: string
+          _target?: string
+        }
+        Returns: undefined
+      }
+      room_presentation: {
+        Args: { _actor: string; _room: string }
+        Returns: Json
+      }
       run_battle_stage: {
         Args: { _battle: string; _stage: string }
         Returns: undefined
@@ -1178,6 +1623,20 @@ export type Database = {
       run_pk_deadline: { Args: { _battle_id: string }; Returns: undefined }
       schedule_battle_stage: {
         Args: { _battle: string; _deadline: string; _stage: string }
+        Returns: undefined
+      }
+      send_room_message: {
+        Args: { _actor: string; _body: string; _key: string; _room: string }
+        Returns: string
+      }
+      update_community_profile: {
+        Args: {
+          _actor: string
+          _avatar: string
+          _bio: string
+          _name: string
+          _username: string
+        }
         Returns: undefined
       }
     }

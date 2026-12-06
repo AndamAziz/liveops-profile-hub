@@ -1,0 +1,146 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { interactionSchema } from "@/lib/live-interaction-schemas";
+export const Route = createFileRoute("/api/public/v1/live/interactions")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const { authenticateAndroid, boundedJson, apiResponse } =
+          await import("@/lib/android-api.server");
+        try {
+          const auth = await authenticateAndroid(request);
+          if (!auth) return apiResponse({ error: "unauthorized" }, 401);
+          let input: unknown;
+          try {
+            input = await boundedJson(request);
+          } catch {
+            return apiResponse({ error: "invalid_json" }, 400);
+          }
+          const parsed = interactionSchema.safeParse(input);
+          if (!parsed.success) return apiResponse({ error: "invalid_input" }, 400);
+          const d = parsed.data;
+          const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+          if (d.op === "preferences") {
+            const r = await db
+              .from("profiles")
+              .update({ notify_live: d.live, notify_social: d.social })
+              .eq("id", auth.userId)
+              .is("closed_at", null);
+            if (r.error) return apiResponse({ error: "preferences_failed" }, 503);
+            return apiResponse({ ok: true });
+          }
+          if (d.op === "inbox") {
+            const r = await db
+              .from("live_invitations")
+              .select("id,room_id,sender_id,receiver_id,status,expires_at,created_at")
+              .or(`sender_id.eq.${auth.userId},receiver_id.eq.${auth.userId}`)
+              .order("created_at", { ascending: false })
+              .limit(25);
+            const rooms = await db
+              .from("live_rooms")
+              .select("id,title,media_state,status,category")
+              .eq("host_id", auth.userId)
+              .eq("status", "live")
+              .order("created_at", { ascending: false })
+              .limit(1);
+            const role = await auth.client.rpc("has_role", {
+              _user_id: auth.userId,
+              _role: "host",
+            });
+            if (r.error || rooms.error || role.error)
+              return apiResponse({ error: "inbox_unavailable" }, 503);
+            return apiResponse({
+              invitations: r.data.map((i) => ({
+                ...i,
+                status:
+                  i.status === "pending" && Date.parse(i.expires_at) <= Date.now()
+                    ? "expired"
+                    : i.status,
+              })),
+              rooms: rooms.data,
+              isHost: role.data,
+              userId: auth.userId,
+            });
+          }
+          if (d.op === "viewers") {
+            const access = await auth.client.rpc("can_access_live_room", {
+              _user_id: auth.userId,
+              _room_id: d.roomId,
+            });
+            if (access.error || !access.data) return apiResponse({ error: "access_denied" }, 403);
+            const r = await db
+              .from("live_viewer_sessions")
+              .select("user_id,profiles(display_name,username,avatar_url,level)")
+              .eq("room_id", d.roomId)
+              .is("left_at", null)
+              .gt("last_seen_at", new Date(Date.now() - 60000).toISOString())
+              .order("joined_at", { ascending: false })
+              .limit(50);
+            if (r.error) return apiResponse({ error: "viewers_unavailable" }, 503);
+            return apiResponse({ viewers: r.data });
+          }
+          if (d.op === "end_room") {
+            const r = await db
+              .from("live_rooms")
+              .select("host_id,media_room,media_state")
+              .eq("id", d.roomId)
+              .single();
+            const role = await auth.client.rpc("has_role", {
+              _user_id: auth.userId,
+              _role: "admin",
+            });
+            if (r.error || role.error || (r.data.host_id !== auth.userId && !role.data))
+              return apiResponse({ error: "owner_required" }, 403);
+            if (r.data.media_room && !["none", "ended"].includes(r.data.media_state)) {
+              const { terminateMediaRoom } = await import("@/lib/media.server");
+              await terminateMediaRoom(r.data.media_room, {
+                url: process.env["LIVEKIT_URL"],
+                key: process.env["LIVEKIT_API_KEY"],
+                secret: process.env["LIVEKIT_API_SECRET"],
+              });
+            }
+            const result = await db.rpc("end_community_room", {
+              _actor: auth.userId,
+              _room: d.roomId,
+            });
+            if (result.error) return apiResponse({ error: "end_failed" }, 403);
+            return apiResponse({ ok: true });
+          }
+          const r =
+            d.op === "chat"
+              ? await db.rpc("send_room_message", {
+                  _actor: auth.userId,
+                  _room: d.roomId,
+                  _body: d.body,
+                  _key: d.idempotencyKey,
+                })
+              : d.op === "control"
+                ? await db.rpc("room_control", {
+                    _actor: auth.userId,
+                    _room: d.roomId,
+                    _action: d.action,
+                    ...(d.targetId ? { _target: d.targetId } : {}),
+                    ...(d.messageId ? { _message: d.messageId } : {}),
+                    _minutes: d.minutes,
+                    _keywords: d.keywords,
+                    _enabled: d.enabled,
+                  })
+                : await db.rpc("guest_action", {
+                    _actor: auth.userId,
+                    _action: d.action,
+                    ...(d.roomId ? { _room: d.roomId } : {}),
+                    ...(d.receiverId ? { _receiver: d.receiverId } : {}),
+                    ...(d.invitationId ? { _invitation: d.invitationId } : {}),
+                  });
+          if (r.error)
+            return apiResponse(
+              { error: r.error.code === "P0001" ? "chat_rate_limit" : "action_rejected" },
+              r.error.code === "P0001" ? 429 : r.error.code === "42501" ? 403 : 409,
+            );
+          return apiResponse({ ok: true, id: r.data });
+        } catch {
+          return apiResponse({ error: "service_unavailable" }, 503);
+        }
+      },
+    },
+  },
+});

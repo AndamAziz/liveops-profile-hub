@@ -6,6 +6,9 @@ import { Brand } from "./brand";
 import { sections } from "./empty-section";
 import { Button } from "./ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { useI18n } from "@/lib/i18n";
+import { LanguagePicker } from "./language-picker";
+import { ScrollText, ChartNoAxesCombined, Coins, Network, List, Trash2 } from "lucide-react";
 const links = [
   { key: "users", to: "/admin/users" },
   { key: "live-rooms", to: "/admin/live-rooms" },
@@ -14,8 +17,23 @@ const links = [
   { key: "wallets", to: "/admin/wallets" },
   { key: "reports", to: "/admin/reports" },
   { key: "settings", to: "/admin/settings" },
+  { key: "coin-packages", to: "/admin/coin-packages" },
+  { key: "transactions", to: "/admin/transactions" },
+  { key: "analytics", to: "/admin/analytics" },
+  { key: "audit-log", to: "/admin/audit-log" },
+  { key: "integrations", to: "/admin/integrations" },
+  { key: "account-cleanup", to: "/admin/account-cleanup" },
 ] as const;
+const extra = {
+  "coin-packages": { title: "Coin packages", icon: Coins },
+  transactions: { title: "Transactions", icon: List },
+  analytics: { title: "Analytics", icon: ChartNoAxesCombined },
+  "audit-log": { title: "Audit log", icon: ScrollText },
+  integrations: { title: "Integrations", icon: Network },
+  "account-cleanup": { title: "Account cleanup", icon: Trash2 },
+};
 export function AdminShell() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -25,7 +43,10 @@ export function AdminShell() {
   const admin = router.state.matches.find((m) => "admin" in m.context)?.context as
     { admin?: { email: string } } | undefined;
   const current = links.find((l) => location.pathname.endsWith(l.key));
-  const title = current ? sections[current.key]?.title : "Workspace";
+  const title = current
+    ? (sections[current.key]?.title ??
+      (current.key in extra ? extra[current.key as keyof typeof extra].title : "Workspace"))
+    : "Workspace";
   async function signOut() {
     setLeaving(true);
     await queryClient.cancelQueries();
@@ -37,10 +58,11 @@ export function AdminShell() {
     <div className="admin-app">
       <aside className={`sidebar ${open ? "sidebar-open" : ""}`}>
         <Brand />
-        <div className="sidebar-label">MANAGE</div>
+        <div className="sidebar-label">KURD TIK</div>
         <nav aria-label="Admin navigation">
           {links.map(({ key, to }) => {
-            const details = sections[key];
+            const details =
+              sections[key] ?? (key in extra ? extra[key as keyof typeof extra] : null);
             if (!details) return null;
             const Icon = details.icon;
             return (
@@ -52,7 +74,7 @@ export function AdminShell() {
               >
                 <Link to={to} onClick={() => setOpen(false)}>
                   <Icon size={18} />
-                  <span>{details.title}</span>
+                  <span>{t(details.title)}</span>
                   {current?.key === key && <span className="nav-indicator" />}
                 </Link>
               </Button>
@@ -95,10 +117,11 @@ export function AdminShell() {
             >
               {open ? <PanelLeftClose /> : <PanelLeftOpen />}
             </Button>
-            <span>Admin console</span>
+            <span>{t("Admin console")}</span>
             <ChevronRight size={14} />
-            <strong>{title}</strong>
+            <strong>{t(title ?? "Admin console")}</strong>
           </div>
+          <LanguagePicker />
           <span className="secure-label">
             <ShieldCheck size={14} />
             Restricted workspace
@@ -107,9 +130,7 @@ export function AdminShell() {
         <Outlet />
         <footer className="app-footer">
           <span>Kurd Tik admin console</span>
-          <span>
-            PHASE 2 <span className="footer-dot">·</span> COMMUNITY
-          </span>
+          <span>KURD TIK</span>
         </footer>
       </div>
     </div>

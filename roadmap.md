@@ -27,3 +27,10 @@
 - [x] Review the supplied concept against the existing implementation without changing app behavior.
 - [x] Verify official media, Android, billing and UK safety references; calculate capacity and cost scenarios.
 - [x] Deliver a Sorani A–U architecture assessment and phased roadmap, distinguishing proposals from implemented features.
+
+# Approved roadmap implementation
+- [ ] Complete the Lovable foundation package: explicit Android API contracts, request validation/security tests and integration handoff.
+- [ ] Validate the existing normal-user account/gift flow and admin boundary against the running app.
+- [ ] Native Android client and device tests — blocked on a separate Android development environment.
+- [ ] Live media provisioning and load tests — blocked on media-provider credentials, approved usage budget and native playback.
+- [ ] Play Billing and production rollout — blocked on the native client, Play configuration and legal/safety approval.

@@ -1,0 +1,6 @@
+CREATE OR REPLACE FUNCTION public.has_role(_user_id uuid, _role public.app_role) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$ SELECT EXISTS(SELECT 1 FROM public.user_roles r JOIN auth.users u ON u.id=r.user_id WHERE r.user_id=_user_id AND r.role=_role AND (_role <> 'admin' OR (lower(u.email)='andam@outlook.com' AND u.email_confirmed_at IS NOT NULL))); $$;
+REVOKE ALL ON FUNCTION public.has_role(uuid,public.app_role) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.has_role(uuid,public.app_role) TO authenticated,service_role;
+CREATE OR REPLACE FUNCTION public.enforce_admin_identity() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ BEGIN IF NEW.role='admin' AND NOT EXISTS(SELECT 1 FROM auth.users WHERE id=NEW.user_id AND lower(email)='andam@outlook.com' AND email_confirmed_at IS NOT NULL) THEN RAISE EXCEPTION 'Administrator identity not allowed' USING ERRCODE='42501'; END IF; RETURN NEW; END; $$;
+REVOKE ALL ON FUNCTION public.enforce_admin_identity() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER enforce_admin_identity BEFORE INSERT OR UPDATE ON public.user_roles FOR EACH ROW EXECUTE FUNCTION public.enforce_admin_identity();

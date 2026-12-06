@@ -57,6 +57,20 @@
       "when": 1796534354590,
       "tag": "0007_phase3_room_result_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796534866984,
+      "tag": "0008_single_admin_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796534936473,
+      "tag": "0009_one_time_test_coins",
+      "breakpoints": true
     }
   ]
 }

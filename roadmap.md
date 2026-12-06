@@ -4,3 +4,9 @@
 - [x] Admin mute/ban and chat spam protection (approved: one message/second and five/ten seconds).
 - [x] Real Live Rooms and PK Battles admin pages with battle stop controls.
 - [x] Test server rules and real authenticated flows; report and stop without video or payments.
+
+# Normal-user testing
+- [x] Restrict admin access to the confirmed Outlook account and preserve Gmail as normal user.
+- [x] Add /test-user with email/Google access, profile, wallet, level and secure test gifting.
+- [x] Verify normal-user gifting and denied admin access.
+- [x] Add approved 100 one-time test coins with retry-safe wallet and ledger updates.

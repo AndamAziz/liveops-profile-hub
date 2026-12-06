@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as TestUserRouteImport } from './routes/test-user'
 import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
 import { Route as AuthenticatedAdminGiftsRouteImport } from './routes/_authenticated/admin/gifts'
 import { Route as AuthenticatedAdminLiveRoomsRouteImport } from './routes/_authenticated/admin/live-rooms'
@@ -40,6 +41,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TestUserRoute = TestUserRouteImport.update({
+  id: '/test-user',
+  path: '/test-user',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminRouteRoute = AuthenticatedAdminRouteRouteImport.update({
@@ -126,6 +132,7 @@ const ApiPublicV1RoomsActionRoute = ApiPublicV1RoomsActionRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/test-user': typeof TestUserRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/admin/gifts': typeof AuthenticatedAdminGiftsRoute
   '/admin/live-rooms': typeof AuthenticatedAdminLiveRoomsRoute
@@ -145,6 +152,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/test-user': typeof TestUserRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/admin/gifts': typeof AuthenticatedAdminGiftsRoute
   '/admin/live-rooms': typeof AuthenticatedAdminLiveRoomsRoute
@@ -166,6 +174,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/test-user': typeof TestUserRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/_authenticated/admin/gifts': typeof AuthenticatedAdminGiftsRoute
   '/_authenticated/admin/live-rooms': typeof AuthenticatedAdminLiveRoomsRoute
@@ -187,6 +196,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/test-user'
     | '/admin'
     | '/admin/gifts'
     | '/admin/live-rooms'
@@ -206,6 +216,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/test-user'
     | '/admin'
     | '/admin/gifts'
     | '/admin/live-rooms'
@@ -226,6 +237,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/auth'
+    | '/test-user'
     | '/_authenticated/admin'
     | '/_authenticated/admin/gifts'
     | '/_authenticated/admin/live-rooms'
@@ -247,6 +259,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  TestUserRoute: typeof TestUserRoute
   ApiPublicV1ChatRoute: typeof ApiPublicV1ChatRoute
   ApiPublicV1MeRoute: typeof ApiPublicV1MeRoute
   ApiPublicV1PkBattlesRoute: typeof ApiPublicV1PkBattlesRoute
@@ -276,6 +289,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/test-user': {
+      id: '/test-user'
+      path: '/test-user'
+      fullPath: '/test-user'
+      preLoaderRoute: typeof TestUserRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin': {
@@ -438,6 +458,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  TestUserRoute: TestUserRoute,
   ApiPublicV1ChatRoute: ApiPublicV1ChatRoute,
   ApiPublicV1MeRoute: ApiPublicV1MeRoute,
   ApiPublicV1PkBattlesRoute: ApiPublicV1PkBattlesRoute,

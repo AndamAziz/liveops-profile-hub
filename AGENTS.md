@@ -43,3 +43,5 @@ use the editor.
 - Realtime uses data-free private room/battle/admin broadcasts and debounced authenticated refetches; never broadcast financial rows or client-authored scores.
 - Chat and moderation share a per-user transaction lock; approved rolling message limits are checked in PostgreSQL, not worker memory.
 - Viewer counts use distinct active non-host users with 60-second leases and 30-second client heartbeats/refetches, so abandoned sessions expire without trusting client counts.
+- Enforce the allowed administrator identity in PostgreSQL role assignment and role reads, so stale roles cannot grant access.
+- The public /test-user surface uses inline sign-in and authenticated account/gift functions; test gifts resolve the seeded room host server-side and reuse the atomic gift RPC.

@@ -926,6 +926,7 @@ export type Database = {
         Row: {
           balance: number
           id: string
+          test_coins_claimed: boolean
           updated_at: string
           user_id: string
         }
@@ -933,12 +934,14 @@ export type Database = {
         Insert: {
           balance?: number
           id?: string
+          test_coins_claimed?: boolean
           updated_at?: string
           user_id: string
         }
         Update: {
           balance?: number
           id?: string
+          test_coins_claimed?: boolean
           updated_at?: string
           user_id?: string
         }
@@ -961,6 +964,7 @@ export type Database = {
         Args: { _room_id: string; _user_id: string }
         Returns: boolean
       }
+      claim_test_coins: { Args: { _actor: string }; Returns: number }
       create_live_room: {
         Args: { _actor: string; _title: string }
         Returns: string

@@ -69,3 +69,27 @@ sudo bash /var/www/kurdtik/deploy/deploy.sh
 ```bash
 sudo journalctl -u kurdtik -n 100 --no-pager
 ```
+
+## LIVE video (LiveKit)
+
+Going LIVE needs two things:
+
+1. **Host role** — an admin opens *Admin → Users → (user) → LIVE hosting → Grant hosting*.
+   Administrator accounts cannot host.
+2. **LiveKit** — the video server. Without it the room opens but `/api/public/v1/media/token` answers
+   `503 media_not_configured_or_unavailable`, and the room never appears in discovery.
+
+With LiveKit Cloud (or a self-hosted LiveKit), add to `/etc/kurdtik.env`:
+
+```
+LIVEKIT_URL=wss://<your-project>.livekit.cloud
+LIVEKIT_API_KEY=<API key>
+LIVEKIT_API_SECRET=<API secret>
+```
+
+In LiveKit → Settings → Webhooks add `https://tik.andam.uk/api/public/livekit/webhook` (signed with the
+same API key). The webhook is what marks a room as broadcasting so viewers can find it. Then:
+
+```bash
+sudo systemctl restart kurdtik
+```

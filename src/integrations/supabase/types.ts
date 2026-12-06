@@ -243,27 +243,82 @@ export type Database = {
       gifts: {
         Row: {
           active: boolean
+          art_key: string
           coin_cost: number
           created_at: string
           id: string
           name: string
+          rarity: string
         }
         ComputedFields: never
         Insert: {
           active?: boolean
+          art_key?: string
           coin_cost: number
           created_at?: string
           id?: string
           name: string
+          rarity?: string
         }
         Update: {
           active?: boolean
+          art_key?: string
           coin_cost?: number
           created_at?: string
           id?: string
           name?: string
+          rarity?: string
         }
         Relationships: []
+      }
+      level_up_events: {
+        Row: {
+          created_at: string
+          event_type: string
+          gift_transaction_id: string
+          id: string
+          new_level: number
+          previous_level: number
+          total_coins_sent: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_type?: string
+          gift_transaction_id: string
+          id?: string
+          new_level: number
+          previous_level: number
+          total_coins_sent: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          event_type?: string
+          gift_transaction_id?: string
+          id?: string
+          new_level?: number
+          previous_level?: number
+          total_coins_sent?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "level_up_events_gift_transaction_id_fkey"
+            columns: ["gift_transaction_id"]
+            isOneToOne: false
+            referencedRelation: "gift_transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "level_up_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       live_participants: {
         Row: {
@@ -635,6 +690,8 @@ export type Database = {
           created_at: string
           display_name: string
           id: string
+          level: number | null
+          total_coins_sent: number
         }
         ComputedFields: never
         Insert: {
@@ -643,6 +700,8 @@ export type Database = {
           created_at?: string
           display_name?: string
           id: string
+          level?: never
+          total_coins_sent?: number
         }
         Update: {
           avatar_url?: string | null
@@ -650,6 +709,8 @@ export type Database = {
           created_at?: string
           display_name?: string
           id?: string
+          level?: never
+          total_coins_sent?: number
         }
         Relationships: []
       }
@@ -884,6 +945,8 @@ export type Database = {
         }
         Returns: boolean
       }
+      level_badge: { Args: { level: number }; Returns: string }
+      level_for_coins: { Args: { coins: number }; Returns: number }
       process_gift: {
         Args: {
           _battle_id?: string

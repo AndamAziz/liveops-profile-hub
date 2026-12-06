@@ -29,6 +29,13 @@
       "when": 1796532096181,
       "tag": "0003_case_insensitive_first_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796532886087,
+      "tag": "0004_kurd_tik_levels_and_gift_controls",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,28 @@
+CREATE FUNCTION public.level_for_coins(coins bigint) RETURNS integer LANGUAGE sql IMMUTABLE STRICT SET search_path=public AS $$ SELECT least(50, greatest(1, floor(sqrt(greatest(coins,0)::numeric / 100))::integer + 1)); $$;
+CREATE FUNCTION public.level_badge(level integer) RETURNS text LANGUAGE sql IMMUTABLE STRICT SET search_path=public AS $$ SELECT CASE WHEN level <= 10 THEN 'bronze' WHEN level <= 20 THEN 'silver' WHEN level <= 30 THEN 'gold' WHEN level <= 40 THEN 'diamond' ELSE 'royal' END; $$;
+REVOKE ALL ON FUNCTION public.level_for_coins(bigint), public.level_badge(integer) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.level_for_coins(bigint), public.level_badge(integer) TO authenticated,service_role;
+ALTER TABLE public.profiles ADD COLUMN total_coins_sent bigint NOT NULL DEFAULT 0 CHECK(total_coins_sent>=0);
+UPDATE public.profiles p SET total_coins_sent=coalesce((SELECT sum(t.total_coins) FROM public.gift_transactions t WHERE t.sender_id=p.id),0);
+ALTER TABLE public.profiles ADD COLUMN level integer GENERATED ALWAYS AS (public.level_for_coins(total_coins_sent)) STORED;
+ALTER TABLE public.gifts ADD COLUMN rarity text NOT NULL DEFAULT 'common' CHECK(rarity IN ('common','rare','epic','legendary'));
+ALTER TABLE public.gifts ADD COLUMN art_key text NOT NULL DEFAULT 'gift' CHECK(art_key IN ('gift','rose','daf','fire','pomegranate','eagle','dress','dance','sun_flag','castle'));
+GRANT INSERT(name,coin_cost,rarity,art_key,active), UPDATE(name,coin_cost,rarity,art_key,active) ON public.gifts TO authenticated;
+CREATE POLICY gifts_admin_insert ON public.gifts FOR INSERT TO authenticated WITH CHECK((select public.has_role((select auth.uid()),'admin')));
+CREATE POLICY gifts_admin_update ON public.gifts FOR UPDATE TO authenticated USING((select public.has_role((select auth.uid()),'admin'))) WITH CHECK((select public.has_role((select auth.uid()),'admin')));
+CREATE TABLE public.level_up_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES public.profiles(id), gift_transaction_id uuid NOT NULL REFERENCES public.gift_transactions(id), event_type text NOT NULL DEFAULT 'level_up' CHECK(event_type='level_up'), previous_level integer NOT NULL CHECK(previous_level BETWEEN 1 AND 49), new_level integer NOT NULL CHECK(new_level BETWEEN 2 AND 50 AND new_level=previous_level+1), total_coins_sent bigint NOT NULL CHECK(total_coins_sent>=0), created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(gift_transaction_id,new_level));
+GRANT SELECT ON public.level_up_events TO authenticated;
+GRANT SELECT,INSERT ON public.level_up_events TO service_role;
+ALTER TABLE public.level_up_events ENABLE ROW LEVEL SECURITY;
+CREATE POLICY levels_read ON public.level_up_events FOR SELECT TO authenticated USING(user_id=(select auth.uid()) OR (select public.has_role((select auth.uid()),'admin')));
+CREATE INDEX level_up_events_user_created_idx ON public.level_up_events(user_id,created_at DESC);
+CREATE INDEX level_up_events_transaction_idx ON public.level_up_events(gift_transaction_id);
+CREATE TRIGGER levels_append_only BEFORE UPDATE OR DELETE ON public.level_up_events FOR EACH ROW EXECUTE FUNCTION public.reject_history_mutation();
+CREATE FUNCTION public.apply_gift_level() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE old_level integer; resulting_level integer; resulting_total bigint; crossed integer; BEGIN
+UPDATE public.profiles SET total_coins_sent=total_coins_sent+NEW.total_coins WHERE id=NEW.sender_id RETURNING total_coins_sent,level INTO resulting_total,resulting_level;
+IF NOT FOUND THEN RAISE EXCEPTION 'Sender profile unavailable'; END IF;
+old_level:=public.level_for_coins(resulting_total-NEW.total_coins);
+IF resulting_level>old_level THEN FOR crossed IN old_level+1..resulting_level LOOP INSERT INTO public.level_up_events(user_id,gift_transaction_id,previous_level,new_level,total_coins_sent) VALUES(NEW.sender_id,NEW.id,crossed-1,crossed,resulting_total); END LOOP; END IF;
+RETURN NEW; END; $$;
+REVOKE ALL ON FUNCTION public.apply_gift_level() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER gift_updates_level AFTER INSERT ON public.gift_transactions FOR EACH ROW EXECUTE FUNCTION public.apply_gift_level();

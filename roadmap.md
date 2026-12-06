@@ -1,6 +1,7 @@
-# Phase 1
-- [x] All 20 tables, access rules, and atomic gift processing.
-- [x] Admin-only login and seven empty dashboard pages.
-- [x] Architecture document and Android API list.
-- [ ] First admin: andam@outlook.com receives admin automatically once that account is created and its email confirmed.
-- Waiting on owner approval before Phase 2.
+# Phase 2 — Kurd Tik
+- [ ] Rename branding, titles and documentation; dark professional design.
+- [ ] Server-owned sent-coin totals, levels 1–50, badge groups and level-up events.
+- [ ] Nine original gifts; admin add, edit and hide controls.
+- [ ] Users with level badges and read-only wallets.
+- [ ] Chat badge delivery and rendering without live video.
+- [ ] Verify one test gift, level increase, security and admin flows; report and stop.

@@ -1,0 +1,16 @@
+{
+  "name": "Kurd Tik",
+  "short_name": "Kurd Tik",
+  "description": "Short videos, LIVE and PK battles from Kurdish creators.",
+  "start_url": "/home",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0b10",
+  "theme_color": "#0b0b10",
+  "dir": "rtl",
+  "lang": "ckb",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

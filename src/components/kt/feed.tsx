@@ -1,0 +1,304 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { useInfiniteQuery, useSuspenseQuery } from "@tanstack/react-query";
+import {
+  Search,
+  ChevronUp,
+  ChevronDown,
+  Radio,
+  Eye,
+  Plus,
+  Compass,
+  Swords,
+  Sparkles,
+} from "lucide-react";
+import { directoryQuery } from "@/lib/community-queries";
+import { videoFeedQuery, compactNumber, type FeedArgs } from "@/lib/video-queries";
+import type { VideoItem } from "@/lib/videos-schemas";
+import { useI18n } from "@/lib/i18n";
+import { UserShell } from "../user-shell";
+import { VideoSlide } from "./video-slide";
+import { CommentsSheet } from "./comments-sheet";
+import { ShareSheet } from "./share-sheet";
+import { Avatar } from "./avatar";
+import { LevelBadge } from "../level-badge";
+
+type Room = ReturnType<typeof useRooms>[number];
+type Slide =
+  | { kind: "video"; key: string; video: VideoItem }
+  | { kind: "live"; key: string; room: Room }
+  | { kind: "end"; key: string };
+
+function useRooms() {
+  const { data } = useSuspenseQuery(directoryQuery());
+  return data.rooms;
+}
+
+export function FeedPage({ feed }: { feed: "for_you" | "following" }) {
+  const { t } = useI18n();
+  return (
+    <UserShell immersive>
+      <div className="kt-feed-top">
+        <Link to="/live" className="kt-feed-live" aria-label="LIVE">
+          <Radio size={18} />
+          <span>LIVE</span>
+        </Link>
+        <div className="kt-feed-tabs" role="tablist">
+          <Link
+            to="/home"
+            search={{ feed: "following" }}
+            role="tab"
+            aria-selected={feed === "following"}
+            className={feed === "following" ? "is-active" : ""}
+          >
+            {t("Following")}
+          </Link>
+          <Link
+            to="/home"
+            search={{ feed: "for_you" }}
+            role="tab"
+            aria-selected={feed === "for_you"}
+            className={feed === "for_you" ? "is-active" : ""}
+          >
+            {t("For you")}
+          </Link>
+        </div>
+        <Link to="/discover" className="kt-feed-search" aria-label={t("Search")}>
+          <Search size={22} />
+        </Link>
+      </div>
+      <FeedView key={feed} args={{ mode: feed }} interleaveLive={feed === "for_you"} />
+    </UserShell>
+  );
+}
+
+export function FeedView({
+  args,
+  interleaveLive = false,
+  header,
+}: {
+  args: FeedArgs;
+  interleaveLive?: boolean;
+  header?: ReactNode;
+}) {
+  const { t } = useI18n();
+  const rooms = useRooms();
+  const query = useInfiniteQuery(videoFeedQuery(args));
+  const scroller = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(0);
+  const [comments, setComments] = useState<VideoItem | null>(null);
+  const [share, setShare] = useState<VideoItem | null>(null);
+  const ready = query.data?.pages[0]?.ready ?? true;
+  const slides = useMemo<Slide[]>(() => {
+    const list = query.data?.pages.flatMap((p) => p.videos) ?? [];
+    const seen = new Set<string>();
+    const out: Slide[] = [];
+    let live = 0;
+    list.forEach((video, i) => {
+      if (seen.has(video.id)) return;
+      seen.add(video.id);
+      out.push({ kind: "video", key: video.id, video });
+      if (interleaveLive && (i + 1) % 5 === 0 && rooms[live]) {
+        const room = rooms[live++]!;
+        out.push({ kind: "live", key: `live-${room.id}-${i}`, room });
+      }
+    });
+    if (out.length === 0 && interleaveLive)
+      rooms.forEach((room) => out.push({ kind: "live", key: `live-${room.id}`, room }));
+    if (!query.hasNextPage && !query.isPending) out.push({ kind: "end", key: "end" });
+    return out;
+  }, [query.data, query.hasNextPage, query.isPending, rooms, interleaveLive]);
+
+  useEffect(() => {
+    const root = scroller.current;
+    if (!root) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries)
+          if (entry.isIntersecting && entry.intersectionRatio > 0.6)
+            setActive(Number((entry.target as HTMLElement).dataset["index"]));
+      },
+      { root, threshold: [0.6] },
+    );
+    root.querySelectorAll<HTMLElement>("[data-index]").forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [slides.length]);
+
+  useEffect(() => {
+    if (active >= slides.length - 3 && query.hasNextPage && !query.isFetchingNextPage)
+      void query.fetchNextPage();
+  }, [active, slides.length, query]);
+
+  const go = useCallback(
+    (delta: number) => {
+      const root = scroller.current;
+      if (!root) return;
+      root.scrollTo({ top: root.clientHeight * Math.max(0, active + delta), behavior: "smooth" });
+    },
+    [active],
+  );
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (comments || share) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (e.key === "ArrowDown" || e.key === "j") {
+        e.preventDefault();
+        go(1);
+      } else if (e.key === "ArrowUp" || e.key === "k") {
+        e.preventDefault();
+        go(-1);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [go, comments, share]);
+
+  return (
+    <>
+      {header}
+      <div className="kt-feed" ref={scroller}>
+        {query.isPending && (
+          <div className="kt-slide">
+            <div className="kt-stage kt-skeleton">
+              <span className="kt-buffer" />
+            </div>
+          </div>
+        )}
+        {slides.map((s, i) => (
+          <div key={s.key} data-index={i} className="kt-snap">
+            {s.kind === "video" ? (
+              <VideoSlide
+                video={s.video}
+                active={i === active}
+                near={Math.abs(i - active) <= 1}
+                onComments={setComments}
+                onShare={setShare}
+              />
+            ) : s.kind === "live" ? (
+              <LiveSlide room={s.room} />
+            ) : (
+              <EndSlide
+                ready={ready}
+                empty={slides.length <= 1}
+                following={args.mode === "following"}
+              />
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="kt-feed-nav">
+        <button
+          type="button"
+          aria-label={t("Previous")}
+          disabled={active === 0}
+          onClick={() => go(-1)}
+        >
+          <ChevronUp />
+        </button>
+        <button
+          type="button"
+          aria-label={t("Next")}
+          disabled={active >= slides.length - 1}
+          onClick={() => go(1)}
+        >
+          <ChevronDown />
+        </button>
+      </div>
+      <CommentsSheet video={comments} onClose={() => setComments(null)} />
+      <ShareSheet video={share} onClose={() => setShare(null)} />
+    </>
+  );
+}
+
+export function LiveSlide({ room }: { room: Room }) {
+  const { t, locale } = useI18n();
+  return (
+    <article className="kt-slide">
+      <div className="kt-stage kt-live-stage">
+        {room.avatar_url && (
+          <img className="kt-stage-blur" src={room.avatar_url} alt="" aria-hidden />
+        )}
+        <div className="kt-live-glow" />
+        <div className="kt-live-center">
+          <span className="kt-live-badge">
+            <Radio size={14} /> LIVE
+          </span>
+          <Avatar src={room.avatar_url} name={room.display_name} size={112} live />
+          <h2>{room.title}</h2>
+          <p className="kt-live-host">
+            {room.display_name}
+            <LevelBadge level={room.level} />
+          </p>
+          <p className="kt-live-stats">
+            <Eye size={15} /> {compactNumber(room.viewer_count, locale)} {t("watching")}
+            {room.battle_active && (
+              <span className="kt-chip kt-chip-hot">
+                <Swords size={13} /> PK
+              </span>
+            )}
+          </p>
+          <Link
+            to="/room/$roomId"
+            params={{ roomId: room.id }}
+            className="kt-btn kt-btn-grad kt-btn-lg"
+          >
+            {t("Watch LIVE")}
+          </Link>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function EndSlide({
+  ready,
+  empty,
+  following,
+}: {
+  ready: boolean;
+  empty: boolean;
+  following: boolean;
+}) {
+  const { t } = useI18n();
+  return (
+    <article className="kt-slide">
+      <div className="kt-stage kt-end-stage">
+        <div className="kt-end">
+          <span className="kt-end-icon">
+            <Sparkles />
+          </span>
+          {!ready ? (
+            <>
+              <h2>{t("Short videos are almost ready")}</h2>
+              <p>
+                {t(
+                  "The video database is waiting for the Lovable setup step. LIVE rooms already work.",
+                )}
+              </p>
+            </>
+          ) : empty ? (
+            <>
+              <h2>{t(following ? "Follow creators to fill this feed" : "No videos yet")}</h2>
+              <p>{t("Be the first to post a video on Kurd Tik.")}</p>
+            </>
+          ) : (
+            <>
+              <h2>{t("You're all caught up")}</h2>
+              <p>{t("Discover more creators or post your own video.")}</p>
+            </>
+          )}
+          <div className="kt-end-actions">
+            <Link to="/create" className="kt-btn kt-btn-grad">
+              <Plus size={18} /> {t("Upload")}
+            </Link>
+            <Link to="/discover" className="kt-btn kt-btn-ghost">
+              <Compass size={18} /> {t("Discover")}
+            </Link>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}

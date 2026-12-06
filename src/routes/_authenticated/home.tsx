@@ -1,10 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CommunityHome } from "@/components/community-home";
+import { z } from "zod";
+import { FeedPage } from "@/components/kt/feed";
 import { directoryQuery } from "@/lib/community-queries";
 import { pageHead } from "@/lib/validation";
+
+const search = z.object({ feed: z.enum(["for_you", "following"]).optional().catch(undefined) });
+
 export const Route = createFileRoute("/_authenticated/home")({
+  validateSearch: search,
   loader: ({ context }) => context.queryClient.ensureQueryData(directoryQuery()),
-  head: () =>
-    pageHead("Kurd Tik community", "Explore real Kurd Tik broadcasts and connect with creators."),
-  component: CommunityHome,
+  head: () => pageHead("For you", "Short videos and LIVE from Kurdish creators on Kurd Tik."),
+  component: Page,
 });
+
+function Page() {
+  const { feed } = Route.useSearch();
+  return <FeedPage feed={feed ?? "for_you"} />;
+}

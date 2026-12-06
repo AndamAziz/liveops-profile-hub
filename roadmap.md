@@ -43,3 +43,11 @@
 - [ ] Play Billing and production rollout — blocked on the native client, Play configuration and legal/safety approval.
 - [ ] Provider-side room/guest/ban termination, token refresh, two-room PK video and playback tests — blocked on media-provider setup and devices.
 - [ ] Production email delivery, admin browser access, full translation/device/accessibility review and security/load approval — not verified; external services/account access required before release.
+
+# Kurd Tik 2.0 — TikTok-class member app
+- [x] New design system: night canvas, Kurdish-sun gradient brand, logo/PWA manifest, RTL-first layout, desktop side rail + mobile tab bar.
+- [x] Vertical For You / Following video feed: autoplay, double-tap like, comments sheet with replies, saves, share sheet, progress scrubbing, keyboard navigation, LIVE cards interleaved.
+- [x] Upload studio: file upload with progress, in-browser camera recording, cover frame, caption with #hashtags/@mentions, privacy and comment controls.
+- [x] Discover (trending hashtags, LIVE now, suggested creators, trending videos, search tabs, hashtag pages), LIVE directory, redesigned profile (stats, video/liked/saved grids), inbox filters, wallet card, settings.
+- [x] Full-screen LIVE room: overlay chat, PK bar with top supporters, floating hearts, gift drawer with quantities and full-screen gift animations.
+- [ ] Apply `docs/LOVABLE_SHORT_VIDEO_SETUP.md` in Lovable (tables, counters, RLS, `videos` storage bucket) — required before short videos can be posted.

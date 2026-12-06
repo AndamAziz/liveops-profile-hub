@@ -2,13 +2,23 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, ShieldCheck, LockKeyhole, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import {
+  ArrowRight,
+  ShieldCheck,
+  LockKeyhole,
+  Eye,
+  EyeOff,
+  LoaderCircle,
+  Mail,
+  Radio,
+  Swords,
+  Clapperboard,
+} from "lucide-react";
 import { lovable } from "@/integrations/lovable";
 import { supabase } from "@/integrations/supabase/client";
 import { verifyAdmin } from "@/lib/admin.functions";
 import { loginSchema } from "@/lib/validation";
-import { Button } from "./ui/button";
-import { Brand } from "./brand";
+import { Brand, BrandMark } from "./brand";
 import { useI18n } from "@/lib/i18n";
 import { LanguagePicker } from "./language-picker";
 export function Login({
@@ -128,40 +138,81 @@ export function Login({
     setBusy(false);
   }
   return (
-    <div className="login-page compact-login">
-      <header className="login-header">
-        <Brand admin={adminOnly} />
-        <LanguagePicker />
-        <span className="secure-label">
-          <ShieldCheck size={15} />
-          {adminOnly ? "Administrator access only" : t("Secure sign in")}
-        </span>
-      </header>
-      <main className="login-main">
-        <div className="login-intro">
-          {adminOnly && <div className="eyebrow">KURD TIK ADMIN CONSOLE</div>}
-          <h1>Kurd Tik</h1>
-          <p>{adminOnly ? "Welcome to your admin workspace." : "Welcome to your community."}</p>
+    <div className="kt-auth">
+      <section className="kt-auth-hero" aria-hidden={false}>
+        <div className="kt-auth-hero-top">
+          <Brand admin={adminOnly} />
+          <LanguagePicker />
         </div>
+        <div className="kt-auth-hero-body">
+          <h1>
+            {adminOnly ? (
+              "Admin console"
+            ) : (
+              <>
+                {t("Your stage.")} <span>{t("Your voice.")}</span>
+              </>
+            )}
+          </h1>
+          <p>
+            {adminOnly
+              ? "Role-verified operations workspace."
+              : t(
+                  "Short videos, LIVE and PK battles from Kurdish creators — in Kurdish, Arabic and English.",
+                )}
+          </p>
+          {!adminOnly && (
+            <ul className="kt-auth-points">
+              <li>
+                <Clapperboard size={18} /> {t("Post short videos")}
+              </li>
+              <li>
+                <Radio size={18} /> {t("Go LIVE and receive gifts")}
+              </li>
+              <li>
+                <Swords size={18} /> {t("PK battles with real-time scores")}
+              </li>
+            </ul>
+          )}
+        </div>
+        <div className="kt-auth-phones" aria-hidden="true">
+          <span className="kt-auth-phone p1">
+            <i />
+          </span>
+          <span className="kt-auth-phone p2">
+            <i />
+          </span>
+          <span className="kt-auth-phone p3">
+            <i />
+          </span>
+        </div>
+      </section>
+      <main className="kt-auth-main">
         <section
-          className="login-panel"
+          className="kt-auth-card"
           aria-label={adminOnly ? "Administrator sign in" : "User sign in"}
         >
-          <div className="panel-title">
+          <div className="kt-auth-card-head">
+            <BrandMark size={52} />
             <h2>{t(mode === "signup" ? "Create account" : "Sign in to Kurd Tik")}</h2>
-            <LockKeyhole size={17} />
+            <p>
+              {adminOnly
+                ? "Administrator access only"
+                : t(mode === "signup" ? "Join the Kurdish creator community" : "Welcome back")}
+            </p>
           </div>
           {account ? (
-            <div className="signed-in">
-              <span className="eyebrow">SIGNED IN AS</span>
-              <p>{account}</p>
+            <div className="kt-auth-signed">
+              <span className="kt-muted">{t("Signed in as")}</span>
+              <p dir="ltr">{account}</p>
               {error && (
-                <div className="form-error" role="alert">
+                <div className="kt-error" role="alert">
                   {error}
                 </div>
               )}
-              <Button
-                className="login-primary"
+              <button
+                type="button"
+                className="kt-btn kt-btn-grad kt-btn-lg kt-auth-submit"
                 disabled={busy}
                 onClick={async () => {
                   setBusy(true);
@@ -170,131 +221,159 @@ export function Login({
                 }}
               >
                 {adminOnly ? "Open admin console" : t("Continue")}
-                <ArrowRight />
-              </Button>
-              <Button variant="ghost" className="switch-account" disabled={busy} onClick={signOut}>
-                Sign out and use another account
-              </Button>
+                <ArrowRight size={18} className="rtl:rotate-180" />
+              </button>
+              <button type="button" className="kt-auth-switch" disabled={busy} onClick={signOut}>
+                {t("Sign out and use another account")}
+              </button>
             </div>
           ) : (
             <>
-              <form onSubmit={submit} noValidate>
-                <label htmlFor="email">{t("Email address")}</label>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  autoComplete="username"
-                  maxLength={254}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@company.com"
-                  required
-                />
-                <label htmlFor="password">{t("Password")}</label>
-                <div className="password-field">
-                  <input
-                    id="password"
-                    name="password"
-                    type={visible ? "text" : "password"}
-                    autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                    maxLength={128}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={
-                      mode === "signup" ? "At least 8 characters" : "Enter your password"
-                    }
-                    required
-                  />
-                  <Button
-                    variant="ghost"
-                    size="icon"
+              {!adminOnly && (
+                <div className="kt-segment kt-auth-mode">
+                  <button
                     type="button"
-                    aria-label={visible ? "Hide password" : "Show password"}
-                    title={visible ? "Hide password" : "Show password"}
-                    onClick={() => setVisible(!visible)}
+                    className={mode === "signin" ? "is-active" : ""}
+                    onClick={() => {
+                      setMode("signin");
+                      setError("");
+                      setNotice("");
+                    }}
                   >
-                    {visible ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </Button>
+                    {t("Sign in")}
+                  </button>
+                  <button
+                    type="button"
+                    className={mode === "signup" ? "is-active" : ""}
+                    onClick={() => {
+                      setMode("signup");
+                      setError("");
+                      setNotice("");
+                    }}
+                  >
+                    {t("Create account")}
+                  </button>
                 </div>
+              )}
+              <button
+                type="button"
+                className="kt-btn kt-btn-light kt-btn-lg kt-auth-google"
+                disabled={busy}
+                onClick={() => social("google")}
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20">
+                  <path
+                    fill="#4285F4"
+                    d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                  />
+                </svg>
+                {t("Continue with Google")}
+              </button>
+              <div className="kt-auth-divider">
+                <span>{t("or")}</span>
+              </div>
+              <form onSubmit={submit} noValidate>
+                <label className="kt-field">
+                  <span>{t("Email address")}</span>
+                  <span className="kt-input-icon">
+                    <Mail size={18} />
+                    <input
+                      id="email"
+                      name="email"
+                      type="email"
+                      dir="ltr"
+                      autoComplete="username"
+                      maxLength={254}
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      required
+                    />
+                  </span>
+                </label>
+                <label className="kt-field">
+                  <span>{t("Password")}</span>
+                  <span className="kt-input-icon">
+                    <LockKeyhole size={18} />
+                    <input
+                      id="password"
+                      name="password"
+                      type={visible ? "text" : "password"}
+                      dir="ltr"
+                      autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                      maxLength={128}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={mode === "signup" ? t("At least 8 characters") : "••••••••"}
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="kt-input-eye"
+                      aria-label={visible ? "Hide password" : "Show password"}
+                      title={visible ? "Hide password" : "Show password"}
+                      onClick={() => setVisible(!visible)}
+                    >
+                      {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  </span>
+                </label>
+                {mode === "signin" && (
+                  <Link to="/forgot-password" className="kt-auth-forgot">
+                    {t("Forgot password?")}
+                  </Link>
+                )}
                 {error && (
-                  <div className="form-error" role="alert">
-                    {error}
+                  <div className="kt-error" role="alert">
+                    {t(error)}
                   </div>
                 )}
                 {notice && (
-                  <div className="form-notice" role="status">
-                    {notice}
+                  <div className="kt-ok" role="status">
+                    {t(notice)}
                   </div>
                 )}
-                <Button type="submit" className="login-primary" disabled={busy}>
+                <button
+                  type="submit"
+                  className="kt-btn kt-btn-grad kt-btn-lg kt-auth-submit"
+                  disabled={busy}
+                >
                   {busy ? (
-                    <LoaderCircle className="spinner" />
+                    <LoaderCircle className="spinner" size={20} />
                   ) : (
                     <>
                       {t(mode === "signup" ? "Create account" : "Sign in")}
-                      <ArrowRight />
+                      <ArrowRight size={18} className="rtl:rotate-180" />
                     </>
                   )}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="switch-account"
-                  disabled={busy}
-                  onClick={() => {
-                    setMode(mode === "signup" ? "signin" : "signup");
-                    setError("");
-                    setNotice("");
-                  }}
-                >
-                  {t(mode === "signup" ? "Sign in" : "Create account")}
-                </Button>
-                {mode === "signin" && (
-                  <Button asChild variant="ghost" className="switch-account">
-                    <Link to="/forgot-password">{t("Forgot password?")}</Link>
-                  </Button>
-                )}
+                </button>
               </form>
-              <div className="login-divider">
-                <span>or continue with</span>
-              </div>
-              <div className="social-buttons">
-                <Button variant="outline" disabled={busy} onClick={() => social("google")}>
-                  <svg aria-hidden="true" viewBox="0 0 24 24">
-                    <path
-                      fill="#4285F4"
-                      d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
-                    />
-                    <path
-                      fill="#34A853"
-                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
-                    />
-                    <path
-                      fill="#FBBC05"
-                      d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
-                    />
-                    <path
-                      fill="#EA4335"
-                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
-                    />
-                  </svg>
-                  {t("Continue with Google")}
-                </Button>
-              </div>
             </>
           )}
-          <div className="login-panel-foot">
+          <p className="kt-auth-foot">
             <ShieldCheck size={14} />
-            {adminOnly ? "Secure, role-verified access" : "Secure account access"}
-          </div>
+            {adminOnly ? "Secure, role-verified access" : t("Secure account access")}
+          </p>
         </section>
-        {adminOnly && <p className="login-note">Access is limited to authorized administrators.</p>}
+        {!adminOnly && (
+          <p className="kt-auth-legal">
+            {t("By continuing you agree to the Kurd Tik community guidelines.")}
+          </p>
+        )}
+        <p className="kt-auth-copy">© {new Date().getUTCFullYear()} Kurd Tik</p>
       </main>
-      <footer className="login-footer">
-        <span>© {new Date().getUTCFullYear()} Kurd Tik</span>
-        <span>{adminOnly ? "Private workspace" : "Community"}</span>
-      </footer>
     </div>
   );
 }

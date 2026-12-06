@@ -1,19 +1,59 @@
-import { useState, type FormEvent } from "react";
-import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useState, type FormEvent, type ReactNode } from "react";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+  useSuspenseQuery,
+} from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useNavigate } from "@tanstack/react-router";
-import { Save, Upload, Trash2, ArrowLeft, ArrowRight, Bell } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import {
+  Save,
+  Upload,
+  Trash2,
+  ArrowLeft,
+  ArrowRight,
+  Bell,
+  Pencil,
+  Share2,
+  Check,
+  UserPlus,
+  MoreHorizontal,
+  Grid3x3,
+  Heart,
+  Bookmark,
+  Plus,
+  Settings as SettingsIcon,
+  Coins,
+  Gift,
+  ArrowDownLeft,
+  ArrowUpRight,
+  MessageCircle,
+  Radio,
+  Users,
+  CheckCheck,
+  Languages,
+  ShieldBan,
+  LogOut,
+} from "lucide-react";
 import { community } from "@/lib/community.functions";
 import {
   authenticatedApi,
   directoryQuery,
   historyQuery,
   notificationsQuery,
+  profileQuery,
 } from "@/lib/community-queries";
+import { compactNumber, creatorStatsQuery, timeAgo, videoFeedQuery } from "@/lib/video-queries";
 import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { UserShell } from "./user-shell";
-import { PersonDetails } from "./profile-preview";
+import { ProfilePreview } from "./profile-preview";
+import { LevelBadge } from "./level-badge";
+import { LanguagePicker } from "./language-picker";
+import { Avatar } from "./kt/avatar";
+import { Sheet } from "./kt/sheet";
+import { VideoGrid } from "./kt/video-grid";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Switch } from "./ui/switch";
@@ -21,49 +61,264 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 
 export function ProfilePage({ id }: { id: string }) {
   const { data } = useSuspenseQuery(directoryQuery());
-  const { t } = useI18n();
+  const person = useQuery(profileQuery(id));
+  const stats = useQuery(creatorStatsQuery(id));
+  const { t, locale } = useI18n();
+  const cache = useQueryClient();
   const [edit, setEdit] = useState(false);
+  const [more, setMore] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [tab, setTab] = useState<"videos" | "liked" | "saved">("videos");
   const [list, setList] = useState<"followers" | "followed" | null>(null);
+  const self = data.self.id === id;
+  const p = person.data?.profiles.find((v) => v.id === id);
+  const [following, setFollowing] = useState<boolean | null>(null);
+  const isFollowing = following ?? p?.following ?? false;
+  const live = data.rooms.find((r) => r.host_id === id);
   const followList = useQuery({
     ...directoryQuery("", list ?? "followers", 0, id),
     enabled: Boolean(list),
   });
+  const grid = useInfiniteQuery(
+    videoFeedQuery({
+      mode: tab === "videos" ? "user" : tab,
+      ...(tab === "videos" ? { target: id } : {}),
+    }),
+  );
+  const items = grid.data?.pages.flatMap((pg) => pg.videos) ?? [];
+  const name = self
+    ? data.self.display_name || data.self.username || ""
+    : p?.display_name || p?.username || "";
+  const username = self ? data.self.username : p?.username;
+  const avatar = self ? data.self.avatar_url : (p?.avatar_url ?? null);
+  const bio = self ? data.self.bio : (p?.bio ?? "");
+  const level = self ? data.self.level : (p?.level ?? null);
+  async function share() {
+    const url = `${window.location.origin}/profile/${id}`;
+    try {
+      if (navigator.share) await navigator.share({ title: name, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      }
+    } catch {
+      /* dismissed */
+    }
+  }
+  if (!self && person.isPending)
+    return (
+      <UserShell>
+        <p className="kt-muted kt-center kt-pad">{t("Loading…")}</p>
+      </UserShell>
+    );
+  if (!self && !p)
+    return (
+      <UserShell>
+        <div className="kt-empty">
+          <h2>{t("No results")}</h2>
+        </div>
+      </UserShell>
+    );
   return (
     <UserShell>
-      <div className="flex justify-between gap-4 mb-7">
-        <h1 className="text-2xl font-semibold">{t("Profile")}</h1>
-        {data.self.id === id && (
-          <Button variant="outline" onClick={() => setEdit(true)}>
-            {t("Edit profile")}
-          </Button>
-        )}
-      </div>
-      <div className="max-w-xl">
-        <PersonDetails id={id} />
-        <div className="flex gap-3 mt-5 border-t border-border pt-5">
-          <Button
-            variant="ghost"
-            onClick={() => setList(list === "followers" ? null : "followers")}
+      <div className="kt-page kt-profile">
+        <div className="kt-profile-cover" />
+        <header className="kt-profile-head">
+          {live ? (
+            <Link to="/room/$roomId" params={{ roomId: live.id }} className="kt-profile-avatar">
+              <Avatar src={avatar} name={name} size={112} live />
+              <span className="kt-live-badge">LIVE</span>
+            </Link>
+          ) : (
+            <span className="kt-profile-avatar">
+              <Avatar src={avatar} name={name} size={112} />
+            </span>
+          )}
+          <div className="kt-profile-id">
+            <h1>
+              {name} <LevelBadge level={level} />
+            </h1>
+            <p dir="ltr">@{username}</p>
+          </div>
+          <div className="kt-stats">
+            <button type="button" onClick={() => setList("followed")}>
+              <strong>{compactNumber(stats.data?.following ?? 0, locale)}</strong>
+              <span>{t("Following")}</span>
+            </button>
+            <button type="button" onClick={() => setList("followers")}>
+              <strong>
+                {compactNumber(stats.data?.followers ?? p?.followers_count ?? 0, locale)}
+              </strong>
+              <span>{t("Followers")}</span>
+            </button>
+            <span>
+              <strong>{compactNumber(stats.data?.likes ?? 0, locale)}</strong>
+              <span>{t("Likes")}</span>
+            </span>
+          </div>
+          <div className="kt-profile-actions">
+            {self ? (
+              <>
+                <button type="button" className="kt-btn kt-btn-grad" onClick={() => setEdit(true)}>
+                  <Pencil size={16} />
+                  {t("Edit profile")}
+                </button>
+                <button type="button" className="kt-btn kt-btn-ghost" onClick={share}>
+                  {copied ? <Check size={16} /> : <Share2 size={16} />}
+                  {t(copied ? "Copied" : "Share profile")}
+                </button>
+                <Link
+                  to="/account"
+                  className="kt-btn kt-btn-ghost kt-btn-icon"
+                  aria-label={t("Settings")}
+                >
+                  <SettingsIcon size={17} />
+                </Link>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className={`kt-btn ${isFollowing ? "kt-btn-ghost" : "kt-btn-grad"} kt-btn-wide`}
+                  onClick={async () => {
+                    const next = !isFollowing;
+                    setFollowing(next);
+                    try {
+                      await community({
+                        data: { op: "social", action: next ? "follow" : "unfollow", target: id },
+                      });
+                      await cache.invalidateQueries({ queryKey: ["community-profile"] });
+                      await cache.invalidateQueries({ queryKey: ["video-creator-stats", id] });
+                    } catch {
+                      setFollowing(!next);
+                    }
+                  }}
+                >
+                  {isFollowing ? <Check size={16} /> : <UserPlus size={16} />}
+                  {t(isFollowing ? "Following" : "Follow")}
+                </button>
+                <button
+                  type="button"
+                  className="kt-btn kt-btn-ghost kt-btn-icon"
+                  aria-label={t("Share")}
+                  onClick={share}
+                >
+                  {copied ? <Check size={17} /> : <Share2 size={17} />}
+                </button>
+                <button
+                  type="button"
+                  className="kt-btn kt-btn-ghost kt-btn-icon"
+                  aria-label={t("More")}
+                  onClick={() => setMore(id)}
+                >
+                  <MoreHorizontal size={17} />
+                </button>
+              </>
+            )}
+          </div>
+          {bio && <p className="kt-profile-bio">{bio}</p>}
+        </header>
+        <div className="kt-tabs kt-tabs-icons" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "videos"}
+            className={tab === "videos" ? "is-active" : ""}
+            onClick={() => setTab("videos")}
           >
-            {t("Followers")}
-          </Button>
-          <Button variant="ghost" onClick={() => setList(list === "followed" ? null : "followed")}>
-            {t("Following")}
-          </Button>
+            <Grid3x3 size={18} />
+            {t("Videos")}
+            {stats.data?.ready ? <em>{stats.data.videos}</em> : null}
+          </button>
+          {self && (
+            <>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === "liked"}
+                className={tab === "liked" ? "is-active" : ""}
+                onClick={() => setTab("liked")}
+              >
+                <Heart size={18} />
+                {t("Liked")}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === "saved"}
+                className={tab === "saved" ? "is-active" : ""}
+                onClick={() => setTab("saved")}
+              >
+                <Bookmark size={18} />
+                {t("Saved")}
+              </button>
+            </>
+          )}
         </div>
-        {list && (
-          <div className="space-y-3 mt-4">
-            {followList.data?.profiles.map((p) => (
-              <div key={p.id} className="border-b border-border py-3">
-                <PersonDetails id={p.id} />
-              </div>
+        {grid.isPending ? (
+          <div className="kt-grid">
+            {Array.from({ length: 6 }, (_, i) => (
+              <span key={i} className="kt-grid-item kt-skeleton" />
             ))}
-            {followList.data?.profiles.length === 0 && <p>{t("No results")}</p>}
+          </div>
+        ) : (
+          <VideoGrid
+            items={items}
+            empty={
+              grid.data?.pages[0]?.ready === false
+                ? t("Short videos are not set up yet")
+                : self && tab === "videos"
+                  ? t("Upload your first video")
+                  : undefined
+            }
+          />
+        )}
+        {self && tab === "videos" && items.length === 0 && !grid.isPending && (
+          <div className="kt-center kt-pad">
+            <Link to="/create" className="kt-btn kt-btn-grad">
+              <Plus size={18} /> {t("Upload")}
+            </Link>
           </div>
         )}
+        {grid.hasNextPage && (
+          <button type="button" className="kt-link-btn" onClick={() => grid.fetchNextPage()}>
+            {t("Show more")}
+          </button>
+        )}
       </div>
+      <Sheet
+        open={Boolean(list)}
+        onOpenChange={(o) => !o && setList(null)}
+        title={t(list === "followed" ? "Following" : "Followers")}
+      >
+        <div className="kt-user-list">
+          {followList.isPending && <p className="kt-muted kt-center">{t("Loading…")}</p>}
+          {followList.data?.profiles.map((f) => (
+            <Link
+              key={f.id}
+              to="/profile/$userId"
+              params={{ userId: f.id }}
+              className="kt-user-row"
+              onClick={() => setList(null)}
+            >
+              <Avatar src={f.avatar_url} name={f.display_name} size={48} />
+              <span>
+                <strong>
+                  {f.display_name || f.username} <LevelBadge level={f.level} />
+                </strong>
+                <small dir="ltr">@{f.username}</small>
+              </span>
+            </Link>
+          ))}
+          {followList.data?.profiles.length === 0 && (
+            <p className="kt-muted kt-center">{t("No results")}</p>
+          )}
+        </div>
+      </Sheet>
+      <ProfilePreview id={more} onClose={() => setMore(null)} />
       <Dialog open={edit} onOpenChange={setEdit}>
-        <DialogContent>
+        <DialogContent className="kt-dialog">
           <DialogHeader>
             <DialogTitle>{t("Edit profile")}</DialogTitle>
             <DialogDescription>Kurd Tik</DialogDescription>
@@ -204,107 +459,217 @@ function ProfileEditor({ onDone }: { onDone: () => void }) {
 export function WalletPage() {
   const [page, setPage] = useState(0);
   const { data } = useSuspenseQuery(historyQuery(page));
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const reasonLabel = (r: string) =>
+    t(
+      r === "gift_sent"
+        ? "Gift sent"
+        : r === "gift_received"
+          ? "Gift received"
+          : r === "test_coins"
+            ? "Welcome coins"
+            : r === "purchase"
+              ? "Recharge"
+              : r,
+    );
   return (
     <UserShell>
-      <h1 className="text-2xl font-semibold mb-5">{t("Wallet")}</h1>
-      <p className="text-muted-foreground text-sm">{t("Balance")}</p>
-      <p className="text-4xl font-semibold mt-2 mb-8">
-        {data.wallet.balance.toLocaleString()}{" "}
-        <span className="text-base text-muted-foreground">{t("Coins")}</span>
-      </p>
-      <h2 className="text-lg mb-4">{t("History")}</h2>
-      <div className="divide-y divide-border border-y border-border">
-        {data.ledger.map((l) => (
-          <div key={l.id} className="flex flex-wrap justify-between gap-3 py-4 text-sm">
-            <span>
-              <strong>{l.reason}</strong>
-              <span className="block text-muted-foreground text-xs mt-1">
-                {new Date(l.created_at).toLocaleString()}
-              </span>
-            </span>
-            <span className={l.delta > 0 ? "text-primary" : "text-foreground"}>
-              {l.delta > 0 ? "+" : ""}
-              {l.delta.toLocaleString()} · {l.balance_after.toLocaleString()}
-            </span>
+      <div className="kt-page kt-narrow">
+        <header className="kt-page-head">
+          <div>
+            <h1>{t("Wallet")}</h1>
+            <p>{t("Coins let you send gifts to creators during LIVE.")}</p>
           </div>
-        ))}
-        {data.ledger.length === 0 && (
-          <p className="py-6 text-muted-foreground">{t("No transactions")}</p>
+        </header>
+        <section className="kt-wallet-card">
+          <span className="kt-wallet-label">
+            <Coins size={18} /> {t("Balance")}
+          </span>
+          <strong>{data.wallet.balance.toLocaleString(locale === "ckb" ? "en" : locale)}</strong>
+          <span className="kt-wallet-unit">{t("Coins")}</span>
+          <div className="kt-wallet-actions">
+            <button type="button" className="kt-btn kt-btn-light" disabled title={t("Coming soon")}>
+              <Plus size={17} /> {t("Recharge")}
+            </button>
+            <Link to="/live" className="kt-btn kt-btn-glass">
+              <Gift size={17} /> {t("Send gifts")}
+            </Link>
+          </div>
+          <small className="kt-wallet-note">{t("Recharge opens with Google Play Billing.")}</small>
+        </section>
+        <h2 className="kt-h2">{t("History")}</h2>
+        <div className="kt-ledger">
+          {data.ledger.map((l) => (
+            <div key={l.id} className="kt-ledger-row">
+              <span className={`kt-ledger-icon ${l.delta > 0 ? "is-in" : "is-out"}`}>
+                {l.delta > 0 ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}
+              </span>
+              <span className="kt-ledger-main">
+                <strong>{reasonLabel(l.reason)}</strong>
+                <small>{new Date(l.created_at).toLocaleString()}</small>
+              </span>
+              <span className="kt-ledger-amount">
+                <strong className={l.delta > 0 ? "is-in" : ""}>
+                  {l.delta > 0 ? "+" : ""}
+                  {l.delta.toLocaleString()}
+                </strong>
+                <small>{l.balance_after.toLocaleString()}</small>
+              </span>
+            </div>
+          ))}
+          {data.ledger.length === 0 && (
+            <p className="kt-muted kt-center kt-pad">{t("No transactions")}</p>
+          )}
+        </div>
+        <div className="kt-pager">
+          <button
+            type="button"
+            className="kt-icon-btn"
+            aria-label={t("Previous")}
+            disabled={page === 0}
+            onClick={() => setPage(page - 1)}
+          >
+            <ArrowLeft size={18} className="rtl:rotate-180" />
+          </button>
+          <span>{page + 1}</span>
+          <button
+            type="button"
+            className="kt-icon-btn"
+            aria-label={t("Next")}
+            disabled={data.ledger.length < 25}
+            onClick={() => setPage(page + 1)}
+          >
+            <ArrowRight size={18} className="rtl:rotate-180" />
+          </button>
+        </div>
+        <h2 className="kt-h2">{t("Purchases")}</h2>
+        {data.purchases.length === 0 ? (
+          <p className="kt-muted">{t("No purchases")}</p>
+        ) : (
+          <div className="kt-ledger">
+            {data.purchases.map((pu) => (
+              <div key={pu.id} className="kt-ledger-row">
+                <span className="kt-ledger-icon is-in">
+                  <Coins size={18} />
+                </span>
+                <span className="kt-ledger-main">
+                  <strong>
+                    {pu.coins.toLocaleString()} {t("Coins")}
+                  </strong>
+                  <small>{t(pu.status)}</small>
+                </span>
+                <span className="kt-ledger-amount">
+                  <strong>
+                    {pu.currency} {(pu.amount_minor / 100).toFixed(2)}
+                  </strong>
+                </span>
+              </div>
+            ))}
+          </div>
         )}
       </div>
-      <div className="flex justify-end gap-2 mt-4">
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t("Previous")}
-          disabled={page === 0}
-          onClick={() => setPage(page - 1)}
-        >
-          <ArrowLeft />
-        </Button>
-        <span className="py-2">{page + 1}</span>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t("Next")}
-          disabled={data.ledger.length < 25}
-          onClick={() => setPage(page + 1)}
-        >
-          <ArrowRight />
-        </Button>
-      </div>
-      <h2 className="text-lg mt-7 mb-3">{t("Purchases")}</h2>
-      {data.purchases.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t("No purchases")}</p>
-      ) : (
-        data.purchases.map((p) => (
-          <p key={p.id}>
-            {p.status} · {p.coins} · {p.currency} {(p.amount_minor / 100).toFixed(2)}
-          </p>
-        ))
-      )}
     </UserShell>
   );
 }
+const NOTIFICATION_ICONS: Record<string, ReactNode> = {
+  follow: <UserPlus size={18} />,
+  video_like: <Heart size={18} />,
+  video_comment: <MessageCircle size={18} />,
+  live: <Radio size={18} />,
+  guest_invitation: <Users size={18} />,
+};
 export function NotificationsPage() {
   const { data } = useSuspenseQuery(notificationsQuery());
   const run = useServerFn(community);
   const cache = useQueryClient();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const [filter, setFilter] = useState<"all" | "likes" | "comments" | "follows" | "live">("all");
+  const match = (kind: string) =>
+    filter === "all" ||
+    (filter === "likes" && kind === "video_like") ||
+    (filter === "comments" && kind === "video_comment") ||
+    (filter === "follows" && kind === "follow") ||
+    (filter === "live" && !["video_like", "video_comment", "follow"].includes(kind));
+  const items = data.filter((n) => match(n.kind));
+  const unread = data.filter((n) => !n.read_at);
+  async function read(id: string) {
+    await run({ data: { op: "notification_read", id } }).catch(() => {});
+  }
   return (
     <UserShell>
-      <h1 className="text-2xl font-semibold mb-6">{t("Notifications")}</h1>
-      {data.length === 0 && (
-        <div className="empty-broadcast">
-          <Bell />
-          <p>{t("No notifications")}</p>
+      <div className="kt-page kt-narrow">
+        <header className="kt-page-head">
+          <div>
+            <h1>{t("Inbox")}</h1>
+            <p>{t("All activity")}</p>
+          </div>
+          {unread.length > 0 && (
+            <button
+              type="button"
+              className="kt-btn kt-btn-ghost kt-btn-sm"
+              onClick={async () => {
+                await Promise.all(unread.map((n) => read(n.id)));
+                await cache.invalidateQueries({ queryKey: ["community-notifications"] });
+              }}
+            >
+              <CheckCheck size={16} /> {t("Mark all as read")}
+            </button>
+          )}
+        </header>
+        <div className="kt-chips">
+          {(
+            [
+              ["all", "All"],
+              ["likes", "Likes"],
+              ["comments", "Comments"],
+              ["follows", "Followers"],
+              ["live", "LIVE"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={filter === key ? "is-active" : ""}
+              onClick={() => setFilter(key)}
+            >
+              {key === "live" ? label : t(label)}
+            </button>
+          ))}
         </div>
-      )}
-      <div className="divide-y divide-border">
-        {data.map((n) => (
-          <div key={n.id} className="flex justify-between items-start gap-4 py-5">
-            <div className="min-w-0">
-              <h2>{t(n.title)}</h2>
-              <p className="text-muted-foreground text-sm break-words">{n.body}</p>
-              <p className="text-xs text-muted-foreground mt-2">
-                {new Date(n.created_at).toLocaleString()}
-              </p>
-            </div>
-            {!n.read_at && (
-              <Button
-                variant="outline"
-                size="sm"
+        {items.length === 0 ? (
+          <div className="kt-empty">
+            <span className="kt-end-icon">
+              <Bell />
+            </span>
+            <h2>{t("No notifications")}</h2>
+            <p>{t("Likes, comments, new followers and LIVE alerts appear here.")}</p>
+          </div>
+        ) : (
+          <div className="kt-notes">
+            {items.map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                className={`kt-note ${n.read_at ? "" : "is-unread"}`}
                 onClick={async () => {
-                  await run({ data: { op: "notification_read", id: n.id } });
+                  if (n.read_at) return;
+                  await read(n.id);
                   await cache.invalidateQueries({ queryKey: ["community-notifications"] });
                 }}
               >
-                {t("Mark as read")}
-              </Button>
-            )}
+                <span className={`kt-note-icon kind-${n.kind}`}>
+                  {NOTIFICATION_ICONS[n.kind] ?? <Bell size={18} />}
+                </span>
+                <span className="kt-note-main">
+                  <strong>{n.body || "Kurd Tik"}</strong>
+                  <span>{t(n.title)}</span>
+                </span>
+                <small>{timeAgo(n.created_at, locale)}</small>
+                {!n.read_at && <i className="kt-unread-dot" aria-label={t("New")} />}
+              </button>
+            ))}
           </div>
-        ))}
+        )}
       </div>
     </UserShell>
   );
@@ -314,8 +679,10 @@ export function AccountPage() {
   const run = useServerFn(community);
   const navigate = useNavigate();
   const cache = useQueryClient();
+  const { data: me } = useSuspenseQuery(directoryQuery());
   const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState(true);
   const [social, setSocial] = useState(true);
@@ -329,94 +696,142 @@ export function AccountPage() {
   });
   return (
     <UserShell>
-      <h1 className="text-2xl font-semibold mb-7">{t("Settings")}</h1>
-      <section className="max-w-lg space-y-5 border-y border-border py-6">
-        <div className="flex justify-between gap-4">
-          <label htmlFor="notify-live">{t("Live notifications")}</label>
-          <Switch id="notify-live" checked={live} onCheckedChange={setLive} />
-        </div>
-        <div className="flex justify-between gap-4">
-          <label htmlFor="notify-social">{t("Social notifications")}</label>
-          <Switch id="notify-social" checked={social} onCheckedChange={setSocial} />
-        </div>
-        <Button
-          variant="outline"
-          onClick={async () => {
-            try {
-              await authenticatedApi("live/interactions", { op: "preferences", live, social });
-            } catch {
-              setError(t("Try again"));
-            }
-          }}
-        >
-          <Save />
-          {t("Save")}
-        </Button>
-      </section>
-      <section className="max-w-lg py-7 border-b border-border">
-        <h2 className="text-lg mb-4">{t("Blocked users")}</h2>
-        {blocked.data?.map((b) => (
-          <div key={b.blocked_id} className="flex justify-between gap-4 py-3">
-            <span>{b.profiles?.display_name || b.profiles?.username}</span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={async () => {
-                await run({ data: { op: "social", action: "unblock", target: b.blocked_id } });
-                await blocked.refetch();
-                await cache.invalidateQueries({ queryKey: ["community-directory"] });
-              }}
-            >
-              {t("Unblock")}
-            </Button>
+      <div className="kt-page kt-narrow">
+        <header className="kt-page-head">
+          <div>
+            <h1>{t("Settings")}</h1>
+            <p>{t("Account, privacy and notifications")}</p>
           </div>
-        ))}
-        {blocked.data?.length === 0 && (
-          <p className="text-sm text-muted-foreground">{t("No results")}</p>
-        )}
-      </section>
-      <section className="max-w-lg py-7">
-        <h2 className="text-lg text-destructive mb-3">{t("Delete account")}</h2>
-        <p className="text-sm text-muted-foreground mb-4">
-          {t("Financial and moderation history may be retained")}
-        </p>
-        <label className="text-sm">
-          {t("Type DELETE to confirm")}
-          <Input
-            dir="ltr"
-            value={confirmation}
-            onChange={(e) => setConfirmation(e.target.value)}
-            className="mt-2"
-          />
-        </label>
-        <Button
-          variant="destructive"
-          className="mt-4"
-          disabled={confirmation !== "DELETE" || busy}
-          onClick={async () => {
-            setBusy(true);
-            try {
-              await run({ data: { op: "close_account", confirmation: "DELETE" } });
+        </header>
+        <section className="kt-card">
+          <Link to="/profile/$userId" params={{ userId: me.self.id }} className="kt-user-row">
+            <Avatar src={me.self.avatar_url} name={me.self.display_name} size={56} />
+            <span>
+              <strong>
+                {me.self.display_name || me.self.username} <LevelBadge level={me.self.level} />
+              </strong>
+              <small dir="ltr">@{me.self.username}</small>
+            </span>
+          </Link>
+        </section>
+        <section className="kt-card">
+          <h2 className="kt-card-title">
+            <Languages size={18} /> {t("Language")}
+          </h2>
+          <LanguagePicker />
+        </section>
+        <section className="kt-card">
+          <h2 className="kt-card-title">
+            <Bell size={18} /> {t("Notifications")}
+          </h2>
+          <div className="kt-toggle-row">
+            <label htmlFor="notify-live">{t("Live notifications")}</label>
+            <Switch id="notify-live" checked={live} onCheckedChange={setLive} />
+          </div>
+          <div className="kt-toggle-row">
+            <label htmlFor="notify-social">{t("Social notifications")}</label>
+            <Switch id="notify-social" checked={social} onCheckedChange={setSocial} />
+          </div>
+          <button
+            type="button"
+            className="kt-btn kt-btn-ghost kt-btn-sm"
+            onClick={async () => {
+              setNotice("");
+              try {
+                await authenticatedApi("live/interactions", { op: "preferences", live, social });
+                setNotice(t("Saved"));
+              } catch {
+                setError(t("Try again"));
+              }
+            }}
+          >
+            <Save size={16} />
+            {t("Save")}
+          </button>
+          {notice && (
+            <p role="status" className="kt-ok">
+              {notice}
+            </p>
+          )}
+        </section>
+        <section className="kt-card">
+          <h2 className="kt-card-title">
+            <ShieldBan size={18} /> {t("Blocked users")}
+          </h2>
+          {blocked.data?.map((b) => (
+            <div key={b.blocked_id} className="kt-toggle-row">
+              <span>{b.profiles?.display_name || b.profiles?.username}</span>
+              <button
+                type="button"
+                className="kt-btn kt-btn-ghost kt-btn-sm"
+                onClick={async () => {
+                  await run({ data: { op: "social", action: "unblock", target: b.blocked_id } });
+                  await blocked.refetch();
+                  await cache.invalidateQueries({ queryKey: ["community-directory"] });
+                }}
+              >
+                {t("Unblock")}
+              </button>
+            </div>
+          ))}
+          {blocked.data?.length === 0 && <p className="kt-muted">{t("No results")}</p>}
+        </section>
+        <section className="kt-card">
+          <button
+            type="button"
+            className="kt-btn kt-btn-ghost kt-btn-wide"
+            onClick={async () => {
               await cache.cancelQueries();
               cache.clear();
               await supabase.auth.signOut();
               await navigate({ to: "/auth" });
-            } catch {
-              setError(t("Try again"));
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <Trash2 />
-          {t("Delete account")}
-        </Button>
-      </section>
-      {error && (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
-      )}
+            }}
+          >
+            <LogOut size={17} /> {t("Sign out")}
+          </button>
+        </section>
+        <section className="kt-card kt-card-danger">
+          <h2 className="kt-card-title">
+            <Trash2 size={18} /> {t("Delete account")}
+          </h2>
+          <p className="kt-muted">{t("Financial and moderation history may be retained")}</p>
+          <label className="kt-field">
+            <span>{t("Type DELETE to confirm")}</span>
+            <input
+              dir="ltr"
+              value={confirmation}
+              onChange={(e) => setConfirmation(e.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className="kt-btn kt-btn-danger"
+            disabled={confirmation !== "DELETE" || busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await run({ data: { op: "close_account", confirmation: "DELETE" } });
+                await cache.cancelQueries();
+                cache.clear();
+                await supabase.auth.signOut();
+                await navigate({ to: "/auth" });
+              } catch {
+                setError(t("Try again"));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <Trash2 size={16} />
+            {t("Delete account")}
+          </button>
+        </section>
+        {error && (
+          <p role="alert" className="kt-error">
+            {error}
+          </p>
+        )}
+      </div>
     </UserShell>
   );
 }

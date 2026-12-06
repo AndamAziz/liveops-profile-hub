@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { UserRound, Flag, ShieldBan, UserPlus } from "lucide-react";
+import { Flag, ShieldBan, UserPlus } from "lucide-react";
 import { community } from "@/lib/community.functions";
 import { profileQuery } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
@@ -10,6 +10,7 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader } from "./ui/dialog";
 import { LevelBadge } from "./level-badge";
+import { Avatar } from "./kt/avatar";
 export function ProfilePreview({ id, onClose }: { id: string | null; onClose: () => void }) {
   return (
     <Dialog
@@ -18,7 +19,7 @@ export function ProfilePreview({ id, onClose }: { id: string | null; onClose: ()
         if (!open) onClose();
       }}
     >
-      <DialogContent>
+      <DialogContent className="kt-dialog">
         <DialogHeader>
           <DialogTitle>Profile · Kurd Tik</DialogTitle>
           <DialogDescription>{id?.slice(0, 8)}</DialogDescription>
@@ -58,13 +59,7 @@ export function PersonDetails({ id }: { id: string }) {
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-4">
-        <span className="user-avatar w-16 h-16">
-          {p.avatar_url ? (
-            <img src={p.avatar_url} alt="" className="w-full h-full object-cover rounded-md" />
-          ) : (
-            <UserRound />
-          )}
-        </span>
+        <Avatar src={p.avatar_url} name={p.display_name || p.username} size={64} />
         <div className="min-w-0">
           <h2 className="flex flex-wrap items-center gap-2 text-xl font-semibold">
             {p.display_name || p.username}

@@ -1,0 +1,385 @@
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { Link } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  Heart,
+  MessageCircle,
+  Bookmark,
+  Share2,
+  Music2,
+  Plus,
+  Check,
+  Play,
+  Volume2,
+  VolumeX,
+  Lock,
+  Users,
+} from "lucide-react";
+import { videos } from "@/lib/videos.functions";
+import { community } from "@/lib/community.functions";
+import { compactNumber, timeAgo } from "@/lib/video-queries";
+import type { VideoItem } from "@/lib/videos-schemas";
+import { useI18n } from "@/lib/i18n";
+import { Avatar } from "./avatar";
+import { setMuted, useMuted } from "./use-muted";
+import { LevelBadge } from "../level-badge";
+
+export function RichCaption({ text }: { text: string }) {
+  const parts = text.split(/(#[\p{L}\p{N}_]{1,50}|@[a-z0-9_]{3,34})/gu);
+  return (
+    <>
+      {parts.map((part, i) =>
+        part.startsWith("#") ? (
+          <Link
+            key={i}
+            to="/discover"
+            search={{ tag: part.slice(1).toLowerCase() }}
+            className="kt-tag"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {part}
+          </Link>
+        ) : part.startsWith("@") ? (
+          <Link
+            key={i}
+            to="/discover"
+            search={{ q: part.slice(1) }}
+            className="kt-tag"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {part}
+          </Link>
+        ) : (
+          <span key={i}>{part}</span>
+        ),
+      )}
+    </>
+  );
+}
+
+export function VideoSlide({
+  video,
+  active,
+  near,
+  onComments,
+  onShare,
+}: {
+  video: VideoItem;
+  active: boolean;
+  near: boolean;
+  onComments: (v: VideoItem) => void;
+  onShare: (v: VideoItem) => void;
+}) {
+  const { t, locale } = useI18n();
+  const cache = useQueryClient();
+  const muted = useMuted();
+  const ref = useRef<HTMLVideoElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const [paused, setPaused] = useState(false);
+  const [liked, setLiked] = useState(video.liked);
+  const [likes, setLikes] = useState(video.likes_count);
+  const [saved, setSaved] = useState(video.saved);
+  const [saves, setSaves] = useState(video.saves_count);
+  const [following, setFollowing] = useState(video.author.following);
+  const [expanded, setExpanded] = useState(false);
+  const [hearts, setHearts] = useState<{ id: number; x: number; y: number; r: number }[]>([]);
+  const [buffering, setBuffering] = useState(false);
+  const lastTap = useRef(0);
+  const tapTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const viewed = useRef(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (active) {
+      el.muted = muted;
+      const p = el.play();
+      if (p)
+        p.then(() => setPaused(false)).catch(() => {
+          // Autoplay with sound blocked: fall back to muted playback.
+          el.muted = true;
+          setMuted(true);
+          void el.play().catch(() => setPaused(true));
+        });
+    } else {
+      el.pause();
+      if (!near) el.currentTime = 0;
+    }
+  }, [active, near]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (ref.current) ref.current.muted = muted;
+  }, [muted]);
+
+  // Smooth progress bar without re-rendering the slide every frame.
+  useEffect(() => {
+    if (!active) return;
+    let frame = 0;
+    const tick = () => {
+      const el = ref.current;
+      if (el && bar.current && el.duration)
+        bar.current.style.transform = `scaleX(${el.currentTime / el.duration})`;
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [active]);
+
+  // Count a view after 2.5 seconds of real playback.
+  useEffect(() => {
+    if (!active || viewed.current) return;
+    const timer = setTimeout(() => {
+      viewed.current = true;
+      void videos({
+        data: {
+          op: "view",
+          video: video.id,
+          watchedMs: Math.round((ref.current?.currentTime ?? 2.5) * 1000),
+          completed: false,
+        },
+      }).catch(() => {});
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [active, video.id]);
+
+  async function toggleLike(force?: boolean) {
+    const next = force ?? !liked;
+    if (next === liked) return;
+    setLiked(next);
+    setLikes((n) => Math.max(0, n + (next ? 1 : -1)));
+    try {
+      const r = (await videos({
+        data: { op: "react", video: video.id, action: next ? "like" : "unlike" },
+      })) as { likes_count?: number };
+      if (typeof r.likes_count === "number") setLikes(r.likes_count);
+      void cache.invalidateQueries({ queryKey: ["video-feed", "liked"] });
+    } catch {
+      setLiked(!next);
+      setLikes((n) => Math.max(0, n + (next ? -1 : 1)));
+    }
+  }
+  async function toggleSave() {
+    const next = !saved;
+    setSaved(next);
+    setSaves((n) => Math.max(0, n + (next ? 1 : -1)));
+    try {
+      await videos({ data: { op: "react", video: video.id, action: next ? "save" : "unsave" } });
+      void cache.invalidateQueries({ queryKey: ["video-feed", "saved"] });
+    } catch {
+      setSaved(!next);
+      setSaves((n) => Math.max(0, n + (next ? -1 : 1)));
+    }
+  }
+  async function follow() {
+    setFollowing(true);
+    try {
+      await community({ data: { op: "social", action: "follow", target: video.author.id } });
+      void cache.invalidateQueries({ queryKey: ["community-directory"] });
+    } catch {
+      setFollowing(false);
+    }
+  }
+  function onTap(e: ReactPointerEvent<HTMLDivElement>) {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const now = Date.now();
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (now - lastTap.current < 280) {
+      clearTimeout(tapTimer.current);
+      lastTap.current = 0;
+      const heart = {
+        id: now,
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top,
+        r: Math.round(Math.random() * 40 - 20),
+      };
+      setHearts((h) => [...h, heart]);
+      setTimeout(() => setHearts((h) => h.filter((x) => x.id !== heart.id)), 900);
+      void toggleLike(true);
+      return;
+    }
+    lastTap.current = now;
+    tapTimer.current = setTimeout(() => {
+      const el = ref.current;
+      if (!el) return;
+      if (el.paused) {
+        void el.play();
+        setPaused(false);
+      } else {
+        el.pause();
+        setPaused(true);
+      }
+    }, 280);
+  }
+  function seek(e: ReactPointerEvent<HTMLDivElement>) {
+    const el = ref.current;
+    if (!el || !el.duration) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const rtl = getComputedStyle(e.currentTarget).direction === "rtl";
+    const x = (e.clientX - rect.left) / rect.width;
+    el.currentTime = Math.min(Math.max(rtl ? 1 - x : x, 0), 1) * el.duration;
+  }
+  const name = video.author.display_name || video.author.username || "Kurd Tik";
+  const long = video.caption.length > 90;
+  return (
+    <article className="kt-slide" aria-label={name}>
+      <div className="kt-stage">
+        {video.thumb_url && (
+          <img className="kt-stage-blur" src={video.thumb_url} alt="" aria-hidden />
+        )}
+        <video
+          ref={ref}
+          className="kt-video"
+          src={near || active ? video.video_url : undefined}
+          poster={video.thumb_url ?? undefined}
+          loop
+          playsInline
+          muted={muted}
+          preload={active ? "auto" : near ? "metadata" : "none"}
+          onWaiting={() => setBuffering(true)}
+          onPlaying={() => setBuffering(false)}
+          onEnded={() => {
+            void videos({
+              data: {
+                op: "view",
+                video: video.id,
+                watchedMs: Math.round((ref.current?.duration ?? 0) * 1000),
+                completed: true,
+              },
+            }).catch(() => {});
+          }}
+        />
+        <div className="kt-tap-layer" onPointerUp={onTap}>
+          {paused && (
+            <span className="kt-paused">
+              <Play fill="currentColor" />
+            </span>
+          )}
+          {buffering && active && !paused && <span className="kt-buffer" />}
+          {hearts.map((h) => (
+            <Heart
+              key={h.id}
+              className="kt-burst"
+              fill="currentColor"
+              style={{ left: h.x, top: h.y, rotate: `${h.r}deg` }}
+            />
+          ))}
+        </div>
+        <div className="kt-shade" />
+        <button
+          type="button"
+          className="kt-mute"
+          aria-label={muted ? t("Unmute") : t("Mute")}
+          onClick={() => setMuted(!muted)}
+        >
+          {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+        </button>
+
+        <div className="kt-meta">
+          <Link to="/profile/$userId" params={{ userId: video.author.id }} className="kt-meta-name">
+            <strong>{name}</strong>
+            <LevelBadge level={video.author.level} />
+            <span className="kt-meta-time">· {timeAgo(video.created_at, locale)}</span>
+          </Link>
+          {video.visibility !== "public" && (
+            <span className="kt-chip">
+              {video.visibility === "private" ? <Lock size={12} /> : <Users size={12} />}
+              {t(video.visibility === "private" ? "Only me" : "Followers")}
+            </span>
+          )}
+          {video.caption && (
+            <p className={`kt-caption ${expanded ? "is-open" : ""}`}>
+              <RichCaption text={video.caption} />
+            </p>
+          )}
+          {long && (
+            <button type="button" className="kt-more" onClick={() => setExpanded(!expanded)}>
+              {t(expanded ? "Less" : "More")}
+            </button>
+          )}
+          <div className="kt-sound">
+            <Music2 size={14} />
+            <span className="kt-marquee">
+              <span>{video.sound_title || `${t("Original sound")} · ${name}`}</span>
+            </span>
+          </div>
+        </div>
+
+        <div className="kt-rail">
+          <div className="kt-rail-avatar">
+            <Link to="/profile/$userId" params={{ userId: video.author.id }} aria-label={name}>
+              <Avatar src={video.author.avatar_url} name={name} size={50} />
+            </Link>
+            {!video.author.is_self && (
+              <button
+                type="button"
+                className={`kt-follow-plus ${following ? "is-done" : ""}`}
+                aria-label={t(following ? "Following" : "Follow")}
+                disabled={following}
+                onClick={follow}
+              >
+                {following ? (
+                  <Check size={13} strokeWidth={3} />
+                ) : (
+                  <Plus size={13} strokeWidth={3} />
+                )}
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            className={`kt-rail-btn ${liked ? "is-liked" : ""}`}
+            aria-pressed={liked}
+            aria-label={t("Like")}
+            onClick={() => toggleLike()}
+          >
+            <span className="kt-rail-icon">
+              <Heart fill={liked ? "currentColor" : "none"} />
+            </span>
+            <span>{compactNumber(likes, locale)}</span>
+          </button>
+          <button
+            type="button"
+            className="kt-rail-btn"
+            aria-label={t("Comments")}
+            onClick={() => onComments(video)}
+          >
+            <span className="kt-rail-icon">
+              <MessageCircle fill="currentColor" />
+            </span>
+            <span>{compactNumber(video.comments_count, locale)}</span>
+          </button>
+          <button
+            type="button"
+            className={`kt-rail-btn ${saved ? "is-saved" : ""}`}
+            aria-pressed={saved}
+            aria-label={t("Save")}
+            onClick={toggleSave}
+          >
+            <span className="kt-rail-icon">
+              <Bookmark fill={saved ? "currentColor" : "none"} />
+            </span>
+            <span>{compactNumber(saves, locale)}</span>
+          </button>
+          <button
+            type="button"
+            className="kt-rail-btn"
+            aria-label={t("Share")}
+            onClick={() => onShare(video)}
+          >
+            <span className="kt-rail-icon">
+              <Share2 fill="currentColor" />
+            </span>
+            <span>{compactNumber(video.shares_count, locale)}</span>
+          </button>
+          <span className={`kt-disc ${active && !paused ? "is-spinning" : ""}`} aria-hidden>
+            <Avatar src={video.author.avatar_url} name={name} size={28} />
+          </span>
+        </div>
+
+        <div className="kt-progress" onPointerDown={seek} role="presentation">
+          <div ref={bar} className="kt-progress-fill" />
+        </div>
+      </div>
+    </article>
+  );
+}

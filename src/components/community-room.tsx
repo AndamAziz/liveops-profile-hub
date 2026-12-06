@@ -10,9 +10,12 @@ import {
   Users,
   Settings,
   X,
-  UserRound,
   Swords,
   Flag,
+  Crown,
+  Coins,
+  Power,
+  LoaderCircle,
 } from "lucide-react";
 import {
   authenticatedApi,
@@ -31,6 +34,9 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Switch } from "./ui/switch";
 import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogDescription } from "./ui/dialog";
+import { Avatar } from "./kt/avatar";
+import { Sheet } from "./kt/sheet";
+import { compactNumber } from "@/lib/video-queries";
 
 const catalogSchema = z.object({
   gifts: z.array(
@@ -49,7 +55,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const { data: directory } = useSuspenseQuery(directoryQuery());
   const data = query.data;
   const p = presentationSchema.parse(data.presentation);
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const cache = useQueryClient();
   const navigate = useNavigate();
   useLiveUpdates(`room:${roomId}`, "community");
@@ -167,292 +173,314 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const seconds = deadline
     ? Math.max(0, Math.ceil((Date.parse(deadline) - (now + offset)) / 1000))
     : 0;
+  const [hearts, setHearts] = useState<{ id: number; dx: number; hue: number }[]>([]);
+  const [chatOpen, setChatOpen] = useState(false);
+  const chatEnd = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    chatEnd.current?.scrollIntoView({ block: "end" });
+  }, [data.messages.length]);
+  function burst() {
+    const id = Date.now() + Math.random();
+    setHearts((h) => [
+      ...h.slice(-18),
+      { id, dx: Math.round(Math.random() * 80 - 40), hue: Math.round(Math.random() * 60) },
+    ]);
+    setTimeout(() => setHearts((h) => h.filter((x) => x.id !== id)), 1800);
+  }
+  const total = data.battle ? data.battle.participants.reduce((sum, h) => sum + h.score, 0) : 0;
+  const left = data.battle?.participants[0];
+  const right = data.battle?.participants[1];
+  const leftShare = total > 0 && left ? (left.score / total) * 100 : 50;
   return (
-    <UserShell>
-      <div className="flex justify-between gap-3 items-center mb-4">
-        <Button
-          variant="ghost"
-          className="h-auto justify-start text-start"
-          onClick={() => setProfile(data.room.host_id)}
-        >
-          <UserRound />
-          <span>
-            <strong className="block">{p.host_name || p.host_username}</strong>
-            <span className="text-xs text-muted-foreground" dir="ltr">
-              @{p.host_username}
-            </span>
-          </span>
-        </Button>
-        <div className="flex gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            title={t("Viewers")}
-            aria-label={t("Viewers")}
-            onClick={() => setViewers(true)}
-          >
-            <Users />
-          </Button>
-          <span className="py-2 text-sm tabular-nums">{data.viewerCount}</span>
-          {p.can_moderate && (
-            <Button
-              variant="ghost"
-              size="icon"
-              title={t("Room controls")}
-              aria-label={t("Room controls")}
-              onClick={() => setControls(true)}
-            >
-              <Settings />
-            </Button>
-          )}
-          <Button asChild variant="ghost" size="icon" aria-label={t("Home")}>
-            <Link to="/home">
-              <X />
-            </Link>
-          </Button>
-        </div>
-      </div>
-      <h1 className="text-xl font-medium mb-4">{data.room.title}</h1>
-      {data.battle && (
-        <div className="border-y border-border py-4 mb-4">
-          <div className="flex justify-between gap-4 mb-3">
-            <span className="flex gap-2 items-center">
-              <Swords />
-              {t("PK Battles")}
-            </span>
-            <span className="tabular-nums">
-              {seconds
-                ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
-                : data.battle.phase}
-            </span>
+    <UserShell immersive>
+      <div className={`kt-room ${data.battle ? "has-battle" : ""}`}>
+        <div className="kt-room-stage">
+          <div className={`kt-room-media ${data.battle ? "paired-media" : ""}`}>
+            {data.battle ? (
+              data.battle.participants.map((host) => (
+                <MediaStage
+                  key={host.room_id}
+                  roomId={host.room_id}
+                  host={host.user_id === directory.self.id}
+                />
+              ))
+            ) : (
+              <MediaStage roomId={roomId} host={p.is_host} />
+            )}
           </div>
-          <div className="grid grid-cols-2 gap-5">
-            {data.battle.participants.map((host) => (
-              <div key={host.id}>
-                <Button
-                  variant="ghost"
-                  className="h-auto p-0 whitespace-normal text-start"
-                  onClick={() => setProfile(host.user_id)}
+          <div className="kt-room-shade" />
+
+          <header className="kt-room-top">
+            <button
+              type="button"
+              className="kt-room-host"
+              onClick={() => setProfile(data.room.host_id)}
+            >
+              <Avatar src={p.host_avatar} name={p.host_name} size={36} live />
+              <span>
+                <strong>{p.host_name || p.host_username}</strong>
+                <small>
+                  <Heart size={11} fill="currentColor" /> {compactNumber(p.likes, locale)}
+                </small>
+              </span>
+            </button>
+            <div className="kt-room-top-end">
+              <button type="button" className="kt-room-viewers" onClick={() => setViewers(true)}>
+                <Users size={15} />
+                {compactNumber(data.viewerCount, locale)}
+              </button>
+              {p.can_moderate && (
+                <button
+                  type="button"
+                  className="kt-room-icon"
+                  title={t("Room controls")}
+                  aria-label={t("Room controls")}
+                  onClick={() => setControls(true)}
                 >
-                  {host.name}
-                  <LevelBadge level={host.level} />
-                </Button>
-                <p className="text-3xl font-semibold mt-2">{host.score.toLocaleString()}</p>
-                {data.battle?.winner_id === host.user_id && (
-                  <p className="text-primary text-sm">{t("Winner")}</p>
-                )}
-                <p className="text-xs text-muted-foreground mt-3">{t("Top supporters")}</p>
-                {host.top_supporters.map((s) => (
-                  <Button
-                    key={s.user_id}
-                    variant="ghost"
-                    className="h-auto p-1 text-xs whitespace-normal"
-                    onClick={() => setProfile(s.user_id)}
-                  >
-                    {s.name}
-                    <LevelBadge level={s.level} />
-                    {s.points}
-                  </Button>
+                  <Settings size={18} />
+                </button>
+              )}
+              <Link to="/live" className="kt-room-icon" aria-label={t("Close")}>
+                <X size={20} />
+              </Link>
+            </div>
+          </header>
+          <div className="kt-room-title">
+            <span className="kt-live-badge">LIVE</span>
+            <span>{data.room.title}</span>
+          </div>
+
+          {data.battle && left && right && (
+            <section className="kt-pk" aria-label={t("PK Battles")}>
+              <div className="kt-pk-bar">
+                <span className="kt-pk-left" style={{ width: `${leftShare}%` }}>
+                  {left.score.toLocaleString()}
+                </span>
+                <span className="kt-pk-right">{right.score.toLocaleString()}</span>
+                <span className="kt-pk-vs">
+                  <Swords size={14} />
+                  {seconds
+                    ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
+                    : data.battle.phase === "victory_lap"
+                      ? t("Victory lap")
+                      : data.battle.phase}
+                </span>
+              </div>
+              <div className="kt-pk-hosts">
+                {[left, right].map((host) => (
+                  <div key={host.id} className="kt-pk-host">
+                    <button type="button" onClick={() => setProfile(host.user_id)}>
+                      {host.name}
+                      <LevelBadge level={host.level} />
+                    </button>
+                    {data.battle?.winner_id === host.user_id && (
+                      <span className="kt-pk-win">
+                        <Crown size={13} /> {t("Winner")}
+                      </span>
+                    )}
+                    <div className="kt-pk-supporters">
+                      {host.top_supporters.slice(0, 3).map((s, i) => (
+                        <button
+                          key={s.user_id}
+                          type="button"
+                          title={`${s.name} · ${s.points}`}
+                          onClick={() => setProfile(s.user_id)}
+                          className={`rank-${i + 1}`}
+                        >
+                          {s.name.charAt(0).toUpperCase()}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 ))}
               </div>
+              {data.battle.result === "draw" && <p className="kt-pk-note">{t("Draw")}</p>}
+            </section>
+          )}
+
+          {animation && (
+            <div className={`kt-gift-fx fx-${animation.type}`} role="status">
+              <span className="kt-gift-fx-art">
+                <GiftArt artKey={animation.art} rarity="legendary" />
+              </span>
+              <span className="kt-gift-fx-text">
+                <strong>{animation.sender}</strong>
+                <small>
+                  {t("sent")} {animation.name}
+                </small>
+              </span>
+            </div>
+          )}
+
+          <div className="kt-hearts" aria-hidden="true">
+            {hearts.map((h) => (
+              <Heart
+                key={h.id}
+                fill="currentColor"
+                style={{ ["--dx" as string]: `${h.dx}px`, color: `oklch(0.7 0.22 ${10 + h.hue})` }}
+              />
             ))}
           </div>
-          <progress
-            className="battle-progress mt-4"
-            max={Math.max(
-              1,
-              data.battle.participants.reduce((sum, h) => sum + h.score, 0),
-            )}
-            value={data.battle.participants[0]?.score ?? 0}
-          />
-          {data.battle.result === "draw" && <p className="text-primary mt-3">{t("Draw")}</p>}
-          {data.battle.phase === "victory_lap" && (
-            <p className="text-primary mt-3">{t("Victory lap")}</p>
-          )}
-        </div>
-      )}
-      <div className={`relative ${data.battle ? "paired-media" : ""}`}>
-        {data.battle ? (
-          data.battle.participants.map((host) => (
-            <MediaStage
-              key={host.room_id}
-              roomId={host.room_id}
-              host={host.user_id === directory.self.id}
-            />
-          ))
-        ) : (
-          <MediaStage roomId={roomId} host={p.is_host} />
-        )}{" "}
-        {animation && (
-          <div className={`gift-animation animation-${animation.type}`} role="status">
-            <GiftArt artKey={animation.art} rarity="rare" />
-            <span>
-              {animation.sender} · {animation.name}
-            </span>
-          </div>
-        )}
-      </div>
-      <div className="flex items-center gap-2 py-3 border-b border-border">
-        <Button
-          variant={p.liked ? "default" : "ghost"}
-          size="icon"
-          aria-label="Like"
-          aria-pressed={p.liked}
-          title="Like"
-          onClick={() => control(p.liked ? "unlike" : "like")}
-        >
-          <Heart />
-        </Button>
-        <span className="text-sm tabular-nums">{p.likes}</span>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t("Share")}
-          title={t("Share")}
-          onClick={async () => {
-            const url = `${window.location.origin}/room/${roomId}`;
-            try {
-              if (navigator.share) await navigator.share({ title: data.room.title, url });
-              else await navigator.clipboard.writeText(url);
-            } catch {
-              setError(t("Try again"));
-            }
-          }}
-        >
-          <Share2 />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t("Report")}
-          title={t("Report")}
-          onClick={() => setProfile(data.room.host_id)}
-        >
-          <Flag />
-        </Button>
-        {p.is_host && (
-          <Button
-            variant="outline"
-            className="ms-auto"
-            onClick={async () => {
-              try {
-                await authenticatedApi("live/interactions", { op: "end_room", roomId });
-                await navigate({ to: "/studio" });
-              } catch {
-                setError(t("Try again"));
-              }
-            }}
+
+          <section
+            className={`kt-room-chat ${chatOpen ? "is-open" : ""}`}
+            aria-label={t("Comments")}
           >
-            {t("End room")}
-          </Button>
-        )}
-      </div>
-      <section className="room-comments" aria-label={t("Comments")}>
-        {data.messages.length === 0 && (
-          <p className="text-muted-foreground text-sm py-5">{t("No comments")}</p>
-        )}
-        {data.messages.map((m) => (
-          <div key={m.id} className="flex gap-3 py-3 border-b border-border">
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`${t("Profile")} ${m.name}`}
-              onClick={() => setProfile(m.user_id)}
-            >
-              <UserRound />
-            </Button>
-            <div className="min-w-0 flex-1">
-              <Button
-                variant="ghost"
-                className="h-auto p-0 text-sm whitespace-normal"
-                onClick={() => setProfile(m.user_id)}
-              >
-                {m.name}
-                <LevelBadge level={m.level} />
-              </Button>
-              <p className="text-sm break-words mt-1">{m.body}</p>
+            <div className="kt-room-chat-welcome">
+              {t("Welcome to Kurd Tik LIVE! Be kind and respect the community guidelines.")}
             </div>
-            {p.can_moderate && (
-              <Button
-                size="icon"
-                variant="ghost"
-                title={t("Hide comment")}
-                aria-label={t("Hide comment")}
+            {data.messages.map((m) => (
+              <div key={m.id} className="kt-room-msg">
+                <button type="button" onClick={() => setProfile(m.user_id)}>
+                  <LevelBadge level={m.level} />
+                  <strong>{m.name}</strong>
+                </button>
+                <span>{m.body}</span>
+                {p.can_moderate && (
+                  <button
+                    type="button"
+                    className="kt-room-msg-hide"
+                    title={t("Hide comment")}
+                    aria-label={t("Hide comment")}
+                    onClick={async () => {
+                      await authenticatedApi("live/interactions", {
+                        op: "control",
+                        action: "hide_message",
+                        roomId,
+                        messageId: m.id,
+                      });
+                      await query.refetch();
+                    }}
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
+            ))}
+            <div ref={chatEnd} />
+          </section>
+
+          <footer className="kt-room-bar">
+            <form onSubmit={send} className="kt-room-input">
+              <input
+                value={message}
+                maxLength={500}
+                disabled={!p.comments_enabled}
+                aria-label={t("Comment")}
+                placeholder={t(p.comments_enabled ? "Say something…" : "Comments disabled")}
+                onFocus={() => setChatOpen(true)}
+                onBlur={() => setChatOpen(false)}
+                onChange={(e) => {
+                  setMessage(e.target.value);
+                  messageKey.current = null;
+                }}
+              />
+              <button
+                type="submit"
+                disabled={busy || !message.trim() || !p.comments_enabled}
+                title={t("Send")}
+                aria-label={t("Send")}
+              >
+                <Send size={17} />
+              </button>
+            </form>
+            <button
+              type="button"
+              className="kt-room-round kt-room-gift"
+              title={t("Gift")}
+              aria-label={t("Gift")}
+              onClick={() => setGiftOpen(true)}
+            >
+              <Gift size={22} />
+            </button>
+            <button
+              type="button"
+              className="kt-room-round"
+              aria-label={t("Share")}
+              title={t("Share")}
+              onClick={async () => {
+                const url = `${window.location.origin}/room/${roomId}`;
+                try {
+                  if (navigator.share) await navigator.share({ title: data.room.title, url });
+                  else await navigator.clipboard.writeText(url);
+                } catch {
+                  /* dismissed */
+                }
+              }}
+            >
+              <Share2 size={20} />
+            </button>
+            <button
+              type="button"
+              className={`kt-room-round ${p.liked ? "is-liked" : ""}`}
+              aria-label={t("Like")}
+              aria-pressed={p.liked}
+              title={t("Like")}
+              onClick={() => {
+                burst();
+                if (!p.liked) void control("like");
+              }}
+            >
+              <Heart size={22} fill={p.liked ? "currentColor" : "none"} />
+            </button>
+            {p.is_host ? (
+              <button
+                type="button"
+                className="kt-room-round kt-room-end"
+                title={t("End room")}
+                aria-label={t("End room")}
                 onClick={async () => {
-                  await authenticatedApi("live/interactions", {
-                    op: "control",
-                    action: "hide_message",
-                    roomId,
-                    messageId: m.id,
-                  });
-                  await query.refetch();
+                  if (!window.confirm(t("End this LIVE?"))) return;
+                  try {
+                    await authenticatedApi("live/interactions", { op: "end_room", roomId });
+                    await navigate({ to: "/studio" });
+                  } catch {
+                    setError(t("Try again"));
+                  }
                 }}
               >
-                <X size={14} />
-              </Button>
+                <Power size={20} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="kt-room-round"
+                aria-label={t("Report")}
+                title={t("Report")}
+                onClick={() => setProfile(data.room.host_id)}
+              >
+                <Flag size={19} />
+              </button>
             )}
-          </div>
-        ))}
-      </section>
-      <form onSubmit={send} className="flex gap-2 items-center pt-4">
-        <Input
-          value={message}
-          maxLength={500}
-          disabled={!p.comments_enabled}
-          aria-label={t("Comment")}
-          placeholder={t(p.comments_enabled ? "Comment" : "Comments disabled")}
-          onChange={(e) => {
-            setMessage(e.target.value);
-            messageKey.current = null;
-          }}
-        />
-        <Button
-          type="submit"
-          size="icon"
-          disabled={busy || !message.trim() || !p.comments_enabled}
-          title={t("Send")}
-          aria-label={t("Send")}
-        >
-          <Send />
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          title={t("Gift")}
-          aria-label={t("Gift")}
-          onClick={() => setGiftOpen(true)}
-        >
-          <Gift />
-        </Button>
-      </form>
-      {error && (
-        <p role="alert" className="text-destructive text-sm mt-3">
-          {error}
-        </p>
-      )}
-      <ProfilePreview id={profile} onClose={() => setProfile(null)} />
-      <Dialog open={giftOpen} onOpenChange={setGiftOpen}>
-        <DialogContent className="max-h-[85svh] overflow-auto">
-          <DialogHeader>
-            <DialogTitle>{t("Gift")}</DialogTitle>
-            <DialogDescription>Kurd Tik</DialogDescription>
-          </DialogHeader>
-          {giftOpen && (
-            <GiftPanel
-              roomId={roomId}
-              host={data.room.host_id}
-              hosts={data.battle?.participants ?? []}
-              onSent={() => {
-                setGiftOpen(false);
-                void query.refetch();
-              }}
-            />
+          </footer>
+          {error && (
+            <p role="alert" className="kt-room-error">
+              {error}
+            </p>
           )}
-        </DialogContent>
-      </Dialog>
+        </div>
+      </div>
+      <ProfilePreview id={profile} onClose={() => setProfile(null)} />
+      <Sheet
+        open={giftOpen}
+        onOpenChange={setGiftOpen}
+        title={t("Send a gift")}
+        className="kt-gift-sheet"
+      >
+        {giftOpen && (
+          <GiftPanel
+            roomId={roomId}
+            host={data.room.host_id}
+            hosts={data.battle?.participants ?? []}
+            onSent={() => {
+              setGiftOpen(false);
+              void query.refetch();
+            }}
+          />
+        )}
+      </Sheet>
       <Dialog open={controls} onOpenChange={setControls}>
-        <DialogContent className="max-h-[85svh] overflow-auto">
+        <DialogContent className="kt-dialog max-h-[85svh] overflow-auto">
           <DialogHeader>
             <DialogTitle>{t("Room controls")}</DialogTitle>
             <DialogDescription>Kurd Tik</DialogDescription>
@@ -468,23 +496,17 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           />
         </DialogContent>
       </Dialog>
-      <Dialog open={viewers} onOpenChange={setViewers}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("Viewers")}</DialogTitle>
-            <DialogDescription>Kurd Tik</DialogDescription>
-          </DialogHeader>
-          {viewers && (
-            <ViewerList
-              roomId={roomId}
-              onSelect={(id) => {
-                setViewers(false);
-                setProfile(id);
-              }}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      <Sheet open={viewers} onOpenChange={setViewers} title={t("Viewers")}>
+        {viewers && (
+          <ViewerList
+            roomId={roomId}
+            onSelect={(id) => {
+              setViewers(false);
+              setProfile(id);
+            }}
+          />
+        )}
+      </Sheet>
     </UserShell>
   );
 }
@@ -522,94 +544,110 @@ function GiftPanel({
   const target = hosts.find((h) => h.user_id === recipient);
   const cost = (gift?.coin_cost ?? 0) * quantity;
   return (
-    <div>
-      <p className="text-sm mb-4">
-        {t("Balance")}: {wallet?.wallet.balance ?? "—"} {t("Coins")}
-      </p>
+    <div className="kt-gift-panel">
       {hosts.length > 0 && (
-        <div className="flex gap-2 mb-4">
+        <div className="kt-segment kt-gift-to">
           {hosts.map((h) => (
-            <Button
+            <button
               key={h.user_id}
-              variant={recipient === h.user_id ? "default" : "outline"}
+              type="button"
+              className={recipient === h.user_id ? "is-active" : ""}
               onClick={() => setRecipient(h.user_id)}
             >
               {h.name}
-            </Button>
+            </button>
           ))}
         </div>
       )}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="kt-gift-grid">
+        {!data && <p className="kt-muted kt-center">{t("Loading…")}</p>}
         {data?.gifts.map((g) => (
-          <Button
+          <button
             key={g.id}
-            variant={selected === g.id ? "default" : "outline"}
-            className="h-auto min-h-32 flex-col p-3 whitespace-normal"
+            type="button"
+            className={`kt-gift-item ${selected === g.id ? "is-active" : ""}`}
             onClick={() => setSelected(g.id)}
           >
             <GiftArt artKey={g.art_key} rarity={g.rarity} />
-            <span className="text-xs">{g.name}</span>
-            <span>{g.coin_cost}</span>
-          </Button>
+            <span>{g.name}</span>
+            <small>
+              <Coins size={12} /> {g.coin_cost.toLocaleString()}
+            </small>
+          </button>
         ))}
       </div>
-      <label className="block text-sm mt-4">
-        {t("Quantity")}
-        <Input
-          type="number"
-          min={1}
-          max={100}
-          value={quantity}
-          onChange={(e) => setQuantity(Number(e.target.value))}
-        />
-      </label>
-      <Button
-        className="w-full mt-4"
-        disabled={
-          !gift ||
-          busy ||
-          quantity < 1 ||
-          quantity > 100 ||
-          !Number.isInteger(quantity) ||
-          (wallet?.wallet.balance ?? 0) < cost
-        }
-        onClick={async () => {
-          if (!gift) return;
-          setBusy(true);
-          const signature = `${gift.id}:${recipient}:${quantity}`;
-          if (pending.current?.signature !== signature)
-            pending.current = { signature, key: crypto.randomUUID() };
-          try {
-            await authenticatedApi("gifts/send", {
-              giftId: gift.id,
-              roomId: target?.room_id ?? roomId,
-              recipientId: recipient,
-              quantity,
-              idempotencyKey: pending.current.key,
-            });
-            pending.current = null;
-            await cache.invalidateQueries({ queryKey: ["community-wallet"] });
-            await cache.invalidateQueries({ queryKey: ["community-history"] });
-            await cache.invalidateQueries({ queryKey: ["community-directory"] });
-            onSent();
-          } catch (e) {
-            setError(e instanceof Error ? e.message : t("Try again"));
-          } finally {
-            setBusy(false);
+      <div className="kt-gift-foot">
+        <Link to="/wallet" className="kt-gift-balance">
+          <Coins size={16} />
+          {(wallet?.wallet.balance ?? 0).toLocaleString()}
+        </Link>
+        <div className="kt-gift-qty">
+          {[1, 5, 10, 99].map((n) => (
+            <button
+              key={n}
+              type="button"
+              className={quantity === n ? "is-active" : ""}
+              onClick={() => setQuantity(n)}
+            >
+              ×{n}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="kt-btn kt-btn-grad"
+          disabled={
+            !gift ||
+            busy ||
+            quantity < 1 ||
+            quantity > 100 ||
+            !Number.isInteger(quantity) ||
+            (wallet?.wallet.balance ?? 0) < cost
           }
-        }}
-      >
-        {t("Send")} · {cost.toLocaleString()} {t("Coins")}
-      </Button>
+          onClick={async () => {
+            if (!gift) return;
+            setBusy(true);
+            setError("");
+            const signature = `${gift.id}:${recipient}:${quantity}`;
+            if (pending.current?.signature !== signature)
+              pending.current = { signature, key: crypto.randomUUID() };
+            try {
+              await authenticatedApi("gifts/send", {
+                giftId: gift.id,
+                roomId: target?.room_id ?? roomId,
+                recipientId: recipient,
+                quantity,
+                idempotencyKey: pending.current.key,
+              });
+              pending.current = null;
+              await cache.invalidateQueries({ queryKey: ["community-wallet"] });
+              await cache.invalidateQueries({ queryKey: ["community-history"] });
+              await cache.invalidateQueries({ queryKey: ["community-directory"] });
+              onSent();
+            } catch (e) {
+              setError(e instanceof Error ? e.message : t("Try again"));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? <LoaderCircle className="spinner" size={17} /> : <Gift size={17} />}
+          {t("Send")} {cost ? `· ${cost.toLocaleString()}` : ""}
+        </button>
+      </div>
+      {gift && (wallet?.wallet.balance ?? 0) < cost && (
+        <p className="kt-error">{t("Not enough coins")}</p>
+      )}
       {error && (
-        <p className="text-destructive text-sm mt-3" role="alert">
-          {error}
+        <p className="kt-error" role="alert">
+          {t(error)}
         </p>
       )}
     </div>
   );
 }
 function ViewerList({ roomId, onSelect }: { roomId: string; onSelect: (id: string) => void }) {
+  const { t } = useI18n();
   const { data } = useQuery({
     queryKey: ["community-viewers", roomId],
     queryFn: async () =>
@@ -627,17 +665,22 @@ function ViewerList({ roomId, onSelect }: { roomId: string; onSelect: (id: strin
         .parse(await authenticatedApi("live/interactions", { op: "viewers", roomId })),
   });
   return (
-    <div>
+    <div className="kt-user-list">
       {data?.viewers.map((v) => (
-        <Button
+        <button
           key={v.user_id}
-          variant="ghost"
-          className="w-full justify-start"
+          type="button"
+          className="kt-user-row"
           onClick={() => onSelect(v.user_id)}
         >
-          {v.profiles?.display_name || v.profiles?.username}
-        </Button>
+          <Avatar src={null} name={v.profiles?.display_name || v.profiles?.username} size={40} />
+          <span>
+            <strong>{v.profiles?.display_name || v.profiles?.username}</strong>
+            {v.profiles?.username && <small dir="ltr">@{v.profiles.username}</small>}
+          </span>
+        </button>
       ))}
+      {data?.viewers.length === 0 && <p className="kt-muted kt-center">{t("No results")}</p>}
     </div>
   );
 }

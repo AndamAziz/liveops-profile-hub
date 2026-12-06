@@ -1,0 +1,656 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { VideoItem, VideoRequest } from "./videos-schemas";
+import { extractHashtags, rankScore } from "./videos-schemas";
+
+/**
+ * Short-video operations. Every call runs after the caller identity was verified by the
+ * auth middleware; writes use the service client so counters, notifications and privacy
+ * rules stay server-owned. The short-video tables are typed loosely because they are
+ * created by the Lovable setup in docs/LOVABLE_SHORT_VIDEO_SETUP.md; until that runs,
+ * every read answers `ready: false` instead of failing.
+ */
+type Db = SupabaseClient;
+type Row = Record<string, unknown>;
+
+const PAGE = 8;
+const GRID_PAGE = 24;
+const VIDEO_COLUMNS =
+  "id,author_id,video_path,thumb_path,caption,hashtags,sound_title,duration_seconds,visibility,allow_comments,likes_count,comments_count,saves_count,shares_count,views_count,created_at";
+
+class NotReady extends Error {}
+
+function check<T>(r: { data: T; error: { code?: string; message: string } | null }): T {
+  if (r.error) {
+    if (
+      r.error.code === "PGRST205" ||
+      r.error.code === "42P01" ||
+      r.error.code === "PGRST200" ||
+      /does not exist|schema cache/i.test(r.error.message)
+    )
+      throw new NotReady();
+    throw new Error("Video service unavailable");
+  }
+  return r.data;
+}
+
+function publicUrl(path: string | null) {
+  if (!path) return null;
+  const base = String(process.env["SUPABASE_URL"] ?? import.meta.env["VITE_SUPABASE_URL"] ?? "");
+  return `${base.replace(/\/$/, "")}/storage/v1/object/public/videos/${path
+    .split("/")
+    .map(encodeURIComponent)
+    .join("/")}`;
+}
+
+async function blockedIds(db: Db, actor: string) {
+  const r = check(
+    await db
+      .from("user_blocks")
+      .select("blocker_id,blocked_id")
+      .or(`blocker_id.eq.${actor},blocked_id.eq.${actor}`),
+  ) as { blocker_id: string; blocked_id: string }[];
+  return new Set(r.map((b) => (b.blocker_id === actor ? b.blocked_id : b.blocker_id)));
+}
+
+async function followedIds(db: Db, actor: string) {
+  const r = check(
+    await db.from("follows").select("followed_id").eq("follower_id", actor).limit(5000),
+  ) as { followed_id: string }[];
+  return new Set(r.map((f) => f.followed_id));
+}
+
+async function hydrate(db: Db, actor: string, rows: Row[], follows?: Set<string>) {
+  if (rows.length === 0) return [] as VideoItem[];
+  const ids = rows.map((r) => String(r["id"]));
+  const authors = [...new Set(rows.map((r) => String(r["author_id"])))];
+  const [profiles, likes, saves, following] = await Promise.all([
+    db
+      .from("profiles")
+      .select("id,display_name,username,avatar_url,level,closed_at")
+      .in("id", authors),
+    db.from("video_likes").select("video_id").eq("user_id", actor).in("video_id", ids),
+    db.from("video_saves").select("video_id").eq("user_id", actor).in("video_id", ids),
+    follows
+      ? Promise.resolve({ data: [...follows].map((f) => ({ followed_id: f })), error: null })
+      : db
+          .from("follows")
+          .select("followed_id")
+          .eq("follower_id", actor)
+          .in("followed_id", authors),
+  ]);
+  const people = new Map(
+    (check(profiles) as Row[]).filter((p) => !p["closed_at"]).map((p) => [String(p["id"]), p]),
+  );
+  const liked = new Set((check(likes) as Row[]).map((l) => String(l["video_id"])));
+  const saved = new Set((check(saves) as Row[]).map((l) => String(l["video_id"])));
+  const follow = new Set((check(following) as Row[]).map((l) => String(l["followed_id"])));
+  return rows.flatMap((r): VideoItem[] => {
+    const author = people.get(String(r["author_id"]));
+    if (!author) return [];
+    const aid = String(author["id"]);
+    return [
+      {
+        id: String(r["id"]),
+        author: {
+          id: aid,
+          display_name: String(author["display_name"] ?? ""),
+          username: (author["username"] as string | null) ?? null,
+          avatar_url: (author["avatar_url"] as string | null) ?? null,
+          level: (author["level"] as number | null) ?? null,
+          following: follow.has(aid),
+          is_self: aid === actor,
+        },
+        video_url: publicUrl(String(r["video_path"])) ?? "",
+        thumb_url: publicUrl((r["thumb_path"] as string | null) ?? null),
+        caption: String(r["caption"] ?? ""),
+        hashtags: (r["hashtags"] as string[] | null) ?? [],
+        sound_title: (r["sound_title"] as string | null) ?? null,
+        duration_seconds: r["duration_seconds"] == null ? null : Number(r["duration_seconds"]),
+        visibility: String(r["visibility"]),
+        allow_comments: Boolean(r["allow_comments"]),
+        likes_count: Number(r["likes_count"] ?? 0),
+        comments_count: Number(r["comments_count"] ?? 0),
+        saves_count: Number(r["saves_count"] ?? 0),
+        shares_count: Number(r["shares_count"] ?? 0),
+        views_count: Number(r["views_count"] ?? 0),
+        liked: liked.has(String(r["id"])),
+        saved: saved.has(String(r["id"])),
+        created_at: String(r["created_at"]),
+      },
+    ];
+  });
+}
+
+/** Whether `actor` may see video row `v`, given who they follow. */
+function visible(v: Row, actor: string, follows: Set<string>, blocked: Set<string>) {
+  const author = String(v["author_id"]);
+  if (v["deleted_at"]) return false;
+  if (author === actor) return true;
+  if (blocked.has(author)) return false;
+  if (v["visibility"] === "public") return true;
+  return v["visibility"] === "followers" && follows.has(author);
+}
+
+function seededJitter(seed: string) {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
+  return ((h >>> 0) % 1000) / 1000;
+}
+
+async function feed(db: Db, actor: string, data: Extract<VideoRequest, { op: "feed" }>) {
+  const [blocked, follows] = await Promise.all([blockedIds(db, actor), followedIds(db, actor)]);
+  const base = () => db.from("videos").select(`${VIDEO_COLUMNS},deleted_at`).is("deleted_at", null);
+  let rows: Row[] = [];
+  let hasMore = false;
+  if (data.mode === "for_you") {
+    const since = new Date(Date.now() - 1000 * 60 * 60 * 24 * 120).toISOString();
+    const [candidates, seenRows] = await Promise.all([
+      base()
+        .eq("visibility", "public")
+        .gte("created_at", since)
+        .order("created_at", { ascending: false })
+        .limit(500),
+      db
+        .from("video_views")
+        .select("video_id")
+        .eq("viewer_id", actor)
+        .order("created_at", { ascending: false })
+        .limit(400),
+    ]);
+    const seen = new Set((check(seenRows) as Row[]).map((r) => String(r["video_id"])));
+    const now = Date.now();
+    const day = new Date().toISOString().slice(0, 10);
+    const ranked = (check(candidates) as Row[])
+      .filter((v) => visible(v, actor, follows, blocked))
+      .map((v) => ({
+        v,
+        score: rankScore(v as never, {
+          now,
+          following: follows.has(String(v["author_id"])),
+          seen: seen.has(String(v["id"])),
+          jitter: seededJitter(`${actor}:${day}:${String(v["id"])}`),
+        }),
+      }))
+      .sort((a, b) => b.score - a.score);
+    // Diversity: avoid the same creator twice in a row.
+    const ordered: Row[] = [];
+    const pool = ranked.map((r) => r.v);
+    while (pool.length) {
+      const last = ordered.at(-1)?.["author_id"];
+      const index = pool.findIndex((v) => v["author_id"] !== last);
+      ordered.push(...pool.splice(index === -1 ? 0 : index, 1));
+    }
+    rows = ordered.slice(data.page * PAGE, data.page * PAGE + PAGE);
+    hasMore = ordered.length > data.page * PAGE + PAGE;
+  } else if (data.mode === "following") {
+    const ids = [...follows].filter((f) => !blocked.has(f));
+    if (ids.length) {
+      rows = check(
+        await base()
+          .in("author_id", ids.slice(0, 1000))
+          .in("visibility", ["public", "followers"])
+          .order("created_at", { ascending: false })
+          .range(data.page * PAGE, data.page * PAGE + PAGE),
+      ) as Row[];
+      hasMore = rows.length > PAGE;
+      rows = rows.slice(0, PAGE);
+    }
+  } else if (data.mode === "user") {
+    const target = data.target ?? actor;
+    if (target !== actor && blocked.has(target)) return { ready: true, videos: [], hasMore: false };
+    let q = base().eq("author_id", target);
+    if (target !== actor)
+      q = q.in("visibility", follows.has(target) ? ["public", "followers"] : ["public"]);
+    rows = check(
+      await q
+        .order("created_at", { ascending: false })
+        .range(data.page * GRID_PAGE, data.page * GRID_PAGE + GRID_PAGE),
+    ) as Row[];
+    hasMore = rows.length > GRID_PAGE;
+    rows = rows.slice(0, GRID_PAGE);
+  } else if (data.mode === "liked" || data.mode === "saved") {
+    // Liked and saved lists are private to their owner.
+    const table = data.mode === "liked" ? "video_likes" : "video_saves";
+    const refs = check(
+      await db
+        .from(table)
+        .select("video_id,created_at")
+        .eq("user_id", actor)
+        .order("created_at", { ascending: false })
+        .range(data.page * GRID_PAGE, data.page * GRID_PAGE + GRID_PAGE),
+    ) as Row[];
+    hasMore = refs.length > GRID_PAGE;
+    const ids = refs.slice(0, GRID_PAGE).map((r) => String(r["video_id"]));
+    if (ids.length) {
+      const found = check(await base().in("id", ids)) as Row[];
+      const byId = new Map(found.map((v) => [String(v["id"]), v]));
+      rows = ids.flatMap((i) => {
+        const v = byId.get(i);
+        return v && visible(v, actor, follows, blocked) ? [v] : [];
+      });
+    }
+  } else if (data.mode === "hashtag" || data.mode === "search") {
+    let q = base().eq("visibility", "public");
+    if (data.mode === "hashtag") {
+      const tag = (data.tag ?? "").replace(/^#/, "").toLowerCase();
+      if (!tag) return { ready: true, videos: [], hasMore: false };
+      q = q.contains("hashtags", [tag]);
+    } else {
+      const term = (data.q ?? "").replace(/[%_,()\\]/g, " ").trim();
+      if (!term) return { ready: true, videos: [], hasMore: false };
+      q = q.or(`caption.ilike.%${term}%,sound_title.ilike.%${term}%`);
+    }
+    rows = (
+      check(
+        await q
+          .order("likes_count", { ascending: false })
+          .order("created_at", { ascending: false })
+          .range(data.page * GRID_PAGE, data.page * GRID_PAGE + GRID_PAGE),
+      ) as Row[]
+    ).filter((v) => visible(v, actor, follows, blocked));
+    hasMore = rows.length > GRID_PAGE;
+    rows = rows.slice(0, GRID_PAGE);
+  } else if (data.mode === "single") {
+    if (!data.video) return { ready: true, videos: [], hasMore: false };
+    rows = (check(await base().eq("id", data.video).limit(1)) as Row[]).filter((v) =>
+      visible(v, actor, follows, blocked),
+    );
+  }
+  return { ready: true, videos: await hydrate(db, actor, rows), hasMore };
+}
+
+async function loadVideo(db: Db, actor: string, video: string) {
+  const rows = check(
+    await db
+      .from("videos")
+      .select("id,author_id,visibility,allow_comments,deleted_at,video_path,thumb_path")
+      .eq("id", video)
+      .limit(1),
+  ) as Row[];
+  const v = rows[0];
+  if (!v) throw new Error("Video unavailable");
+  const author = String(v["author_id"]);
+  if (author !== actor) {
+    const [blocked, follows] = await Promise.all([blockedIds(db, actor), followedIds(db, actor)]);
+    if (!visible(v, actor, follows, blocked)) throw new Error("Video unavailable");
+  } else if (v["deleted_at"]) throw new Error("Video unavailable");
+  return v;
+}
+
+async function notify(db: Db, actor: string, user: string, kind: string, title: string) {
+  if (user === actor) return;
+  const name = check(
+    await db
+      .from("profiles")
+      .select("display_name,username,notify_social")
+      .eq("id", actor)
+      .single(),
+  ) as Row;
+  const recipient = check(
+    await db.from("profiles").select("notify_social").eq("id", user).single(),
+  ) as Row;
+  if (recipient["notify_social"] === false) return;
+  await db.from("notifications").insert({
+    user_id: user,
+    kind,
+    title,
+    body: String(name["display_name"] || name["username"] || "Kurd Tik"),
+  });
+}
+
+async function comments(db: Db, actor: string, data: Extract<VideoRequest, { op: "comments" }>) {
+  const v = await loadVideo(db, actor, data.video);
+  const blocked = await blockedIds(db, actor);
+  const rows = (
+    check(
+      await db
+        .from("video_comments")
+        .select("id,video_id,parent_id,author_id,body,likes_count,created_at")
+        .eq("video_id", data.video)
+        .is("deleted_at", null)
+        .order("likes_count", { ascending: false })
+        .order("created_at", { ascending: false })
+        .range(data.page * 30, data.page * 30 + 30),
+    ) as Row[]
+  ).filter((c) => !blocked.has(String(c["author_id"])));
+  const hasMore = rows.length > 30;
+  const page = rows.slice(0, 30);
+  const authors = [...new Set(page.map((c) => String(c["author_id"])))];
+  const ids = page.map((c) => String(c["id"]));
+  const [profiles, likes] = await Promise.all([
+    authors.length
+      ? db
+          .from("profiles")
+          .select("id,display_name,username,avatar_url,level,closed_at")
+          .in("id", authors)
+      : Promise.resolve({ data: [], error: null }),
+    ids.length
+      ? db
+          .from("video_comment_likes")
+          .select("comment_id")
+          .eq("user_id", actor)
+          .in("comment_id", ids)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  const people = new Map((check(profiles) as Row[]).map((p) => [String(p["id"]), p]));
+  const liked = new Set((check(likes) as Row[]).map((l) => String(l["comment_id"])));
+  return {
+    ready: true,
+    hasMore,
+    comments: page.flatMap((c) => {
+      const a = people.get(String(c["author_id"]));
+      if (!a || a["closed_at"]) return [];
+      return [
+        {
+          id: String(c["id"]),
+          video_id: String(c["video_id"]),
+          parent_id: (c["parent_id"] as string | null) ?? null,
+          body: String(c["body"]),
+          likes_count: Number(c["likes_count"] ?? 0),
+          liked: liked.has(String(c["id"])),
+          created_at: String(c["created_at"]),
+          can_delete: String(c["author_id"]) === actor || String(v["author_id"]) === actor,
+          author: {
+            id: String(a["id"]),
+            display_name: String(a["display_name"] ?? ""),
+            username: (a["username"] as string | null) ?? null,
+            avatar_url: (a["avatar_url"] as string | null) ?? null,
+            level: (a["level"] as number | null) ?? null,
+            is_self: String(a["id"]) === actor,
+          },
+        },
+      ];
+    }),
+  };
+}
+
+async function trending(db: Db, actor: string) {
+  const since = new Date(Date.now() - 1000 * 60 * 60 * 24 * 14).toISOString();
+  const [blocked, recent] = await Promise.all([
+    blockedIds(db, actor),
+    db
+      .from("videos")
+      .select(`${VIDEO_COLUMNS},deleted_at`)
+      .is("deleted_at", null)
+      .eq("visibility", "public")
+      .gte("created_at", since)
+      .order("views_count", { ascending: false })
+      .limit(600),
+  ]);
+  const rows = (check(recent) as Row[]).filter((v) => !blocked.has(String(v["author_id"])));
+  const tags = new Map<string, { videos: number; views: number }>();
+  for (const v of rows)
+    for (const tag of (v["hashtags"] as string[] | null) ?? []) {
+      const t = tags.get(tag) ?? { videos: 0, views: 0 };
+      t.videos += 1;
+      t.views += Number(v["views_count"] ?? 0);
+      tags.set(tag, t);
+    }
+  const now = Date.now();
+  const top = rows
+    .map((v) => ({
+      v,
+      s: rankScore(v as never, { now, following: false, seen: false, jitter: 0.5 }),
+    }))
+    .sort((a, b) => b.s - a.s)
+    .slice(0, 18)
+    .map((r) => r.v);
+  return {
+    ready: true,
+    hashtags: [...tags.entries()]
+      .map(([tag, t]) => ({ tag, ...t }))
+      .sort((a, b) => b.views + b.videos * 50 - (a.views + a.videos * 50))
+      .slice(0, 20),
+    videos: await hydrate(db, actor, top),
+  };
+}
+
+export async function videoOperation(actor: string, data: VideoRequest) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const db = supabaseAdmin as unknown as Db;
+  const profile = check(
+    await db.from("profiles").select("closed_at").eq("id", actor).single(),
+  ) as Row;
+  if (profile["closed_at"]) throw new Error("Account unavailable");
+  try {
+    return await run(db, actor, data);
+  } catch (e) {
+    if (e instanceof NotReady) {
+      if (data.op === "feed") return { ready: false, videos: [], hasMore: false };
+      if (data.op === "comments") return { ready: false, comments: [], hasMore: false };
+      if (data.op === "trending") return { ready: false, hashtags: [], videos: [] };
+      if (data.op === "status") return { ready: false };
+      if (data.op === "creator_stats") {
+        const [following, followers] = await Promise.all([
+          db
+            .from("follows")
+            .select("id", { count: "exact", head: true })
+            .eq("follower_id", data.target),
+          db
+            .from("follows")
+            .select("id", { count: "exact", head: true })
+            .eq("followed_id", data.target),
+        ]);
+        return {
+          ready: false,
+          videos: 0,
+          likes: 0,
+          views: 0,
+          following: following.count ?? 0,
+          followers: followers.count ?? 0,
+        };
+      }
+      throw new Error("Short videos are not set up yet");
+    }
+    throw e;
+  }
+}
+
+async function run(db: Db, actor: string, data: VideoRequest) {
+  switch (data.op) {
+    case "status":
+      check(await db.from("videos").select("id").limit(1));
+      return { ready: true };
+    case "feed":
+      return feed(db, actor, data);
+    case "react": {
+      const v = await loadVideo(db, actor, data.video);
+      const table = data.action.endsWith("like") ? "video_likes" : "video_saves";
+      if (data.action === "like" || data.action === "save") {
+        const inserted = check(
+          await db
+            .from(table)
+            .upsert(
+              { video_id: data.video, user_id: actor },
+              { onConflict: "video_id,user_id", ignoreDuplicates: true },
+            )
+            .select("video_id"),
+        ) as Row[];
+        if (data.action === "like" && inserted.length)
+          await notify(db, actor, String(v["author_id"]), "video_like", "Liked your video");
+      } else {
+        check(await db.from(table).delete().eq("video_id", data.video).eq("user_id", actor));
+      }
+      const counts = check(
+        await db.from("videos").select("likes_count,saves_count").eq("id", data.video).single(),
+      ) as Row;
+      return {
+        ok: true,
+        likes_count: Number(counts["likes_count"] ?? 0),
+        saves_count: Number(counts["saves_count"] ?? 0),
+      };
+    }
+    case "share":
+      await loadVideo(db, actor, data.video);
+      check(
+        await db
+          .from("video_shares")
+          .insert({ video_id: data.video, user_id: actor, channel: data.channel }),
+      );
+      return { ok: true };
+    case "view": {
+      const v = await loadVideo(db, actor, data.video);
+      if (String(v["author_id"]) === actor) return { ok: true };
+      const since = new Date(Date.now() - 1000 * 60 * 30).toISOString();
+      const recent = check(
+        await db
+          .from("video_views")
+          .select("id")
+          .eq("video_id", data.video)
+          .eq("viewer_id", actor)
+          .gte("created_at", since)
+          .limit(1),
+      ) as Row[];
+      if (!recent.length)
+        check(
+          await db.from("video_views").insert({
+            video_id: data.video,
+            viewer_id: actor,
+            watched_ms: data.watchedMs,
+            completed: data.completed,
+          }),
+        );
+      return { ok: true };
+    }
+    case "comments":
+      return comments(db, actor, data);
+    case "comment": {
+      const v = await loadVideo(db, actor, data.video);
+      if (!v["allow_comments"]) throw new Error("Comments disabled");
+      const blocked = await blockedIds(db, actor);
+      if (blocked.has(String(v["author_id"]))) throw new Error("Action not permitted");
+      // Simple flood guard: at most ten comments per minute per account.
+      const flood = await db
+        .from("video_comments")
+        .select("id", { count: "exact", head: true })
+        .eq("author_id", actor)
+        .gte("created_at", new Date(Date.now() - 60_000).toISOString());
+      if ((flood.count ?? 0) >= 10) throw new Error("Please wait before sending another message");
+      const row = check(
+        await db
+          .from("video_comments")
+          .insert({
+            video_id: data.video,
+            author_id: actor,
+            body: data.body,
+            parent_id: data.parent ?? null,
+          })
+          .select("id")
+          .single(),
+      ) as Row;
+      await notify(db, actor, String(v["author_id"]), "video_comment", "Commented on your video");
+      return { ok: true, id: String(row["id"]) };
+    }
+    case "comment_delete": {
+      const c = check(
+        await db
+          .from("video_comments")
+          .select("id,author_id,video_id,videos(author_id)")
+          .eq("id", data.comment)
+          .single(),
+      ) as Row;
+      const owner = (c["videos"] as Row | null)?.["author_id"];
+      if (c["author_id"] !== actor && owner !== actor) throw new Error("Action not permitted");
+      check(
+        await db
+          .from("video_comments")
+          .update({ deleted_at: new Date().toISOString() })
+          .eq("id", data.comment),
+      );
+      return { ok: true };
+    }
+    case "comment_like": {
+      if (data.like)
+        check(
+          await db
+            .from("video_comment_likes")
+            .upsert(
+              { comment_id: data.comment, user_id: actor },
+              { onConflict: "comment_id,user_id", ignoreDuplicates: true },
+            ),
+        );
+      else
+        check(
+          await db
+            .from("video_comment_likes")
+            .delete()
+            .eq("comment_id", data.comment)
+            .eq("user_id", actor),
+        );
+      return { ok: true };
+    }
+    case "publish": {
+      if (
+        !data.videoPath.startsWith(`${actor}/`) ||
+        (data.thumbPath && !data.thumbPath.startsWith(`${actor}/`))
+      )
+        throw new Error("Use your own uploaded video");
+      const row = check(
+        await db
+          .from("videos")
+          .insert({
+            author_id: actor,
+            video_path: data.videoPath,
+            thumb_path: data.thumbPath,
+            caption: data.caption,
+            hashtags: extractHashtags(data.caption),
+            sound_title: data.soundTitle || null,
+            duration_seconds: data.durationSeconds,
+            width: data.width,
+            height: data.height,
+            visibility: data.visibility,
+            allow_comments: data.allowComments,
+          })
+          .select("id")
+          .single(),
+      ) as Row;
+      return { ok: true, id: String(row["id"]) };
+    }
+    case "delete": {
+      const v = await loadVideo(db, actor, data.video);
+      if (String(v["author_id"]) !== actor) throw new Error("Action not permitted");
+      check(
+        await db
+          .from("videos")
+          .update({ deleted_at: new Date().toISOString() })
+          .eq("id", data.video),
+      );
+      const paths = [v["video_path"], v["thumb_path"]].filter(Boolean).map(String);
+      if (paths.length) await db.storage.from("videos").remove(paths);
+      return { ok: true };
+    }
+    case "trending":
+      return trending(db, actor);
+    case "creator_stats": {
+      const blocked = await blockedIds(db, actor);
+      const self = data.target === actor;
+      const [videos, following, followers] = await Promise.all([
+        blocked.has(data.target)
+          ? Promise.resolve({ data: [], error: null })
+          : db
+              .from("videos")
+              .select("likes_count,views_count,visibility")
+              .eq("author_id", data.target)
+              .is("deleted_at", null)
+              .limit(5000),
+        db
+          .from("follows")
+          .select("id", { count: "exact", head: true })
+          .eq("follower_id", data.target),
+        db
+          .from("follows")
+          .select("id", { count: "exact", head: true })
+          .eq("followed_id", data.target),
+      ]);
+      const list = (check(videos) as Row[]).filter((v) => self || v["visibility"] !== "private");
+      return {
+        ready: true,
+        videos: list.length,
+        likes: list.reduce((s, v) => s + Number(v["likes_count"] ?? 0), 0),
+        views: list.reduce((s, v) => s + Number(v["views_count"] ?? 0), 0),
+        following: following.count ?? 0,
+        followers: followers.count ?? 0,
+      };
+    }
+  }
+}

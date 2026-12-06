@@ -18,7 +18,10 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as TestUserRouteImport } from './routes/test-user'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
+import { Route as AuthenticatedCreateRouteImport } from './routes/_authenticated/create'
+import { Route as AuthenticatedDiscoverRouteImport } from './routes/_authenticated/discover'
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
+import { Route as AuthenticatedLiveRouteImport } from './routes/_authenticated/live'
 import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
 import { Route as AuthenticatedStudioRouteImport } from './routes/_authenticated/studio'
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
@@ -37,6 +40,7 @@ import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAdminWalletsRouteImport } from './routes/_authenticated/admin/wallets'
 import { Route as AuthenticatedProfileUserIdRouteImport } from './routes/_authenticated/profile.$userId'
 import { Route as AuthenticatedRoomRoomIdRouteImport } from './routes/_authenticated/room.$roomId'
+import { Route as AuthenticatedVideoVideoIdRouteImport } from './routes/_authenticated/video.$videoId'
 import { Route as ApiPublicLivekitWebhookRouteImport } from './routes/api/public/livekit.webhook'
 import { Route as ApiPublicV1ChatRouteImport } from './routes/api/public/v1/chat'
 import { Route as ApiPublicV1CommunityRouteImport } from './routes/api/public/v1/community'
@@ -96,9 +100,24 @@ const AuthenticatedAdminRouteRoute = AuthenticatedAdminRouteRouteImport.update({
   path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedCreateRoute = AuthenticatedCreateRouteImport.update({
+  id: '/create',
+  path: '/create',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedDiscoverRoute = AuthenticatedDiscoverRouteImport.update({
+  id: '/discover',
+  path: '/discover',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedHomeRoute = AuthenticatedHomeRouteImport.update({
   id: '/home',
   path: '/home',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedLiveRoute = AuthenticatedLiveRouteImport.update({
+  id: '/live',
+  path: '/live',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedNotificationsRoute =
@@ -204,6 +223,12 @@ const AuthenticatedRoomRoomIdRoute = AuthenticatedRoomRoomIdRouteImport.update({
   path: '/room/$roomId',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedVideoVideoIdRoute =
+  AuthenticatedVideoVideoIdRouteImport.update({
+    id: '/video/$videoId',
+    path: '/video/$videoId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const ApiPublicLivekitWebhookRoute = ApiPublicLivekitWebhookRouteImport.update({
   id: '/api/public/livekit/webhook',
   path: '/api/public/livekit/webhook',
@@ -286,7 +311,10 @@ export interface FileRoutesByFullPath {
   '/test-user': typeof TestUserRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/account': typeof AuthenticatedAccountRoute
+  '/create': typeof AuthenticatedCreateRoute
+  '/discover': typeof AuthenticatedDiscoverRoute
   '/home': typeof AuthenticatedHomeRoute
+  '/live': typeof AuthenticatedLiveRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/studio': typeof AuthenticatedStudioRoute
   '/wallet': typeof AuthenticatedWalletRoute
@@ -305,6 +333,7 @@ export interface FileRoutesByFullPath {
   '/admin/wallets': typeof AuthenticatedAdminWalletsRoute
   '/profile/$userId': typeof AuthenticatedProfileUserIdRoute
   '/room/$roomId': typeof AuthenticatedRoomRoomIdRoute
+  '/video/$videoId': typeof AuthenticatedVideoVideoIdRoute
   '/api/public/livekit/webhook': typeof ApiPublicLivekitWebhookRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/community': typeof ApiPublicV1CommunityRoute
@@ -329,7 +358,10 @@ export interface FileRoutesByTo {
   '/test-user': typeof TestUserRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/account': typeof AuthenticatedAccountRoute
+  '/create': typeof AuthenticatedCreateRoute
+  '/discover': typeof AuthenticatedDiscoverRoute
   '/home': typeof AuthenticatedHomeRoute
+  '/live': typeof AuthenticatedLiveRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/studio': typeof AuthenticatedStudioRoute
   '/wallet': typeof AuthenticatedWalletRoute
@@ -348,6 +380,7 @@ export interface FileRoutesByTo {
   '/admin/wallets': typeof AuthenticatedAdminWalletsRoute
   '/profile/$userId': typeof AuthenticatedProfileUserIdRoute
   '/room/$roomId': typeof AuthenticatedRoomRoomIdRoute
+  '/video/$videoId': typeof AuthenticatedVideoVideoIdRoute
   '/api/public/livekit/webhook': typeof ApiPublicLivekitWebhookRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/community': typeof ApiPublicV1CommunityRoute
@@ -374,7 +407,10 @@ export interface FileRoutesById {
   '/test-user': typeof TestUserRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/_authenticated/account': typeof AuthenticatedAccountRoute
+  '/_authenticated/create': typeof AuthenticatedCreateRoute
+  '/_authenticated/discover': typeof AuthenticatedDiscoverRoute
   '/_authenticated/home': typeof AuthenticatedHomeRoute
+  '/_authenticated/live': typeof AuthenticatedLiveRoute
   '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
   '/_authenticated/studio': typeof AuthenticatedStudioRoute
   '/_authenticated/wallet': typeof AuthenticatedWalletRoute
@@ -393,6 +429,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/wallets': typeof AuthenticatedAdminWalletsRoute
   '/_authenticated/profile/$userId': typeof AuthenticatedProfileUserIdRoute
   '/_authenticated/room/$roomId': typeof AuthenticatedRoomRoomIdRoute
+  '/_authenticated/video/$videoId': typeof AuthenticatedVideoVideoIdRoute
   '/api/public/livekit/webhook': typeof ApiPublicLivekitWebhookRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/community': typeof ApiPublicV1CommunityRoute
@@ -419,7 +456,10 @@ export interface FileRouteTypes {
     | '/test-user'
     | '/admin'
     | '/account'
+    | '/create'
+    | '/discover'
     | '/home'
+    | '/live'
     | '/notifications'
     | '/studio'
     | '/wallet'
@@ -438,6 +478,7 @@ export interface FileRouteTypes {
     | '/admin/wallets'
     | '/profile/$userId'
     | '/room/$roomId'
+    | '/video/$videoId'
     | '/api/public/livekit/webhook'
     | '/api/public/v1/chat'
     | '/api/public/v1/community'
@@ -462,7 +503,10 @@ export interface FileRouteTypes {
     | '/test-user'
     | '/admin'
     | '/account'
+    | '/create'
+    | '/discover'
     | '/home'
+    | '/live'
     | '/notifications'
     | '/studio'
     | '/wallet'
@@ -481,6 +525,7 @@ export interface FileRouteTypes {
     | '/admin/wallets'
     | '/profile/$userId'
     | '/room/$roomId'
+    | '/video/$videoId'
     | '/api/public/livekit/webhook'
     | '/api/public/v1/chat'
     | '/api/public/v1/community'
@@ -506,7 +551,10 @@ export interface FileRouteTypes {
     | '/test-user'
     | '/_authenticated/admin'
     | '/_authenticated/account'
+    | '/_authenticated/create'
+    | '/_authenticated/discover'
     | '/_authenticated/home'
+    | '/_authenticated/live'
     | '/_authenticated/notifications'
     | '/_authenticated/studio'
     | '/_authenticated/wallet'
@@ -525,6 +573,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/wallets'
     | '/_authenticated/profile/$userId'
     | '/_authenticated/room/$roomId'
+    | '/_authenticated/video/$videoId'
     | '/api/public/livekit/webhook'
     | '/api/public/v1/chat'
     | '/api/public/v1/community'
@@ -627,11 +676,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRouteRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/create': {
+      id: '/_authenticated/create'
+      path: '/create'
+      fullPath: '/create'
+      preLoaderRoute: typeof AuthenticatedCreateRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/discover': {
+      id: '/_authenticated/discover'
+      path: '/discover'
+      fullPath: '/discover'
+      preLoaderRoute: typeof AuthenticatedDiscoverRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/home': {
       id: '/_authenticated/home'
       path: '/home'
       fullPath: '/home'
       preLoaderRoute: typeof AuthenticatedHomeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/live': {
+      id: '/_authenticated/live'
+      path: '/live'
+      fullPath: '/live'
+      preLoaderRoute: typeof AuthenticatedLiveRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/notifications': {
@@ -758,6 +828,13 @@ declare module '@tanstack/react-router' {
       path: '/room/$roomId'
       fullPath: '/room/$roomId'
       preLoaderRoute: typeof AuthenticatedRoomRoomIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/video/$videoId': {
+      id: '/_authenticated/video/$videoId'
+      path: '/video/$videoId'
+      fullPath: '/video/$videoId'
+      preLoaderRoute: typeof AuthenticatedVideoVideoIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/api/public/livekit/webhook': {
@@ -903,23 +980,31 @@ const AuthenticatedAdminRouteRouteWithChildren =
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRouteRoute: typeof AuthenticatedAdminRouteRouteWithChildren
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
+  AuthenticatedCreateRoute: typeof AuthenticatedCreateRoute
+  AuthenticatedDiscoverRoute: typeof AuthenticatedDiscoverRoute
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
+  AuthenticatedLiveRoute: typeof AuthenticatedLiveRoute
   AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
   AuthenticatedStudioRoute: typeof AuthenticatedStudioRoute
   AuthenticatedWalletRoute: typeof AuthenticatedWalletRoute
   AuthenticatedProfileUserIdRoute: typeof AuthenticatedProfileUserIdRoute
   AuthenticatedRoomRoomIdRoute: typeof AuthenticatedRoomRoomIdRoute
+  AuthenticatedVideoVideoIdRoute: typeof AuthenticatedVideoVideoIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRouteRoute: AuthenticatedAdminRouteRouteWithChildren,
   AuthenticatedAccountRoute: AuthenticatedAccountRoute,
+  AuthenticatedCreateRoute: AuthenticatedCreateRoute,
+  AuthenticatedDiscoverRoute: AuthenticatedDiscoverRoute,
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
+  AuthenticatedLiveRoute: AuthenticatedLiveRoute,
   AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
   AuthenticatedStudioRoute: AuthenticatedStudioRoute,
   AuthenticatedWalletRoute: AuthenticatedWalletRoute,
   AuthenticatedProfileUserIdRoute: AuthenticatedProfileUserIdRoute,
   AuthenticatedRoomRoomIdRoute: AuthenticatedRoomRoomIdRoute,
+  AuthenticatedVideoVideoIdRoute: AuthenticatedVideoVideoIdRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

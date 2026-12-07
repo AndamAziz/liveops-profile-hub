@@ -6,7 +6,12 @@ import { useSyncExternalStore } from "react";
  * stage owns the LiveKit connection.
  */
 export type StageState = { ready: boolean; mic: boolean; camera: boolean; micLocked: boolean };
-type Handlers = { mic: (on: boolean) => Promise<void>; camera: (on: boolean) => Promise<void> };
+type Handlers = {
+  mic: (on: boolean) => Promise<void>;
+  camera: (on: boolean) => Promise<void>;
+  /** Switches between the front and back camera. */
+  flip: () => Promise<void>;
+};
 
 const OFF: StageState = { ready: false, mic: false, camera: false, micLocked: false };
 const states = new Map<string, StageState>();
@@ -56,4 +61,8 @@ export function setStageMic(roomId: string, on: boolean) {
 
 export function setStageCamera(roomId: string, on: boolean) {
   return handlers.get(roomId)?.camera(on) ?? Promise.resolve();
+}
+
+export function flipStageCamera(roomId: string) {
+  return handlers.get(roomId)?.flip() ?? Promise.resolve();
 }

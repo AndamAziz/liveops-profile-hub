@@ -749,6 +749,8 @@ const words: Record<string, [string, string]> = {
   "Your LIVE has ended": ["لایڤەکەت کۆتایی هات", "انتهى بثك المباشر"],
   "Your balance": ["باڵانسەکەت", "رصيدك"],
   "{n} gifts from {m} people": ["{n} گیفت لە {m} کەسەوە", "{n} هدية من {m} أشخاص"],
+  "Front or back camera": ["کامێرای پێشەوە یان دواوە", "الكاميرا الأمامية أو الخلفية"],
+  "Tap to unmute": ["کلیک بکە بۆ کردنەوەی مایک", "اضغط لتشغيل الميكروفون"],
 };
 const Context = createContext({
   locale: "en" as Locale,

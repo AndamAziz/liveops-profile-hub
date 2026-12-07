@@ -31,6 +31,7 @@ import {
   Pin,
   Trash2,
   ShieldOff,
+  SwitchCamera,
 } from "lucide-react";
 import {
   authenticatedApi,
@@ -61,7 +62,7 @@ import { LiveStage, type StageMember } from "./kt/live-stage";
 import { HostSeatPanel, SeatInvitePrompt, ViewerSeatPanel } from "./kt/room-seats";
 import { TeamMatchBar, TeamMatchPanel } from "./kt/team-match";
 import { VerifiedTick } from "./kt/verified";
-import { setStageCamera, setStageMic, useStageState } from "@/lib/stage-control";
+import { flipStageCamera, setStageCamera, setStageMic, useStageState } from "@/lib/stage-control";
 import { PkIncoming, PkPanel, pkInvites, usePkSearch } from "./kt/room-pk";
 import { GiftScene, type SceneGift } from "./kt/gift-scene";
 import { readLiveMode, type LiveMode } from "@/lib/live-mode";
@@ -632,6 +633,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     name: s.name || s.username || "",
     avatar: s.avatar_url,
     muted: s.host_muted,
+    coins: extras.data?.received[s.user_id] ?? 0,
   }));
   const publishing = p.is_host || mySeat?.status === "active";
   const openProfile = (id: string) => {
@@ -652,6 +654,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const pinnedLeft = p.pinned ? Date.parse(p.pinned.until) - (now + offset) : 0;
   const pinned = p.pinned && pinnedLeft > 0 ? p.pinned : null;
   const gifters = extras.data?.gifters ?? [];
+  /** Coins the host has received in this LIVE: updates as soon as a gift lands. */
+  const hostCoins = extras.data?.received[data.room.host_id] ?? 0;
   const giftCounts = extras.data?.gift_counts ?? {};
   const showFollow = !p.is_host && extras.data && !extras.data.following;
   const canRequest = mySeat?.status !== "active" && activeSeats.length < capacity;
@@ -732,7 +736,12 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                     <VerifiedTick id={data.room.host_id} size={15} />
                   </strong>
                   <small>
-                    <Heart size={10} fill="currentColor" /> {compactNumber(likes, locale)}
+                    <span className="kt-room-host-coins" title={t("Coins received")}>
+                      <Coins size={11} /> {compactNumber(hostCoins, locale)}
+                    </span>
+                    <span>
+                      <Heart size={10} fill="currentColor" /> {compactNumber(likes, locale)}
+                    </span>
                   </small>
                 </span>
               </button>
@@ -2403,6 +2412,22 @@ function RoomSettings({
               onCheckedChange={(on) => void setStageCamera(roomId, on)}
             />
           </label>
+          {media.camera && (
+            <div className="kt-settings-row">
+              <span>
+                <strong>{t("Switch camera")}</strong>
+                <small>{t("Front or back camera")}</small>
+              </span>
+              <button
+                type="button"
+                className="kt-settings-flip"
+                aria-label={t("Switch camera")}
+                onClick={() => void flipStageCamera(roomId)}
+              >
+                <SwitchCamera size={18} />
+              </button>
+            </div>
+          )}
           <label className="kt-settings-row" htmlFor="room-mic">
             <span>
               <strong>{t("Microphone")}</strong>

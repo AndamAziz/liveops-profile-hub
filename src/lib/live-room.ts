@@ -26,6 +26,8 @@ export const roomExtrasSchema = z.object({
   seats: z.array(seatSchema),
   /** Gifts each person has sent in this LIVE, keyed by user id. */
   gift_counts: z.record(z.string(), z.number()).default({}),
+  /** Coins each person (host or mic guest) has received in this LIVE, keyed by user id. */
+  received: z.record(z.string(), z.number()).default({}),
   gifters: z.array(
     z.object({
       user_id: z.uuid(),

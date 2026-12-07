@@ -1846,3 +1846,23 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-report-list-nums { flex-shrink: 0; display: flex; gap: 10px; font-size: 12.5px; font-weight: 700; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .kt-report-list-nums > span { display: inline-flex; align-items: center; gap: 3px; }
 .kt-report-list-nums .is-gold { color: oklch(0.82 0.16 80); }
+
+/* Coins received in this LIVE (host chip and guest tiles) */
+.kt-room-host small { gap: 7px; }
+.kt-room-host small > span { display: inline-flex; align-items: center; gap: 3px; }
+.kt-room-host-coins { color: oklch(0.88 0.15 85); font-weight: 800; opacity: 1; }
+.kt-tile-coins { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; margin-inline-start: 2px; font-size: 9.5px; font-weight: 800; color: oklch(0.88 0.15 85); }
+/* Small mute badge on a mic guest's tile; on your own tile it turns the mic back on */
+.kt-tile-mute { position: absolute; z-index: 2; top: 5px; inset-inline-end: 5px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: oklch(0.6 0.22 25 / .92); box-shadow: 0 2px 8px -2px oklch(0 0 0 / .6); }
+.kt-tile-mute.is-self { cursor: pointer; outline: 2px solid #fff; outline-offset: -1px; animation: kt-mute-pulse 1.8s ease-in-out infinite; }
+.kt-tile-mute.is-self:active { transform: scale(.9); }
+@keyframes kt-mute-pulse { 0%, 100% { box-shadow: 0 0 0 0 oklch(0.6 0.22 25 / .55); } 50% { box-shadow: 0 0 0 6px oklch(0.6 0.22 25 / 0); } }
+.kt-mini .kt-tile-mute { display: none; }
+/* Host muted: a small pill under the top bar; the host taps it to unmute */
+.kt-stage-hostmute { position: absolute; z-index: 9; top: 112px; left: 50%; transform: translateX(-50%); }
+.kt-stage-hostmute > * { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 11px; border-radius: 99px; font-size: 12px; font-weight: 750; color: #fff; background: oklch(0.6 0.22 25 / .9); backdrop-filter: blur(8px); box-shadow: 0 6px 18px -8px oklch(0 0 0 / .7); white-space: nowrap; }
+.kt-stage-hostmute button { cursor: pointer; animation: kt-mute-pulse 1.8s ease-in-out infinite; }
+.kt-room.is-clean .kt-stage-hostmute { display: none; }
+.kt-settings-flip { width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; color: #fff; background: oklch(1 0 0 / .1); border: 1px solid oklch(1 0 0 / .14); }
+.kt-settings-flip:active { transform: scale(.92); }
+@media (prefers-reduced-motion: reduce) { .kt-tile-mute.is-self, .kt-stage-hostmute button { animation: none; } }

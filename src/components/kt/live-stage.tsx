@@ -12,11 +12,13 @@ import {
   Crown,
   Plus,
   ScreenShareOff,
+  Coins,
 } from "lucide-react";
 import { ScreenShareIcon } from "./room-icons";
 import { z } from "zod";
 import { authenticatedApi } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
+import { compactNumber } from "@/lib/video-queries";
 import { publishStage, registerStage } from "@/lib/stage-control";
 import { Avatar } from "./avatar";
 
@@ -25,6 +27,8 @@ export type StageMember = {
   name: string;
   avatar: string | null;
   muted?: boolean;
+  /** Coins this person has received in the LIVE (shown next to their name). */
+  coins?: number;
 };
 
 type Sdk = typeof import("livekit-client");
@@ -215,6 +219,7 @@ export function LiveStage({
         await room.current?.localParticipant.setCameraEnabled(on).catch(() => {});
         bump();
       },
+      flip: () => flipCamera(),
     });
   }, [roomId, publishing]);
 
@@ -275,6 +280,30 @@ export function LiveStage({
     }
   }
 
+  async function flipCamera() {
+    const sdkNow = sdk.current;
+    const pub = sdkNow
+      ? room.current?.localParticipant.getTrackPublication(sdkNow.Track.Source.Camera)
+      : undefined;
+    const track = pub?.track as LocalVideoTrack | undefined;
+    if (track)
+      await track
+        .restartTrack({
+          facingMode:
+            track.mediaStreamTrack.getSettings().facingMode === "user" ? "environment" : "user",
+        })
+        .catch(() => {});
+  }
+  const unmuteSelf = () =>
+    void room.current?.localParticipant
+      .setMicrophoneEnabled(true)
+      .then(bump)
+      .catch(() => {});
+  // The host's own mic/camera switches live in the room's Settings; guests keep them on the stage.
+  const guestTools = Boolean(onLeaveSeat);
+  const hostP = participant(host.id);
+  const hostMicOff = state === "connected" && Boolean(hostP) && !micOn(hostP);
+  const hostIsSelf = host.id === selfId;
   const panel = layout === "panel" && !compact;
   const tile = (m: StageMember, i: number) => {
     const p = participant(m.id);
@@ -289,6 +318,9 @@ export function LiveStage({
         mirror={m.id === selfId}
         speaking={Boolean(p?.isSpeaking)}
         micOff={m.muted || (p ? !micOn(p) : false)}
+        onUnmute={
+          m.id === selfId && !m.muted && !hostMuted && onStage && i > 0 ? unmuteSelf : undefined
+        }
         showLabel={panel ? i > 0 : members.length > 1}
         onSelect={onSelect}
       />
@@ -404,37 +436,56 @@ export function LiveStage({
         </div>
       )}
       {screenError && <p className="kt-stage-screen-error">{screenError}</p>}
-      {onStage && !compact && (
+      {!compact && hostMicOff && (
+        <div className="kt-stage-hostmute">
+          {hostIsSelf && onStage ? (
+            <button type="button" onClick={unmuteSelf} title={t("Unmute")}>
+              <MicOff size={13} strokeWidth={2.5} />
+              {t("Tap to unmute")}
+            </button>
+          ) : (
+            <span role="status">
+              <MicOff size={13} strokeWidth={2.5} />
+              {t("Muted")}
+            </span>
+          )}
+        </div>
+      )}
+      {onStage && !compact && (guestTools || canShareScreen) && (
         <div className="kt-stage-tools">
-          <button
-            type="button"
-            aria-pressed={selfMic}
-            disabled={hostMuted}
-            title={t(hostMuted ? "Muted by host" : "Microphone")}
-            aria-label={t("Microphone")}
-            onClick={() =>
-              void room.current?.localParticipant
-                .setMicrophoneEnabled(!selfMic)
-                .then(bump)
-                .catch(() => {})
-            }
-          >
-            {selfMic ? <Mic size={20} /> : <MicOff size={20} />}
-          </button>
-          <button
-            type="button"
-            aria-pressed={selfCamera}
-            title={t("Camera")}
-            aria-label={t("Camera")}
-            onClick={() =>
-              void room.current?.localParticipant
-                .setCameraEnabled(!selfCamera)
-                .then(bump)
-                .catch(() => {})
-            }
-          >
-            {selfCamera ? <Video size={20} /> : <VideoOff size={20} />}
-          </button>
+          {guestTools && (
+            <button
+              type="button"
+              aria-pressed={selfMic}
+              disabled={hostMuted}
+              title={t(hostMuted ? "Muted by host" : "Microphone")}
+              aria-label={t("Microphone")}
+              onClick={() =>
+                void room.current?.localParticipant
+                  .setMicrophoneEnabled(!selfMic)
+                  .then(bump)
+                  .catch(() => {})
+              }
+            >
+              {selfMic ? <Mic size={20} /> : <MicOff size={20} />}
+            </button>
+          )}
+          {guestTools && (
+            <button
+              type="button"
+              aria-pressed={selfCamera}
+              title={t("Camera")}
+              aria-label={t("Camera")}
+              onClick={() =>
+                void room.current?.localParticipant
+                  .setCameraEnabled(!selfCamera)
+                  .then(bump)
+                  .catch(() => {})
+              }
+            >
+              {selfCamera ? <Video size={20} /> : <VideoOff size={20} />}
+            </button>
+          )}
           {canShareScreen && (
             <button
               type="button"
@@ -447,23 +498,12 @@ export function LiveStage({
               {selfScreen ? <ScreenShareOff size={20} /> : <ScreenShareIcon size={20} />}
             </button>
           )}
-          {selfCamera && (
+          {guestTools && selfCamera && (
             <button
               type="button"
               title={t("Switch camera")}
               aria-label={t("Switch camera")}
-              onClick={async () => {
-                const track = videoOf(self) as LocalVideoTrack | undefined;
-                if (track)
-                  await track
-                    .restartTrack({
-                      facingMode:
-                        track.mediaStreamTrack.getSettings().facingMode === "user"
-                          ? "environment"
-                          : "user",
-                    })
-                    .catch(() => {});
-              }}
+              onClick={() => void flipCamera()}
             >
               <SwitchCamera size={20} />
             </button>
@@ -494,6 +534,7 @@ function StageTile({
   mirror,
   speaking,
   micOff,
+  onUnmute,
   showLabel,
   onSelect,
 }: {
@@ -506,9 +547,12 @@ function StageTile({
   mirror: boolean;
   speaking: boolean;
   micOff: boolean;
+  /** Set for your own muted guest tile: the mute badge then turns your mic back on. */
+  onUnmute?: (() => void) | undefined;
   showLabel: boolean;
   onSelect: ((id: string) => void) | undefined;
 }) {
+  const { t } = useI18n();
   const ref = useRef<HTMLVideoElement>(null);
   const pipRef = useRef<HTMLVideoElement>(null);
   useEffect(() => {
@@ -576,9 +620,34 @@ function StageTile({
         <button type="button" className="kt-tile-label" onClick={() => onSelect?.(member.id)}>
           {index === 0 ? <Crown size={11} /> : <em>{index}</em>}
           <span>{member.name}</span>
-          {micOff && <MicOff size={11} />}
+          {Boolean(member.coins) && (
+            <small className="kt-tile-coins">
+              <Coins size={10} />
+              {compactNumber(member.coins ?? 0)}
+            </small>
+          )}
         </button>
       )}
+      {index > 0 &&
+        micOff &&
+        (onUnmute ? (
+          <button
+            type="button"
+            className="kt-tile-mute is-self"
+            title={t("Unmute")}
+            aria-label={t("Unmute")}
+            onClick={(e) => {
+              e.stopPropagation();
+              onUnmute();
+            }}
+          >
+            <MicOff size={12} strokeWidth={2.6} />
+          </button>
+        ) : (
+          <span className="kt-tile-mute" aria-label={t("Muted")}>
+            <MicOff size={12} strokeWidth={2.6} />
+          </span>
+        ))}
     </div>
   );
 }

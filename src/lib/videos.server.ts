@@ -295,6 +295,7 @@ async function notify(db: Db, actor: string, user: string, kind: string, title: 
     kind,
     title,
     body: String(name["display_name"] || name["username"] || "Kurd Tik"),
+    actor_id: actor,
   });
 }
 

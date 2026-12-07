@@ -1586,3 +1586,64 @@ body { -webkit-font-smoothing: antialiased; }
 .kt-team-time { display: flex; gap: 8px; }
 .kt-team-time button { flex: 1; height: 36px; border-radius: 10px; font-size: 13.5px; font-weight: 700; background: oklch(1 0 0 / .06); border: 1px solid transparent; }
 .kt-team-time button.is-active { border-color: #fe2c55; color: #fe2c55; background: oklch(0.65 0.22 15 / .12); }
+
+/* Gifts a person has sent in this LIVE, beside their chat name */
+.kt-room-gifts { display: inline-flex; align-items: center; gap: 2px; height: 16px; padding: 0 5px 0 4px; border-radius: 999px; font-size: 10.5px; font-weight: 800; line-height: 1; color: #fff; background: linear-gradient(135deg, #ff3b6b, #ff8a3d); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+
+/* Inbox rows with the person's picture, name and @username */
+.kt-note-face { position: relative; flex-shrink: 0; }
+.kt-note-badge { position: absolute; inset-inline-end: -3px; bottom: -3px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: oklch(0.32 0.01 285); border: 2px solid var(--background); }
+.kt-note-badge svg { width: 11px; height: 11px; }
+.kt-note-badge.kind-video_like { background: #fe2c55; }
+.kt-note-badge.kind-video_comment { background: #2a9df4; }
+.kt-note-badge.kind-follow { background: #20c08a; }
+.kt-note-badge.kind-live_started { background: #fe2c55; }
+.kt-note-badge.kind-guest_invitation { background: #8b5cf6; }
+.kt-note-icon.kind-live_started { background: linear-gradient(135deg, #fe2c55, #ff7a45); }
+.kt-note-main strong { font-size: 14.5px; font-weight: 700; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kt-note-main em { font-style: normal; font-size: 12.5px; color: oklch(1 0 0 / .5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kt-note-main span { font-size: 13px; }
+
+/* Profile header v2: calmer, standard buttons */
+.kt-profile-head { gap: 10px; margin-top: -56px; }
+.kt-profile-id h1 { font-size: 21px; font-weight: 800; letter-spacing: -.01em; }
+.kt-profile-id p { font-size: 14px; }
+.kt-stats { gap: 0; align-items: center; }
+.kt-stats > * { position: relative; min-width: 0; padding: 4px 18px; gap: 1px; }
+.kt-stats > * + *::before { content: ""; position: absolute; inset-inline-start: 0; top: 50%; height: 14px; transform: translateY(-50%); width: 1px; background: oklch(1 0 0 / .14); }
+.kt-stats strong { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.kt-stats span span, .kt-stats button span { font-size: 12.5px; }
+.kt-profile-actions { gap: 6px; max-width: 360px; margin-top: 2px; }
+.kt-profile-actions .kt-btn { height: 40px; border-radius: 8px; font-size: 14px; font-weight: 700; gap: 6px; box-shadow: none; }
+.kt-profile-actions .kt-btn-ghost { background: oklch(1 0 0 / .1); border: 0; }
+.kt-profile-actions .kt-btn-ghost:hover:not(:disabled) { background: oklch(1 0 0 / .15); }
+.kt-profile-actions .kt-btn-grad { background: #fe2c55; }
+.kt-profile-actions .kt-btn-grad:hover:not(:disabled) { background: #f01e48; filter: none; }
+.kt-profile-actions .kt-btn-icon { width: 40px; flex: 0 0 40px; }
+.kt-profile-actions .kt-btn svg { width: 16px; height: 16px; }
+.kt-profile-bio { font-size: 14px; line-height: 1.5; }
+.kt-profile .kt-tabs button.is-active::after { inset-inline: 30%; height: 2px; background: var(--foreground); }
+
+/* Discover v2: compact on phones */
+@media (max-width: 599.98px) {
+  .kt-search { height: 42px; padding: 0 4px 0 14px; margin-bottom: 18px; border-radius: 12px; gap: 8px; }
+  [dir=rtl] .kt-search { padding: 0 14px 0 4px; }
+  .kt-search input { font-size: 14.5px; }
+  .kt-search-go { height: 32px; padding: 0 13px; border-radius: 9px; font-size: 13px; }
+  .kt-h2 { font-size: 16px; font-weight: 750; gap: 6px; margin: 2px 0 10px; }
+  .kt-section { margin-bottom: 22px; }
+  .kt-tag-cloud { gap: 6px; }
+  .kt-tag-pill { height: 32px; padding: 0 11px; gap: 5px; font-size: 13px; }
+  .kt-tag-pill strong { font-weight: 700; }
+  .kt-tag-pill small { font-size: 11px; }
+  .kt-tag-rank { width: 17px; height: 17px; border-radius: 5px; font-size: 10px; }
+  .kt-hscroll { gap: 10px; }
+  .kt-creator-card { flex: 0 0 138px; gap: 9px; padding: 14px 10px 12px; border-radius: 14px; }
+  .kt-creator-link { gap: 2px; }
+  .kt-creator-link .kt-avatar { margin-bottom: 4px; }
+  .kt-creator-link strong { font-size: 13.5px; }
+  .kt-creator-link small { font-size: 11.5px; }
+  .kt-creator-card .kt-btn-sm { height: 30px; padding: 0 12px; font-size: 12.5px; border-radius: 8px; width: 100%; }
+  .kt-live-card { flex-basis: 136px; border-radius: 12px; }
+}
+.kt-creator-card .kt-btn-grad { background: #fe2c55; box-shadow: none; }

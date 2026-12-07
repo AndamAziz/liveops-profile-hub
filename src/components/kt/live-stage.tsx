@@ -33,6 +33,9 @@ type Sdk = typeof import("livekit-client");
  * on mic or camera. Audio-only seats show the member's avatar with a speaking ring. The local
  * member gets mic/camera controls when the server token allows publishing.
  */
+/** Connections kept for a few seconds after a stage unmounts, keyed by room and role. */
+const parked = new Map<string, { room: Room; sdk: Sdk; timer: ReturnType<typeof setTimeout> }>();
+
 export function LiveStage({
   roomId,
   host,
@@ -79,8 +82,55 @@ export function LiveStage({
     let disposed = false;
     let current: Room | null = null;
     const sink = audio.current;
+    const key = `${roomId}:${publishing ? "pub" : "sub"}`;
     setState("connecting");
+    function wire(r: Room, lk: Sdk) {
+      const E = lk.RoomEvent;
+      r.on(E.TrackSubscribed, (track) => {
+        if (track.kind === "audio" && sink) sink.appendChild(track.attach());
+        bump();
+      })
+        .on(E.TrackUnsubscribed, (track) => {
+          if (track.kind === "audio") track.detach().forEach((el) => el.remove());
+          bump();
+        })
+        .on(E.AudioPlaybackStatusChanged, () => setBlocked(!r.canPlaybackAudio))
+        .on(E.Disconnected, () => {
+          if (!disposed) setState("unavailable");
+        });
+      for (const e of [
+        E.ParticipantConnected,
+        E.ParticipantDisconnected,
+        E.TrackMuted,
+        E.TrackUnmuted,
+        E.TrackPublished,
+        E.TrackUnpublished,
+        E.LocalTrackPublished,
+        E.LocalTrackUnpublished,
+        E.ActiveSpeakersChanged,
+      ])
+        r.on(e, bump);
+    }
     async function connect() {
+      // The stage switching between solo and PK views remounts; reuse the parked connection so
+      // the host never drops off the media server (which would look like leaving the LIVE).
+      const kept = parked.get(key);
+      if (kept) {
+        parked.delete(key);
+        clearTimeout(kept.timer);
+        const lk = kept.sdk;
+        sdk.current = lk;
+        current = kept.room;
+        room.current = current;
+        wire(current, lk);
+        for (const p of current.remoteParticipants.values())
+          for (const pub of p.audioTrackPublications.values())
+            if (pub.track && sink) sink.appendChild(pub.track.attach());
+        setBlocked(!current.canPlaybackAudio);
+        setState("connected");
+        bump();
+        return;
+      }
       try {
         const token = z
           .object({ token: z.string(), url: z.string(), canPublish: z.boolean() })
@@ -90,32 +140,7 @@ export function LiveStage({
         sdk.current = lk;
         current = new lk.Room({ adaptiveStream: true, dynacast: true });
         room.current = current;
-        const E = lk.RoomEvent;
-        current
-          .on(E.TrackSubscribed, (track) => {
-            if (track.kind === "audio" && sink) sink.appendChild(track.attach());
-            bump();
-          })
-          .on(E.TrackUnsubscribed, (track) => {
-            if (track.kind === "audio") track.detach().forEach((el) => el.remove());
-            bump();
-          })
-          .on(E.AudioPlaybackStatusChanged, () => setBlocked(!current?.canPlaybackAudio))
-          .on(E.Disconnected, () => {
-            if (!disposed) setState("unavailable");
-          });
-        for (const e of [
-          E.ParticipantConnected,
-          E.ParticipantDisconnected,
-          E.TrackMuted,
-          E.TrackUnmuted,
-          E.TrackPublished,
-          E.TrackUnpublished,
-          E.LocalTrackPublished,
-          E.LocalTrackUnpublished,
-          E.ActiveSpeakersChanged,
-        ])
-          current.on(e, bump);
+        wire(current, lk);
         await current.connect(token.url, token.token);
         if (disposed) {
           await current.disconnect();
@@ -136,8 +161,21 @@ export function LiveStage({
     return () => {
       disposed = true;
       room.current = null;
-      void current?.disconnect();
       sink?.replaceChildren();
+      const r = current;
+      const lk = sdk.current;
+      if (!r) return;
+      r.removeAllListeners();
+      if (lk && r.state === lk.ConnectionState.Connected && !parked.has(key)) {
+        parked.set(key, {
+          room: r,
+          sdk: lk,
+          timer: setTimeout(() => {
+            parked.delete(key);
+            void r.disconnect();
+          }, 4000),
+        });
+      } else void r.disconnect();
     };
     // startCamera/hostMuted only shape the first publish; changing seats reconnects via publishing.
     // eslint-disable-next-line react-hooks/exhaustive-deps

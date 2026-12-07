@@ -133,7 +133,7 @@ export function ProfilePage({ id }: { id: string }) {
         <header className="kt-profile-head">
           {live ? (
             <Link to="/room/$roomId" params={{ roomId: live.id }} className="kt-profile-avatar">
-              <Avatar src={avatar} name={name} size={112} live />
+              <Avatar src={avatar} name={name} size={96} live />
               <span className="kt-live-badge">LIVE</span>
             </Link>
           ) : (
@@ -143,7 +143,7 @@ export function ProfilePage({ id }: { id: string }) {
                 selfId={data.self.id}
                 name={name}
                 avatar={avatar}
-                size={112}
+                size={96}
               />
             </span>
           )}
@@ -172,7 +172,7 @@ export function ProfilePage({ id }: { id: string }) {
           <div className="kt-profile-actions">
             {self ? (
               <>
-                <button type="button" className="kt-btn kt-btn-grad" onClick={() => setEdit(true)}>
+                <button type="button" className="kt-btn kt-btn-ghost" onClick={() => setEdit(true)}>
                   <Pencil size={16} />
                   {t("Edit profile")}
                 </button>
@@ -603,6 +603,7 @@ const NOTIFICATION_ICONS: Record<string, ReactNode> = {
   video_like: <Heart size={18} />,
   video_comment: <MessageCircle size={18} />,
   live: <Radio size={18} />,
+  live_started: <Radio size={18} />,
   guest_invitation: <Users size={18} />,
 };
 export function NotificationsPage() {
@@ -620,6 +621,8 @@ export function NotificationsPage() {
     (filter === "live" && !["video_like", "video_comment", "follow"].includes(kind));
   const items = data.filter((n) => match(n.kind));
   const unread = data.filter((n) => !n.read_at);
+  const liveHosts = useLiveHosts();
+  const navigate = useNavigate();
   async function read(id: string) {
     await run({ data: { op: "notification_read", id } }).catch(() => {});
   }
@@ -687,16 +690,41 @@ export function NotificationsPage() {
                 type="button"
                 className={`kt-note ${n.read_at ? "" : "is-unread"}`}
                 onClick={async () => {
-                  if (n.read_at) return;
-                  await read(n.id);
-                  await cache.invalidateQueries({ queryKey: ["community-notifications"] });
+                  const room = n.actor ? liveHosts.get(n.actor.id) : undefined;
+                  if (!n.read_at) {
+                    await read(n.id);
+                    void cache.invalidateQueries({ queryKey: ["community-notifications"] });
+                  }
+                  if (n.kind === "live_started" && room)
+                    void navigate({ to: "/room/$roomId", params: { roomId: room } });
+                  else if (n.actor)
+                    void navigate({ to: "/profile/$userId", params: { userId: n.actor.id } });
                 }}
               >
-                <span className={`kt-note-icon kind-${n.kind}`}>
-                  {NOTIFICATION_ICONS[n.kind] ?? <Bell size={18} />}
-                </span>
+                {n.actor ? (
+                  <span className="kt-note-face">
+                    <Avatar
+                      src={n.actor.avatar_url}
+                      name={n.actor.name}
+                      size={48}
+                      live={liveHosts.has(n.actor.id)}
+                    />
+                    <i className={`kt-note-badge kind-${n.kind}`}>
+                      {NOTIFICATION_ICONS[n.kind] ?? <Bell size={11} />}
+                    </i>
+                  </span>
+                ) : (
+                  <span className={`kt-note-icon kind-${n.kind}`}>
+                    {NOTIFICATION_ICONS[n.kind] ?? <Bell size={18} />}
+                  </span>
+                )}
                 <span className="kt-note-main">
-                  <strong>{n.body || "Kurd Tik"}</strong>
+                  <strong>
+                    {n.actor?.name ||
+                      (n.kind === "live_started" ? "Kurd Tik" : n.body) ||
+                      "Kurd Tik"}
+                  </strong>
+                  {n.actor?.username && <em>@{n.actor.username}</em>}
                   <span>{t(n.title)}</span>
                 </span>
                 <small>{timeAgo(n.created_at, locale)}</small>

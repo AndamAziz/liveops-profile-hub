@@ -116,14 +116,48 @@ export async function communityOperation(
     return { privacy: { following: data.following, followers: data.followers } };
   }
   if (data.op === "notifications") {
-    const r = await client
+    // Service read scoped to the verified caller; the actor profile is a public projection.
+    const r = await (db as unknown as SupabaseClient)
       .from("notifications")
-      .select("id,kind,title,body,read_at,created_at")
+      .select(
+        "id,kind,title,body,read_at,created_at,actor:profiles!notifications_actor_id_fkey(id,display_name,username,avatar_url,closed_at)",
+      )
       .eq("user_id", actor)
       .order("created_at", { ascending: false })
       .limit(50);
     if (r.error) throw new Error("Unable to load notifications");
-    return { notifications: r.data };
+    const person = z
+      .object({
+        id: z.string(),
+        display_name: z.string(),
+        username: z.string().nullable(),
+        avatar_url: z.string().nullable(),
+        closed_at: z.string().nullable(),
+      })
+      .nullable()
+      .catch(null);
+    return {
+      notifications: z
+        .array(
+          z.object({
+            id: z.string(),
+            kind: z.string(),
+            title: z.string(),
+            body: z.string().nullable(),
+            read_at: z.string().nullable(),
+            created_at: z.string(),
+            actor: person,
+          }),
+        )
+        .parse(r.data)
+        .map(({ actor: a, ...n }) => ({
+          ...n,
+          actor:
+            a && !a.closed_at
+              ? { id: a.id, name: a.display_name, username: a.username, avatar_url: a.avatar_url }
+              : null,
+        })),
+    };
   }
   if (data.op === "blocked") {
     const r = await db

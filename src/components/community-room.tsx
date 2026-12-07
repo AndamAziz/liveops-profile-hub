@@ -8,6 +8,7 @@ import {
   Settings,
   X,
   Swords,
+  Gift,
   Crown,
   Coins,
   LoaderCircle,
@@ -641,6 +642,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const pinnedLeft = p.pinned ? Date.parse(p.pinned.until) - (now + offset) : 0;
   const pinned = p.pinned && pinnedLeft > 0 ? p.pinned : null;
   const gifters = extras.data?.gifters ?? [];
+  const giftCounts = extras.data?.gift_counts ?? {};
   const showFollow = !p.is_host && extras.data && !extras.data.following;
   const canRequest = mySeat?.status !== "active" && activeSeats.length < capacity;
 
@@ -908,6 +910,15 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                         )
                       )}
                       <span>{item.m.name}</span>
+                      {(giftCounts[item.m.user_id] ?? 0) > 0 && (
+                        <span
+                          className="kt-room-gifts"
+                          title={`${giftCounts[item.m.user_id]} ${t("gifts")}`}
+                        >
+                          <Gift size={10} strokeWidth={2.6} />
+                          {compactNumber(giftCounts[item.m.user_id] ?? 0, locale)}
+                        </span>
+                      )}
                     </button>
                     <p onClick={p.can_moderate ? () => openMessage(item.m) : undefined}>
                       {item.m.body}

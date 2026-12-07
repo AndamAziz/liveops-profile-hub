@@ -691,6 +691,7 @@ const words: Record<string, [string, string]> = {
     "يريد البث جنبًا إلى جنب معك",
   ],
   "wants to start a match": ["دەیەوێت یاری دەست پێ بکات", "يريد بدء مباراة"],
+  gifts: ["دیاری", "هدايا"],
 };
 const Context = createContext({
   locale: "en" as Locale,

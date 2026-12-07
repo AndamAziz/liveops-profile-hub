@@ -30,7 +30,7 @@ export function DiscoverPage({ q, tag }: { q: string; tag: string }) {
     <UserShell>
       <div className="kt-page">
         <form className="kt-search" onSubmit={submit} role="search">
-          <Search size={19} />
+          <Search size={17} />
           <input
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -92,7 +92,7 @@ function Explore() {
       {rooms.length > 0 && (
         <section className="kt-section">
           <h2 className="kt-h2">
-            <Radio size={18} className="kt-live-dot" /> {t("LIVE now")}
+            <Radio size={16} className="kt-live-dot" /> {t("LIVE now")}
           </h2>
           <div className="kt-hscroll">
             {rooms.map((r) => (
@@ -123,14 +123,14 @@ function Explore() {
       )}
       <section className="kt-section">
         <h2 className="kt-h2">
-          <TrendingUp size={18} /> {t("Trending hashtags")}
+          <TrendingUp size={16} /> {t("Trending hashtags")}
         </h2>
         {trending.data?.hashtags.length ? (
           <div className="kt-tag-cloud">
             {trending.data.hashtags.map((h, i) => (
               <Link key={h.tag} to="/discover" search={{ tag: h.tag }} className="kt-tag-pill">
                 <span className="kt-tag-rank">{i + 1}</span>
-                <Hash size={15} />
+                <Hash size={13} />
                 <strong>{h.tag}</strong>
                 <small>
                   {compactNumber(h.views, locale)} {t("views")}
@@ -151,7 +151,7 @@ function Explore() {
               "food",
             ].map((tag) => (
               <Link key={tag} to="/discover" search={{ tag }} className="kt-tag-pill">
-                <Hash size={15} />
+                <Hash size={13} />
                 <strong>{tag}</strong>
               </Link>
             ))}
@@ -211,7 +211,7 @@ function CreatorCard({ person }: { person: Person }) {
   return (
     <div className="kt-creator-card">
       <Link to="/profile/$userId" params={{ userId: person.id }} className="kt-creator-link">
-        <Avatar src={person.avatar_url} name={person.display_name} size={72} />
+        <Avatar src={person.avatar_url} name={person.display_name} size={60} />
         <strong>
           {person.display_name || person.username} <LevelBadge level={person.level} />
         </strong>
@@ -236,7 +236,7 @@ function CreatorCard({ person }: { person: Person }) {
           }
         }}
       >
-        {following ? <Check size={15} /> : <UserPlus size={15} />}
+        {following ? <Check size={14} /> : <UserPlus size={14} />}
         {t(following ? "Following" : "Follow")}
       </button>
     </div>

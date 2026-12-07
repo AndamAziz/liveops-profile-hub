@@ -31,6 +31,7 @@ export const communityRequestSchema = z.discriminatedUnion("op", [
     .object({ op: z.literal("history"), page: z.number().int().min(0).max(100000).default(0) })
     .strict(),
   z.object({ op: z.literal("notifications") }).strict(),
+  z.object({ op: z.literal("account") }).strict(),
   z.object({ op: z.literal("blocked") }).strict(),
   z.object({ op: z.literal("close_account"), confirmation: z.literal("DELETE") }).strict(),
   z

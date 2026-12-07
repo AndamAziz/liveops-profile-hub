@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { CommunityRequest } from "./community-schemas";
@@ -85,6 +86,21 @@ export async function communityOperation(
       ledger: ledger.data,
       purchases: purchases.data,
       gifts: gifts.data,
+    };
+  }
+  if (data.op === "account") {
+    // own_account_info is newer than the generated types; it reads only the caller's own row.
+    const r = await (db as unknown as SupabaseClient).rpc("own_account_info", { _actor: actor });
+    if (r.error) throw new Error("Account unavailable");
+    return {
+      account: z
+        .object({
+          email: z.string().nullable(),
+          created_at: z.string(),
+          provider: z.string(),
+          last_sign_in_at: z.string().nullable(),
+        })
+        .parse(r.data),
     };
   }
   if (data.op === "notifications") {

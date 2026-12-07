@@ -62,6 +62,14 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
               userId: auth.userId,
             });
           }
+          if (d.op === "moderators") {
+            // host_moderator_list is newer than the generated types.
+            const r = await (db as unknown as SupabaseClient).rpc("host_moderator_list", {
+              _actor: auth.userId,
+            });
+            if (r.error) return apiResponse({ error: "moderators_unavailable" }, 503);
+            return apiResponse({ admins: r.data });
+          }
           if (d.op === "engage") {
             // room_engage is newer than the generated types.
             const r = await (db as unknown as SupabaseClient).rpc("room_engage", {

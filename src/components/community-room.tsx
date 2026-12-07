@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
 import {
   Send,
@@ -28,6 +28,9 @@ import {
   Shrink,
   ChevronRight,
   Users,
+  Pin,
+  Trash2,
+  ShieldOff,
 } from "lucide-react";
 import {
   authenticatedApi,
@@ -115,8 +118,9 @@ type FeedLine = {
   gift?: { name: string; art: string; quantity: number };
 };
 type Entrance = { id: string; name: string; avatar: string | null; level: number };
+type RoomMessage = LiveSnapshot["messages"][number];
 type ChatItem =
-  | { type: "msg"; key: string; at: number; m: LiveSnapshot["messages"][number] }
+  | { type: "msg"; key: string; at: number; m: RoomMessage }
   | { type: "line"; key: string; at: number; l: FeedLine };
 
 /** Levels from which an entrance is announced, plays a chime, and gets the royal treatment. */
@@ -151,9 +155,15 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const inbox = useQuery(pkInboxQuery(p.is_host));
   const search = usePkSearch(roomId, inbox.data, selfId);
   const [profile, setProfile] = useState<string | null>(null);
-  const [actionsFor, setActionsFor] = useState<string | null>(null);
+  const [actionsFor, setActionsFor] = useState<{
+    userId: string;
+    message?: RoomMessage;
+    limited?: boolean;
+  } | null>(null);
   const [message, setMessage] = useState("");
-  const [sheet, setSheet] = useState<"" | "gift" | "seats" | "pk" | "viewers" | "settings">("");
+  const [sheet, setSheet] = useState<
+    "" | "gift" | "seats" | "pk" | "viewers" | "settings" | "admins"
+  >("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -192,6 +202,16 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     (s) => s.user_id === selfId && ["requested", "invited", "active"].includes(s.status),
   );
   const pendingRequests = seats.filter((s) => s.status === "requested").length;
+  const manager = p.is_host || p.can_moderate;
+  // Hosts and on-mic guests are asked before a stray tap takes them out of the LIVE.
+  const onAir = p.is_host || mySeat?.status === "active";
+  const ending = useRef(false);
+  const leave = useBlocker({
+    shouldBlockFn: ({ next }) =>
+      onAir && !ending.current && !next.pathname.startsWith(`/room/${roomId}`),
+    enableBeforeUnload: () => onAir && !ending.current,
+    withResolver: true,
+  });
   const battle =
     data.battle && (ACTIVE_BATTLE_PHASES as readonly string[]).includes(data.battle.phase)
       ? data.battle
@@ -593,9 +613,21 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const publishing = p.is_host || mySeat?.status === "active";
   const openProfile = (id: string) => {
     if (!id) return;
-    if (p.can_moderate && id !== selfId && id !== data.room.host_id) setActionsFor(id);
+    if (p.can_moderate && id !== selfId && id !== data.room.host_id) setActionsFor({ userId: id });
     else setProfile(id);
   };
+  /** Hosts and LIVE admins get comment actions (pin, delete, mute, ban); everyone else a profile. */
+  const openMessage = (m: RoomMessage) => {
+    if (!p.can_moderate) return setProfile(m.user_id);
+    setActionsFor({
+      userId: m.user_id,
+      message: m,
+      limited: m.user_id === selfId || m.user_id === data.room.host_id,
+    });
+  };
+  const admins = new Set(p.admins);
+  const pinnedLeft = p.pinned ? Date.parse(p.pinned.until) - (now + offset) : 0;
+  const pinned = p.pinned && pinnedLeft > 0 ? p.pinned : null;
   const gifters = extras.data?.gifters ?? [];
   const showFollow = !p.is_host && extras.data && !extras.data.following;
   const canRequest = mySeat?.status !== "active" && activeSeats.length < capacity;
@@ -723,6 +755,17 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             >
               {sound ? <Volume2 size={13} /> : <VolumeX size={13} />}
             </button>
+            {p.is_host && (
+              <button
+                type="button"
+                className="kt-room-chip"
+                title={t("LIVE admins")}
+                aria-label={t("LIVE admins")}
+                onClick={() => setSheet("admins")}
+              >
+                <ShieldCheck size={13} /> {p.admins.length}
+              </button>
+            )}
             {p.can_moderate && (
               <button
                 type="button"
@@ -735,6 +778,33 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               </button>
             )}
           </div>
+
+          {pinned && (
+            <div key={pinned.id + pinned.until} className="kt-room-pin" role="status">
+              <Avatar src={pinned.avatar} name={pinned.name} size={30} />
+              <div>
+                <span className="kt-room-pin-head">
+                  <Pin size={12} /> {t("Pinned")} · <LevelBadge level={pinned.level} />
+                  {pinned.name}
+                </span>
+                <p>{pinned.body}</p>
+              </div>
+              {p.can_moderate && (
+                <button
+                  type="button"
+                  aria-label={t("Unpin")}
+                  title={t("Unpin")}
+                  onClick={() => void control("unpin")}
+                >
+                  <X size={14} />
+                </button>
+              )}
+              <i
+                className="kt-room-pin-time"
+                style={{ animationDuration: `${Math.max(0, pinnedLeft)}ms` }}
+              />
+            </div>
+          )}
 
           {entrance && <EntranceBanner key={entrance.id} entrance={entrance} />}
 
@@ -790,7 +860,10 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             </div>
             {chatItems.map((item) =>
               item.type === "msg" ? (
-                <div key={item.key} className="kt-room-msg">
+                <div
+                  key={item.key}
+                  className={`kt-room-msg ${p.can_moderate ? "is-tappable" : ""}`}
+                >
                   <button type="button" onClick={() => openProfile(item.m.user_id)}>
                     <Avatar src={item.m.avatar_url ?? null} name={item.m.name} size={28} />
                   </button>
@@ -798,15 +871,21 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                     <button
                       type="button"
                       className="kt-room-msg-name"
-                      onClick={() => openProfile(item.m.user_id)}
+                      onClick={() => openMessage(item.m)}
                     >
                       <LevelBadge level={item.m.level} />
-                      {item.m.user_id === data.room.host_id && (
+                      {item.m.user_id === data.room.host_id ? (
                         <span className="kt-room-tag">{t("Host")}</span>
+                      ) : (
+                        admins.has(item.m.user_id) && (
+                          <span className="kt-room-tag is-admin">{t("Admin")}</span>
+                        )
                       )}
                       <span>{item.m.name}</span>
                     </button>
-                    <p>{item.m.body}</p>
+                    <p onClick={p.can_moderate ? () => openMessage(item.m) : undefined}>
+                      {item.m.body}
+                    </p>
                   </div>
                 </div>
               ) : (
@@ -903,7 +982,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                   onClick={() => setSheet("seats")}
                 >
                   <GuestsIcon size={24} />
-                  {p.is_host && pendingRequests > 0 && <em>{pendingRequests}</em>}
+                  {manager && pendingRequests > 0 && <em>{pendingRequests}</em>}
                 </button>
                 {p.is_host && !inbox.isError ? (
                   <button
@@ -949,6 +1028,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                       if (!window.confirm(t("End this LIVE?"))) return;
                       try {
                         await authenticatedApi("live/interactions", { op: "end_room", roomId });
+                        ending.current = true;
                         await navigate({ to: "/studio" });
                       } catch {
                         setError(t("Try again"));
@@ -998,16 +1078,16 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       <Sheet
         open={sheet === "seats"}
         onOpenChange={(o) => setSheet(o ? "seats" : "")}
-        title={t(p.is_host ? "Guests" : "Request to join as a guest")}
-        className={p.is_host ? "" : "kt-join-sheet"}
+        title={t(manager ? "Guests" : "Request to join as a guest")}
+        className={manager ? "" : "kt-join-sheet"}
       >
         {sheet === "seats" &&
-          (p.is_host ? (
+          (manager ? (
             <HostSeatPanel
               roomId={roomId}
               seats={seats}
               layout={p.stage_layout}
-              onLayout={(l) => void setLayout(l)}
+              onLayout={p.is_host ? (l) => void setLayout(l) : undefined}
               onProfile={(id) => {
                 setSheet("");
                 setProfile(id);
@@ -1080,16 +1160,19 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       <Sheet
         open={Boolean(actionsFor)}
         onOpenChange={(o) => !o && setActionsFor(null)}
-        title={t("Manage viewer")}
+        title={t(actionsFor?.message ? "Comment" : "Manage viewer")}
       >
         {actionsFor && (
           <UserActions
             roomId={roomId}
-            userId={actionsFor}
+            userId={actionsFor.userId}
             isHost={p.is_host}
-            seat={seats.find((s) => s.user_id === actionsFor)}
+            isAdmin={admins.has(actionsFor.userId)}
+            seat={seats.find((s) => s.user_id === actionsFor.userId)}
+            message={actionsFor.message}
+            limited={Boolean(actionsFor.limited)}
             onProfile={() => {
-              setProfile(actionsFor);
+              setProfile(actionsFor.userId);
               setActionsFor(null);
             }}
             onDone={(note) => {
@@ -1101,6 +1184,63 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           />
         )}
       </Sheet>
+      {p.is_host && (
+        <Sheet
+          open={sheet === "admins"}
+          onOpenChange={(o) => setSheet(o ? "admins" : "")}
+          title={t("LIVE admins")}
+        >
+          {sheet === "admins" && (
+            <AdminsPanel
+              roomId={roomId}
+              selfId={selfId}
+              onProfile={(id) => {
+                setSheet("");
+                setProfile(id);
+              }}
+            />
+          )}
+        </Sheet>
+      )}
+      {leave.status === "blocked" && (
+        <div
+          className="kt-leave"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="kt-leave-title"
+        >
+          <div className="kt-leave-card">
+            <h3 id="kt-leave-title">{t(p.is_host ? "Leave your LIVE?" : "Leave the stage?")}</h3>
+            <p>
+              {t(
+                p.is_host
+                  ? "Your LIVE is still on. If you leave, it ends for everyone watching."
+                  : "You are on the mic. If you leave, you also leave your seat.",
+              )}
+            </p>
+            <button type="button" className="is-stay" autoFocus onClick={() => leave.reset()}>
+              {t("Stay in LIVE")}
+            </button>
+            <button
+              type="button"
+              className="is-leave"
+              onClick={() => {
+                const done = () => leave.proceed();
+                if (p.is_host)
+                  void authenticatedApi("live/interactions", { op: "end_room", roomId })
+                    .catch(() => {})
+                    .finally(done);
+                else
+                  void seatAction(roomId, "leave")
+                    .catch(() => {})
+                    .finally(done);
+              }}
+            >
+              {t(p.is_host ? "End LIVE and leave" : "Leave")}
+            </button>
+          </div>
+        </div>
+      )}
     </UserShell>
   );
 }
@@ -1558,18 +1698,25 @@ function ViewerList({ roomId, onSelect }: { roomId: string; onSelect: (id: strin
 }
 
 /** Moderator actions for one member: view profile, invite to stage, mute, block, moderator. */
+/** What a host or LIVE admin can do with a member (and the comment they tapped, if any). */
 function UserActions({
   roomId,
   userId,
   isHost,
+  isAdmin,
   seat,
+  message,
+  limited,
   onProfile,
   onDone,
 }: {
   roomId: string;
   userId: string;
   isHost: boolean;
+  isAdmin: boolean;
   seat: Seat | undefined;
+  message: RoomMessage | undefined;
+  limited: boolean;
   onProfile: () => void;
   onDone: (note?: string) => void;
 }) {
@@ -1583,7 +1730,7 @@ function UserActions({
       await call();
       onDone(t(note));
     } catch {
-      setError(t("Try again"));
+      setError(t(key === "mod" ? "Only your followers can become LIVE admins" : "Try again"));
     } finally {
       setBusy("");
     }
@@ -1605,10 +1752,62 @@ function UserActions({
     label: string;
     run: () => void;
     danger?: boolean;
-  }[] = [
-    { key: "profile", icon: <UserRound size={19} />, label: t("View profile"), run: onProfile },
-  ];
-  if (isHost && !seated)
+  }[] = [];
+  if (message)
+    items.push(
+      {
+        key: "pin",
+        icon: <Pin size={19} />,
+        label: t("Pin comment for 10 seconds"),
+        run: () =>
+          void run(
+            "pin",
+            () =>
+              authenticatedApi("live/interactions", {
+                op: "control",
+                roomId,
+                action: "pin_message",
+                messageId: message.id,
+              }),
+            "Pinned",
+          ),
+      },
+      {
+        key: "hide",
+        icon: <Trash2 size={19} />,
+        label: t("Delete comment"),
+        danger: true,
+        run: () =>
+          void run(
+            "hide",
+            () =>
+              authenticatedApi("live/interactions", {
+                op: "control",
+                roomId,
+                action: "hide_message",
+                messageId: message.id,
+              }),
+            "Comment deleted",
+          ),
+      },
+    );
+  items.push({
+    key: "profile",
+    icon: <UserRound size={19} />,
+    label: t("View profile"),
+    run: onProfile,
+  });
+  if (limited) {
+    // Own or host comments: pin / delete / profile only.
+  } else if (seat?.status === "requested")
+    items.push({
+      key: "approve",
+      icon: <Mic size={19} />,
+      label: t("Accept mic request"),
+      run: () =>
+        void run("approve", () => seatAction(roomId, "approve", { targetId: userId }), "Done"),
+    });
+  else if (!seated)
     items.push({
       key: "invite",
       icon: <UserPlus size={19} />,
@@ -1620,54 +1819,67 @@ function UserActions({
           "Invitation sent",
         ),
     });
-  if (seat?.status === "active")
+  if (!limited && seat?.status === "active")
     items.push({
       key: "kick",
       icon: <ChevronDown size={19} />,
       label: t("Remove from stage"),
       run: () => void run("kick", () => seatAction(roomId, "kick", { targetId: userId }), "Done"),
     });
-  items.push(
-    {
-      key: "mute",
-      icon: <MicOff size={19} />,
-      label: t("Mute comments for 10 minutes"),
-      run: () => void run("mute", control("mute", { minutes: 10 }), "Muted"),
-    },
-    {
-      key: "unmute",
-      icon: <Mic size={19} />,
-      label: t("Unmute"),
-      run: () => void run("unmute", control("unmute"), "Done"),
-    },
-    {
-      key: "block",
-      icon: <Ban size={19} />,
-      label: t("Block from this LIVE"),
-      danger: true,
-      run: () => {
-        if (window.confirm(t("Block this person from your LIVE?")))
-          void run("block", control("block"), "Blocked");
-      },
-    },
-  );
-  if (isHost)
+  if (!limited && (!isAdmin || isHost))
     items.push(
       {
-        key: "mod",
-        icon: <ShieldCheck size={19} />,
-        label: t("Add moderator"),
-        run: () => void run("mod", control("moderator_add"), "Done"),
+        key: "mute",
+        icon: <MicOff size={19} />,
+        label: t("Mute comments for 10 minutes"),
+        run: () => void run("mute", control("mute", { minutes: 10 }), "Muted"),
       },
       {
-        key: "unmod",
-        icon: <ShieldCheck size={19} />,
-        label: t("Remove moderator"),
-        run: () => void run("unmod", control("moderator_remove"), "Done"),
+        key: "unmute",
+        icon: <Mic size={19} />,
+        label: t("Unmute"),
+        run: () => void run("unmute", control("unmute"), "Done"),
       },
+      {
+        key: "block",
+        icon: <Ban size={19} />,
+        label: t("Ban from this LIVE"),
+        danger: true,
+        run: () => {
+          if (window.confirm(t("Ban this person from your LIVE?")))
+            void run("block", control("block"), "Banned");
+        },
+      },
+    );
+  if (isHost && !limited)
+    items.push(
+      isAdmin
+        ? {
+            key: "unmod",
+            icon: <ShieldOff size={19} />,
+            label: t("Remove as LIVE admin"),
+            run: () => void run("unmod", control("moderator_remove"), "Done"),
+          }
+        : {
+            key: "mod",
+            icon: <ShieldCheck size={19} />,
+            label: t("Make LIVE admin"),
+            run: () => void run("mod", control("moderator_add"), "Now a LIVE admin"),
+          },
     );
   return (
     <div className="kt-action-list">
+      {message && (
+        <div className="kt-msg-preview">
+          <Avatar src={message.avatar_url ?? null} name={message.name} size={32} />
+          <div>
+            <strong>
+              <LevelBadge level={message.level} /> {message.name}
+            </strong>
+            <p>{message.body}</p>
+          </div>
+        </div>
+      )}
       {items.map((item) => (
         <button
           key={item.key}
@@ -1679,6 +1891,125 @@ function UserActions({
           {busy === item.key ? <LoaderCircle className="spinner" size={19} /> : item.icon}
           <span>{item.label}</span>
         </button>
+      ))}
+      {error && (
+        <p className="kt-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Host's LIVE admins: followers they trust to moderate every LIVE they run. */
+function AdminsPanel({
+  roomId,
+  selfId,
+  onProfile,
+}: {
+  roomId: string;
+  selfId: string;
+  onProfile: (id: string) => void;
+}) {
+  const { t } = useI18n();
+  const cache = useQueryClient();
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const admins = useQuery({
+    queryKey: ["community-room", "admins", selfId],
+    queryFn: async () =>
+      z
+        .object({
+          admins: z.array(
+            z.object({
+              user_id: z.string(),
+              name: z.string(),
+              username: z.string().nullable(),
+              avatar_url: z.string().nullable(),
+              level: z.number().nullable(),
+            }),
+          ),
+        })
+        .parse(await authenticatedApi("live/interactions", { op: "moderators" })).admins,
+  });
+  const followers = useQuery(directoryQuery("", "followers", 0, selfId));
+  const ids = new Set(admins.data?.map((a) => a.user_id));
+  const candidates = (followers.data?.profiles ?? []).filter((p) => !ids.has(p.id));
+  async function act(action: "moderator_add" | "moderator_remove", target: string) {
+    setBusy(target);
+    setError("");
+    try {
+      await authenticatedApi("live/interactions", {
+        op: "control",
+        roomId,
+        action,
+        targetId: target,
+      });
+      await admins.refetch();
+      void cache.invalidateQueries({ queryKey: ["community-room", roomId] });
+    } catch {
+      setError(
+        t(action === "moderator_add" ? "Only your followers can become LIVE admins" : "Try again"),
+      );
+    } finally {
+      setBusy("");
+    }
+  }
+  return (
+    <div className="kt-admins">
+      <p className="kt-admins-note">
+        {t(
+          "LIVE admins can delete comments, pin a comment, mute or ban viewers and accept mic requests in all your LIVEs.",
+        )}
+      </p>
+      <h4>{t("LIVE admins")}</h4>
+      {admins.isPending && <p className="kt-muted">{t("Loading…")}</p>}
+      {admins.data?.length === 0 && <p className="kt-muted">{t("No admins yet")}</p>}
+      {admins.data?.map((a) => (
+        <div key={a.user_id} className="kt-admin-row">
+          <button type="button" onClick={() => onProfile(a.user_id)}>
+            <Avatar src={a.avatar_url} name={a.name} size={38} />
+          </button>
+          <span>
+            <strong>
+              {a.name} <LevelBadge level={a.level} />
+            </strong>
+            <small dir="ltr">@{a.username}</small>
+          </span>
+          <button
+            type="button"
+            className="is-quiet"
+            disabled={busy === a.user_id}
+            onClick={() => void act("moderator_remove", a.user_id)}
+          >
+            {busy === a.user_id ? <LoaderCircle className="spinner" size={14} /> : t("Remove")}
+          </button>
+        </div>
+      ))}
+      <h4>{t("Your followers")}</h4>
+      {followers.isPending && <p className="kt-muted">{t("Loading…")}</p>}
+      {followers.data && candidates.length === 0 && (
+        <p className="kt-muted">{t("Followers you can make admin appear here.")}</p>
+      )}
+      {candidates.map((p) => (
+        <div key={p.id} className="kt-admin-row">
+          <button type="button" onClick={() => onProfile(p.id)}>
+            <Avatar src={p.avatar_url} name={p.display_name} size={38} />
+          </button>
+          <span>
+            <strong>
+              {p.display_name || p.username} <LevelBadge level={p.level} />
+            </strong>
+            <small dir="ltr">@{p.username}</small>
+          </span>
+          <button
+            type="button"
+            disabled={busy === p.id}
+            onClick={() => void act("moderator_add", p.id)}
+          >
+            {busy === p.id ? <LoaderCircle className="spinner" size={14} /> : t("Make admin")}
+          </button>
+        </div>
       ))}
       {error && (
         <p className="kt-error" role="alert">

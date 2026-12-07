@@ -162,8 +162,8 @@ export function HostSeatPanel({
 }: {
   roomId: string;
   seats: Seat[];
-  layout: "panel" | "grid";
-  onLayout: (layout: "panel" | "grid") => void;
+  layout?: "panel" | "grid";
+  onLayout?: ((layout: "panel" | "grid") => void) | undefined;
   onProfile: (id: string) => void;
 }) {
   const { t } = useI18n();
@@ -200,26 +200,28 @@ export function HostSeatPanel({
   const requests = pending.filter((s) => s.status === "requested").length;
   return (
     <div className="kt-seats">
-      <div className="kt-layout-pick" role="radiogroup" aria-label={t("Room style")}>
-        {(["panel", "grid"] as const).map((l) => (
-          <button
-            key={l}
-            type="button"
-            role="radio"
-            aria-checked={layout === l}
-            className={layout === l ? "is-active" : ""}
-            onClick={() => onLayout(l)}
-          >
-            <span className={`kt-layout-icon is-${l}`} aria-hidden="true">
-              <i />
-              <i />
-              <i />
-              <i />
-            </span>
-            {t(l === "panel" ? "Side panel" : "Grid")}
-          </button>
-        ))}
-      </div>
+      {onLayout && (
+        <div className="kt-layout-pick" role="radiogroup" aria-label={t("Room style")}>
+          {(["panel", "grid"] as const).map((l) => (
+            <button
+              key={l}
+              type="button"
+              role="radio"
+              aria-checked={layout === l}
+              className={layout === l ? "is-active" : ""}
+              onClick={() => onLayout(l)}
+            >
+              <span className={`kt-layout-icon is-${l}`} aria-hidden="true">
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
+              {t(l === "panel" ? "Side panel" : "Grid")}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="kt-segment kt-seats-tabs" role="tablist">
         <button
           type="button"

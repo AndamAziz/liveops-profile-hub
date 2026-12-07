@@ -165,7 +165,7 @@ export function CommunityStudio() {
           <div className="kt-card kt-center">
             <p className="kt-muted">{t("Host access required")}</p>
             <p className="kt-muted">
-              {t("Ask the Kurd Tik team to enable LIVE hosting on your account.")}
+              {t("Confirm your email address, then come back to go LIVE.")}
             </p>
           </div>
         )}

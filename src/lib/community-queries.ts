@@ -69,6 +69,19 @@ export const presentationSchema = z.object({
   liked: z.boolean(),
   shares: z.number().default(0),
   stage_layout: z.enum(["panel", "grid"]).default("panel"),
+  pinned: z
+    .object({
+      id: z.string(),
+      userId: z.string(),
+      name: z.string(),
+      avatar: z.string().nullable(),
+      level: z.number().nullable(),
+      body: z.string(),
+      until: z.string(),
+    })
+    .nullable()
+    .default(null),
+  admins: z.array(z.string()).default([]),
 });
 export async function authenticatedApi(path: string, body?: unknown) {
   const { supabase } = await import("@/integrations/supabase/client");

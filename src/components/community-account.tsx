@@ -704,6 +704,23 @@ export function AccountPage() {
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState(true);
   const [social, setSocial] = useState(true);
+  const account = useQuery({
+    queryKey: ["community-account"],
+    queryFn: async () => {
+      const r = await community({ data: { op: "account" } });
+      if (!("account" in r)) throw new Error("Unavailable");
+      return r.account;
+    },
+  });
+  const { locale } = useI18n();
+  const dateFmt = (iso: string | null | undefined) =>
+    iso
+      ? new Date(iso).toLocaleDateString(locale === "ckb" ? "en-GB" : locale, {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        })
+      : "—";
   const blocked = useQuery({
     queryKey: ["community-blocked"],
     queryFn: async () => {
@@ -731,6 +748,30 @@ export function AccountPage() {
               <small dir="ltr">@{me.self.username}</small>
             </span>
           </Link>
+          <dl className="kt-account-facts">
+            <div>
+              <dt>{t("Signed in as")}</dt>
+              <dd dir="ltr">{account.data?.email ?? "…"}</dd>
+            </div>
+            <div>
+              <dt>{t("Sign-in method")}</dt>
+              <dd>
+                {account.data
+                  ? account.data.provider === "google"
+                    ? "Google"
+                    : t("Email and password")
+                  : "…"}
+              </dd>
+            </div>
+            <div>
+              <dt>{t("Account created")}</dt>
+              <dd>{dateFmt(account.data?.created_at)}</dd>
+            </div>
+            <div>
+              <dt>{t("Username")}</dt>
+              <dd dir="ltr">@{me.self.username}</dd>
+            </div>
+          </dl>
         </section>
         <section className="kt-card">
           <h2 className="kt-card-title">

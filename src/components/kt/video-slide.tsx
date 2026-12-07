@@ -5,7 +5,6 @@ import {
   Heart,
   MessageCircle,
   Bookmark,
-  Share2,
   Music2,
   Plus,
   Check,
@@ -21,6 +20,7 @@ import { compactNumber, timeAgo } from "@/lib/video-queries";
 import type { VideoItem } from "@/lib/videos-schemas";
 import { useI18n } from "@/lib/i18n";
 import { Avatar } from "./avatar";
+import { ShareArrowIcon } from "./room-icons";
 import { setMuted, useMuted } from "./use-muted";
 import { LevelBadge } from "../level-badge";
 
@@ -307,7 +307,7 @@ export function VideoSlide({
         <div className="kt-rail">
           <div className="kt-rail-avatar">
             <Link to="/profile/$userId" params={{ userId: video.author.id }} aria-label={name}>
-              <Avatar src={video.author.avatar_url} name={name} size={50} />
+              <Avatar src={video.author.avatar_url} name={name} size={44} />
             </Link>
             {!video.author.is_self && (
               <button
@@ -333,7 +333,7 @@ export function VideoSlide({
             onClick={() => toggleLike()}
           >
             <span className="kt-rail-icon">
-              <Heart fill={liked ? "currentColor" : "none"} />
+              <Heart fill="currentColor" strokeWidth={1.4} />
             </span>
             <span>{compactNumber(likes, locale)}</span>
           </button>
@@ -344,7 +344,7 @@ export function VideoSlide({
             onClick={() => onComments(video)}
           >
             <span className="kt-rail-icon">
-              <MessageCircle fill="currentColor" />
+              <MessageCircle fill="currentColor" strokeWidth={1.4} />
             </span>
             <span>{compactNumber(video.comments_count, locale)}</span>
           </button>
@@ -356,7 +356,7 @@ export function VideoSlide({
             onClick={toggleSave}
           >
             <span className="kt-rail-icon">
-              <Bookmark fill={saved ? "currentColor" : "none"} />
+              <Bookmark fill="currentColor" strokeWidth={1.4} />
             </span>
             <span>{compactNumber(saves, locale)}</span>
           </button>
@@ -367,7 +367,7 @@ export function VideoSlide({
             onClick={() => onShare(video)}
           >
             <span className="kt-rail-icon">
-              <Share2 fill="currentColor" />
+              <ShareArrowIcon size={30} />
             </span>
             <span>{compactNumber(video.shares_count, locale)}</span>
           </button>

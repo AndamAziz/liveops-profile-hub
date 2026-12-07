@@ -722,7 +722,7 @@ body { -webkit-font-smoothing: antialiased; }
 .has-battle .kt-room-shade { background: linear-gradient(to bottom, oklch(0 0 0 / .55), transparent 14%); }
 
 /* Stage tiles */
-.kt-stage { position: absolute; inset: 0; }
+.kt-room-media .kt-stage, .kt-battle-side .kt-stage { position: absolute; inset: 0; width: auto; max-width: none; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
 .kt-stage-grid { position: absolute; inset: 0; display: grid; gap: 2px; grid-template-columns: 1fr; grid-auto-rows: 1fr; }
 .kt-stage[data-count="2"] .kt-stage-grid, .kt-stage[data-count="3"] .kt-stage-grid, .kt-stage[data-count="4"] .kt-stage-grid { grid-template-columns: repeat(2, 1fr); }
 .kt-stage[data-count="5"] .kt-stage-grid, .kt-stage[data-count="6"] .kt-stage-grid, .kt-stage[data-count="7"] .kt-stage-grid, .kt-stage[data-count="8"] .kt-stage-grid, .kt-stage[data-count="9"] .kt-stage-grid { grid-template-columns: repeat(3, 1fr); }
@@ -1357,3 +1357,84 @@ body { -webkit-font-smoothing: antialiased; }
 .kt-levels-need { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 800; color: var(--muted-foreground); white-space: nowrap; }
 .kt-levels-tiers li.is-reached .kt-levels-need { color: oklch(0.86 0.16 82); }
 @media (prefers-reduced-motion: reduce) { .kt-story-ring.is-live, .kt-story-viewer { animation: none; } }
+
+/* ---------- v4: compact, TikTok-standard controls ---------- */
+.kt-rail { gap: 12px; inset-inline-end: 6px; }
+.kt-rail-btn { gap: 2px; font-size: 12px; font-weight: 700; }
+.kt-rail-icon { width: 42px; height: 40px; border-radius: 0; background: none; backdrop-filter: none; }
+.kt-rail-icon svg { width: 32px; height: 32px; filter: drop-shadow(0 1px 3px oklch(0 0 0 / .45)); }
+.kt-rail-btn:hover .kt-rail-icon { background: none; }
+.kt-rail-btn.is-liked .kt-rail-icon { color: #fe2c55; }
+.kt-rail-btn.is-saved .kt-rail-icon { color: #facc15; }
+@media (min-width: 900px) {
+  .kt-rail-icon { width: 46px; height: 46px; border-radius: 50%; background: oklch(1 0 0 / .1); }
+  .kt-rail-icon svg { width: 24px; height: 24px; filter: none; }
+  .kt-rail-btn:hover .kt-rail-icon { background: oklch(1 0 0 / .18); }
+}
+
+/* LIVE room bar: 38px controls, light glass, coloured glyphs */
+.kt-room-bar { gap: 7px; bottom: 10px; }
+.kt-room-input { height: 38px; padding-inline: 14px 4px; background: oklch(0 0 0 / .32); border-color: oklch(1 0 0 / .08); }
+.kt-room-input input { font-size: 14px; }
+.kt-room-input button { width: 30px; height: 30px; }
+.kt-room-round { width: 38px; height: 38px; background: oklch(0 0 0 / .32); border-color: oklch(1 0 0 / .08); }
+.kt-room-round svg { width: 21px; height: 21px; }
+.kt-room-round.kt-room-gift svg, .kt-room-round.kt-room-guests svg { width: 23px; height: 23px; }
+.kt-room-round > em { min-width: 16px; height: 16px; font-size: 9.5px; top: -3px; inset-inline-end: -3px; border-width: 1.5px; }
+.kt-room-share small { bottom: -12px; font-size: 10px; }
+.kt-room-pk { background: linear-gradient(135deg, oklch(0.62 0.23 5 / .8), oklch(0.56 0.2 262 / .8)); }
+.kt-room-end { background: oklch(0.6 0.22 25 / .85); }
+.kt-room-clean { width: 30px; height: 30px; bottom: 58px; }
+.kt-room-clean svg { width: 15px; height: 15px; }
+.kt-room-newmsg { bottom: 60px; height: 26px; font-size: 12px; }
+.kt-room:not(.is-clean) .kt-room-chat { bottom: 96px; }
+.kt-room-chip { height: 24px; }
+.kt-room-icon { width: 34px; height: 34px; }
+.kt-room-follow { height: 28px; }
+
+/* Pinned comment */
+.kt-room-pin { position: absolute; z-index: 11; inset-inline: 10px 72px; top: 96px; display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 14px; color: #fff; background: oklch(0.18 0.02 285 / .82); backdrop-filter: blur(12px); border: 1px solid oklch(1 0 0 / .12); box-shadow: 0 10px 28px oklch(0 0 0 / .35); animation: kt-pop .25s ease-out; overflow: hidden; }
+.kt-room-pin > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.kt-room-pin-head { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 800; color: oklch(1 0 0 / .7); }
+.kt-room-pin-head svg { color: #fe2c55; }
+.kt-room-pin-head .level-badge { height: 15px; min-width: 26px; font-size: 9px; }
+.kt-room-pin p { font-size: 14px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.kt-room-pin > button { flex-shrink: 0; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: oklch(1 0 0 / .1); }
+.kt-room-pin-time { position: absolute; inset-inline-start: 0; bottom: 0; height: 2px; background: #fe2c55; animation: kt-pin-time linear forwards; }
+@keyframes kt-pin-time { from { width: 100%; } to { width: 0; } }
+.has-battle .kt-room-pin { top: auto; bottom: calc(96px + 26%); }
+.kt-room-msg.is-tappable > div { cursor: pointer; }
+.kt-room-tag.is-admin { background: oklch(0.6 0.15 250); }
+
+/* Message actions header */
+.kt-msg-preview { display: flex; gap: 10px; padding: 10px 12px; margin-bottom: 8px; border-radius: 14px; background: oklch(1 0 0 / .05); }
+.kt-msg-preview > div { display: grid; gap: 2px; min-width: 0; }
+.kt-msg-preview strong { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; }
+.kt-msg-preview p { font-size: 14px; color: oklch(1 0 0 / .85); overflow-wrap: anywhere; }
+
+/* Leave LIVE dialog */
+.kt-leave { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 20px; background: oklch(0 0 0 / .6); backdrop-filter: blur(4px); animation: kt-pop .18s ease-out; }
+.kt-leave-card { width: min(100%, 340px); display: grid; gap: 10px; padding: 22px 18px 16px; border-radius: 18px; text-align: center; color: #161823; background: #fff; box-shadow: 0 30px 80px oklch(0 0 0 / .5); }
+.kt-leave-card h3 { font-size: 17px; font-weight: 800; }
+.kt-leave-card p { font-size: 14px; color: oklch(0.45 0.01 285); line-height: 1.45; margin-bottom: 6px; }
+.kt-leave-card button { height: 44px; border-radius: 10px; font-size: 15px; font-weight: 800; }
+.kt-leave-card .is-stay { color: #fff; background: #fe2c55; }
+.kt-leave-card .is-leave { color: #161823; background: oklch(0.95 0 0); }
+
+/* Admins sheet */
+.kt-admins { display: grid; gap: 14px; }
+.kt-admins h4 { font-size: 13px; font-weight: 800; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: .04em; }
+.kt-admins-note { font-size: 13px; color: var(--muted-foreground); line-height: 1.45; }
+.kt-admin-row { display: flex; align-items: center; gap: 10px; padding: 6px 4px; }
+.kt-admin-row > span { flex: 1; min-width: 0; display: grid; }
+.kt-admin-row strong { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.kt-admin-row small { font-size: 12px; color: var(--muted-foreground); }
+.kt-admin-row > button { height: 32px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 800; color: #fff; background: #fe2c55; }
+.kt-admin-row > button.is-quiet { color: var(--foreground); background: oklch(1 0 0 / .08); }
+.kt-admin-row > button:disabled { opacity: .5; }
+
+/* Account facts in settings */
+.kt-account-facts { display: grid; gap: 2px; padding: 4px 0; }
+.kt-account-facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 2px; border-bottom: 1px solid oklch(1 0 0 / .06); font-size: 14px; }
+.kt-account-facts dt { color: var(--muted-foreground); }
+.kt-account-facts dd { font-weight: 700; text-align: end; overflow-wrap: anywhere; }

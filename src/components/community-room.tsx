@@ -1941,10 +1941,11 @@ function GiftPanel({
         : host,
   );
   const [quantity, setQuantity] = useState(1);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [combo, setCombo] = useState<{ gift: string; count: number; at: number } | null>(null);
-  const pending = useRef<{ signature: string; key: string } | null>(null);
+  // Coins of taps still on their way to the server, so fast taps cannot overspend the balance.
+  const [spent, setSpent] = useState(0);
+  const inFlight = useRef(0);
   const gift = data?.gifts.find((g) => g.id === selected);
   const target = hosts.find((h) => h.user_id === recipient);
   const balance = wallet?.wallet.balance ?? 0;
@@ -1952,52 +1953,62 @@ function GiftPanel({
   const cost = (gift?.coin_cost ?? 0) * quantity;
   const recipients: { user_id: string; room_id: string; name: string; avatar?: string | null }[] =
     hosts.length ? hosts : [{ user_id: host, room_id: roomId, name: hostName }];
-  // When you stop tapping Send for a moment, the combo ends and the panel closes itself.
+  // When you stop tapping Send for a moment (and every tap has gone through), the combo ends and
+  // the panel closes itself.
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
     if (!combo) return;
-    const timer = setTimeout(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      if (inFlight.current > 0) {
+        timer = setTimeout(tick, 250);
+        return;
+      }
       setCombo(null);
       closeRef.current?.();
-    }, 1000);
+    };
+    timer = setTimeout(tick, 1000);
     return () => clearTimeout(timer);
   }, [combo]);
 
-  async function sendGift() {
-    if (!gift || busy) return;
-    if (!unlimited && balance < cost) {
+  /** Counts the tap at once and sends it in the background: no waiting between taps. */
+  function sendGift() {
+    if (!gift) return;
+    if (!unlimited && balance - spent < cost) {
       setError("Not enough coins");
       return;
     }
-    setBusy(true);
     setError("");
-    const signature = `${gift.id}:${recipient}:${quantity}`;
-    if (pending.current?.signature !== signature)
-      pending.current = { signature, key: crypto.randomUUID() };
-    try {
-      await authenticatedApi("gifts/send", {
-        giftId: gift.id,
-        roomId: target?.room_id ?? roomId,
-        recipientId: recipient,
-        quantity,
-        idempotencyKey: pending.current.key,
+    const sent = { id: gift.id, quantity, price: cost };
+    setCombo((c) =>
+      c && c.gift === sent.id
+        ? { gift: sent.id, count: c.count + sent.quantity, at: Date.now() }
+        : { gift: sent.id, count: sent.quantity, at: Date.now() },
+    );
+    setSpent((x) => x + sent.price);
+    inFlight.current += 1;
+    authenticatedApi("gifts/send", {
+      giftId: sent.id,
+      roomId: target?.room_id ?? roomId,
+      recipientId: recipient,
+      quantity: sent.quantity,
+      idempotencyKey: crypto.randomUUID(),
+    })
+      .then(() => onSent())
+      .catch((e: unknown) => {
+        // Keep the panel open and say why; this tap is taken off the combo.
+        setError(e instanceof Error ? e.message : "Try again");
+        setCombo(null);
+      })
+      .finally(() => {
+        inFlight.current -= 1;
+        void cache
+          .invalidateQueries({ queryKey: ["community-wallet"] })
+          .finally(() => setSpent((x) => x - sent.price));
+        void cache.invalidateQueries({ queryKey: ["community-history"] });
+        void cache.invalidateQueries({ queryKey: ["community-directory"] });
       });
-      pending.current = null;
-      setCombo((c) =>
-        c && c.gift === gift.id
-          ? { gift: gift.id, count: c.count + quantity, at: Date.now() }
-          : { gift: gift.id, count: quantity, at: Date.now() },
-      );
-      await cache.invalidateQueries({ queryKey: ["community-wallet"] });
-      void cache.invalidateQueries({ queryKey: ["community-history"] });
-      void cache.invalidateQueries({ queryKey: ["community-directory"] });
-      onSent();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Try again");
-    } finally {
-      setBusy(false);
-    }
   }
 
   return (
@@ -2043,13 +2054,8 @@ function GiftPanel({
                 </small>
               </button>
               {active && (
-                <button
-                  type="button"
-                  className="kt-gift-send"
-                  disabled={busy}
-                  onClick={() => void sendGift()}
-                >
-                  {busy ? <LoaderCircle className="spinner" size={14} /> : t("Send")}
+                <button type="button" className="kt-gift-send" onClick={sendGift}>
+                  {t("Send")}
                 </button>
               )}
               {active && combo?.gift === g.id && (
@@ -2064,7 +2070,7 @@ function GiftPanel({
       <div className="kt-gift-foot">
         <span className="kt-gift-balance">
           <Coins size={16} />
-          {unlimited ? "∞" : compactNumber(balance, locale)}
+          {unlimited ? "∞" : compactNumber(Math.max(0, balance - spent), locale)}
         </span>
         <Link to="/wallet" className="kt-gift-recharge">
           {t("Recharge")} <ChevronRight size={14} />

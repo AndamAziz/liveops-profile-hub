@@ -135,8 +135,11 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
                 },
                 r.error.code === "42501" ? 403 : r.error.code === "22023" ? 409 : 503,
               );
-            if (["kick", "mute", "unmute", "leave"].includes(d.action)) {
-              const target = d.action === "leave" ? auth.userId : d.targetId;
+            // The guest's existing media connection gains or loses the stage at once, so moving
+            // on or off the mic never needs a reconnect (their next token carries the same).
+            if (["kick", "mute", "unmute", "leave", "approve", "accept"].includes(d.action)) {
+              const target =
+                d.action === "leave" || d.action === "accept" ? auth.userId : d.targetId;
               const room = await db
                 .from("live_rooms")
                 .select("media_room")
@@ -147,7 +150,7 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
                 await updateMediaPermission(
                   room.data.media_room,
                   target,
-                  d.action === "unmute"
+                  d.action === "unmute" || d.action === "approve" || d.action === "accept"
                     ? ["camera", "microphone"]
                     : d.action === "mute"
                       ? ["camera"]

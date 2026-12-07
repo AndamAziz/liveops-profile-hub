@@ -103,6 +103,12 @@ export function LiveStage({
   const [failures, setFailures] = useState(0);
   const [wasConnected, setWasConnected] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  // A reconnect we started on purpose (a new token, back from the background): no pill for it.
+  const [quiet, setQuiet] = useState(false);
+  // The server changed what this connection may publish (a seat was granted or taken away).
+  const [permissions, setPermissions] = useState(0);
+  // Connections on which this member's mic/camera were switched on for their seat.
+  const published = useRef(new WeakSet<Room>());
   const bump = () => setVersion((v) => v + 1);
   const onClosedRef = useRef(onClosed);
   onClosedRef.current = onClosed;
@@ -118,7 +124,9 @@ export function LiveStage({
     let disposed = false;
     let current: Room | null = null;
     const sink = audio.current;
-    const key = `${roomId}:${publishing ? "pub" : "sub"}`;
+    // One connection per room: taking or leaving a seat changes what it publishes, not the
+    // connection itself, so nobody drops off the stage while moving on or off the mic.
+    const key = roomId;
     setState("connecting");
     function wire(r: Room, lk: Sdk) {
       const E = lk.RoomEvent;
@@ -135,6 +143,9 @@ export function LiveStage({
           bump();
         })
         .on(E.AudioPlaybackStatusChanged, () => setBlocked(!r.canPlaybackAudio))
+        .on(E.ParticipantPermissionsChanged, (_prev, who) => {
+          if (who === r.localParticipant) setPermissions((v) => v + 1);
+        })
         .on(E.Disconnected, (reason) => {
           if (disposed) return;
           const R = lk.DisconnectReason;
@@ -143,7 +154,10 @@ export function LiveStage({
             // The host ended the LIVE: let the room page close itself instead of retrying.
             setState("closed");
             onClosedRef.current?.();
-          } else if (reason !== R.CLIENT_INITIATED) setState("unavailable");
+          } else if (reason !== R.CLIENT_INITIATED) {
+            setQuiet(false);
+            setState("unavailable");
+          }
         });
       for (const e of [
         E.ParticipantConnected,
@@ -162,7 +176,7 @@ export function LiveStage({
       // The stage switching between solo and PK views remounts; reuse the parked connection so
       // the host never drops off the media server (which would look like leaving the LIVE).
       const kept = parked.get(key);
-      if (kept) {
+      if (kept && retry === 0) {
         parked.delete(key);
         clearTimeout(kept.timer);
         const lk = kept.sdk;
@@ -177,22 +191,23 @@ export function LiveStage({
               el.muted = silentRef.current;
               sink.appendChild(el);
             }
+        // Already publishing from before the remount: keep the member's own mic/camera choice.
+        if (current.localParticipant.trackPublications.size > 0) published.current.add(current);
         setBlocked(!current.canPlaybackAudio);
         setState("connected");
         setFailures(0);
+        setQuiet(false);
         setWasConnected(true);
         bump();
         return;
       }
-      // Switching between watching and the mic: drop the other role's parked connection first,
-      // so the same account never holds two connections that would knock each other out.
-      for (const [k, other] of parked)
-        if (k.startsWith(`${roomId}:`) && k !== key) {
-          parked.delete(k);
-          clearTimeout(other.timer);
-          other.room.removeAllListeners();
-          await other.room.disconnect().catch(() => {});
-        }
+      // A deliberate reconnect (new token, retry): never keep two connections of one account.
+      if (kept) {
+        parked.delete(key);
+        clearTimeout(kept.timer);
+        kept.room.removeAllListeners();
+        await kept.room.disconnect().catch(() => {});
+      }
       if (disposed) return;
       try {
         const token = z
@@ -209,13 +224,10 @@ export function LiveStage({
           await current.disconnect();
           return;
         }
-        if (publishing && token.canPublish) {
-          if (!hostMuted) await current.localParticipant.setMicrophoneEnabled(true).catch(() => {});
-          if (startCamera) await current.localParticipant.setCameraEnabled(true).catch(() => {});
-        }
         setBlocked(!current.canPlaybackAudio);
         setState("connected");
         setFailures(0);
+        setQuiet(false);
         setWasConnected(true);
         bump();
       } catch (e) {
@@ -224,7 +236,10 @@ export function LiveStage({
         if (e instanceof Error && /^Action not permitted|^reason:/.test(e.message)) {
           setState("closed");
           onClosedRef.current?.();
-        } else setState("unavailable");
+        } else {
+          setQuiet(false);
+          setState("unavailable");
+        }
       }
     }
     void connect();
@@ -247,9 +262,79 @@ export function LiveStage({
         });
       } else void r.disconnect();
     };
-    // startCamera/hostMuted only shape the first publish; changing seats reconnects via publishing.
+  }, [roomId, retry]);
+
+  // Taking a seat switches the mic (and camera) on over the same connection once the server
+  // allows it; leaving switches them off. Only if the permission never arrives (an old
+  // server, or the connection was elsewhere) does it reconnect with a publishing token.
+  useEffect(() => {
+    const r = room.current;
+    if (!r || state !== "connected") return undefined;
+    if (publishing) {
+      if (published.current.has(r)) return undefined;
+      if (!r.localParticipant.permissions?.canPublish) {
+        const timer = setTimeout(() => {
+          setQuiet(true);
+          setRetry((x) => x + 1);
+        }, 4000);
+        return () => clearTimeout(timer);
+      }
+      published.current.add(r);
+      void (async () => {
+        if (!hostMuted) await r.localParticipant.setMicrophoneEnabled(true).catch(() => {});
+        if (startCamera) await r.localParticipant.setCameraEnabled(true).catch(() => {});
+        bump();
+      })();
+    } else if (published.current.has(r)) {
+      published.current.delete(r);
+      void (async () => {
+        await r.localParticipant.setScreenShareEnabled(false).catch(() => {});
+        await r.localParticipant.setCameraEnabled(false).catch(() => {});
+        await r.localParticipant.setMicrophoneEnabled(false).catch(() => {});
+        bump();
+      })();
+    }
+    return undefined;
+    // startCamera/hostMuted only shape the first publish of a seat.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomId, publishing, retry]);
+  }, [publishing, state, permissions]);
+
+  // Phones: switching to another app pauses the camera (the browser stops it anyway) but keeps
+  // the connection and the voice; coming back turns the camera on again, or reconnects at once
+  // if the phone dropped the connection meanwhile.
+  useEffect(() => {
+    let paused = false;
+    async function onVisibility() {
+      const r = room.current;
+      const lk = sdk.current;
+      if (!lk) return;
+      const cam = r?.localParticipant.getTrackPublication(lk.Track.Source.Camera)?.track as
+        LocalVideoTrack | undefined;
+      if (document.visibilityState === "hidden") {
+        if (cam && !cam.isMuted) {
+          paused = true;
+          await cam.mute().catch(() => {});
+          bump();
+        }
+        return;
+      }
+      if (!r || r.state === lk.ConnectionState.Disconnected) {
+        setQuiet(true);
+        setFailures(0);
+        setRetry((x) => x + 1);
+        return;
+      }
+      if (paused && cam) {
+        paused = false;
+        if (cam.mediaStreamTrack.readyState === "ended") await cam.restartTrack().catch(() => {});
+        await cam.unmute().catch(() => {});
+        bump();
+      }
+    }
+    const handler = () => void onVisibility();
+    document.addEventListener("visibilitychange", handler);
+    return () => document.removeEventListener("visibilitychange", handler);
+  }, []);
 
   // Retry a dropped or failed connection on its own (1.5s, 3s, 6s… up to 15s) a few times.
   useEffect(() => {
@@ -508,6 +593,7 @@ export function LiveStage({
         </div>
       )}
       {(state === "connecting" || state === "unavailable") &&
+        !quiet &&
         (failures > 0 || wasConnected) &&
         failures < MAX_SILENT_RETRIES && (
           <span className="kt-stage-reconnect" role="status">

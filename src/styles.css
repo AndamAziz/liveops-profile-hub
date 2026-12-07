@@ -1719,3 +1719,9 @@ body { -webkit-font-smoothing: antialiased; }
 @media (prefers-reduced-motion: reduce) { .kt-auth-glow, .kt-auth-logo { animation: none; } }
 .kt-auth .kt-field .kt-input-icon input { padding-left: 46px; padding-right: 46px; }
 .kt-auth .kt-input-icon input:placeholder-shown { direction: inherit; }
+/* Brand mark is the Kurdistan-map artwork */
+.kt-brand-mark { display: block; flex-shrink: 0; object-fit: cover; user-select: none; }
+.kt-auth-logo { border-radius: 22px; box-shadow: 0 18px 50px -14px oklch(0.82 0.16 85 / .45), 0 0 0 1px oklch(1 0 0 / .1); }
+.kt-auth-logo img { display: block; }
+@media (max-height: 700px) { .kt-auth-logo img { width: 60px; height: 60px; } }
+.kt-auth-glow { background: radial-gradient(42% 38% at 22% 30%, oklch(0.6 0.22 27 / .4), transparent 70%), radial-gradient(36% 34% at 52% 22%, oklch(0.86 0.16 85 / .28), transparent 70%), radial-gradient(40% 36% at 82% 38%, oklch(0.62 0.16 150 / .3), transparent 70%); }

@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { BarChart3, Radio } from "lucide-react";
+import { BarChart3, Compass } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { Avatar } from "./avatar";
 import { DisplayName } from "./display-name";
 
-const LEAVE_AFTER = 5;
+const LEAVE_AFTER = 3;
 
 /**
  * Shown instead of the room once its LIVE has ended (or the viewer lost access):
  * the stage, chat, like button and every open sheet are gone, and viewers are
- * sent back to the LIVE list after a short countdown.
+ * sent to Discover (videos and posts) after a short countdown.
  */
 export function RoomEnded({
   roomId,
@@ -30,7 +30,7 @@ export function RoomEnded({
     const leave = () =>
       isHost
         ? navigate({ to: "/live-report/$roomId", params: { roomId }, replace: true })
-        : navigate({ to: "/live", replace: true });
+        : navigate({ to: "/discover", replace: true });
     const timer = setInterval(() => {
       setLeft((s) => {
         if (s <= 1) {
@@ -46,10 +46,14 @@ export function RoomEnded({
   return (
     <div className="kt-room-ended" role="alertdialog" aria-live="assertive">
       <div className="kt-room-ended-card">
-        <Avatar src={hostAvatar} name={hostName} size={84} />
-        <strong>
-          <DisplayName name={hostName} />
-        </strong>
+        {hostName && (
+          <>
+            <Avatar src={hostAvatar} name={hostName} size={84} />
+            <strong>
+              <DisplayName name={hostName} />
+            </strong>
+          </>
+        )}
         <h1>{t(isHost ? "Your LIVE has ended" : "This LIVE has ended")}</h1>
         <p>{t("Leaving in {n}s…").replace("{n}", String(left))}</p>
         {isHost ? (
@@ -62,8 +66,8 @@ export function RoomEnded({
             <BarChart3 size={18} /> {t("LIVE report")}
           </Link>
         ) : (
-          <Link to="/live" replace className="kt-btn kt-btn-grad">
-            <Radio size={18} /> {t("More LIVEs")}
+          <Link to="/discover" replace className="kt-btn kt-btn-grad">
+            <Compass size={18} /> {t("Discover")}
           </Link>
         )}
       </div>

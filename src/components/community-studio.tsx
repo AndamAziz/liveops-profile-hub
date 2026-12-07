@@ -150,6 +150,7 @@ export function CommunityStudio() {
                     placeholder={t("Add a title")}
                     onChange={(e) => setTitle(e.target.value)}
                     maxLength={120}
+                    enterKeyHint="go"
                     required
                   />
                 </label>

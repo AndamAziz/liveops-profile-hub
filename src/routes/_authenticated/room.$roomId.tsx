@@ -8,7 +8,8 @@ export const Route = createFileRoute("/_authenticated/room/$roomId")({
   loader: async ({ context, params }) => {
     await Promise.all([
       context.queryClient.ensureQueryData(directoryQuery()),
-      context.queryClient.ensureQueryData(roomQuery(params.roomId)),
+      // An ended or closed LIVE is handled by the page (it shows the end and moves on).
+      context.queryClient.ensureQueryData(roomQuery(params.roomId)).catch(() => null),
     ]);
   },
   head: () =>
@@ -24,8 +25,13 @@ function Page() {
   const data = query.data;
   // A LIVE that ended closes for everyone at once: the realtime "changed" signal refetches
   // the room, which then reports an ended status (host/admin) or is no longer accessible.
-  const lost = query.isError && /access denied/i.test(query.error.message);
-  if (data && (data.room.status === "ended" || lost)) {
+  const lost = query.isError && /access denied|LIVE ended/i.test(query.error.message);
+  if (!data) {
+    if (query.isError)
+      return <RoomEnded roomId={roomId} hostName="" hostAvatar={null} isHost={false} />;
+    return null;
+  }
+  if (data.room.status === "ended" || lost) {
     const p = presentationSchema.safeParse(data.presentation);
     return (
       <RoomEnded

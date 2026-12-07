@@ -30,15 +30,17 @@ function useSeatRunner(roomId: string) {
   const { t } = useI18n();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  /** Resolves true when the action went through, so sheets can close themselves. */
   async function run(
     action: SeatAction,
     extra: { targetId?: string; media?: "audio" | "video" } = {},
-  ) {
+  ): Promise<boolean> {
     setBusy(`${action}:${extra.targetId ?? ""}:${extra.media ?? ""}`);
     setError("");
     try {
       await seatAction(roomId, action, extra);
       await cache.invalidateQueries({ queryKey: ["community-room", roomId] });
+      return true;
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
       setError(
@@ -49,6 +51,7 @@ function useSeatRunner(roomId: string) {
               : "Try again"),
         ),
       );
+      return false;
     } finally {
       setBusy("");
     }
@@ -63,15 +66,20 @@ export function ViewerSeatPanel({
   active,
   host,
   self,
+  onDone,
 }: {
   roomId: string;
   mine: Seat | undefined;
   active: Seat[];
   host: { name: string; avatar: string | null };
   self: { name: string; avatar: string | null };
+  /** Called after a request, cancel, accept or leave went through: the sheet closes. */
+  onDone?: () => void;
 }) {
   const { t } = useI18n();
-  const { run, busy, error } = useSeatRunner(roomId);
+  const { run: runSeat, busy, error } = useSeatRunner(roomId);
+  const run = (action: SeatAction, extra?: { media?: "audio" | "video" }) =>
+    void runSeat(action, extra).then((ok) => ok && onDone?.());
   const [camera, setCamera] = useState(false);
   const full = active.length >= SEAT_CAPACITY;
   return (
@@ -170,17 +178,26 @@ export function HostSeatPanel({
   layout,
   onLayout,
   onProfile,
+  onDone,
 }: {
   roomId: string;
   seats: Seat[];
   layout?: "panel" | "grid";
   onLayout?: ((layout: "panel" | "grid") => void) | undefined;
   onProfile: (id: string) => void;
+  /** Called once the last request is answered or an invite is sent: the sheet closes. */
+  onDone?: () => void;
 }) {
   const { t } = useI18n();
-  const { run, busy, error } = useSeatRunner(roomId);
+  const { run: runSeat, busy, error } = useSeatRunner(roomId);
   const active = seats.filter((s) => s.status === "active");
   const pending = seats.filter((s) => s.status === "requested" || s.status === "invited");
+  const requests = pending.filter((s) => s.status === "requested").length;
+  const run = (action: SeatAction, extra: { targetId?: string; media?: "audio" | "video" } = {}) =>
+    void runSeat(action, extra).then((ok) => {
+      const answered = action === "approve" || action === "reject";
+      if (ok && (action === "invite" || (answered && requests <= 1))) onDone?.();
+    });
   const [tab, setTab] = useState<"requests" | "stage" | "invite">(
     pending.some((s) => s.status === "requested") ? "requests" : "stage",
   );
@@ -208,7 +225,6 @@ export function HostSeatPanel({
         .parse(await authenticatedApi("live/interactions", { op: "viewers", roomId })).viewers,
   });
   const full = active.length >= SEAT_CAPACITY;
-  const requests = pending.filter((s) => s.status === "requested").length;
   return (
     <div className="kt-seats">
       {onLayout && (

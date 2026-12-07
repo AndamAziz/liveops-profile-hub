@@ -1993,3 +1993,55 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-live-onmic-faces { display: inline-flex; }
 .kt-live-onmic-faces .kt-avatar { border: 1.5px solid oklch(0.2 0.02 290); }
 .kt-live-onmic-faces .kt-avatar + .kt-avatar { margin-inline-start: -8px; }
+
+/* Typing on a phone: the tab bar steps aside so the keyboard never hides the main action */
+@media (max-width: 899.98px) {
+  body:has(input:not([type=checkbox]):not([type=radio]):not([type=range]):focus, textarea:focus) .kt-tabbar { display: none; }
+  .kt-golive-go { position: sticky; z-index: 5; bottom: calc(var(--kt-tab-h) + 10px + env(safe-area-inset-bottom)); box-shadow: 0 10px 30px -8px oklch(0.65 0.235 12 / .7); }
+  body:has(.kt-golive-form input:focus) .kt-golive-go { bottom: 10px; }
+}
+
+/* Grid with guests (TikTok multi-guest): host + first guest large, others small, free seats */
+.kt-stage.is-tiktok { background: radial-gradient(130% 70% at 50% 0%, oklch(0.3 0.06 265), oklch(0.13 0.03 270) 75%); }
+.kt-stage.is-tiktok .kt-stage-grid { inset: auto; top: 100px; left: 6px; right: 6px; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: auto; gap: 4px; }
+.kt-stage.is-tiktok .kt-stage-grid > .kt-tile { aspect-ratio: 1 / 1; border-radius: 10px; background: oklch(0.36 0.04 265 / .55); border: 1px solid oklch(1 0 0 / .08); grid-row: auto; }
+.kt-stage.is-tiktok .kt-stage-grid > .kt-tile:nth-child(-n+2) { grid-column: span 2; grid-row: span 2; }
+.kt-stage.is-tiktok .kt-stage-grid > .kt-tile.is-speaking { border-color: oklch(0.8 0.13 200); box-shadow: 0 0 0 1.5px oklch(0.8 0.13 200 / .8); }
+.kt-stage.is-tiktok .kt-tile-avatar .kt-avatar { width: 44px !important; height: 44px !important; font-size: 17px !important; box-shadow: none; }
+.kt-stage.is-tiktok .kt-stage-grid > .kt-tile:nth-child(-n+2) .kt-tile-avatar .kt-avatar { width: 76px !important; height: 76px !important; font-size: 28px !important; }
+.kt-stage.is-tiktok .kt-tile-voicebg { display: none; }
+.kt-stage.is-tiktok .kt-tile-label { inset-inline-start: 4px; bottom: 4px; height: 19px; max-width: calc(100% - 30px); padding: 0 7px 0 3px; font-size: 10.5px; }
+.kt-stage.is-tiktok .kt-tile-label em { width: 13px; height: 13px; font-size: 8.5px; }
+.kt-stage.is-tiktok .kt-tile-mute { width: 20px; height: 20px; bottom: 4px; inset-inline-end: 4px; }
+.kt-stage.is-tiktok .kt-tile:has(.kt-tile-own) .kt-tile-avatar { margin-bottom: 18px; }
+.kt-stage.is-tiktok .kt-tile:has(.kt-tile-own) .kt-tile-label { display: none; }
+.kt-stage.is-tiktok .kt-stage-grid > .kt-tile:nth-child(-n+2):has(.kt-tile-own) .kt-tile-label { display: inline-flex; bottom: 30px; }
+.kt-tile.kt-tile-free { border: 0 !important; background: oklch(0.36 0.04 265 / .35) !important; backdrop-filter: none; font-size: 12.5px; }
+.kt-tile.kt-tile-free svg { opacity: .9; }
+.kt-tile.kt-tile-free:hover { background: oklch(0.42 0.05 265 / .5) !important; }
+.kt-tile.kt-tile-free.is-idle { display: grid; place-items: center; }
+.kt-tile.kt-tile-free.is-idle i { width: 40%; aspect-ratio: 1; border-radius: 50%; border: 1.5px dashed oklch(1 0 0 / .22); }
+.kt-room:has(.kt-stage.is-tiktok) .kt-room-chat { max-height: 24%; }
+
+/* Room sheets stay compact on a computer (the room itself is a phone-sized column) */
+@media (min-width: 900px) {
+  body:has(.kt-room) .kt-sheet { max-width: 420px; max-height: 70svh; border-radius: 18px 18px 0 0; }
+  body:has(.kt-room) .kt-sheet-body { padding: 10px 14px 14px; }
+  .kt-gift-sheet .kt-gift-grid { max-height: 32svh; }
+  .kt-gift-sheet .kt-gift-item .gift-art { height: 48px; }
+  .kt-gift-sheet .kt-gift-item .gift-art svg { width: 40px; height: 40px; }
+  .kt-sheet.kt-join-sheet .kt-join-faces .kt-avatar { width: 60px !important; height: 60px !important; }
+}
+.kt-gift-sheet .kt-gift-grid { max-height: 38svh; }
+
+/* Guest-seat sheet follows the dark room theme */
+.kt-sheet.kt-join-sheet { background: oklch(0.17 0.008 285); color: var(--foreground); border-color: oklch(1 0 0 / .07); }
+.kt-join-sheet .kt-sheet-handle { background: oklch(1 0 0 / .2); }
+.kt-join-sheet .kt-sheet-title { color: var(--foreground); }
+.kt-join-faces > .kt-avatar { border-color: oklch(0.17 0.008 285); }
+.kt-join p, .kt-join-wait, .kt-join-link, .kt-join-toggle small, .kt-join-note { color: oklch(0.72 0.01 285); }
+.kt-join-wait { background: oklch(1 0 0 / .06); }
+.kt-join-main.is-quiet { color: var(--foreground); background: oklch(1 0 0 / .08); }
+.kt-join-toggle { background: oklch(1 0 0 / .05); }
+.kt-join-toggle input { background: oklch(1 0 0 / .18); }
+.kt-join-sheet .kt-error { color: oklch(0.7 0.19 20); }

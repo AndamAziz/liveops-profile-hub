@@ -182,7 +182,11 @@ export async function communityOperation(
   }
   if (data.op === "room") {
     const r = await db.rpc("room_presentation", { _actor: actor, _room: data.room });
-    if (r.error) throw new Error("Room access denied");
+    if (r.error) {
+      // Tell an ended LIVE apart from a refused one, so viewers still inside can leave cleanly.
+      const room = await db.from("live_rooms").select("status").eq("id", data.room).maybeSingle();
+      throw new Error(room.data?.status === "ended" ? "LIVE ended" : "Room access denied");
+    }
     const snapshot = liveSnapshotSchema.parse(r.data);
     const blocks = await db
       .from("user_blocks")

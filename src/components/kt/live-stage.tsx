@@ -57,7 +57,10 @@ export function LiveStage({
   onSelect,
   layout = "panel",
   onRequest,
+  onInvite,
+  capacity = 10,
   onGuestMic,
+  onClosed,
 }: {
   roomId: string;
   host: StageMember;
@@ -77,6 +80,12 @@ export function LiveStage({
   layout?: "panel" | "grid";
   /** Shows a "+ Request" tile that opens the join sheet (viewers with a free seat). */
   onRequest?: (() => void) | undefined;
+  /** Host: empty seats in the grid open the guests sheet to invite someone. */
+  onInvite?: (() => void) | undefined;
+  /** Seats on the stage besides the host; the grid shows free ones as empty slots. */
+  capacity?: number;
+  /** The media room was closed (the LIVE ended): the room page refreshes and shows the end. */
+  onClosed?: (() => void) | undefined;
   /** Host / LIVE admin: take a guest's mic away or give it back (compact PK view). */
   onGuestMic?: ((id: string, mute: boolean) => void) | undefined;
 }) {
@@ -85,13 +94,18 @@ export function LiveStage({
   const sdk = useRef<Sdk | null>(null);
   const audio = useRef<HTMLDivElement>(null);
   const [, setVersion] = useState(0);
-  const [state, setState] = useState<"connecting" | "connected" | "unavailable">("connecting");
+  // "elsewhere": this account took the same stage in another tab or device (LiveKit keeps one).
+  const [state, setState] = useState<
+    "connecting" | "connected" | "unavailable" | "elsewhere" | "closed"
+  >("connecting");
   const [retry, setRetry] = useState(0);
   // Consecutive failed connects; short drops reconnect silently before anything is shown.
   const [failures, setFailures] = useState(0);
   const [wasConnected, setWasConnected] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const bump = () => setVersion((v) => v + 1);
+  const onClosedRef = useRef(onClosed);
+  onClosedRef.current = onClosed;
   const silentRef = useRef(silent);
   silentRef.current = silent;
   useEffect(() => {
@@ -121,8 +135,15 @@ export function LiveStage({
           bump();
         })
         .on(E.AudioPlaybackStatusChanged, () => setBlocked(!r.canPlaybackAudio))
-        .on(E.Disconnected, () => {
-          if (!disposed) setState("unavailable");
+        .on(E.Disconnected, (reason) => {
+          if (disposed) return;
+          const R = lk.DisconnectReason;
+          if (reason === R.DUPLICATE_IDENTITY) setState("elsewhere");
+          else if (reason === R.ROOM_DELETED) {
+            // The host ended the LIVE: let the room page close itself instead of retrying.
+            setState("closed");
+            onClosedRef.current?.();
+          } else if (reason !== R.CLIENT_INITIATED) setState("unavailable");
         });
       for (const e of [
         E.ParticipantConnected,
@@ -163,6 +184,16 @@ export function LiveStage({
         bump();
         return;
       }
+      // Switching between watching and the mic: drop the other role's parked connection first,
+      // so the same account never holds two connections that would knock each other out.
+      for (const [k, other] of parked)
+        if (k.startsWith(`${roomId}:`) && k !== key) {
+          parked.delete(k);
+          clearTimeout(other.timer);
+          other.room.removeAllListeners();
+          await other.room.disconnect().catch(() => {});
+        }
+      if (disposed) return;
       try {
         const token = z
           .object({ token: z.string(), url: z.string(), canPublish: z.boolean() })
@@ -187,8 +218,13 @@ export function LiveStage({
         setFailures(0);
         setWasConnected(true);
         bump();
-      } catch {
-        if (!disposed) setState("unavailable");
+      } catch (e) {
+        if (disposed) return;
+        // The LIVE is over or no longer open to this account: no point retrying.
+        if (e instanceof Error && /^Action not permitted|^reason:/.test(e.message)) {
+          setState("closed");
+          onClosedRef.current?.();
+        } else setState("unavailable");
       }
     }
     void connect();
@@ -369,6 +405,32 @@ export function LiveStage({
       />
     );
   };
+  // Grid with guests, TikTok style: host and first guest large, the rest in a 4-column grid,
+  // topped up with empty seats ("+ Request" for viewers, "+ Invite" for the host).
+  const tiktokGrid = !panel && !compact && guests.length > 0;
+  const smalls = Math.max(0, guests.length - 1);
+  const free = tiktokGrid
+    ? Math.max(
+        0,
+        Math.min(Math.max(4, Math.ceil(smalls / 4) * 4) - smalls, capacity - guests.length),
+      )
+    : 0;
+  const emptySeat = (i: number) =>
+    onRequest || onInvite ? (
+      <button
+        key={`free-${i}`}
+        type="button"
+        className="kt-tile kt-tile-request kt-tile-free"
+        onClick={onRequest ?? onInvite}
+      >
+        <Plus size={20} />
+        <span>{t(onRequest ? "Request" : "Invite")}</span>
+      </button>
+    ) : (
+      <span key={`free-${i}`} className="kt-tile kt-tile-free is-idle" aria-hidden="true">
+        <i />
+      </span>
+    );
   const request = onRequest && !compact && (
     <button type="button" className="kt-tile kt-tile-request" onClick={onRequest}>
       <Plus size={22} />
@@ -378,13 +440,13 @@ export function LiveStage({
 
   return (
     <section
-      className={`kt-stage ${compact ? "is-compact" : ""} is-${panel ? "panel" : "grid"} ${hostScreen ? "has-screen" : ""}`}
+      className={`kt-stage ${compact ? "is-compact" : ""} is-${panel ? "panel" : "grid"} ${hostScreen ? "has-screen" : ""} ${tiktokGrid ? "is-tiktok" : ""}`}
       data-count={panel ? 1 : members.length + (request ? 1 : 0)}
       aria-label={t("LIVE")}
     >
       <div className="kt-stage-grid">
         {panel ? tile(host, 0) : members.map(tile)}
-        {!panel && request}
+        {tiktokGrid ? Array.from({ length: free }, (_, i) => emptySeat(i)) : !panel && request}
       </div>
       {compact && guests.length > 0 && (
         <div className="kt-stage-mini">
@@ -445,11 +507,26 @@ export function LiveStage({
           <small>{t("Connecting video…")}</small>
         </div>
       )}
-      {state !== "connected" && (failures > 0 || wasConnected) && failures < MAX_SILENT_RETRIES && (
-        <span className="kt-stage-reconnect" role="status">
-          <span className="kt-stage-spinner" aria-hidden="true" />
-          {t("Reconnecting…")}
-        </span>
+      {(state === "connecting" || state === "unavailable") &&
+        (failures > 0 || wasConnected) &&
+        failures < MAX_SILENT_RETRIES && (
+          <span className="kt-stage-reconnect" role="status">
+            <span className="kt-stage-spinner" aria-hidden="true" />
+            {t("Reconnecting…")}
+          </span>
+        )}
+      {state === "elsewhere" && (
+        <button
+          type="button"
+          className="kt-stage-reconnect is-failed"
+          onClick={() => {
+            setFailures(0);
+            setRetry((r) => r + 1);
+          }}
+        >
+          <RefreshCw size={14} />
+          {t("Open in another tab · Watch here")}
+        </button>
       )}
       {state === "unavailable" && failures >= MAX_SILENT_RETRIES && (
         <button

@@ -729,6 +729,11 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                     ? () => setSheet("seats")
                     : undefined
                 }
+                onInvite={manager ? () => setSheet("seats") : undefined}
+                onClosed={() =>
+                  void cache.invalidateQueries({ queryKey: ["community-room", roomId] })
+                }
+                capacity={capacity}
                 onLeaveSeat={
                   !p.is_host && mySeat?.status === "active"
                     ? () =>
@@ -1227,6 +1232,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                   setSheet("");
                   setProfile(id);
                 }}
+                onDone={() => setSheet("")}
               />
             </>
           ) : (
@@ -1239,6 +1245,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 name: directory.self.display_name || directory.self.username || "",
                 avatar: directory.self.avatar_url,
               }}
+              onDone={() => setSheet("")}
             />
           ))}
       </Sheet>
@@ -1706,13 +1713,6 @@ function BattleView({
                     </span>
                   )
                 ))}
-              <button
-                type="button"
-                className="kt-battle-name"
-                onClick={() => onProfile(side.user_id)}
-              >
-                {side.name}
-              </button>
               {result && (
                 <span className={`kt-battle-result is-${result}`}>
                   {result === "win" ? (
@@ -1918,7 +1918,7 @@ function GiftPanel({
     const timer = setTimeout(() => {
       setCombo(null);
       closeRef.current?.();
-    }, 1800);
+    }, 1000);
     return () => clearTimeout(timer);
   }, [combo]);
 

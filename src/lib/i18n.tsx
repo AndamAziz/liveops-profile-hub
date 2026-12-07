@@ -763,6 +763,10 @@ const words: Record<string, [string, string]> = {
   "Camera · Voice · Gaming": ["کامێرا · دەنگ · یاری", "كاميرا · صوت · ألعاب"],
   "{n} on mic": ["{n} لەسەر مایک", "{n} على المايك"],
   "Reconnecting…": ["دووبارە پەیوەندی دەکاتەوە…", "جارٍ إعادة الاتصال…"],
+  "Open in another tab · Watch here": [
+    "لە تابێکی ترەوە کراوەتەوە · لێرە ببینە",
+    "مفتوح في تبويب آخر · شاهد هنا",
+  ],
 };
 const Context = createContext({
   locale: "en" as Locale,

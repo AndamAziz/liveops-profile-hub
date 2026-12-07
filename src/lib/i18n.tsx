@@ -728,7 +728,27 @@ const words: Record<string, [string, string]> = {
   Verified: ["پشتڕاستکراوە", "موثّق"],
   "Coins from Kurd Tik": ["کۆین لە Kurd Tik ەوە", "عملات من Kurd Tik"],
   "Owner top-up": ["پڕکردنەوەی خاوەن", "تعبئة المالك"],
-  "The other host muted the connection": ["لایڤچییەکەی تر پەیوەندییەکەی بێدەنگ کرد", "المضيف الآخر كتم الاتصال"],
+  "The other host muted the connection": [
+    "لایڤچییەکەی تر پەیوەندییەکەی بێدەنگ کرد",
+    "المضيف الآخر كتم الاتصال",
+  ],
+  "Coins received": ["کۆینی وەرگیراو", "العملات المستلمة"],
+  "Go LIVE again": ["دووبارە لایڤ بکەرەوە", "ابدأ بثاً مباشراً مجدداً"],
+  "LIVE report": ["ڕاپۆرتی لایڤ", "تقرير البث المباشر"],
+  "LIVE reports": ["ڕاپۆرتەکانی لایڤ", "تقارير البث المباشر"],
+  "New followers": ["فۆڵۆوەری نوێ", "متابعون جدد"],
+  "Only the host of this LIVE can see its report.": [
+    "تەنها خاوەنی ئەم لایڤە دەتوانێت ڕاپۆرتەکەی ببینێت.",
+    "فقط صاحب هذا البث يمكنه رؤية تقريره.",
+  ],
+  "Peak viewers": ["زۆرترین بینەر لە یەک کاتدا", "ذروة المشاهدين"],
+  "People who liked": ["ئەو کەسانەی لایکیان کرد", "الأشخاص الذين أعجبهم"],
+  "Report unavailable": ["ڕاپۆرت بەردەست نییە", "التقرير غير متاح"],
+  Shares: ["شێرکردن", "المشاركات"],
+  "Top gifters": ["زۆرترین گیفتنێر", "أكثر المُهدين"],
+  "Your LIVE has ended": ["لایڤەکەت کۆتایی هات", "انتهى بثك المباشر"],
+  "Your balance": ["باڵانسەکەت", "رصيدك"],
+  "{n} gifts from {m} people": ["{n} گیفت لە {m} کەسەوە", "{n} هدية من {m} أشخاص"],
 };
 const Context = createContext({
   locale: "en" as Locale,

@@ -42,8 +42,10 @@ export function CommunityStudio() {
     try {
       await authenticatedApi(path, body);
       await query.refetch();
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : t("Try again"));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -76,7 +78,10 @@ export function CommunityStudio() {
                 <Button
                   variant="outline"
                   disabled={busy}
-                  onClick={() => act({ op: "end_room", roomId: room.id })}
+                  onClick={async () => {
+                    if (await act({ op: "end_room", roomId: room.id }))
+                      void navigate({ to: "/live-report/$roomId", params: { roomId: room.id } });
+                  }}
                 >
                   {t("End LIVE")}
                 </Button>

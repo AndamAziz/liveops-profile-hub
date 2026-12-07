@@ -61,6 +61,8 @@ export const communityRequestSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("notification_read"), id }).strict(),
   z.object({ op: z.literal("room"), room: id }).strict(),
   z.object({ op: z.literal("verified") }).strict(),
+  z.object({ op: z.literal("live_report"), room: id }).strict(),
+  z.object({ op: z.literal("live_reports") }).strict(),
 ]);
 export type CommunityRequest = z.infer<typeof communityRequestSchema>;
 export const personSchema = z.object({
@@ -155,3 +157,37 @@ export const adminCommunitySchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("end_room"), id }).strict(),
 ]);
 export type AdminCommunityRequest = z.infer<typeof adminCommunitySchema>;
+
+const reportCount = z.coerce.number().int().nonnegative();
+export const liveReportRowSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  status: z.string(),
+  started_at: z.string(),
+  ended_at: z.string().nullable(),
+  duration_seconds: reportCount,
+  coins: reportCount,
+  likes: reportCount,
+  views: reportCount,
+});
+export const liveReportSchema = liveReportRowSchema.extend({
+  gifts: reportCount,
+  gifters: reportCount,
+  likers: reportCount,
+  peak_viewers: reportCount,
+  comments: reportCount,
+  shares: reportCount,
+  new_followers: reportCount,
+  top_gifters: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string().nullable(),
+      username: z.string().nullable(),
+      avatar_url: z.string().nullable(),
+      level: z.number().nullable(),
+      coins: reportCount,
+    }),
+  ),
+});
+export type LiveReport = z.infer<typeof liveReportSchema>;
+export type LiveReportRow = z.infer<typeof liveReportRowSchema>;

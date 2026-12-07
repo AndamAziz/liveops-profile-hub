@@ -3,7 +3,7 @@ const visibility = z.enum(["everyone", "followers", "only_me"]).catch("everyone"
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { CommunityRequest } from "./community-schemas";
-import { directorySchema } from "./community-schemas";
+import { directorySchema, liveReportRowSchema, liveReportSchema } from "./community-schemas";
 import { liveSnapshotSchema } from "./phase3-schemas";
 
 export async function communityOperation(
@@ -214,6 +214,20 @@ export async function communityOperation(
     const r = await (db as unknown as SupabaseClient).rpc("verified_accounts");
     if (r.error) throw new Error("Unable to load verified accounts");
     return { verified: z.array(z.string()).parse(r.data ?? []) };
+  }
+  if (data.op === "live_report") {
+    // Host-only analytics for one LIVE (the RPC checks the caller hosts it or is an admin).
+    const r = await (db as unknown as SupabaseClient).rpc("live_room_report", {
+      _actor: actor,
+      _room: data.room,
+    });
+    if (r.error) throw new Error("Report unavailable");
+    return { report: liveReportSchema.parse(r.data) };
+  }
+  if (data.op === "live_reports") {
+    const r = await (db as unknown as SupabaseClient).rpc("my_live_reports", { _actor: actor });
+    if (r.error) throw new Error("Reports unavailable");
+    return { reports: z.array(liveReportRowSchema).parse(r.data ?? []) };
   }
   if (data.op === "close_account") {
     const r = await db.rpc("close_community_account", { _actor: actor });

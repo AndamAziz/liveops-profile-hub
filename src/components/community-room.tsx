@@ -1323,9 +1323,14 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               onClick={() => {
                 const done = () => leave.proceed();
                 if (p.is_host)
+                  // The host lands on this LIVE's report: coins, likes and viewers.
                   void authenticatedApi("live/interactions", { op: "end_room", roomId })
                     .catch(() => {})
-                    .finally(done);
+                    .finally(() => {
+                      ending.current = true;
+                      leave.reset();
+                      void navigate({ to: "/live-report/$roomId", params: { roomId } });
+                    });
                 else
                   void seatAction(roomId, "leave")
                     .catch(() => {})

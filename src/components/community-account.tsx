@@ -66,6 +66,7 @@ import { Switch } from "./ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
 import { VerifiedTick } from "./kt/verified";
+import { LiveReportsCard } from "./kt/live-report";
 
 export function ProfilePage({ id }: { id: string }) {
   const { data } = useSuspenseQuery(directoryQuery());
@@ -902,6 +903,8 @@ export function AccountPage() {
             </div>
           </dl>
         </section>
+        <BalanceCard />
+        <LiveReportsCard />
         <section className="kt-card">
           <h2 className="kt-card-title">
             <Languages size={18} /> {t("Language")}
@@ -1056,5 +1059,30 @@ function AdminEntry() {
         <ShieldCheck size={16} /> {t("Open admin console")}
       </Link>
     </section>
+  );
+}
+
+/** Settings: the member's total coin balance (∞ for unlimited wallets), opening the wallet. */
+function BalanceCard() {
+  const { t, locale } = useI18n();
+  const query = useQuery(historyQuery());
+  const wallet = query.data?.wallet;
+  return (
+    <Link to="/wallet" className="kt-balance-card">
+      <span className="kt-balance-icon">
+        <Coins size={22} />
+      </span>
+      <span className="kt-balance-text">
+        <small>{t("Your balance")}</small>
+        <strong>
+          {!wallet
+            ? "…"
+            : wallet.unlimited
+              ? "∞"
+              : wallet.balance.toLocaleString(locale === "ckb" ? "en" : locale)}
+        </strong>
+      </span>
+      <span className="kt-balance-unit">{t("Coins")}</span>
+    </Link>
   );
 }

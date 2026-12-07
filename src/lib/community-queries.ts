@@ -133,3 +133,21 @@ export async function authenticatedApi(path: string, body?: unknown) {
     );
   return data;
 }
+export const liveReportQuery = (room: string) =>
+  queryOptions({
+    queryKey: ["live-report", room],
+    queryFn: async () => {
+      const r = await community({ data: { op: "live_report", room } });
+      if (!("report" in r) || !r.report) throw new Error("Report unavailable");
+      return r.report;
+    },
+  });
+export const liveReportsQuery = () =>
+  queryOptions({
+    queryKey: ["live-reports"],
+    queryFn: async () => {
+      const r = await community({ data: { op: "live_reports" } });
+      if (!("reports" in r) || !r.reports) throw new Error("Reports unavailable");
+      return r.reports;
+    },
+  });

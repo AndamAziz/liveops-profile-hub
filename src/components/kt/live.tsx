@@ -24,15 +24,20 @@ export function LivePage() {
       <div className="kt-page">
         <header className="kt-page-head">
           <div>
-            <h1>
-              <span className="kt-live-badge kt-live-badge-lg">
-                <Radio size={16} /> LIVE
-              </span>
+            <h1 className="kt-live-title">
+              <span className="kt-live-dot" aria-hidden="true" />
+              LIVE
             </h1>
             <p>{t("Watch Kurdish creators live, send gifts and join PK battles.")}</p>
           </div>
-          <Link to="/studio" className="kt-btn kt-btn-live">
-            <Video size={18} /> {t("Go LIVE")}
+          <Link to="/studio" className="kt-golive">
+            <span className="kt-golive-icon">
+              <Video size={19} />
+            </span>
+            <span className="kt-golive-text">
+              <strong>{t("Go LIVE")}</strong>
+              <small>{t("Camera · Voice · Gaming")}</small>
+            </span>
           </Link>
         </header>
         <StoriesBar
@@ -74,9 +79,6 @@ export function LivePage() {
             </span>
             <h2>{t("No broadcasts right now")}</h2>
             <p>{t("Be the first to go LIVE and gather your audience.")}</p>
-            <Link to="/studio" className="kt-btn kt-btn-grad">
-              <Video size={18} /> {t("Go LIVE")}
-            </Link>
           </div>
         ) : (
           <div className="kt-live-grid">

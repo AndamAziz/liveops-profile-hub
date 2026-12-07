@@ -5,14 +5,13 @@ import {
   MicOff,
   Video,
   VideoOff,
-  SwitchCamera,
   RefreshCw,
   Volume2,
-  LogOut,
   Crown,
   Plus,
   ScreenShareOff,
   Coins,
+  X,
 } from "lucide-react";
 import { ScreenShareIcon } from "./room-icons";
 import { z } from "zod";
@@ -40,6 +39,8 @@ type Sdk = typeof import("livekit-client");
  */
 /** Connections kept for a few seconds after a stage unmounts, keyed by room and role. */
 const parked = new Map<string, { room: Room; sdk: Sdk; timer: ReturnType<typeof setTimeout> }>();
+
+const MAX_SILENT_RETRIES = 4;
 
 export function LiveStage({
   roomId,
@@ -86,6 +87,9 @@ export function LiveStage({
   const [, setVersion] = useState(0);
   const [state, setState] = useState<"connecting" | "connected" | "unavailable">("connecting");
   const [retry, setRetry] = useState(0);
+  // Consecutive failed connects; short drops reconnect silently before anything is shown.
+  const [failures, setFailures] = useState(0);
+  const [wasConnected, setWasConnected] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const bump = () => setVersion((v) => v + 1);
   const silentRef = useRef(silent);
@@ -154,6 +158,8 @@ export function LiveStage({
             }
         setBlocked(!current.canPlaybackAudio);
         setState("connected");
+        setFailures(0);
+        setWasConnected(true);
         bump();
         return;
       }
@@ -178,6 +184,8 @@ export function LiveStage({
         }
         setBlocked(!current.canPlaybackAudio);
         setState("connected");
+        setFailures(0);
+        setWasConnected(true);
         bump();
       } catch {
         if (!disposed) setState("unavailable");
@@ -206,6 +214,19 @@ export function LiveStage({
     // startCamera/hostMuted only shape the first publish; changing seats reconnects via publishing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomId, publishing, retry]);
+
+  // Retry a dropped or failed connection on its own (1.5s, 3s, 6s… up to 15s) a few times.
+  useEffect(() => {
+    if (state !== "unavailable" || failures >= MAX_SILENT_RETRIES) return;
+    const timer = setTimeout(
+      () => {
+        setFailures((f) => f + 1);
+        setRetry((r) => r + 1);
+      },
+      Math.min(1500 * 2 ** failures, 15000),
+    );
+    return () => clearTimeout(timer);
+  }, [state, failures]);
 
   // The room's Settings sheet switches the camera and microphone through this registration.
   useEffect(() => {
@@ -305,6 +326,8 @@ export function LiveStage({
   const hostMicOff = state === "connected" && Boolean(hostP) && !micOn(hostP);
   const hostIsSelf = host.id === selfId;
   const panel = layout === "panel" && !compact;
+  // The host's shared screen gets its own 16:9 band at the top with the mic guests in a row below.
+  const hostScreen = panel && !compact && Boolean(screenOf(participant(host.id)));
   const tile = (m: StageMember, i: number) => {
     const p = participant(m.id);
     return (
@@ -321,6 +344,26 @@ export function LiveStage({
         onUnmute={
           m.id === selfId && !m.muted && !hostMuted && onStage && i > 0 ? unmuteSelf : undefined
         }
+        own={
+          m.id === selfId && i > 0 && onStage && !compact && guestTools
+            ? {
+                mic: selfMic,
+                camera: selfCamera,
+                locked: hostMuted,
+                onMic: () =>
+                  void room.current?.localParticipant
+                    .setMicrophoneEnabled(!selfMic)
+                    .then(bump)
+                    .catch(() => {}),
+                onCamera: () =>
+                  void room.current?.localParticipant
+                    .setCameraEnabled(!selfCamera)
+                    .then(bump)
+                    .catch(() => {}),
+                onLeave: onLeaveSeat,
+              }
+            : undefined
+        }
         showLabel={panel ? i > 0 : members.length > 1}
         onSelect={onSelect}
       />
@@ -335,7 +378,7 @@ export function LiveStage({
 
   return (
     <section
-      className={`kt-stage ${compact ? "is-compact" : ""} is-${panel ? "panel" : "grid"}`}
+      className={`kt-stage ${compact ? "is-compact" : ""} is-${panel ? "panel" : "grid"} ${hostScreen ? "has-screen" : ""}`}
       data-count={panel ? 1 : members.length + (request ? 1 : 0)}
       aria-label={t("LIVE")}
     >
@@ -396,18 +439,30 @@ export function LiveStage({
         </div>
       )}
       <div ref={audio} hidden />
-      {state !== "connected" && (
+      {state === "connecting" && failures === 0 && !wasConnected && (
         <div className="kt-stage-status" role="status">
-          {state === "connecting" ? (
-            <span className="kt-stage-spinner" aria-hidden="true" />
-          ) : (
-            <button type="button" onClick={() => setRetry((r) => r + 1)}>
-              <RefreshCw size={18} />
-              {t("Video is not connected")}
-            </button>
-          )}
-          {state === "connecting" && <small>{t("Connecting video…")}</small>}
+          <span className="kt-stage-spinner" aria-hidden="true" />
+          <small>{t("Connecting video…")}</small>
         </div>
+      )}
+      {state !== "connected" && (failures > 0 || wasConnected) && failures < MAX_SILENT_RETRIES && (
+        <span className="kt-stage-reconnect" role="status">
+          <span className="kt-stage-spinner" aria-hidden="true" />
+          {t("Reconnecting…")}
+        </span>
+      )}
+      {state === "unavailable" && failures >= MAX_SILENT_RETRIES && (
+        <button
+          type="button"
+          className="kt-stage-reconnect is-failed"
+          onClick={() => {
+            setFailures(0);
+            setRetry((r) => r + 1);
+          }}
+        >
+          <RefreshCw size={14} />
+          {t("Video is not connected")}
+        </button>
       )}
       {blocked && state === "connected" && (
         <button
@@ -451,74 +506,20 @@ export function LiveStage({
           )}
         </div>
       )}
-      {onStage && !compact && (guestTools || canShareScreen) && (
+      {/* Mic, camera and leave live in Settings (host) or on your own tile (guest); only
+          screen sharing, which needs a computer browser, stays here. */}
+      {onStage && !compact && canShareScreen && (
         <div className="kt-stage-tools">
-          {guestTools && (
-            <button
-              type="button"
-              aria-pressed={selfMic}
-              disabled={hostMuted}
-              title={t(hostMuted ? "Muted by host" : "Microphone")}
-              aria-label={t("Microphone")}
-              onClick={() =>
-                void room.current?.localParticipant
-                  .setMicrophoneEnabled(!selfMic)
-                  .then(bump)
-                  .catch(() => {})
-              }
-            >
-              {selfMic ? <Mic size={20} /> : <MicOff size={20} />}
-            </button>
-          )}
-          {guestTools && (
-            <button
-              type="button"
-              aria-pressed={selfCamera}
-              title={t("Camera")}
-              aria-label={t("Camera")}
-              onClick={() =>
-                void room.current?.localParticipant
-                  .setCameraEnabled(!selfCamera)
-                  .then(bump)
-                  .catch(() => {})
-              }
-            >
-              {selfCamera ? <Video size={20} /> : <VideoOff size={20} />}
-            </button>
-          )}
-          {canShareScreen && (
-            <button
-              type="button"
-              aria-pressed={selfScreen ? "true" : undefined}
-              className={selfScreen ? "is-on" : ""}
-              title={t(selfScreen ? "Stop sharing" : "Share screen")}
-              aria-label={t(selfScreen ? "Stop sharing" : "Share screen")}
-              onClick={() => void toggleScreen()}
-            >
-              {selfScreen ? <ScreenShareOff size={20} /> : <ScreenShareIcon size={20} />}
-            </button>
-          )}
-          {guestTools && selfCamera && (
-            <button
-              type="button"
-              title={t("Switch camera")}
-              aria-label={t("Switch camera")}
-              onClick={() => void flipCamera()}
-            >
-              <SwitchCamera size={20} />
-            </button>
-          )}
-          {onLeaveSeat && (
-            <button
-              type="button"
-              className="is-danger"
-              title={t("Leave seat")}
-              aria-label={t("Leave seat")}
-              onClick={onLeaveSeat}
-            >
-              <LogOut size={19} />
-            </button>
-          )}
+          <button
+            type="button"
+            aria-pressed={selfScreen ? "true" : undefined}
+            className={selfScreen ? "is-on" : ""}
+            title={t(selfScreen ? "Stop sharing" : "Share screen")}
+            aria-label={t(selfScreen ? "Stop sharing" : "Share screen")}
+            onClick={() => void toggleScreen()}
+          >
+            {selfScreen ? <ScreenShareOff size={20} /> : <ScreenShareIcon size={20} />}
+          </button>
         </div>
       )}
     </section>
@@ -535,6 +536,7 @@ function StageTile({
   speaking,
   micOff,
   onUnmute,
+  own,
   showLabel,
   onSelect,
 }: {
@@ -549,6 +551,17 @@ function StageTile({
   micOff: boolean;
   /** Set for your own muted guest tile: the mute badge then turns your mic back on. */
   onUnmute?: (() => void) | undefined;
+  /** Your own guest tile: small mic / camera switches and an X to step down from the mic. */
+  own?:
+    | {
+        mic: boolean;
+        camera: boolean;
+        locked: boolean;
+        onMic: () => void;
+        onCamera: () => void;
+        onLeave: (() => void) | undefined;
+      }
+    | undefined;
   showLabel: boolean;
   onSelect: ((id: string) => void) | undefined;
 }) {
@@ -620,15 +633,59 @@ function StageTile({
         <button type="button" className="kt-tile-label" onClick={() => onSelect?.(member.id)}>
           {index === 0 ? <Crown size={11} /> : <em>{index}</em>}
           <span>{member.name}</span>
-          {Boolean(member.coins) && (
-            <small className="kt-tile-coins">
-              <Coins size={10} />
-              {compactNumber(member.coins ?? 0)}
-            </small>
-          )}
         </button>
       )}
+      {index > 0 && member.coins !== undefined && (
+        <span className="kt-tile-points" title={t("Coins received")}>
+          <Coins size={10} strokeWidth={2.6} />
+          {compactNumber(member.coins)}
+        </span>
+      )}
+      {own && (
+        <span className="kt-tile-own">
+          <button
+            type="button"
+            className={own.mic ? "" : "is-off"}
+            disabled={own.locked}
+            title={t(own.locked ? "Muted by host" : own.mic ? "Mute" : "Unmute")}
+            aria-label={t(own.mic ? "Mute" : "Unmute")}
+            onClick={(e) => {
+              e.stopPropagation();
+              own.onMic();
+            }}
+          >
+            {own.mic ? <Mic size={12} /> : <MicOff size={12} />}
+          </button>
+          <button
+            type="button"
+            className={own.camera ? "" : "is-off"}
+            title={t("Camera")}
+            aria-label={t("Camera")}
+            onClick={(e) => {
+              e.stopPropagation();
+              own.onCamera();
+            }}
+          >
+            {own.camera ? <Video size={12} /> : <VideoOff size={12} />}
+          </button>
+          {own.onLeave && (
+            <button
+              type="button"
+              className="is-leave"
+              title={t("Leave seat")}
+              aria-label={t("Leave seat")}
+              onClick={(e) => {
+                e.stopPropagation();
+                own.onLeave?.();
+              }}
+            >
+              <X size={12} strokeWidth={2.8} />
+            </button>
+          )}
+        </span>
+      )}
       {index > 0 &&
+        !own &&
         micOff &&
         (onUnmute ? (
           <button

@@ -162,6 +162,15 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
             }
             return apiResponse({ ok: true, seat: r.data });
           }
+          if (d.op === "viewer_ranking") {
+            // Viewers ranked by the coins they sent in this LIVE (the RPC checks room access).
+            const r = await (db as unknown as SupabaseClient).rpc("room_viewer_ranking", {
+              _actor: auth.userId,
+              _room: d.roomId,
+            });
+            if (r.error) return apiResponse({ error: "viewers_unavailable" }, 403);
+            return apiResponse({ viewers: r.data ?? [] });
+          }
           if (d.op === "viewers") {
             const access = await auth.client.rpc("can_access_live_room", {
               _user_id: auth.userId,

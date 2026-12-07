@@ -62,6 +62,7 @@ import { LiveStage, type StageMember } from "./kt/live-stage";
 import { HostSeatPanel, SeatInvitePrompt, ViewerSeatPanel } from "./kt/room-seats";
 import { TeamMatchBar, TeamMatchPanel } from "./kt/team-match";
 import { VerifiedTick } from "./kt/verified";
+import { DisplayName } from "./kt/display-name";
 import { flipStageCamera, setStageCamera, setStageMic, useStageState } from "@/lib/stage-control";
 import { PkIncoming, PkPanel, pkInvites, usePkSearch } from "./kt/room-pk";
 import { GiftScene, type SceneGift } from "./kt/gift-scene";
@@ -166,6 +167,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const inbox = useQuery(pkInboxQuery(p.is_host));
   const search = usePkSearch(roomId, inbox.data, selfId);
   const [profile, setProfile] = useState<string | null>(null);
+  /** Person picked by tapping their tile on the stage; the gift panel opens for them. */
+  const [giftTo, setGiftTo] = useState<string | null>(null);
   const [actionsFor, setActionsFor] = useState<{
     userId: string;
     message?: RoomMessage;
@@ -196,6 +199,17 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const [hearts, setHearts] = useState<{ id: number; dx: number; hue: number }[]>([]);
   const [taps, setTaps] = useState<{ id: number; x: number; y: number; r: number }[]>([]);
   const chatBox = useRef<HTMLElement>(null);
+  // Gift and entrance banners sit right on top of the chat, however tall it currently is.
+  useEffect(() => {
+    const box = chatBox.current;
+    if (!box || typeof ResizeObserver === "undefined") return;
+    const set = () =>
+      box.parentElement?.style.setProperty("--chat-h", `${Math.round(box.offsetHeight)}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, []);
   const stuck = useRef(true);
   const [unread, setUnread] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -641,6 +655,13 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     if (p.can_moderate && id !== selfId && id !== data.room.host_id) setActionsFor({ userId: id });
     else setProfile(id);
   };
+  /** Tapping someone on the stage: managers get member actions; viewers gift that guest. */
+  const selectOnStage = (id: string) => {
+    if (!id || id === selfId) return;
+    if (id === data.room.host_id || p.can_moderate) return openProfile(id);
+    setGiftTo(id);
+    setSheet("gift");
+  };
   /** Hosts and LIVE admins get comment actions (pin, delete, mute, ban); everyone else a profile. */
   const openMessage = (m: RoomMessage) => {
     if (!p.can_moderate) return setProfile(m.user_id);
@@ -657,6 +678,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   /** Coins the host has received in this LIVE: updates as soon as a gift lands. */
   const hostCoins = extras.data?.received[data.room.host_id] ?? 0;
   const giftCounts = extras.data?.gift_counts ?? {};
+  /** The three biggest gifters of this LIVE are "Top 1–3"; everyone else shows a gift count. */
+  const topRank = new Map(gifters.slice(0, 3).map((g, i) => [g.user_id, i + 1]));
   const showFollow = !p.is_host && extras.data && !extras.data.following;
   const canRequest = mySeat?.status !== "active" && activeSeats.length < capacity;
 
@@ -716,7 +739,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                           .catch(() => setError(t("Try again")))
                     : undefined
                 }
-                onSelect={openProfile}
+                onSelect={selectOnStage}
               />
             )}
           </div>
@@ -732,7 +755,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 <Avatar src={p.host_avatar} name={p.host_name} size={34} />
                 <span>
                   <strong>
-                    {p.host_name || p.host_username}
+                    <DisplayName name={p.host_name || p.host_username || ""} />
                     <VerifiedTick id={data.room.host_id} size={15} />
                   </strong>
                   <small>
@@ -775,7 +798,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                       onClick={() => setProfile(g.user_id)}
                     >
                       <Avatar src={g.avatar_url} name={g.name} size={30} />
-                      <em>{i + 1}</em>
+                      {i === 0 ? <em className="is-mvp">MVP</em> : <em>{i + 1}</em>}
                     </button>
                   ))}
                 </div>
@@ -861,8 +884,6 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             </div>
           )}
 
-          {entrance && <EntranceBanner key={entrance.id} entrance={entrance} />}
-
           <div className="kt-gift-banners" aria-live="polite">
             {banners.map((b) => (
               <div key={`${b.key}:${b.at}`} className="kt-gift-banner">
@@ -881,6 +902,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 <b className="kt-gift-combo">x{b.count}</b>
               </div>
             ))}
+            {/* High-level entrances sit right above the chat, like the newest line of it. */}
+            {entrance && <EntranceBanner key={entrance.id} entrance={entrance} />}
           </div>
 
           {scene && <GiftScene key={scene.id} gift={scene} />}
@@ -936,16 +959,28 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                           <span className="kt-room-tag is-admin">{t("Admin")}</span>
                         )
                       )}
-                      <span className={nameTier(item.m.level)}>{item.m.name}</span>
+                      <span className={nameTier(item.m.level)}>
+                        <DisplayName name={item.m.name} />
+                      </span>
                       <VerifiedTick id={item.m.user_id} size={13} />
-                      {(giftCounts[item.m.user_id] ?? 0) > 0 && (
+                      {topRank.get(item.m.user_id) ? (
                         <span
-                          className="kt-room-gifts"
-                          title={`${giftCounts[item.m.user_id]} ${t("gifts")}`}
+                          className={`kt-gifter-rank is-${topRank.get(item.m.user_id)}`}
+                          title={t("Top gifter")}
                         >
-                          <Gift size={10} strokeWidth={2.6} />
-                          {compactNumber(giftCounts[item.m.user_id] ?? 0, locale)}
+                          <Crown size={9} strokeWidth={2.8} />
+                          Top {topRank.get(item.m.user_id)}
                         </span>
+                      ) : (
+                        (giftCounts[item.m.user_id] ?? 0) > 0 && (
+                          <span
+                            className="kt-room-gifts"
+                            title={`${giftCounts[item.m.user_id]} ${t("gifts")}`}
+                          >
+                            <Gift size={10} strokeWidth={2.6} />
+                            {compactNumber(giftCounts[item.m.user_id] ?? 0, locale)}
+                          </span>
+                        )
                       )}
                     </button>
                     <p onClick={p.can_moderate ? () => openMessage(item.m) : undefined}>
@@ -1114,7 +1149,10 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       />
       <Sheet
         open={sheet === "gift"}
-        onOpenChange={(o) => setSheet(o ? "gift" : "")}
+        onOpenChange={(o) => {
+          setSheet(o ? "gift" : "");
+          if (!o) setGiftTo(null);
+        }}
         title={t("Send a gift")}
         className="kt-gift-sheet"
       >
@@ -1127,15 +1165,30 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               p.is_host
                 ? guestMembers
                     .filter((m) => m.id !== selfId)
-                    .map((m) => ({ user_id: m.id, room_id: roomId, name: m.name }))
+                    .map((m) => ({
+                      user_id: m.id,
+                      room_id: roomId,
+                      name: m.name,
+                      avatar: m.avatar,
+                    }))
                 : (battle?.participants ??
                   (guestMembers.length
                     ? [hostMember, ...guestMembers]
                         .filter((m) => m.id !== selfId)
-                        .map((m) => ({ user_id: m.id, room_id: roomId, name: m.name }))
+                        .map((m) => ({
+                          user_id: m.id,
+                          room_id: roomId,
+                          name: m.name,
+                          avatar: m.avatar,
+                        }))
                     : []))
             }
+            initialRecipient={giftTo ?? undefined}
             onSent={() => void query.refetch()}
+            onClose={() => {
+              setSheet("");
+              setGiftTo(null);
+            }}
           />
         )}
       </Sheet>
@@ -1250,11 +1303,12 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       <Sheet
         open={sheet === "viewers"}
         onOpenChange={(o) => setSheet(o ? "viewers" : "")}
-        title={`${t("Viewers")} · ${compactNumber(data.viewerCount, locale)}`}
+        title={`${t("Viewer ranking")} · ${compactNumber(data.viewerCount, locale)}`}
       >
         {sheet === "viewers" && (
           <ViewerList
             roomId={roomId}
+            selfId={selfId}
             onSelect={(id) => {
               setSheet("");
               openProfile(id);
@@ -1376,7 +1430,9 @@ function FeedRow({ line, onProfile }: { line: FeedLine; onProfile: (id: string) 
     <div className={`kt-room-line is-${line.kind}`}>
       <button type="button" className="kt-room-line-who" onClick={() => onProfile(line.userId)}>
         {line.level !== null && <LevelBadge level={line.level} />}
-        <b className={nameTier(line.level)}>{line.name}</b>
+        <b className={nameTier(line.level)}>
+          <DisplayName name={line.name} />
+        </b>
         <VerifiedTick id={line.userId} size={13} />
       </button>
       {line.kind === "join" && (
@@ -1426,7 +1482,9 @@ function EntranceBanner({ entrance }: { entrance: Entrance }) {
       <span className="kt-entrance-text">
         <span className="kt-entrance-who">
           <LevelBadge level={entrance.level} />
-          <strong>{entrance.name}</strong>
+          <strong>
+            <DisplayName name={entrance.name} />
+          </strong>
           <VerifiedTick id={entrance.userId} size={14} />
         </span>
         <small>{t(royal ? "has made a grand entrance" : "joined the LIVE")}</small>
@@ -1802,13 +1860,19 @@ function GiftPanel({
   host,
   hostName,
   hosts,
+  initialRecipient,
   onSent,
+  onClose,
 }: {
   roomId: string;
   host: string;
   hostName: string;
-  hosts: { user_id: string; room_id: string; name: string }[];
+  hosts: { user_id: string; room_id: string; name: string; avatar?: string | null }[];
+  /** Preselected person (tapping a guest's tile opens the panel for them). */
+  initialRecipient?: string | undefined;
   onSent: () => void;
+  /** Called a moment after the last gift of a combo, so the panel gets out of the way. */
+  onClose?: () => void;
 }) {
   const { t, locale } = useI18n();
   const cache = useQueryClient();
@@ -1828,7 +1892,11 @@ function GiftPanel({
   const [selected, setSelected] = useState("");
   // Default to the host, or to the first guest when the host is the one sending.
   const [recipient, setRecipient] = useState(() =>
-    hosts.length && !hosts.some((h) => h.user_id === host) ? (hosts[0]?.user_id ?? host) : host,
+    initialRecipient && hosts.some((h) => h.user_id === initialRecipient)
+      ? initialRecipient
+      : hosts.length && !hosts.some((h) => h.user_id === host)
+        ? (hosts[0]?.user_id ?? host)
+        : host,
   );
   const [quantity, setQuantity] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -1840,10 +1908,17 @@ function GiftPanel({
   const balance = wallet?.wallet.balance ?? 0;
   const unlimited = wallet?.wallet.unlimited ?? false;
   const cost = (gift?.coin_cost ?? 0) * quantity;
-  const recipients = hosts.length ? hosts : [{ user_id: host, room_id: roomId, name: hostName }];
+  const recipients: { user_id: string; room_id: string; name: string; avatar?: string | null }[] =
+    hosts.length ? hosts : [{ user_id: host, room_id: roomId, name: hostName }];
+  // When you stop tapping Send for a moment, the combo ends and the panel closes itself.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     if (!combo) return;
-    const timer = setTimeout(() => setCombo(null), 3500);
+    const timer = setTimeout(() => {
+      setCombo(null);
+      closeRef.current?.();
+    }, 1800);
     return () => clearTimeout(timer);
   }, [combo]);
 
@@ -1896,7 +1971,7 @@ function GiftPanel({
             className={recipient === h.user_id ? "is-active" : ""}
             onClick={() => setRecipient(h.user_id)}
           >
-            <Avatar src={null} name={h.name} size={20} />
+            <Avatar src={h.avatar ?? null} name={h.name} size={20} />
             <span>{h.name}</span>
           </button>
         ))}
@@ -1980,54 +2055,78 @@ function GiftPanel({
     </div>
   );
 }
-const viewerSchema = z.object({
+const rankingSchema = z.object({
   viewers: z.array(
     z.object({
       user_id: z.string(),
-      profiles: z
-        .object({
-          display_name: z.string(),
-          username: z.string().nullable(),
-          avatar_url: z.string().nullable().optional(),
-          level: z.number().nullable().optional(),
-        })
-        .nullable(),
+      name: z.string().nullable(),
+      username: z.string().nullable(),
+      avatar_url: z.string().nullable(),
+      level: z.number().nullable(),
+      coins: z.coerce.number(),
     }),
   ),
 });
-function ViewerList({ roomId, onSelect }: { roomId: string; onSelect: (id: string) => void }) {
-  const { t } = useI18n();
+/** Viewers ranked by the coins they sent in this LIVE; the top three get No. 1–3 tags. */
+function ViewerList({
+  roomId,
+  selfId,
+  onSelect,
+}: {
+  roomId: string;
+  selfId: string;
+  onSelect: (id: string) => void;
+}) {
+  const { t, locale } = useI18n();
   const { data, isPending } = useQuery({
-    queryKey: ["community-viewers", roomId],
+    queryKey: ["community-room", roomId, "ranking"],
     queryFn: async () =>
-      viewerSchema.parse(await authenticatedApi("live/interactions", { op: "viewers", roomId })),
+      rankingSchema.parse(
+        await authenticatedApi("live/interactions", { op: "viewer_ranking", roomId }),
+      ),
+    refetchInterval: 15000,
   });
+  const me = data?.viewers.findIndex((v) => v.user_id === selfId) ?? -1;
   return (
-    <div className="kt-user-list">
+    <div className="kt-rank-list">
       {isPending && <p className="kt-muted kt-center">{t("Loading…")}</p>}
-      {data?.viewers.map((v, i) => (
-        <button
-          key={v.user_id}
-          type="button"
-          className="kt-user-row"
-          onClick={() => onSelect(v.user_id)}
-        >
-          <span className="kt-user-rank">{i + 1}</span>
-          <Avatar
-            src={v.profiles?.avatar_url ?? null}
-            name={v.profiles?.display_name || v.profiles?.username}
-            size={42}
-          />
-          <span>
-            <strong>
-              {v.profiles?.display_name || v.profiles?.username}
-              <LevelBadge level={v.profiles?.level ?? 1} />
-            </strong>
-            {v.profiles?.username && <small dir="ltr">@{v.profiles.username}</small>}
-          </span>
-        </button>
-      ))}
+      {data?.viewers.map((v, i) => {
+        const top = v.coins > 0 && i < 3 ? i + 1 : 0;
+        return (
+          <button
+            key={v.user_id}
+            type="button"
+            className={`kt-rank-row ${v.user_id === selfId ? "is-me" : ""}`}
+            onClick={() => onSelect(v.user_id)}
+          >
+            <span className={`kt-rank-no ${top ? `is-${top}` : ""}`}>{i + 1}</span>
+            <Avatar src={v.avatar_url} name={v.name || v.username} size={40} />
+            <span className="kt-rank-who">
+              <strong>
+                <DisplayName name={v.name || v.username || ""} />
+                <VerifiedTick id={v.user_id} size={13} />
+              </strong>
+              <span className="kt-rank-tags">
+                <LevelBadge level={v.level} />
+                {top > 0 && <em className={`kt-rank-tag is-${top}`}>No. {top}</em>}
+              </span>
+            </span>
+            <span className="kt-rank-coins">
+              {v.coins > 0 ? (
+                <>
+                  <Coins size={13} /> {compactNumber(v.coins, locale)}
+                </>
+              ) : (
+                "0"
+              )}
+            </span>
+          </button>
+        );
+      })}
       {data?.viewers.length === 0 && <p className="kt-muted kt-center">{t("No results")}</p>}
+      {data && me < 0 && (
+        <p className="kt-rank-hint">{t("Send a gift to appear in the ranking.")}</p>
+      )}
     </div>
   );
 }

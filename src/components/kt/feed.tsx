@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { useInfiniteQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import {
   Search,
   ChevronUp,
@@ -11,8 +11,10 @@ import {
   Compass,
   Swords,
   Sparkles,
+  Mic,
 } from "lucide-react";
 import { directoryQuery } from "@/lib/community-queries";
+import { roomExtrasQuery } from "@/lib/live-room";
 import { videoFeedQuery, compactNumber, type FeedArgs } from "@/lib/video-queries";
 import type { VideoItem } from "@/lib/videos-schemas";
 import { useI18n } from "@/lib/i18n";
@@ -104,7 +106,7 @@ export function FeedView({
       if (seen.has(video.id)) return;
       seen.add(video.id);
       out.push({ kind: "video", key: video.id, video });
-      if (interleaveLive && (i + 1) % 5 === 0 && rooms[live]) {
+      if (interleaveLive && (i + 1) % 3 === 0 && rooms[live]) {
         const room = rooms[live++]!;
         out.push({ kind: "live", key: `live-${room.id}-${i}`, room });
       }
@@ -233,6 +235,16 @@ export function LiveSlide({
 }) {
   const { t, locale } = useI18n();
   const name = room.display_name || room.username || "";
+  // Who is on the mic, so viewers see the guests before they enter.
+  const extras = useQuery({ ...roomExtrasQuery(room.id), enabled: active });
+  const guests = (extras.data?.seats ?? [])
+    .filter((s) => s.status === "active" && s.user_id !== room.host_id)
+    .map((s) => ({
+      id: s.user_id,
+      name: s.name || s.username || "",
+      avatar: s.avatar_url,
+      muted: s.host_muted,
+    }));
   return (
     <article className="kt-slide">
       <Link
@@ -253,7 +265,7 @@ export function LiveSlide({
             <LiveStage
               roomId={room.id}
               host={{ id: room.host_id, name, avatar: room.avatar_url }}
-              guests={[]}
+              guests={guests}
               selfId={selfId}
               publishing={false}
               startCamera={false}
@@ -275,6 +287,17 @@ export function LiveSlide({
             {name} <LevelBadge level={room.level} />
           </strong>
           <p>{room.title}</p>
+          {guests.length > 0 && (
+            <span className="kt-live-onmic">
+              <Mic size={12} />
+              <span className="kt-live-onmic-faces">
+                {guests.slice(0, 5).map((g) => (
+                  <Avatar key={g.id} src={g.avatar} name={g.name} size={24} />
+                ))}
+              </span>
+              {t("{n} on mic").replace("{n}", String(guests.length))}
+            </span>
+          )}
           <small>
             <Eye size={13} /> {compactNumber(room.viewer_count, locale)} {t("watching")}
             {room.battle_active && (

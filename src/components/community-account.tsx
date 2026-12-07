@@ -38,6 +38,8 @@ import {
   LogOut,
   Lock,
   ShieldCheck,
+  ChevronDown,
+  History,
 } from "lucide-react";
 import { community } from "@/lib/community.functions";
 import {
@@ -66,6 +68,7 @@ import { Switch } from "./ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
 import { VerifiedTick } from "./kt/verified";
+import { DisplayName } from "./kt/display-name";
 import { LiveReportsCard } from "./kt/live-report";
 
 export function ProfilePage({ id }: { id: string }) {
@@ -152,8 +155,10 @@ export function ProfilePage({ id }: { id: string }) {
             </span>
           )}
           <div className="kt-profile-id">
-            <h1>
-              {name} <VerifiedTick id={id} size={20} /> <LevelBadge level={level} />
+            <h1 className={[...name].length > 14 ? "is-long" : ""}>
+              <DisplayName name={name} />
+              <VerifiedTick id={id} size={20} />
+              <LevelBadge level={level} />
             </h1>
             <p dir="ltr">@{username}</p>
           </div>
@@ -488,6 +493,7 @@ function ProfileEditor({ onDone }: { onDone: () => void }) {
 }
 export function WalletPage() {
   const [page, setPage] = useState(0);
+  const [showHistory, setShowHistory] = useState(false);
   const { data } = useSuspenseQuery(historyQuery(page));
   const { data: me } = useSuspenseQuery(directoryQuery());
   const { t, locale } = useI18n();
@@ -537,51 +543,64 @@ export function WalletPage() {
           <small className="kt-wallet-note">{t("Recharge opens with Google Play Billing.")}</small>
         </section>
         <LevelProgram level={me.self.level} coins={me.self.total_coins_sent} />
-        <h2 className="kt-h2">{t("History")}</h2>
-        <div className="kt-ledger">
-          {data.ledger.map((l) => (
-            <div key={l.id} className="kt-ledger-row">
-              <span className={`kt-ledger-icon ${l.delta > 0 ? "is-in" : "is-out"}`}>
-                {l.delta > 0 ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}
-              </span>
-              <span className="kt-ledger-main">
-                <strong>{reasonLabel(l.reason)}</strong>
-                <small>{new Date(l.created_at).toLocaleString()}</small>
-              </span>
-              <span className="kt-ledger-amount">
-                <strong className={l.delta > 0 ? "is-in" : ""}>
-                  {l.delta > 0 ? "+" : ""}
-                  {l.delta.toLocaleString()}
-                </strong>
-                <small>{l.balance_after.toLocaleString()}</small>
-              </span>
+        <button
+          type="button"
+          className={`kt-history-toggle ${showHistory ? "is-open" : ""}`}
+          aria-expanded={showHistory}
+          onClick={() => setShowHistory((v) => !v)}
+        >
+          <History size={18} />
+          <span>{t("History")}</span>
+          <ChevronDown size={18} className="kt-history-chevron" />
+        </button>
+        {showHistory && (
+          <>
+            <div className="kt-ledger">
+              {data.ledger.map((l) => (
+                <div key={l.id} className="kt-ledger-row">
+                  <span className={`kt-ledger-icon ${l.delta > 0 ? "is-in" : "is-out"}`}>
+                    {l.delta > 0 ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}
+                  </span>
+                  <span className="kt-ledger-main">
+                    <strong>{reasonLabel(l.reason)}</strong>
+                    <small>{new Date(l.created_at).toLocaleString()}</small>
+                  </span>
+                  <span className="kt-ledger-amount">
+                    <strong className={l.delta > 0 ? "is-in" : ""}>
+                      {l.delta > 0 ? "+" : ""}
+                      {l.delta.toLocaleString()}
+                    </strong>
+                    <small>{l.balance_after.toLocaleString()}</small>
+                  </span>
+                </div>
+              ))}
+              {data.ledger.length === 0 && (
+                <p className="kt-muted kt-center kt-pad">{t("No transactions")}</p>
+              )}
             </div>
-          ))}
-          {data.ledger.length === 0 && (
-            <p className="kt-muted kt-center kt-pad">{t("No transactions")}</p>
-          )}
-        </div>
-        <div className="kt-pager">
-          <button
-            type="button"
-            className="kt-icon-btn"
-            aria-label={t("Previous")}
-            disabled={page === 0}
-            onClick={() => setPage(page - 1)}
-          >
-            <ArrowLeft size={18} className="rtl:rotate-180" />
-          </button>
-          <span>{page + 1}</span>
-          <button
-            type="button"
-            className="kt-icon-btn"
-            aria-label={t("Next")}
-            disabled={data.ledger.length < 25}
-            onClick={() => setPage(page + 1)}
-          >
-            <ArrowRight size={18} className="rtl:rotate-180" />
-          </button>
-        </div>
+            <div className="kt-pager">
+              <button
+                type="button"
+                className="kt-icon-btn"
+                aria-label={t("Previous")}
+                disabled={page === 0}
+                onClick={() => setPage(page - 1)}
+              >
+                <ArrowLeft size={18} className="rtl:rotate-180" />
+              </button>
+              <span>{page + 1}</span>
+              <button
+                type="button"
+                className="kt-icon-btn"
+                aria-label={t("Next")}
+                disabled={data.ledger.length < 25}
+                onClick={() => setPage(page + 1)}
+              >
+                <ArrowRight size={18} className="rtl:rotate-180" />
+              </button>
+            </div>
+          </>
+        )}
         <h2 className="kt-h2">{t("Purchases")}</h2>
         {data.purchases.length === 0 ? (
           <p className="kt-muted">{t("No purchases")}</p>

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Eye, ImagePlus, LoaderCircle, Plus, Trash2, X, Clock } from "lucide-react";
 import { stories } from "@/lib/stories.functions";
 import type { StoryGroup } from "@/lib/stories-schemas";
 import { storyViewersSchema } from "@/lib/stories-schemas";
 import { compactNumber, timeAgo, uploadToVideos } from "@/lib/video-queries";
 import { useI18n } from "@/lib/i18n";
+import { directoryQuery } from "@/lib/community-queries";
 import { Avatar } from "./avatar";
 import { Sheet } from "./sheet";
 import { LevelBadge } from "../level-badge";
@@ -50,7 +51,19 @@ export function StoriesBar({
   const [open, setOpen] = useState<number | null>(null);
   const [composing, setComposing] = useState(false);
   const own = groups.findIndex((g) => g.user_id === self.id);
-  const others = groups.filter((g) => g.user_id !== self.id);
+  const navigate = useNavigate();
+  // People LIVE right now come first (red ring + LIVE badge); tapping them opens the LIVE.
+  const { data: directory } = useQuery(directoryQuery());
+  const liveRooms = new Map((directory?.rooms ?? []).map((r) => [r.host_id, r] as const));
+  const others = groups
+    .filter((g) => g.user_id !== self.id)
+    .map((g) => ({ ...g, live_room: g.live_room ?? liveRooms.get(g.user_id)?.id ?? null }))
+    .sort((a, b) => Number(Boolean(b.live_room)) - Number(Boolean(a.live_room)));
+  const withStories = new Set(groups.map((g) => g.user_id));
+  const liveOnly = [...liveRooms.values()]
+    .filter((r) => r.host_id !== self.id && !withStories.has(r.host_id))
+    .slice(0, 12);
+  const watch = (roomId: string) => void navigate({ to: "/room/$roomId", params: { roomId } });
   return (
     <>
       <div className="kt-stories" role="list" aria-label={t("Stories")}>
@@ -74,13 +87,31 @@ export function StoriesBar({
           </button>
           <span>{t("Your story")}</span>
         </div>
+        {liveOnly.map((r) => (
+          <div key={r.host_id} className="kt-story-item" role="listitem">
+            <button
+              type="button"
+              className="kt-story-ring is-live"
+              onClick={() => watch(r.id)}
+              aria-label={`${r.display_name || r.username || ""} · LIVE`}
+            >
+              <Avatar src={r.avatar_url} name={r.display_name || r.username} size={58} />
+              <em className="kt-live-badge">LIVE</em>
+            </button>
+            <span>{r.display_name || r.username}</span>
+          </div>
+        ))}
         {others.map((g) => (
           <div key={g.user_id} className="kt-story-item" role="listitem">
             <button
               type="button"
               className={`kt-story-ring ${g.seen ? "is-seen" : ""} ${g.live_room ? "is-live" : ""}`}
-              onClick={() => setOpen(groups.indexOf(g))}
-              aria-label={`${g.name} · ${t("Stories")}`}
+              onClick={() =>
+                g.live_room
+                  ? watch(g.live_room)
+                  : setOpen(groups.findIndex((x) => x.user_id === g.user_id))
+              }
+              aria-label={`${g.name} · ${t(g.live_room ? "LIVE" : "Stories")}`}
             >
               <Avatar src={g.avatar_url} name={g.name} size={58} />
               {g.live_room && <em className="kt-live-badge">LIVE</em>}
@@ -88,7 +119,9 @@ export function StoriesBar({
             <span>{g.name}</span>
           </div>
         ))}
-        {others.length === 0 && <p className="kt-stories-hint">{t("Disappears after 24 hours")}</p>}
+        {others.length === 0 && liveOnly.length === 0 && (
+          <p className="kt-stories-hint">{t("Disappears after 24 hours")}</p>
+        )}
       </div>
       {open !== null && groups[open] && (
         <StoryViewer groups={groups} start={open} selfId={self.id} onClose={() => setOpen(null)} />

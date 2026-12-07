@@ -91,6 +91,7 @@ export const interactionSchema = z.discriminatedUnion("op", [
     })
     .strict(),
   z.object({ op: z.literal("viewers"), roomId: id }).strict(),
+  z.object({ op: z.literal("viewer_ranking"), roomId: id }).strict(),
   z.object({ op: z.literal("end_room"), roomId: id }).strict(),
   z.object({ op: z.literal("preferences"), live: z.boolean(), social: z.boolean() }).strict(),
 ]);

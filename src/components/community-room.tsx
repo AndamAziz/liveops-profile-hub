@@ -649,7 +649,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   return (
     <UserShell immersive>
       {p.is_host && <HostChannel selfId={selfId} />}
-      <div className={`kt-room ${battle ? "has-battle" : ""} ${clean ? "is-clean" : ""}`}>
+      <div
+        className={`kt-room ${battle ? "has-battle" : ""} ${clean ? "is-clean" : ""} ${typing ? "is-typing" : ""}`}
+      >
         <div className="kt-room-stage" ref={stageRef}>
           <div
             className={`kt-room-media ${battle ? "is-battle" : ""} ${!battle && guestMembers.length && p.stage_layout === "grid" ? "has-guests" : ""}`}
@@ -1543,7 +1545,7 @@ function BattleView({
       </div>
       {connected ? (
         iAmHost && (
-          <div className="kt-battle-host">
+          <div className="kt-battle-host" onClick={(e) => e.stopPropagation()}>
             {requestedByOther ? (
               <>
                 <span className="kt-battle-ask">

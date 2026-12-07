@@ -51,5 +51,5 @@ use the editor.
 - Community reads use service-only caller-verified RPC projections rather than broadening private profile RLS, so discovery never exposes email, balances or role rows.
 - Account closure tombstones profiles and retries auth/storage cleanup while preserving immutable financial evidence; never claim closure deletes all retained personal history.
 - Room moderation and guest consent are room-scoped service-only operations; moderator assignments never create administrative or wallet authority.
-- Media discovery requires a verified host video callback; WebCrypto token/webhook helpers fail closed without provider configuration, keeping logical room status separate from broadcast status.
+- Media discovery requires a verified host media-track callback (camera or microphone, so voice LIVEs are discoverable); WebCrypto token/webhook helpers fail closed without provider configuration, keeping logical room status separate from broadcast status.
 - Public OpenAPI derives input schemas from the same validators used by the first-party Android handlers, preventing contract drift.

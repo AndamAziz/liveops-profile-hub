@@ -451,14 +451,28 @@ function StageTile({
           className={mirror && !screen ? "is-mirror" : ""}
         />
       ) : (
-        <button
-          type="button"
-          className="kt-tile-avatar"
-          onClick={() => onSelect?.(member.id)}
-          aria-label={member.name}
-        >
-          <Avatar src={member.avatar} name={member.name} size={index === 0 ? 92 : 64} />
-        </button>
+        <>
+          {/* Voice LIVE: the host's picture, blurred, fills the stage behind the avatar. */}
+          {index === 0 && (
+            <span
+              className="kt-tile-voicebg"
+              style={
+                member.avatar
+                  ? { backgroundImage: `url(${JSON.stringify(member.avatar)})` }
+                  : undefined
+              }
+              aria-hidden="true"
+            />
+          )}
+          <button
+            type="button"
+            className="kt-tile-avatar"
+            onClick={() => onSelect?.(member.id)}
+            aria-label={member.name}
+          >
+            <Avatar src={member.avatar} name={member.name} size={index === 0 ? 84 : 60} />
+          </button>
+        </>
       )}
       {pip && (
         <video

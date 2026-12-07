@@ -1647,3 +1647,39 @@ body { -webkit-font-smoothing: antialiased; }
   .kt-live-card { flex-basis: 136px; border-radius: 12px; }
 }
 .kt-creator-card .kt-btn-grad { background: #fe2c55; box-shadow: none; }
+
+/* LIVE room v6: full-height room (no app tab bar), keyboard-aware typing, voice stage */
+.kt-app:has(.kt-room) { --kt-tab-h: 0px; }
+.kt-app:has(.kt-room) .kt-tabbar { display: none; }
+.kt-immersive:has(.kt-room) .kt-main { height: 100dvh; }
+.kt-room { height: 100dvh; }
+.kt-room-bar { bottom: max(10px, env(safe-area-inset-bottom)); }
+/* While typing, the keyboard shrinks the page (interactive-widget=resizes-content): keep the
+   video visible behind the comments and hide everything that is not the conversation. */
+.kt-room.is-typing .kt-room-top,
+.kt-room.is-typing .kt-room-pin,
+.kt-room.is-typing .kt-team,
+.kt-room.is-typing .kt-gift-banners,
+.kt-room.is-typing .kt-stage-tools,
+.kt-room.is-typing .kt-stage-mini,
+.kt-room.is-typing .kt-battle-host,
+.kt-room.is-typing .kt-battle-supporters { display: none !important; }
+.kt-room.is-typing .kt-room-chat { top: auto !important; bottom: 116px !important; max-height: 42% !important; }
+.kt-room.is-typing { --pk-top: 6px; --pk-h: min(56vw, 34dvh); }
+
+/* PK connected: compact match controls on the bottom edge of the videos */
+.kt-battle.is-connected .kt-battle-host { position: absolute; z-index: 4; inset-inline: 0; top: calc(26px + var(--pk-h)); transform: translateY(-100%); padding: 0 8px 44px; gap: 6px; flex-wrap: wrap; pointer-events: none; }
+.kt-battle.is-connected .kt-battle-host > * { pointer-events: auto; }
+.kt-battle.is-connected .kt-battle-host button { height: 30px; padding: 0 12px; gap: 5px; font-size: 12.5px; font-weight: 750; }
+.kt-battle.is-connected .kt-battle-host button svg { width: 14px; height: 14px; }
+.kt-battle.is-connected .kt-battle-host .is-go { background: #fe2c55; box-shadow: 0 4px 14px oklch(0.6 0.24 15 / .45); }
+.kt-battle.is-connected .kt-battle-host .is-quiet { background: oklch(0 0 0 / .55); }
+.kt-battle.is-connected .kt-battle-ask { flex-basis: 100%; justify-content: center; font-size: 12px; text-align: center; }
+.kt-battle.is-connected .kt-battle-ask > * { flex-shrink: 0; }
+.kt-battle.is-connected .kt-battle-failed { font-size: 11.5px; text-shadow: 0 1px 2px #000; }
+
+/* Voice LIVE stage */
+.kt-tile-voicebg { position: absolute; inset: -30px; background: radial-gradient(70% 55% at 50% 40%, oklch(0.45 0.16 15 / .55), transparent 70%), radial-gradient(60% 50% at 50% 70%, oklch(0.45 0.14 265 / .45), transparent 70%), #0b0b10; background-size: cover; background-position: center; filter: blur(26px) brightness(.5) saturate(1.2); }
+.kt-tile-voicebg[style] { background-color: #0b0b10; }
+.kt-tile .kt-tile-avatar { z-index: 1; }
+.kt-tile.is-host:not(.has-video) .kt-tile-avatar::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; background: radial-gradient(circle, oklch(0.7 0.2 15 / .25), transparent 70%); }

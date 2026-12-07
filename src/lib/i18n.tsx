@@ -594,6 +594,17 @@ const words: Record<string, [string, string]> = {
     "ئیمەیڵەکەت پشتڕاست بکەرەوە، پاشان بگەڕێوە بۆ کردنەوەی لایڤ.",
     "أكّد بريدك الإلكتروني ثم عُد لبدء البث المباشر.",
   ],
+  "This action is not available right now": [
+    "ئەم کردارە ئێستا بەردەست نییە",
+    "هذا الإجراء غير متاح الآن",
+  ],
+  "All 10 seats are taken": ["هەر ١٠ شوێنەکە پڕن", "جميع المقاعد العشرة مشغولة"],
+  "This person is busy in another LIVE": ["ئەم کەسە لە لایڤێکی ترە", "هذا الشخص مشغول في بث آخر"],
+  "This person cannot join the stage": [
+    "ئەم کەسە ناتوانێت بێتە سەر مایک",
+    "لا يمكن لهذا الشخص الانضمام إلى المنصة",
+  ],
+  "The host is already on stage": ["خاوەن لایڤ خۆی لەسەر شاشەیە", "المضيف موجود على المنصة بالفعل"],
 };
 const Context = createContext({
   locale: "ckb" as Locale,

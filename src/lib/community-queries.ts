@@ -96,6 +96,11 @@ export async function authenticatedApi(path: string, body?: unknown) {
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   const data: unknown = await r.json();
+  const reason =
+    data && typeof data === "object" && "reason" in data && typeof data.reason === "string"
+      ? data.reason
+      : "";
+  if (!r.ok && reason && r.status !== 503) throw new Error(`reason:${reason}`);
   if (!r.ok)
     throw new Error(
       r.status === 429

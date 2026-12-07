@@ -18,6 +18,13 @@ import { useI18n } from "@/lib/i18n";
 import { Avatar } from "./avatar";
 import { LevelBadge } from "../level-badge";
 
+const SEAT_ERRORS: Record<string, string> = {
+  "reason:seats_full": "All 10 seats are taken",
+  "reason:guest_busy": "This person is busy in another LIVE",
+  "reason:guest_ineligible": "This person cannot join the stage",
+  "reason:host_on_stage": "The host is already on stage",
+};
+
 function useSeatRunner(roomId: string) {
   const cache = useQueryClient();
   const { t } = useI18n();
@@ -33,10 +40,14 @@ function useSeatRunner(roomId: string) {
       await seatAction(roomId, action, extra);
       await cache.invalidateQueries({ queryKey: ["community-room", roomId] });
     } catch (e) {
+      const msg = e instanceof Error ? e.message : "";
       setError(
-        e instanceof Error && e.message === "Action not permitted"
-          ? t("Seats are full or this action is not available")
-          : t("Try again"),
+        t(
+          SEAT_ERRORS[msg] ??
+            (msg === "Action not permitted" || msg.startsWith("reason:")
+              ? "This action is not available right now"
+              : "Try again"),
+        ),
       );
     } finally {
       setBusy("");

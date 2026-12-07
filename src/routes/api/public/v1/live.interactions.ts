@@ -107,7 +107,16 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
             });
             if (r.error)
               return apiResponse(
-                { error: "seat_rejected" },
+                {
+                  error: "seat_rejected",
+                  reason:
+                    {
+                      "Seats are full": "seats_full",
+                      "Guest busy": "guest_busy",
+                      "Eligible guest required": "guest_ineligible",
+                      "Host is already on stage": "host_on_stage",
+                    }[r.error.message] ?? "unavailable",
+                },
                 r.error.code === "42501" ? 403 : r.error.code === "22023" ? 409 : 503,
               );
             if (["kick", "mute", "unmute", "leave"].includes(d.action)) {
@@ -148,6 +157,7 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
               .select("user_id,profiles(display_name,username,avatar_url,level)")
               .eq("room_id", d.roomId)
               .is("left_at", null)
+              .neq("user_id", auth.userId)
               .gt("last_seen_at", new Date(Date.now() - 60000).toISOString())
               .order("joined_at", { ascending: false })
               .limit(50);

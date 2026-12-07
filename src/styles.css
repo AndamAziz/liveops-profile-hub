@@ -2312,3 +2312,11 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-cmenu-note { padding: 8px 6px 0; font-size: 13px; font-weight: 650; color: oklch(0.86 0.16 82); }
 .kt-room-tr { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 10.5px; font-weight: 650; color: oklch(1 0 0 / .6); }
 .kt-room-tr.is-error { color: oklch(0.75 0.15 25); }
+/* Calmer LIVE chat: smaller author names and tags (emoji come from the phone keyboard) */
+.kt-room-msg-name { gap: 4px; font-size: 11.5px; font-weight: 600; color: oklch(1 0 0 / .62); }
+.kt-room-msg-name .kt-name-tier { font-weight: 650; }
+.kt-room-msg-name > span:has(.kt-name) { max-width: 140px; }
+.kt-room-msg-name .level-badge { height: 15px; min-width: 27px; font-size: 9.5px; padding: 0 5px 0 2px; }
+.kt-room-msg-name .level-badge svg { width: 11px; height: 11px; }
+.kt-room-msg-name .kt-room-tag { height: 14px; padding: 0 5px; font-size: 9px; }
+.kt-room-msg-name .kt-gifter-rank, .kt-room-msg-name .kt-room-gifts { height: 14px; font-size: 9px; }

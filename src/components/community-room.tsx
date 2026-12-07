@@ -15,7 +15,6 @@ import {
   LoaderCircle,
   Plus,
   Check,
-  Smile,
   Mic,
   UserRound,
   MicOff,
@@ -106,8 +105,6 @@ const engageSchema = z.object({
   accepted: z.number().optional(),
   shares: z.number().optional(),
 });
-
-const QUICK_EMOJI = ["❤️", "😂", "🔥", "👏", "😍", "🌹", "💯", "🙏"];
 
 type GiftBanner = {
   key: string;
@@ -1229,24 +1226,6 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           </button>
 
           <footer className={`kt-room-bar ${typing ? "is-typing" : ""}`}>
-            {typing && p.comments_enabled && (
-              <div className="kt-room-emoji">
-                {QUICK_EMOJI.map((e) => (
-                  <button
-                    key={e}
-                    type="button"
-                    onMouseDown={(ev) => ev.preventDefault()}
-                    onClick={() => {
-                      setMessage((m) => (m + e).slice(0, 500));
-                      messageKey.current = null;
-                      input.current?.focus();
-                    }}
-                  >
-                    {e}
-                  </button>
-                ))}
-              </div>
-            )}
             <form onSubmit={send} className="kt-room-input">
               <input
                 ref={input}
@@ -1264,7 +1243,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                   messageKey.current = null;
                 }}
               />
-              {message.trim() ? (
+              {message.trim() && (
                 <button
                   type="submit"
                   disabled={busy || !p.comments_enabled}
@@ -1274,8 +1253,6 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 >
                   {busy ? <LoaderCircle className="spinner" size={16} /> : <Send size={16} />}
                 </button>
-              ) : (
-                <Smile size={20} className="kt-room-input-icon" aria-hidden="true" />
               )}
             </form>
             {!typing && (

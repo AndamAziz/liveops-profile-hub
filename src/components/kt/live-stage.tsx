@@ -773,14 +773,22 @@ function StageTile({
               aria-hidden="true"
             />
           )}
-          <button
-            type="button"
-            className="kt-tile-avatar"
-            onClick={() => onSelect?.(member.id)}
-            aria-label={member.name}
-          >
-            <Avatar src={member.avatar} name={member.name} size={index === 0 ? 84 : 60} />
-          </button>
+          {index === 0 ? (
+            // The host's big picture sits where viewers tap to like, so it is not a button:
+            // their profile opens from the header or their name label instead.
+            <span className="kt-tile-avatar">
+              <Avatar src={member.avatar} name={member.name} size={84} />
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="kt-tile-avatar"
+              onClick={() => onSelect?.(member.id)}
+              aria-label={member.name}
+            >
+              <Avatar src={member.avatar} name={member.name} size={60} />
+            </button>
+          )}
         </>
       )}
       {pip && (

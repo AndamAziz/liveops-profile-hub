@@ -34,6 +34,7 @@ import {
   ShieldOff,
   SwitchCamera,
   Flag,
+  Sparkles,
 } from "lucide-react";
 import {
   authenticatedApi,
@@ -117,13 +118,24 @@ type GiftBanner = {
 /** A system line in the chat: someone joined, liked, shared, sent a gift, or a match began. */
 type FeedLine = {
   id: string;
-  kind: "join" | "like" | "share" | "gift" | "match";
+  kind: "join" | "like" | "share" | "gift" | "match" | "level";
   at: number;
   userId: string;
   name: string;
   avatar: string | null;
   level: number | null;
   gift?: { name: string; art: string; quantity: number };
+  /** Level-up lines: the level reached (level holds the one before the gift). */
+  to?: number;
+};
+/** A viewer's gift lifted their level: the whole LIVE sees it. */
+type LevelUp = {
+  id: string;
+  userId: string;
+  name: string;
+  avatar: string | null;
+  from: number;
+  to: number;
 };
 type Entrance = {
   id: string;
@@ -198,6 +210,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const [feed, setFeed] = useState<FeedLine[]>([]);
   const [entrance, setEntrance] = useState<Entrance | null>(null);
   const entranceQueue = useRef<Entrance[]>([]);
+  const [levelUp, setLevelUp] = useState<LevelUp | null>(null);
+  const levelQueue = useRef<LevelUp[]>([]);
   const [hearts, setHearts] = useState<{ id: number; dx: number; hue: number }[]>([]);
   const [taps, setTaps] = useState<{ id: number; x: number; y: number; r: number }[]>([]);
   const chatBox = useRef<HTMLElement>(null);
@@ -355,6 +369,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
         const lines: FeedLine[] = [];
         const arrivals: Entrance[] = [];
         const gifts: FeedLine[] = [];
+        const ups: LevelUp[] = [];
         for (const e of parsed.events) {
           const at = Date.parse(e.created_at) || Date.now();
           const pl = e.payload;
@@ -387,6 +402,31 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               });
             continue;
           }
+          if (e.event_type === "level_up") {
+            const to = num(pl["to"]);
+            const from = num(pl["from"]);
+            if (to === null || from === null || to <= from) continue;
+            const up: LevelUp = {
+              id: `e${e.id}`,
+              userId: str(pl["userId"]),
+              name: str(pl["name"]),
+              avatar: typeof pl["avatar"] === "string" ? pl["avatar"] : null,
+              from,
+              to,
+            };
+            ups.push(up);
+            lines.push({
+              id: up.id,
+              kind: "level",
+              at,
+              userId: up.userId,
+              name: up.name,
+              avatar: up.avatar,
+              level: from,
+              to,
+            });
+            continue;
+          }
           const kind =
             e.event_type === "user_joined"
               ? "join"
@@ -416,6 +456,10 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             });
         }
         pushFeed(lines);
+        if (ups.length) {
+          levelQueue.current.push(...ups);
+          setLevelUp((current) => current ?? levelQueue.current.shift() ?? null);
+        }
         if (arrivals.length) {
           entranceQueue.current.push(...arrivals);
           setEntrance((current) => current ?? entranceQueue.current.shift() ?? null);
@@ -480,6 +524,17 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     );
     return () => clearTimeout(timer);
   }, [entrance]);
+  // Level-up celebrations play one after another; a new badge colour gets a little longer.
+  useEffect(() => {
+    if (!levelUp) return;
+    const tierUp = badgeForLevel(levelUp.to) !== badgeForLevel(levelUp.from);
+    playGiftSound(tierUp ? "entrance_royal" : "entrance", tierUp ? "legendary" : "epic");
+    const timer = setTimeout(
+      () => setLevelUp(levelQueue.current.shift() ?? null),
+      tierUp ? 4200 : 3000,
+    );
+    return () => clearTimeout(timer);
+  }, [levelUp]);
   // "LIVE Match has started!" once per battle.
   useEffect(() => {
     if (!battle || battle.phase !== "active" || announcedBattles.current.has(battle.id)) return;
@@ -972,6 +1027,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           </div>
 
           {scene && <GiftScene key={scene.id} gift={scene} />}
+          {levelUp && <LevelUpBanner key={levelUp.id} up={levelUp} />}
 
           <div className="kt-hearts" aria-hidden="true">
             {hearts.map((h) => (
@@ -1566,6 +1622,12 @@ function FeedRow({ line, onProfile }: { line: FeedLine; onProfile: (id: string) 
         </b>
         <VerifiedTick id={line.userId} size={13} />
       </button>
+      {line.kind === "level" && line.to !== undefined && (
+        <span className="kt-room-line-level">
+          {t("reached")} <LevelBadge level={line.to} />
+          <Sparkles size={13} />
+        </span>
+      )}
       {line.kind === "join" && (
         <>
           <span>{t("joined")}</span>
@@ -1634,6 +1696,36 @@ function EntranceBanner({ entrance }: { entrance: Entrance }) {
         <small>{t(royal ? "has made a grand entrance" : "joined the LIVE")}</small>
       </span>
       <ChevronRight size={16} className="kt-entrance-trail" aria-hidden="true" />
+    </div>
+  );
+}
+
+/** "LEVEL UP": the old badge turns into the new one; a new badge colour gets a bigger glow. */
+function LevelUpBanner({ up }: { up: LevelUp }) {
+  const { t } = useI18n();
+  const tier = badgeForLevel(up.to);
+  const tierUp = tier !== badgeForLevel(up.from);
+  return (
+    <div className={`kt-levelup is-${tier} ${tierUp ? "is-tier-up" : ""}`} role="status">
+      <span className="kt-levelup-rays" aria-hidden="true" />
+      <span className="kt-levelup-face">
+        <Avatar src={up.avatar} name={up.name} size={44} />
+      </span>
+      <span className="kt-levelup-text">
+        <small>{t(tierUp ? "New badge!" : "Level up!")}</small>
+        <strong>
+          <DisplayName name={up.name} />
+        </strong>
+        <span className="kt-levelup-badges">
+          <span className="is-old">
+            <LevelBadge level={up.from} />
+          </span>
+          <ChevronRight size={14} aria-hidden="true" />
+          <span className="is-new">
+            <LevelBadge level={up.to} />
+          </span>
+        </span>
+      </span>
     </div>
   );
 }

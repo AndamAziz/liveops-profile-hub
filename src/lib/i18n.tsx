@@ -141,6 +141,9 @@ const words: Record<string, [string, string]> = {
   Stop: ["وەستان", "إيقاف"],
   "Suggested creators": ["دروستکەرانی پێشنیارکراو", "مبدعون مقترحون"],
   "New users": ["بەکارهێنەرە نوێیەکان", "مستخدمون جدد"],
+  reached: ["گەیشتە", "وصل إلى"],
+  "Level up!": ["لێڤڵی بەرز بووەوە!", "ارتفع المستوى!"],
+  "New badge!": ["نیشانەی نوێ!", "شارة جديدة!"],
   "Coins were added to your wallet": ["کۆین خرایە سەر جزدانەکەت", "تمت إضافة عملات إلى محفظتك"],
   "Private account": ["هەژماری تایبەت", "حساب خاص"],
   "Only your followers can see your videos. Everyone can still find your profile.": [

@@ -53,3 +53,4 @@ use the editor.
 - Room moderation and guest consent are room-scoped service-only operations; moderator assignments never create administrative or wallet authority.
 - Media discovery requires a verified host media-track callback (camera or microphone, so voice LIVEs are discoverable); WebCrypto token/webhook helpers fail closed without provider configuration, keeping logical room status separate from broadcast status.
 - Public OpenAPI derives input schemas from the same validators used by the first-party Android handlers, preventing contract drift.
+- Comment toggling and PK opponent mute are moderator room_control actions; opponent mute is a per-room presentation flag that silences playback for that room's audience only, never the other host's broadcast.

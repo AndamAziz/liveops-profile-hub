@@ -17,6 +17,7 @@ import { ScreenShareIcon } from "./room-icons";
 import { z } from "zod";
 import { authenticatedApi } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
+import { publishStage, registerStage } from "@/lib/stage-control";
 import { Avatar } from "./avatar";
 
 export type StageMember = {
@@ -46,6 +47,7 @@ export function LiveStage({
   startScreen = false,
   hostMuted = false,
   compact = false,
+  silent = false,
   onLeaveSeat,
   onSelect,
   layout = "panel",
@@ -61,6 +63,8 @@ export function LiveStage({
   startScreen?: boolean;
   hostMuted?: boolean;
   compact?: boolean;
+  /** Mutes this stage's audio for the local viewer (a host muting the PK opponent). */
+  silent?: boolean;
   onLeaveSeat?: (() => void) | undefined;
   onSelect?: ((id: string) => void) | undefined;
   /** "panel": host full screen, guests in a side column. "grid": everyone in tiles. */
@@ -77,6 +81,13 @@ export function LiveStage({
   const [retry, setRetry] = useState(0);
   const [blocked, setBlocked] = useState(false);
   const bump = () => setVersion((v) => v + 1);
+  const silentRef = useRef(silent);
+  silentRef.current = silent;
+  useEffect(() => {
+    audio.current?.querySelectorAll("audio").forEach((el) => {
+      el.muted = silent;
+    });
+  }, [silent]);
 
   useEffect(() => {
     let disposed = false;
@@ -87,7 +98,11 @@ export function LiveStage({
     function wire(r: Room, lk: Sdk) {
       const E = lk.RoomEvent;
       r.on(E.TrackSubscribed, (track) => {
-        if (track.kind === "audio" && sink) sink.appendChild(track.attach());
+        if (track.kind === "audio" && sink) {
+          const el = track.attach();
+          el.muted = silentRef.current;
+          sink.appendChild(el);
+        }
         bump();
       })
         .on(E.TrackUnsubscribed, (track) => {
@@ -125,7 +140,11 @@ export function LiveStage({
         wire(current, lk);
         for (const p of current.remoteParticipants.values())
           for (const pub of p.audioTrackPublications.values())
-            if (pub.track && sink) sink.appendChild(pub.track.attach());
+            if (pub.track && sink) {
+              const el = pub.track.attach();
+              el.muted = silentRef.current;
+              sink.appendChild(el);
+            }
         setBlocked(!current.canPlaybackAudio);
         setState("connected");
         bump();
@@ -181,6 +200,21 @@ export function LiveStage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomId, publishing, retry]);
 
+  // The room's Settings sheet switches the camera and microphone through this registration.
+  useEffect(() => {
+    if (!publishing) return;
+    return registerStage(roomId, {
+      mic: async (on) => {
+        await room.current?.localParticipant.setMicrophoneEnabled(on).catch(() => {});
+        bump();
+      },
+      camera: async (on) => {
+        await room.current?.localParticipant.setCameraEnabled(on).catch(() => {});
+        bump();
+      },
+    });
+  }, [roomId, publishing]);
+
   // A host mute takes the microphone away at once (the server also revokes it in LiveKit).
   useEffect(() => {
     if (hostMuted) void room.current?.localParticipant.setMicrophoneEnabled(false).catch(() => {});
@@ -210,6 +244,15 @@ export function LiveStage({
   const selfMic = micOn(self);
   const selfScreen = Boolean(screenOf(self));
   const onStage = publishing && state === "connected";
+  useEffect(() => {
+    if (publishing)
+      publishStage(roomId, {
+        ready: state === "connected",
+        mic: selfMic,
+        camera: selfCamera,
+        micLocked: Boolean(hostMuted),
+      });
+  });
   const canShareScreen =
     typeof navigator !== "undefined" &&
     typeof navigator.mediaDevices?.getDisplayMedia === "function";

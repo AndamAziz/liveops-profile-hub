@@ -58,6 +58,7 @@ export const presentationSchema = z.object({
   media_state: z.string(),
   test_only: z.boolean(),
   comments_enabled: z.boolean(),
+  opponent_muted: z.boolean().default(false),
   category: z.string(),
   host_name: z.string(),
   host_username: z.string().nullable(),

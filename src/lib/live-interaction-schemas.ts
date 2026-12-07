@@ -35,6 +35,8 @@ export const interactionSchema = z.discriminatedUnion("op", [
         "pin_message",
         "unpin",
         "settings",
+        "comments",
+        "opponent_mute",
       ]),
       targetId: id.optional(),
       messageId: id.optional(),

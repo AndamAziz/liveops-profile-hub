@@ -1683,3 +1683,10 @@ body { -webkit-font-smoothing: antialiased; }
 .kt-tile-voicebg[style] { background-color: #0b0b10; }
 .kt-tile .kt-tile-avatar { z-index: 1; }
 .kt-tile.is-host:not(.has-video) .kt-tile-avatar::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; background: radial-gradient(circle, oklch(0.7 0.2 15 / .25), transparent 70%); }
+
+/* LIVE room v7 — opponent mute (PK) */
+.kt-battle-mute { position: absolute; z-index: 5; top: 8px; right: 8px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 99px; color: #fff; background: oklch(0 0 0 / .45); backdrop-filter: blur(6px); border: 1px solid oklch(1 0 0 / .18); }
+.kt-battle-mute.is-muted { background: oklch(0.6 0.22 20 / .85); border-color: transparent; }
+.kt-battle-mute.is-static { pointer-events: none; }
+.kt-battle-mute:disabled { opacity: .6; }
+.kt-room.is-typing .kt-battle-mute { display: none; }

@@ -692,6 +692,32 @@ const words: Record<string, [string, string]> = {
   ],
   "wants to start a match": ["دەیەوێت یاری دەست پێ بکات", "يريد بدء مباراة"],
   gifts: ["دیاری", "هدايا"],
+  "Viewers can see you": ["بینەران دەتبینن", "المشاهدون يرونك"],
+  "Your camera is off": ["کامێراکەت داخراوە", "الكاميرا متوقفة"],
+  "Viewers can hear you": ["بینەران دەنگت دەبیستن", "المشاهدون يسمعونك"],
+  "You are muted — viewers cannot hear you": [
+    "بێدەنگیت — بینەران دەنگت نابیستن",
+    "صوتك مكتوم — لا يسمعك المشاهدون",
+  ],
+  "Viewers can write in the chat": [
+    "بینەران دەتوانن لە چات بنووسن",
+    "يمكن للمشاهدين الكتابة في الدردشة",
+  ],
+  "Chat is off — viewers can still tap to like": [
+    "چات داخراوە — بینەران دەتوانن شاشەکە لایک بکەن",
+    "الدردشة متوقفة — يمكن للمشاهدين النقر للإعجاب",
+  ],
+  "Comments are off · tap the screen to like": [
+    "کۆمێنت داخراوە · شاشەکە لایک بکە",
+    "التعليقات متوقفة · انقر على الشاشة للإعجاب",
+  ],
+  "Your viewers will not hear the other host": [
+    "بینەرانی تۆ دەنگی لایڤچییەکەی تر نابیستن",
+    "لن يسمع مشاهدوك المضيف الآخر",
+  ],
+  "Mute opponent": ["بێدەنگکردنی بەرامبەر", "كتم الخصم"],
+  "Unmute opponent": ["دەنگکردنەوەی بەرامبەر", "إلغاء كتم الخصم"],
+  "Opponent muted": ["بەرامبەر بێدەنگکراوە", "الخصم مكتوم"],
 };
 const Context = createContext({
   locale: "en" as Locale,

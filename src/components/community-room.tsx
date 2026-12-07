@@ -60,6 +60,7 @@ import { Sheet } from "./kt/sheet";
 import { LiveStage, type StageMember } from "./kt/live-stage";
 import { HostSeatPanel, SeatInvitePrompt, ViewerSeatPanel } from "./kt/room-seats";
 import { TeamMatchBar, TeamMatchPanel } from "./kt/team-match";
+import { setStageCamera, setStageMic, useStageState } from "@/lib/stage-control";
 import { PkIncoming, PkPanel, pkInvites, usePkSearch } from "./kt/room-pk";
 import { GiftScene, type SceneGift } from "./kt/gift-scene";
 import { readLiveMode, type LiveMode } from "@/lib/live-mode";
@@ -665,6 +666,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 now={now}
                 offset={offset}
                 hostAvatar={p.host_avatar}
+                opponentMuted={p.opponent_muted}
+                canManage={p.can_moderate}
                 own={{
                   guests: guestMembers,
                   publishing,
@@ -989,7 +992,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 maxLength={500}
                 disabled={!p.comments_enabled}
                 aria-label={t("Comment")}
-                placeholder={t(p.comments_enabled ? "Type…" : "Comments disabled")}
+                placeholder={t(
+                  p.comments_enabled ? "Type…" : "Comments are off · tap the screen to like",
+                )}
                 onFocus={() => setTyping(true)}
                 onBlur={() => setTyping(false)}
                 onChange={(e) => {
@@ -1187,6 +1192,11 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           <RoomSettings
             roomId={roomId}
             isHost={p.is_host}
+            onAir={Boolean(publishing)}
+            opponent={
+              battle ? (battle.participants.find((x) => x.room_id !== roomId)?.name ?? null) : null
+            }
+            opponentMuted={p.opponent_muted}
             keywords={p.keyword_filters}
             enabled={p.comments_enabled}
             onDone={() => void query.refetch()}
@@ -1391,6 +1401,8 @@ function BattleView({
   now,
   offset,
   hostAvatar,
+  opponentMuted,
+  canManage,
   own,
   onProfile,
 }: {
@@ -1400,6 +1412,10 @@ function BattleView({
   now: number;
   offset: number;
   hostAvatar: string | null;
+  /** The other host's audio is muted in this room. */
+  opponentMuted: boolean;
+  /** Host or LIVE admin of this room. */
+  canManage: boolean;
   own: OwnStage;
   onProfile: (id: string) => void;
 }) {
@@ -1442,6 +1458,24 @@ function BattleView({
         : battle.winner_id === id
           ? "win"
           : "lose";
+
+  async function toggleOpponent() {
+    setBusy("mute");
+    setFailed("");
+    try {
+      await authenticatedApi("live/interactions", {
+        op: "control",
+        roomId,
+        action: "opponent_mute",
+        enabled: !opponentMuted,
+      });
+      await cache.invalidateQueries({ queryKey: ["community-room", roomId] });
+    } catch {
+      setFailed(t("Try again"));
+    } finally {
+      setBusy("");
+    }
+  }
 
   async function act(action: "match_request" | "match_decline" | "disconnect") {
     setBusy(action);
@@ -1496,9 +1530,37 @@ function BattleView({
                 publishing={mine ? own.publishing : side.user_id === selfId}
                 startCamera={mine ? own.startCamera : false}
                 hostMuted={mine ? own.hostMuted : false}
+                silent={!mine && opponentMuted}
                 compact
                 onSelect={onProfile}
               />
+              {!mine &&
+                (canManage ? (
+                  <button
+                    type="button"
+                    className={`kt-battle-mute ${opponentMuted ? "is-muted" : ""}`}
+                    aria-pressed={opponentMuted}
+                    aria-label={t(opponentMuted ? "Unmute opponent" : "Mute opponent")}
+                    title={t(opponentMuted ? "Unmute opponent" : "Mute opponent")}
+                    disabled={busy === "mute"}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void toggleOpponent();
+                    }}
+                  >
+                    {opponentMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+                  </button>
+                ) : (
+                  opponentMuted && (
+                    <span
+                      className="kt-battle-mute is-muted is-static"
+                      title={t("Opponent muted")}
+                      aria-label={t("Opponent muted")}
+                    >
+                      <VolumeX size={14} />
+                    </span>
+                  )
+                ))}
               <button
                 type="button"
                 className="kt-battle-name"
@@ -2203,6 +2265,9 @@ function AdminsPanel({
 function RoomSettings({
   roomId,
   isHost,
+  onAir,
+  opponent,
+  opponentMuted,
   keywords,
   enabled,
   onDone,
@@ -2210,12 +2275,19 @@ function RoomSettings({
 }: {
   roomId: string;
   isHost: boolean;
+  /** The current user is publishing (host or a guest on the mic). */
+  onAir: boolean;
+  /** Name of the other host while a PK connection is on. */
+  opponent: string | null;
+  opponentMuted: boolean;
   keywords: string[];
   enabled: boolean;
   onDone: () => void;
   onViewers: () => void;
 }) {
   const { t } = useI18n();
+  const media = useStageState(roomId);
+  const [muteOther, setMuteOther] = useState(opponentMuted);
   const [filters, setFilters] = useState(keywords.join(", "));
   const [comments, setComments] = useState(enabled);
   const [target, setTarget] = useState("");
@@ -2234,15 +2306,81 @@ function RoomSettings({
   }
   return (
     <div className="kt-settings-list">
+      {onAir && media.ready && (
+        <>
+          <label className="kt-settings-row" htmlFor="room-camera">
+            <span>
+              <strong>{t("Camera")}</strong>
+              <small>{t(media.camera ? "Viewers can see you" : "Your camera is off")}</small>
+            </span>
+            <Switch
+              id="room-camera"
+              checked={media.camera}
+              onCheckedChange={(on) => void setStageCamera(roomId, on)}
+            />
+          </label>
+          <label className="kt-settings-row" htmlFor="room-mic">
+            <span>
+              <strong>{t("Microphone")}</strong>
+              <small>
+                {t(
+                  media.micLocked
+                    ? "Muted by host"
+                    : media.mic
+                      ? "Viewers can hear you"
+                      : "You are muted — viewers cannot hear you",
+                )}
+              </small>
+            </span>
+            <Switch
+              id="room-mic"
+              checked={media.mic}
+              disabled={media.micLocked}
+              onCheckedChange={(on) => void setStageMic(roomId, on)}
+            />
+          </label>
+        </>
+      )}
+      <label className="kt-settings-row" htmlFor="room-comments">
+        <span>
+          <strong>{t("Comments")}</strong>
+          <small>
+            {t(
+              comments
+                ? "Viewers can write in the chat"
+                : "Chat is off — viewers can still tap to like",
+            )}
+          </small>
+        </span>
+        <Switch
+          id="room-comments"
+          checked={comments}
+          onCheckedChange={(on) => {
+            setComments(on);
+            void run("comments", { enabled: on });
+          }}
+        />
+      </label>
+      {opponent && (
+        <label className="kt-settings-row" htmlFor="room-opponent">
+          <span>
+            <strong>
+              {t("Mute")} {opponent}
+            </strong>
+            <small>{t("Your viewers will not hear the other host")}</small>
+          </span>
+          <Switch
+            id="room-opponent"
+            checked={muteOther}
+            onCheckedChange={(on) => {
+              setMuteOther(on);
+              void run("opponent_mute", { enabled: on });
+            }}
+          />
+        </label>
+      )}
       {isHost && (
         <>
-          <label className="kt-settings-row" htmlFor="room-comments">
-            <span>
-              <strong>{t("Comments")}</strong>
-              <small>{t("Let viewers write in the chat")}</small>
-            </span>
-            <Switch id="room-comments" checked={comments} onCheckedChange={setComments} />
-          </label>
           <label className="kt-field">
             <span>{t("Keyword filters")}</span>
             <input

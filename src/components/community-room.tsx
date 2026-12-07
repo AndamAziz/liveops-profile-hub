@@ -8,6 +8,7 @@ import {
   Settings,
   X,
   Swords,
+  Reply,
   Gift,
   Crown,
   Coins,
@@ -713,6 +714,15 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     setSheet("gift");
   };
   /** Hosts and LIVE admins get comment actions (pin, delete, mute, ban); everyone else a profile. */
+  /** Tapping someone's comment starts a reply: "@username " goes in front of the draft. */
+  const myHandle = directory.self.username?.toLowerCase() ?? null;
+  const replyTo = (m: RoomMessage) => {
+    if (!p.comments_enabled || m.user_id === selfId || !m.username) return;
+    const handle = m.username;
+    setMessage((cur) => `@${handle} ${cur.replace(/^@[a-z0-9_]+\s*/i, "")}`.slice(0, 500));
+    messageKey.current = null;
+    input.current?.focus();
+  };
   const openMessage = (m: RoomMessage) => {
     if (!p.can_moderate) return setProfile(m.user_id);
     setActionsFor({
@@ -995,7 +1005,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               item.type === "msg" ? (
                 <div
                   key={item.key}
-                  className={`kt-room-msg ${p.can_moderate ? "is-tappable" : ""}`}
+                  className={`kt-room-msg ${p.can_moderate ? "is-tappable" : ""} ${
+                    item.m.user_id !== selfId && mentions(item.m.body, myHandle) ? "is-mention" : ""
+                  }`}
                 >
                   <button type="button" onClick={() => openProfile(item.m.user_id)}>
                     <Avatar src={item.m.avatar_url ?? null} name={item.m.name} size={28} />
@@ -1038,9 +1050,17 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                         )
                       )}
                     </button>
-                    <p onClick={p.can_moderate ? () => openMessage(item.m) : undefined}>
-                      {item.m.body}
+                    <p
+                      onClick={() => replyTo(item.m)}
+                      title={item.m.user_id !== selfId ? t("Reply") : undefined}
+                    >
+                      <ChatBody body={item.m.body} me={myHandle} />
                     </p>
+                    {item.m.user_id !== selfId && mentions(item.m.body, myHandle) && (
+                      <small className="kt-room-to-you">
+                        <Reply size={11} strokeWidth={2.6} /> {t("Replied to you")}
+                      </small>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -1494,6 +1514,37 @@ function nameTier(level: number | null) {
   return (level ?? 1) >= ENTRANCE_LEVEL
     ? `kt-name-tier is-${badgeForLevel(level ?? 1)}`
     : undefined;
+}
+
+const MENTION = /(@[a-z0-9_]{3,34})/i;
+/** True when the comment names this user with an @mention. */
+function mentions(body: string, handle: string | null) {
+  if (!handle) return false;
+  return body
+    .toLowerCase()
+    .split(/[^a-z0-9_@]+/)
+    .includes(`@${handle}`);
+}
+/** A comment with its @mentions highlighted (your own name stands out more). */
+function ChatBody({ body, me }: { body: string; me: string | null }) {
+  const parts = body.split(new RegExp(MENTION.source, "gi"));
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 ? (
+          <b
+            key={i}
+            dir="ltr"
+            className={`kt-mention ${me && part.slice(1).toLowerCase() === me ? "is-me" : ""}`}
+          >
+            {part}
+          </b>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
 }
 
 /** Joined / liked / shared / gift / match lines, styled apart from comments. */

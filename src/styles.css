@@ -2188,3 +2188,15 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-battle-confirm .is-danger { background: #fe2c55; }
 .kt-battle-failed.is-floating { position: absolute; z-index: 9; left: 0; bottom: 8px; text-shadow: 0 1px 2px #000; }
 .kt-room.is-typing .kt-battle-forfeit { display: none; }
+
+/* Match line: a quiet system note instead of a loud gradient pill */
+.kt-room-line.is-match { padding: 4px 10px; gap: 6px; font-size: 12px; font-weight: 600; color: oklch(1 0 0 / .78); background: oklch(0 0 0 / .28); border: 1px solid oklch(1 0 0 / .08); }
+.kt-room-line.is-match svg { width: 13px; height: 13px; color: oklch(0.85 0.12 85 / .85); }
+
+/* Chat replies: @mentions, and comments that answer you */
+.kt-room-msg p { cursor: pointer; }
+.kt-mention { font-weight: 700; color: oklch(0.82 0.12 230); }
+.kt-mention.is-me { color: #fff; padding: 0 4px; border-radius: 5px; background: oklch(0.62 0.2 10 / .7); }
+.kt-room-msg.is-mention > div { padding: 3px 8px 4px; margin-inline-start: -2px; border-radius: 10px; background: oklch(0.62 0.2 10 / .16); box-shadow: inset 2px 0 0 #fe2c55; }
+.kt-room-to-you { display: inline-flex; align-items: center; gap: 3px; margin-top: 1px; font-size: 10.5px; font-weight: 700; color: oklch(0.8 0.13 10); }
+.kt-room.is-typing .kt-battle-wins { display: none; }

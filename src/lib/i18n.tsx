@@ -717,6 +717,7 @@ const words: Record<string, [string, string]> = {
   ],
   "Mute opponent": ["بێدەنگکردنی بەرامبەر", "كتم الخصم"],
   Win: ["بردنەوە", "فوز"],
+  "Replied to you": ["وەڵامی تۆی دایەوە", "ردّ عليك"],
   "Give up the match": ["وازهێنان لە یاری", "الانسحاب من المباراة"],
   "Give up? It counts as a loss and the other host wins.": [
     "واز دەهێنیت؟ بە دۆڕان دادەنرێت و بەرامبەرەکەت دەیباتەوە.",

@@ -1,3 +1,4 @@
+import { canShareNatively, copyText, shareLink } from "@/lib/share";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
@@ -724,9 +725,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       })
       .catch(() => {});
     try {
-      if (navigator.share) await navigator.share({ title: data.room.title, url });
+      if (canShareNatively()) await shareLink({ title: data.room.title, url });
       else {
-        await navigator.clipboard.writeText(url);
+        await copyText(url);
         setError(t("Link copied"));
       }
     } catch {

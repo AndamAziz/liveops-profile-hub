@@ -1,3 +1,4 @@
+import { canShareNatively, copyText, shareLink } from "@/lib/share";
 import { useState, type FormEvent, type ReactNode } from "react";
 import {
   useInfiniteQuery,
@@ -109,9 +110,9 @@ export function ProfilePage({ id }: { id: string }) {
   async function share() {
     const url = `${window.location.origin}/profile/${id}`;
     try {
-      if (navigator.share) await navigator.share({ title: name, url });
+      if (canShareNatively()) await shareLink({ title: name, url });
       else {
-        await navigator.clipboard.writeText(url);
+        await copyText(url);
         setCopied(true);
         setTimeout(() => setCopied(false), 1500);
       }

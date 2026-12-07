@@ -2320,3 +2320,14 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-room-msg-name .level-badge svg { width: 11px; height: 11px; }
 .kt-room-msg-name .kt-room-tag { height: 14px; padding: 0 5px; font-size: 9px; }
 .kt-room-msg-name .kt-gifter-rank, .kt-room-msg-name .kt-room-gifts { height: 14px; font-size: 9px; }
+/* TikTok-sized LIVE chat text: lighter comments, smaller system lines and welcome note */
+.kt-room-chat { gap: 7px; }
+.kt-room-msg { gap: 8px; }
+.kt-room-msg p { font-size: 13.5px; font-weight: 500; line-height: 1.32; letter-spacing: 0; }
+.kt-room-chat-welcome { font-size: 11.5px; font-weight: 500; line-height: 1.4; }
+.kt-room-line { gap: 4px; padding: 3px 9px 3px 5px; font-size: 12px; font-weight: 500; }
+.kt-room-line-who b { font-weight: 650; }
+.kt-room-line .level-badge { height: 15px; min-width: 27px; font-size: 9.5px; }
+.kt-room-line .level-badge svg { width: 11px; height: 11px; }
+.kt-room-line-art .gift-art, .kt-room-line-art .gift-art svg { width: 20px; height: 20px; }
+.kt-room-tr { font-size: 10px; }

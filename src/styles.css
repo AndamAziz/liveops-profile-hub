@@ -2169,3 +2169,8 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-hashtag-head .kt-btn { flex-shrink: 0; height: 32px; padding: 0 12px; font-size: 12.5px; font-weight: 700; border-radius: 8px; background: #fe2c55; box-shadow: none; }
 /* Discover search: plain red button */
 .kt-search-go { font-weight: 700; background: #fe2c55; }
+
+/* Grid layout: comments live under the guest tiles, never on top of them */
+.kt-room:not(.has-battle):has(.kt-stage.is-tiktok) .kt-room-chat { top: calc(var(--grid-bottom, 62%) + 8px); max-height: none; }
+.kt-room:not(.has-battle):has(.kt-stage.is-tiktok) .kt-room-chat > :first-child { margin-top: auto; }
+.kt-room:not(.has-battle):has(.kt-stage.is-tiktok) .kt-gift-banners { top: calc(var(--grid-bottom, 62%) + 6px); bottom: auto; }

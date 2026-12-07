@@ -210,6 +210,47 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     ro.observe(box);
     return () => ro.disconnect();
   }, []);
+  // Grid (multi-guest) layout: the chat starts under the guest tiles instead of covering them.
+  useEffect(() => {
+    const root = chatBox.current?.parentElement;
+    if (!root || typeof ResizeObserver === "undefined") return;
+    let grid: Element | null = null;
+    let frame = 0;
+    const measure = () => {
+      if (!grid) {
+        root.style.removeProperty("--grid-bottom");
+        return;
+      }
+      const bottom = grid.getBoundingClientRect().bottom - root.getBoundingClientRect().top;
+      root.style.setProperty("--grid-bottom", `${Math.round(bottom)}px`);
+    };
+    const ro = new ResizeObserver(measure);
+    const find = () => {
+      frame = 0;
+      const next = root.querySelector(".kt-stage.is-tiktok .kt-stage-grid");
+      if (next !== grid) {
+        if (grid) ro.unobserve(grid);
+        grid = next;
+        if (grid) ro.observe(grid);
+      }
+      measure();
+    };
+    const mo = new MutationObserver(() => {
+      if (!frame) frame = requestAnimationFrame(find);
+    });
+    mo.observe(root, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+    find();
+    return () => {
+      cancelAnimationFrame(frame);
+      mo.disconnect();
+      ro.disconnect();
+    };
+  }, []);
   const stuck = useRef(true);
   const [unread, setUnread] = useState(0);
   const input = useRef<HTMLInputElement>(null);

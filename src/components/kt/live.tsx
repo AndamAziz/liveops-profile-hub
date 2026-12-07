@@ -9,6 +9,7 @@ import { UserShell } from "../user-shell";
 import { Avatar } from "./avatar";
 import { LevelBadge } from "../level-badge";
 import { StoriesBar } from "./stories";
+import { VerifiedTick } from "./verified";
 
 type Feed = "recommended" | "popular" | "following" | "pk";
 
@@ -87,8 +88,15 @@ export function LivePage() {
                 className="kt-live-tile"
               >
                 <span className="kt-live-card-bg">
-                  {r.avatar_url && <img src={r.avatar_url} alt="" />}
+                  {r.avatar_url ? (
+                    <img src={r.avatar_url} alt="" loading="lazy" />
+                  ) : (
+                    <span className="kt-live-tile-art" aria-hidden="true">
+                      {(r.display_name || r.username || "").trim().charAt(0).toUpperCase()}
+                    </span>
+                  )}
                 </span>
+                <span className="kt-live-tile-shade" />
                 <span className="kt-live-tile-top">
                   <span className="kt-live-badge">LIVE</span>
                   {r.battle_active && (
@@ -100,15 +108,19 @@ export function LivePage() {
                     <Eye size={13} /> {compactNumber(r.viewer_count, locale)}
                   </span>
                 </span>
-                <span className="kt-live-tile-center">
-                  <Avatar src={r.avatar_url} name={r.display_name} size={76} live />
-                </span>
-                <span className="kt-live-card-foot">
-                  <span>
-                    <strong>{r.title}</strong>
-                    <small>
-                      {r.display_name} <LevelBadge level={r.level} />
-                    </small>
+                <span className="kt-live-tile-foot">
+                  <span className="kt-live-tile-wave" aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  <strong>{r.title}</strong>
+                  <span className="kt-live-tile-host">
+                    <Avatar src={r.avatar_url} name={r.display_name} size={28} />
+                    <span className="kt-live-tile-name">{r.display_name}</span>
+                    <VerifiedTick id={r.host_id} size={13} />
+                    <LevelBadge level={r.level} />
                   </span>
                 </span>
               </Link>

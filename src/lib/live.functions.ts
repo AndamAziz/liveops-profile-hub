@@ -10,9 +10,12 @@ export const listLiveRooms = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     let query = context.supabase
       .from("live_rooms")
-      .select("id,title,status,host_id,started_at,created_at,profiles(display_name,level)", {
-        count: "exact",
-      });
+      .select(
+        "id,title,status,host_id,started_at,created_at,profiles!live_rooms_host_id_fkey(display_name,level)",
+        {
+          count: "exact",
+        },
+      );
     if (data.q) query = query.ilike("title", `%${data.q.replace(/[\\%_]/g, "")}%`);
     const result = await query
       .order("created_at", { ascending: false })
@@ -36,7 +39,7 @@ export const listPkBattles = createServerFn({ method: "POST" })
     let query = context.supabase
       .from("pk_battles")
       .select(
-        "id,status,phase,starts_at,ends_at,victory_ends_at,finished_at,winner_id,result,created_at,pk_participants(id,user_id,room_id,score,profiles(display_name,level))",
+        "id,status,phase,starts_at,ends_at,victory_ends_at,finished_at,winner_id,result,created_at,pk_participants(id,user_id,room_id,score,profiles!pk_participants_user_id_fkey(display_name,level))",
         { count: "exact" },
       );
     if (data.q) query = query.ilike("status", `%${data.q.replace(/[\\%_]/g, "")}%`);
@@ -64,7 +67,7 @@ export const listPkBattles = createServerFn({ method: "POST" })
       const refreshed = await context.supabase
         .from("pk_battles")
         .select(
-          "id,status,phase,starts_at,ends_at,victory_ends_at,finished_at,winner_id,result,created_at,pk_participants(id,user_id,room_id,score,profiles(display_name,level))",
+          "id,status,phase,starts_at,ends_at,victory_ends_at,finished_at,winner_id,result,created_at,pk_participants(id,user_id,room_id,score,profiles!pk_participants_user_id_fkey(display_name,level))",
         )
         .in(
           "id",

@@ -1011,7 +1011,7 @@ export function AccountPage() {
             onClick={async () => {
               await cache.cancelQueries();
               cache.clear();
-              await supabase.auth.signOut();
+              await supabase.auth.signOut({ scope: "local" });
               await navigate({ to: "/auth" });
             }}
           >

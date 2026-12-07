@@ -251,6 +251,11 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const offset = Date.parse(data.serverTime) - query.dataUpdatedAt;
   const likes = Math.max(p.likes, serverLikes) + pendingShown;
   const shares = Math.max(p.shares, serverShares);
+  // The PK sheet gets out of the way as soon as the other host is connected side by side.
+  const battleId = battle?.id ?? null;
+  useEffect(() => {
+    if (battleId) setSheet((s) => (s === "pk" ? "" : s));
+  }, [battleId]);
 
   useEffect(() => {
     let gone = false;
@@ -805,8 +810,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                       title={`${g.name} · ${g.coins.toLocaleString()}`}
                       onClick={() => setProfile(g.user_id)}
                     >
-                      <Avatar src={g.avatar_url} name={g.name} size={30} />
-                      {i === 0 ? <em className="is-mvp">MVP</em> : <em>{i + 1}</em>}
+                      <Avatar src={g.avatar_url} name={g.name} size={24} />
+                      <em>{i + 1}</em>
                     </button>
                   ))}
                 </div>
@@ -1833,12 +1838,13 @@ function BattleView({
                 </button>
                 <button
                   type="button"
-                  className="is-quiet"
+                  className="is-quiet is-icon"
                   disabled={Boolean(busy)}
+                  title={t("Leave")}
+                  aria-label={t("Leave")}
                   onClick={() => void act("disconnect")}
                 >
                   <X size={15} />
-                  {t("Leave")}
                 </button>
               </>
             )}
@@ -1847,28 +1853,38 @@ function BattleView({
         )
       ) : (
         <div className="kt-battle-supporters">
-          {[left, right].map((side, i) => (
-            <div key={side.id} className={i ? "is-blue" : "is-pink"}>
-              {[0, 1, 2].map((rank) => {
-                const s = side.top_supporters[rank];
-                return s ? (
-                  <button
-                    key={rank}
-                    type="button"
-                    title={`${s.name} · ${s.points.toLocaleString()}`}
-                    onClick={() => onProfile(s.user_id)}
-                  >
-                    <Avatar src={null} name={s.name} size={26} />
-                    <em>{rank + 1}</em>
-                  </button>
-                ) : (
-                  <span key={rank} className="kt-battle-empty">
-                    <em>{rank + 1}</em>
-                  </span>
-                );
-              })}
-            </div>
-          ))}
+          {[left, right].map((side, i) => {
+            // MVP only once the match is over: the top supporter of the winning side (both on a draw).
+            const result = outcome(side.user_id);
+            const mvp = result === "win" || result === "draw";
+            return (
+              <div key={side.id} className={i ? "is-blue" : "is-pink"}>
+                {[0, 1, 2].map((rank) => {
+                  const s = side.top_supporters[rank];
+                  return s ? (
+                    <button
+                      key={rank}
+                      type="button"
+                      className={`is-r${rank + 1}`}
+                      title={`${s.name} · ${s.points.toLocaleString()}`}
+                      onClick={() => onProfile(s.user_id)}
+                    >
+                      <Avatar src={null} name={s.name} size={26} />
+                      {rank === 0 && mvp ? (
+                        <b className="kt-battle-mvp">MVP</b>
+                      ) : (
+                        <em>{rank + 1}</em>
+                      )}
+                    </button>
+                  ) : (
+                    <span key={rank} className={`kt-battle-empty is-r${rank + 1}`}>
+                      <em>{rank + 1}</em>
+                    </span>
+                  );
+                })}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

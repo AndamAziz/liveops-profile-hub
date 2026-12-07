@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { Radio, Eye, Swords, Video } from "lucide-react";
+import { Radio, Eye, Swords } from "lucide-react";
 import { directoryQuery } from "@/lib/community-queries";
 import { compactNumber } from "@/lib/video-queries";
 import { useI18n } from "@/lib/i18n";
@@ -30,14 +30,8 @@ export function LivePage() {
             </h1>
             <p>{t("Watch Kurdish creators live, send gifts and join PK battles.")}</p>
           </div>
-          <Link to="/studio" className="kt-golive">
-            <span className="kt-golive-icon">
-              <Video size={19} />
-            </span>
-            <span className="kt-golive-text">
-              <strong>{t("Go LIVE")}</strong>
-              <small>{t("Camera · Voice · Gaming")}</small>
-            </span>
+          <Link to="/studio" className="kt-btn kt-btn-live">
+            <Radio size={16} /> {t("Go LIVE")}
           </Link>
         </header>
         <StoriesBar

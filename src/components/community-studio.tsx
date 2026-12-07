@@ -58,7 +58,6 @@ export function CommunityStudio() {
             <h1>{t("Go LIVE")}</h1>
             <p>{t("Go LIVE with your camera, your voice or your game screen.")}</p>
           </div>
-          <span className="kt-live-badge kt-live-badge-lg">LIVE</span>
         </header>
         {query.isPending ? (
           <p>{t("Loading…")}</p>

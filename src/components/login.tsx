@@ -122,7 +122,7 @@ export function Login({
     setBusy(true);
     await queryClient.cancelQueries();
     queryClient.clear();
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     setAccount(null);
     setError("");
     setBusy(false);

@@ -39,7 +39,8 @@ function useSeatRunner(roomId: string) {
     setError("");
     try {
       await seatAction(roomId, action, extra);
-      await cache.invalidateQueries({ queryKey: ["community-room", roomId] });
+      // Close the sheet at once; the room refreshes in the background.
+      void cache.invalidateQueries({ queryKey: ["community-room", roomId] });
       return true;
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
@@ -85,8 +86,8 @@ export function ViewerSeatPanel({
   return (
     <div className="kt-join">
       <div className="kt-join-faces">
-        <Avatar src={host.avatar} name={host.name} size={84} />
-        <Avatar src={self.avatar} name={self.name} size={84} />
+        <Avatar src={host.avatar} name={host.name} size={56} />
+        <Avatar src={self.avatar} name={self.name} size={56} />
       </div>
       {mine?.status === "active" ? (
         <>

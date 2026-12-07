@@ -41,6 +41,28 @@ export const interactionSchema = z.discriminatedUnion("op", [
       invitationId: id.optional(),
     })
     .strict(),
+  z
+    .object({
+      op: z.literal("seat"),
+      roomId: id,
+      action: z.enum([
+        "request",
+        "cancel",
+        "accept",
+        "decline",
+        "leave",
+        "approve",
+        "reject",
+        "invite",
+        "kick",
+        "mute",
+        "unmute",
+      ]),
+      targetId: id.optional(),
+      media: z.enum(["audio", "video"]).default("audio"),
+    })
+    .strict(),
+  z.object({ op: z.literal("extras"), roomId: id }).strict(),
   z.object({ op: z.literal("inbox") }).strict(),
   z.object({ op: z.literal("viewers"), roomId: id }).strict(),
   z.object({ op: z.literal("end_room"), roomId: id }).strict(),

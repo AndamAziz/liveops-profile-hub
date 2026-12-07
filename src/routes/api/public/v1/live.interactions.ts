@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { interactionSchema } from "@/lib/live-interaction-schemas";
 export const Route = createFileRoute("/api/public/v1/live/interactions")({
   server: {
@@ -60,6 +61,57 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
               isHost: role.data,
               userId: auth.userId,
             });
+          }
+          if (d.op === "extras" || d.op === "seat") {
+            // seat_action/room_extras are newer than the generated types.
+            const rpc = db as unknown as SupabaseClient;
+            if (d.op === "extras") {
+              const r = await rpc.rpc("room_extras", { _actor: auth.userId, _room: d.roomId });
+              if (r.error)
+                return apiResponse(
+                  { error: "room_unavailable" },
+                  r.error.code === "42501" ? 403 : 503,
+                );
+              return apiResponse(r.data);
+            }
+            const r = await rpc.rpc("seat_action", {
+              _actor: auth.userId,
+              _action: d.action,
+              _room: d.roomId,
+              ...(d.targetId ? { _target: d.targetId } : {}),
+              _media: d.media,
+            });
+            if (r.error)
+              return apiResponse(
+                { error: "seat_rejected" },
+                r.error.code === "42501" ? 403 : r.error.code === "22023" ? 409 : 503,
+              );
+            if (["kick", "mute", "unmute", "leave"].includes(d.action)) {
+              const target = d.action === "leave" ? auth.userId : d.targetId;
+              const room = await db
+                .from("live_rooms")
+                .select("media_room")
+                .eq("id", d.roomId)
+                .single();
+              if (target && room.data?.media_room) {
+                const { updateMediaPermission } = await import("@/lib/media.server");
+                await updateMediaPermission(
+                  room.data.media_room,
+                  target,
+                  d.action === "unmute"
+                    ? ["camera", "microphone"]
+                    : d.action === "mute"
+                      ? ["camera"]
+                      : [],
+                  {
+                    url: process.env["LIVEKIT_URL"],
+                    key: process.env["LIVEKIT_API_KEY"],
+                    secret: process.env["LIVEKIT_API_SECRET"],
+                  },
+                ).catch(() => {});
+              }
+            }
+            return apiResponse({ ok: true, seat: r.data });
           }
           if (d.op === "viewers") {
             const access = await auth.client.rpc("can_access_live_room", {

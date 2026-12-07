@@ -2159,3 +2159,13 @@ button.kt-mini-mic:active { transform: scale(.9); }
 /* Profile photo: a little lower and a little in from the edge */
 .kt-profile-head.is-split .kt-profile-avatar { margin-top: 12px; margin-inline-end: 10px; }
 @media (max-width: 899.98px) { .kt-profile-head.is-split .kt-profile-avatar { margin-top: 10px; margin-inline-end: 8px; } }
+
+/* Hashtag page: compact header, one-line title, small button */
+.kt-hashtag-head { flex-wrap: nowrap; gap: 12px; margin-bottom: 14px; }
+.kt-hashtag-icon { width: 52px; height: 52px; flex-shrink: 0; border-radius: 14px; }
+.kt-hashtag-icon svg { width: 24px; height: 24px; }
+.kt-hashtag-head h1 { font-size: 19px; font-weight: 800; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.kt-hashtag-head p { font-size: 12.5px; margin-top: 2px; }
+.kt-hashtag-head .kt-btn { flex-shrink: 0; height: 32px; padding: 0 12px; font-size: 12.5px; font-weight: 700; border-radius: 8px; background: #fe2c55; box-shadow: none; }
+/* Discover search: plain red button */
+.kt-search-go { font-weight: 700; background: #fe2c55; }

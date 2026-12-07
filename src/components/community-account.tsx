@@ -238,7 +238,11 @@ export function ProfilePage({ id }: { id: string }) {
               </>
             )}
           </div>
-          {bio && <p className="kt-profile-bio">{bio}</p>}
+          {bio && (
+            <p className="kt-profile-bio" dir="auto">
+              {bio}
+            </p>
+          )}
         </header>
         <div className="kt-tabs kt-tabs-icons" role="tablist">
           <button
@@ -741,9 +745,12 @@ export function NotificationsPage() {
                       size={48}
                       live={liveHosts.has(n.actor.id)}
                     />
-                    <i className={`kt-note-badge kind-${n.kind}`}>
-                      {NOTIFICATION_ICONS[n.kind] ?? <Bell size={11} />}
-                    </i>
+                    {/* A "went LIVE" badge only while that LIVE is still on air. */}
+                    {(n.kind !== "live_started" || liveHosts.has(n.actor.id)) && (
+                      <i className={`kt-note-badge kind-${n.kind}`}>
+                        {NOTIFICATION_ICONS[n.kind] ?? <Bell size={11} />}
+                      </i>
+                    )}
                   </span>
                 ) : (
                   <span className={`kt-note-icon kind-${n.kind}`}>
@@ -757,7 +764,13 @@ export function NotificationsPage() {
                       "Kurd Tik"}
                   </strong>
                   {n.actor?.username && <em>@{n.actor.username}</em>}
-                  <span>{t(n.title)}</span>
+                  <span>
+                    {t(
+                      n.kind === "live_started" && !(n.actor && liveHosts.has(n.actor.id))
+                        ? "LIVE has ended"
+                        : n.title,
+                    )}
+                  </span>
                 </span>
                 <small>{timeAgo(n.created_at, locale)}</small>
                 {!n.read_at && <i className="kt-unread-dot" aria-label={t("New")} />}

@@ -769,6 +769,7 @@ const words: Record<string, [string, string]> = {
   ],
   "Join the mic": ["وەرگرتنی مایک", "الانضمام إلى المايك"],
   "Manage guests": ["بەڕێوەبردنی میوانەکان", "إدارة الضيوف"],
+  "LIVE has ended": ["لایڤەکە کۆتایی هات", "انتهى البث المباشر"],
 };
 const Context = createContext({
   locale: "en" as Locale,

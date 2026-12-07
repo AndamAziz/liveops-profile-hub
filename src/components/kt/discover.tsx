@@ -10,6 +10,7 @@ import { UserShell } from "../user-shell";
 import { Avatar } from "./avatar";
 import { VideoGrid } from "./video-grid";
 import { LevelBadge } from "../level-badge";
+import { DisplayName } from "./display-name";
 import { VerifiedTick } from "./verified";
 
 type Tab = "top" | "users" | "videos" | "live";
@@ -29,7 +30,7 @@ export function DiscoverPage({ q, tag }: { q: string; tag: string }) {
   }
   return (
     <UserShell>
-      <div className="kt-page">
+      <div className="kt-page kt-discover">
         <form className="kt-search" onSubmit={submit} role="search">
           <Search size={17} />
           <input
@@ -212,11 +213,12 @@ function CreatorCard({ person }: { person: Person }) {
   return (
     <div className="kt-creator-card">
       <Link to="/profile/$userId" params={{ userId: person.id }} className="kt-creator-link">
-        <Avatar src={person.avatar_url} name={person.display_name} size={60} />
+        <Avatar src={person.avatar_url} name={person.display_name} size={44} />
         <strong>
-          {person.display_name || person.username} <VerifiedTick id={person.id} />{" "}
-          <LevelBadge level={person.level} />
+          <DisplayName name={person.display_name || person.username || ""} />
+          <VerifiedTick id={person.id} />
         </strong>
+        <LevelBadge level={person.level} />
         <small dir="ltr">@{person.username}</small>
         <small>
           {compactNumber(person.followers_count, locale)} {t("Followers")}

@@ -2052,3 +2052,34 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-seat-switch button.is-active { color: #fff; background: oklch(0.65 0.235 12); }
 .kt-seat-switch em { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; font-size: 11px; font-style: normal; font-weight: 800; display: grid; place-items: center; color: #fff; background: oklch(0.6 0.22 25); }
 .kt-seat-switch button.is-active em { background: oklch(1 0 0 / .25); }
+
+/* Profile v3: avatar higher, no sideways scroll, readable bio, clean 3-up video grid */
+.kt-profile { overflow-x: clip; }
+.kt-profile-cover { height: 104px; }
+.kt-profile-head { margin-top: -60px; gap: 8px; margin-bottom: 14px; }
+.kt-profile-actions { display: flex; gap: 6px; width: 100%; max-width: 380px; }
+.kt-profile-actions .kt-btn { min-width: 0; padding: 0 10px; }
+.kt-profile-actions .kt-btn:not(.kt-btn-icon) { flex: 1 1 0; }
+.kt-profile-actions .kt-btn-icon { flex: 0 0 40px; padding: 0; }
+.kt-profile-bio { max-width: 380px; margin-top: 2px; padding: 9px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.55; color: oklch(0.93 0.01 285); background: oklch(1 0 0 / .05); }
+.kt-profile .kt-tabs { margin-bottom: 4px; }
+@media (max-width: 899.98px) {
+  .kt-profile-cover { height: 84px; margin-inline: -16px; }
+  .kt-profile-head { margin-top: -50px; }
+}
+@media (max-width: 600px) {
+  .kt-profile .kt-grid, .kt-discover .kt-grid { gap: 3px; }
+  .kt-profile .kt-grid-item, .kt-discover .kt-grid-item { border-radius: 6px; }
+  .kt-grid-views { bottom: 5px; inset-inline-start: 6px; font-size: 12px; text-shadow: 0 1px 2px oklch(0 0 0 / .6); }
+}
+
+/* Discover: smaller suggested creators so trending videos show sooner */
+.kt-creator-card { flex: 0 0 132px; gap: 8px; padding: 12px 8px 10px; border-radius: 14px; }
+.kt-creator-link { gap: 3px; }
+.kt-creator-link .kt-avatar { margin-bottom: 3px; }
+.kt-creator-link strong { display: flex; justify-content: center; gap: 3px; width: 100%; font-size: 13px; }
+.kt-creator-link strong .kt-name { flex: 0 1 auto; }
+.kt-creator-link strong .kt-verified { flex-shrink: 0; }
+.kt-creator-link small { font-size: 11px; }
+.kt-creator-link .level-badge { transform: scale(.9); }
+.kt-creator-card .kt-btn-sm { height: 30px; padding: 0 10px; font-size: 12.5px; border-radius: 8px; width: 100%; }

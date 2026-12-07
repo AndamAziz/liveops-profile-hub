@@ -726,6 +726,8 @@ const words: Record<string, [string, string]> = {
   ],
   "Open admin console": ["کردنەوەی بەشی ئەدمین", "فتح لوحة الإدارة"],
   Verified: ["پشتڕاستکراوە", "موثّق"],
+  "Coins from Kurd Tik": ["کۆین لە Kurd Tik ەوە", "عملات من Kurd Tik"],
+  "Owner top-up": ["پڕکردنەوەی خاوەن", "تعبئة المالك"],
 };
 const Context = createContext({
   locale: "en" as Locale,

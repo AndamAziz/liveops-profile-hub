@@ -140,6 +140,18 @@ export const adminCommunitySchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("host_status"), id }).strict(),
   z.object({ op: z.enum(["verify_grant", "verify_revoke"]), id }).strict(),
   z.object({ op: z.literal("level_grant"), id, level: z.number().int().min(0).max(99) }).strict(),
+  z
+    .object({
+      op: z.literal("coin_grant"),
+      username: z
+        .string()
+        .trim()
+        .regex(/^@?[A-Za-z0-9_]{3,34}$/),
+      amount: z.number().int().min(1).max(1000000000),
+      key: id,
+      note: z.string().trim().max(200).default(""),
+    })
+    .strict(),
   z.object({ op: z.literal("end_room"), id }).strict(),
 ]);
 export type AdminCommunityRequest = z.infer<typeof adminCommunitySchema>;

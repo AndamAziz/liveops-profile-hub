@@ -34,8 +34,8 @@ use the editor.
 - Android uses first-party JSON server routes under `/api/public/v1`; validate its bearer session in every handler, since this prefix bypasses hosting authentication.
 - Gift changes use a service-only PostgreSQL RPC called after verified caller identity; one transaction owns wallet locks, ledger, idempotency, and PK scoring.
 - Operational admin pages include role-checked report, audit, ledger, analytics, integration and coin-package views; real payments and configured video remain externally gated so the interface never fabricates broadcasts or receipts.
-- Levels are generated in PostgreSQL from lifetime sent coins; an insert trigger on gift transactions owns total increments and append-only per-level events, preserving atomicity and retry safety.
-- Admin lists use paginated authenticated server functions with a role-checking middleware and route-fed Query caches; wallet writes never have an admin UI endpoint.
+- Levels are generated in PostgreSQL from lifetime sent coins (level L needs 50·(L−1)³; mirrored in level-program.tsx); an insert trigger on gift transactions owns total increments and append-only per-level events, preserving atomicity and retry safety.
+- Admin lists use paginated authenticated server functions with a role-checking middleware and route-fed Query caches; the only admin wallet write is the audited, key-idempotent admin_grant_coins credit (ledger reason admin_grant).
 - Reuse the level badge and chat message components for author presentation; client badge grouping never computes or mutates a user level.
 - Kurdish gift artwork is original local SVG line art selected by a validated art key; gift hiding preserves financial history.
 
@@ -55,3 +55,4 @@ use the editor.
 - Public OpenAPI derives input schemas from the same validators used by the first-party Android handlers, preventing contract drift.
 - Comment toggling and PK opponent mute are moderator room_control actions; opponent mute is a per-room presentation flag that silences playback for that room's audience only, never the other host's broadcast.
 - Displayed levels are `greatest(earned level, admin level_grant)`; levels above 50 are honorary only. Blue ticks (`profiles.verified`) and grants change only through audited admin_community_action, and clients read verified ids from a service-only RPC.
+- Unlimited wallets (the owner) never fail a gift: process_gift first mints only the shortfall as an owner_mint ledger row, so wallet balances always equal their ledger sums.

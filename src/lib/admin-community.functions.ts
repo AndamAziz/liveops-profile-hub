@@ -93,6 +93,25 @@ export const adminCommunity = createServerFn({ method: "POST" })
       if (r.error) throw new Error("Admin action rejected");
       return { id: r.data };
     }
+    if (data.op === "coin_grant") {
+      // Credits a member's wallet by username: ledger row + audit log, retry-safe by key.
+      const r = await (db as unknown as SupabaseClient).rpc("admin_grant_coins", {
+        _actor: context.userId,
+        _username: data.username,
+        _amount: data.amount,
+        _key: data.key,
+        _note: data.note,
+      });
+      if (r.error)
+        throw new Error(r.error.code === "P0002" ? "User not found" : "Unable to add coins");
+      return r.data as {
+        username: string;
+        name: string;
+        amount: number;
+        balance: number;
+        repeated?: boolean;
+      };
+    }
     if (data.op === "host_status") {
       const r = await db.from("user_roles").select("role").eq("user_id", data.id);
       if (r.error) throw new Error("Roles unavailable");

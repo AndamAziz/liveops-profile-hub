@@ -496,11 +496,15 @@ export function WalletPage() {
         ? "Gift sent"
         : r === "gift_received"
           ? "Gift received"
-          : r === "test_coins"
+          : r === "test_coins" || r === "adjustment"
             ? "Welcome coins"
-            : r === "purchase"
-              ? "Recharge"
-              : r,
+            : r === "admin_grant"
+              ? "Coins from Kurd Tik"
+              : r === "owner_mint"
+                ? "Owner top-up"
+                : r === "purchase"
+                  ? "Recharge"
+                  : r,
     );
   return (
     <UserShell>
@@ -515,7 +519,11 @@ export function WalletPage() {
           <span className="kt-wallet-label">
             <Coins size={18} /> {t("Balance")}
           </span>
-          <strong>{data.wallet.balance.toLocaleString(locale === "ckb" ? "en" : locale)}</strong>
+          <strong>
+            {data.wallet.unlimited
+              ? "∞"
+              : data.wallet.balance.toLocaleString(locale === "ckb" ? "en" : locale)}
+          </strong>
           <span className="kt-wallet-unit">{t("Coins")}</span>
           <div className="kt-wallet-actions">
             <button type="button" className="kt-btn kt-btn-light" disabled title={t("Coming soon")}>

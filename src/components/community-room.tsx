@@ -1786,7 +1786,9 @@ function GiftPanel({
     queryKey: ["community-wallet"],
     queryFn: async () =>
       z
-        .object({ wallet: z.object({ balance: z.number() }) })
+        .object({
+          wallet: z.object({ balance: z.number(), unlimited: z.boolean().default(false) }),
+        })
         .parse(await authenticatedApi("wallet")),
   });
   const [selected, setSelected] = useState("");
@@ -1802,6 +1804,7 @@ function GiftPanel({
   const gift = data?.gifts.find((g) => g.id === selected);
   const target = hosts.find((h) => h.user_id === recipient);
   const balance = wallet?.wallet.balance ?? 0;
+  const unlimited = wallet?.wallet.unlimited ?? false;
   const cost = (gift?.coin_cost ?? 0) * quantity;
   const recipients = hosts.length ? hosts : [{ user_id: host, room_id: roomId, name: hostName }];
   useEffect(() => {
@@ -1812,7 +1815,7 @@ function GiftPanel({
 
   async function sendGift() {
     if (!gift || busy) return;
-    if (balance < cost) {
+    if (!unlimited && balance < cost) {
       setError("Not enough coins");
       return;
     }
@@ -1910,7 +1913,7 @@ function GiftPanel({
       <div className="kt-gift-foot">
         <span className="kt-gift-balance">
           <Coins size={16} />
-          {compactNumber(balance, locale)}
+          {unlimited ? "∞" : compactNumber(balance, locale)}
         </span>
         <Link to="/wallet" className="kt-gift-recharge">
           {t("Recharge")} <ChevronRight size={14} />

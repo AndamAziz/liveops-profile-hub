@@ -59,7 +59,12 @@ export async function communityOperation(
     const { grantWelcomeCoins } = await import("./welcome-coins.server");
     await grantWelcomeCoins(actor);
     const [wallet, ledger, purchases, gifts] = await Promise.all([
-      client.from("wallets").select("balance,test_coins_claimed").eq("user_id", actor).single(),
+      // `unlimited` is newer than the generated types (the owner's never-ending wallet).
+      (client as unknown as SupabaseClient)
+        .from("wallets")
+        .select("balance,test_coins_claimed,unlimited")
+        .eq("user_id", actor)
+        .single(),
       client
         .from("wallet_ledger")
         .select("id,delta,balance_after,reason,created_at,gift_transaction_id")
@@ -83,7 +88,13 @@ export async function communityOperation(
     if (wallet.error || ledger.error || purchases.error || gifts.error)
       throw new Error("Unable to load wallet history");
     return {
-      wallet: wallet.data,
+      wallet: z
+        .object({
+          balance: z.number(),
+          test_coins_claimed: z.boolean(),
+          unlimited: z.boolean().default(false),
+        })
+        .parse(wallet.data),
       ledger: ledger.data,
       purchases: purchases.data,
       gifts: gifts.data,

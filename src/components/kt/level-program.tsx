@@ -3,8 +3,8 @@ import { useI18n } from "@/lib/i18n";
 import { LevelBadge } from "../level-badge";
 
 const MAX_LEVEL = 50;
-/** Mirrors PostgreSQL level_for_coins: level L starts at 100 · (L − 1)² lifetime coins sent. */
-const coinsFor = (level: number) => 100 * (level - 1) ** 2;
+/** Mirrors PostgreSQL level_for_coins: level L starts at 50 · (L − 1)³ lifetime coins sent. */
+const coinsFor = (level: number) => 50 * (level - 1) ** 3;
 
 const TIERS = [
   { group: "bronze", from: 1, to: 10, perk: "Level badge in chat and profile" },

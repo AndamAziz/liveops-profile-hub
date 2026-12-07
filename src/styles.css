@@ -2156,3 +2156,6 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-drop-actions .kt-btn svg { width: 16px; height: 16px; }
 .kt-create .kt-page-head { margin-bottom: 14px; }
 @media (max-width: 899.98px) { .kt-create .kt-page-head h1 { font-size: 21px; } .kt-create .kt-page-head p { font-size: 13px; } }
+/* Profile photo: a little lower and a little in from the edge */
+.kt-profile-head.is-split .kt-profile-avatar { margin-top: 12px; margin-inline-end: 10px; }
+@media (max-width: 899.98px) { .kt-profile-head.is-split .kt-profile-avatar { margin-top: 10px; margin-inline-end: 8px; } }

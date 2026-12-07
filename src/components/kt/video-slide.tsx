@@ -24,6 +24,7 @@ import { useLiveHosts } from "@/lib/live-hosts";
 import { ShareArrowIcon } from "./room-icons";
 import { setMuted, useMuted } from "./use-muted";
 import { LevelBadge } from "../level-badge";
+import { VerifiedTick } from "./verified";
 
 export function RichCaption({ text }: { text: string }) {
   const parts = text.split(/(#[\p{L}\p{N}_]{1,50}|@[a-z0-9_]{3,34})/gu);
@@ -279,6 +280,7 @@ export function VideoSlide({
         <div className="kt-meta">
           <Link to="/profile/$userId" params={{ userId: video.author.id }} className="kt-meta-name">
             <strong>{name}</strong>
+            <VerifiedTick id={video.author.id} />
             <LevelBadge level={video.author.level} />
             <span className="kt-meta-time">· {timeAgo(video.created_at, locale)}</span>
           </Link>

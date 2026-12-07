@@ -54,3 +54,4 @@ use the editor.
 - Media discovery requires a verified host media-track callback (camera or microphone, so voice LIVEs are discoverable); WebCrypto token/webhook helpers fail closed without provider configuration, keeping logical room status separate from broadcast status.
 - Public OpenAPI derives input schemas from the same validators used by the first-party Android handlers, preventing contract drift.
 - Comment toggling and PK opponent mute are moderator room_control actions; opponent mute is a per-room presentation flag that silences playback for that room's audience only, never the other host's broadcast.
+- Displayed levels are `greatest(earned level, admin level_grant)`; levels above 50 are honorary only. Blue ticks (`profiles.verified`) and grants change only through audited admin_community_action, and clients read verified ids from a service-only RPC.

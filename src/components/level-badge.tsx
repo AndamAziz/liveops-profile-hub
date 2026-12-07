@@ -16,6 +16,12 @@ const GEMS: Record<string, React.ReactNode> = {
       <path d="M1 6h14M4 2l1.5 4L8 15l2.5-9L12 2" className="lb-facet" />
     </>
   ),
+  legend: (
+    <>
+      <path d="M1.5 5.5 4.8 8 8 2.2 11.2 8l3.3-2.5-1.6 8.3H3.1Z" />
+      <path d="M3.1 13.8h9.8M8 2.2v11.6" className="lb-facet" />
+    </>
+  ),
   royal: (
     <>
       <path d="M8 .8 14.5 4.5v7L8 15.2 1.5 11.5v-7Z" />

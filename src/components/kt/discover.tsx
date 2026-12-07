@@ -10,6 +10,7 @@ import { UserShell } from "../user-shell";
 import { Avatar } from "./avatar";
 import { VideoGrid } from "./video-grid";
 import { LevelBadge } from "../level-badge";
+import { VerifiedTick } from "./verified";
 
 type Tab = "top" | "users" | "videos" | "live";
 
@@ -213,7 +214,8 @@ function CreatorCard({ person }: { person: Person }) {
       <Link to="/profile/$userId" params={{ userId: person.id }} className="kt-creator-link">
         <Avatar src={person.avatar_url} name={person.display_name} size={60} />
         <strong>
-          {person.display_name || person.username} <LevelBadge level={person.level} />
+          {person.display_name || person.username} <VerifiedTick id={person.id} />{" "}
+          <LevelBadge level={person.level} />
         </strong>
         <small dir="ltr">@{person.username}</small>
         <small>
@@ -266,7 +268,8 @@ function SearchResults({ q, tab }: { q: string; tab: Tab }) {
                 <Avatar src={p.avatar_url} name={p.display_name} size={52} />
                 <span>
                   <strong>
-                    {p.display_name || p.username} <LevelBadge level={p.level} />
+                    {p.display_name || p.username} <VerifiedTick id={p.id} />{" "}
+                    <LevelBadge level={p.level} />
                   </strong>
                   <small dir="ltr">@{p.username}</small>
                   <small>

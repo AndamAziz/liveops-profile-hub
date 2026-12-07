@@ -60,6 +60,7 @@ import { Sheet } from "./kt/sheet";
 import { LiveStage, type StageMember } from "./kt/live-stage";
 import { HostSeatPanel, SeatInvitePrompt, ViewerSeatPanel } from "./kt/room-seats";
 import { TeamMatchBar, TeamMatchPanel } from "./kt/team-match";
+import { VerifiedTick } from "./kt/verified";
 import { setStageCamera, setStageMic, useStageState } from "@/lib/stage-control";
 import { PkIncoming, PkPanel, pkInvites, usePkSearch } from "./kt/room-pk";
 import { GiftScene, type SceneGift } from "./kt/gift-scene";
@@ -120,7 +121,13 @@ type FeedLine = {
   level: number | null;
   gift?: { name: string; art: string; quantity: number };
 };
-type Entrance = { id: string; name: string; avatar: string | null; level: number };
+type Entrance = {
+  id: string;
+  userId: string;
+  name: string;
+  avatar: string | null;
+  level: number;
+};
 type RoomMessage = LiveSnapshot["messages"][number];
 type ChatItem =
   | { type: "msg"; key: string; at: number; m: RoomMessage }
@@ -336,6 +343,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           if (kind === "join" && (line.level ?? 1) >= ENTRANCE_LEVEL)
             arrivals.push({
               id: line.id,
+              userId: line.userId,
               name: line.name,
               avatar: line.avatar,
               level: line.level ?? ENTRANCE_LEVEL,
@@ -536,7 +544,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
         seenLikes.current = Math.max(seenLikes.current, total);
         setServerLikes((l) => Math.max(l, total));
       }
-      if (pendingTaps.current > 0) flushTimer.current = setTimeout(() => void flushTaps(), 1000);
+      if (pendingTaps.current > 0) flushTimer.current = setTimeout(() => void flushTaps(), 450);
     } catch {
       pendingTaps.current = 0;
       setPendingShown(0);
@@ -556,7 +564,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       ]);
       setTimeout(() => setTaps((list) => list.filter((h) => h.id !== id)), 900);
     }
-    flushTimer.current ??= setTimeout(() => void flushTaps(), 900);
+    // Sent quickly so PK scores move with the taps (the server accepts a batch every 400ms).
+    flushTimer.current ??= setTimeout(() => void flushTaps(), 350);
   }
   function onStageTap(e: MouseEvent<HTMLDivElement>) {
     if (p.is_host || (e.target as HTMLElement).closest("button, a, input, video[controls]")) return;
@@ -717,7 +726,10 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               >
                 <Avatar src={p.host_avatar} name={p.host_name} size={34} />
                 <span>
-                  <strong>{p.host_name || p.host_username}</strong>
+                  <strong>
+                    {p.host_name || p.host_username}
+                    <VerifiedTick id={data.room.host_id} size={15} />
+                  </strong>
                   <small>
                     <Heart size={10} fill="currentColor" /> {compactNumber(likes, locale)}
                   </small>
@@ -914,7 +926,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                           <span className="kt-room-tag is-admin">{t("Admin")}</span>
                         )
                       )}
-                      <span>{item.m.name}</span>
+                      <span className={nameTier(item.m.level)}>{item.m.name}</span>
+                      <VerifiedTick id={item.m.user_id} size={13} />
                       {(giftCounts[item.m.user_id] ?? 0) > 0 && (
                         <span
                           className="kt-room-gifts"
@@ -1052,6 +1065,17 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                     </button>
                   )
                 )}
+                {p.is_host && guestMembers.some((m) => m.id !== selfId) && (
+                  <button
+                    type="button"
+                    className="kt-room-round kt-room-gift"
+                    title={t("Gift your guests")}
+                    aria-label={t("Gift your guests")}
+                    onClick={() => setSheet("gift")}
+                  >
+                    <GiftBoxIcon size={25} />
+                  </button>
+                )}
                 <button
                   type="button"
                   className="kt-room-round kt-room-share"
@@ -1072,7 +1096,12 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           )}
         </div>
       </div>
-      <ProfilePreview id={profile} onClose={() => setProfile(null)} />
+      <ProfilePreview
+        id={profile}
+        onClose={() => setProfile(null)}
+        currentRoom={roomId}
+        room={battle?.participants.find((x) => x.user_id === profile)?.room_id ?? null}
+      />
       <Sheet
         open={sheet === "gift"}
         onOpenChange={(o) => setSheet(o ? "gift" : "")}
@@ -1085,12 +1114,16 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             host={data.room.host_id}
             hostName={p.host_name || p.host_username || ""}
             hosts={
-              battle?.participants ??
-              (guestMembers.length
-                ? [hostMember, ...guestMembers]
+              p.is_host
+                ? guestMembers
                     .filter((m) => m.id !== selfId)
                     .map((m) => ({ user_id: m.id, room_id: roomId, name: m.name }))
-                : [])
+                : (battle?.participants ??
+                  (guestMembers.length
+                    ? [hostMember, ...guestMembers]
+                        .filter((m) => m.id !== selfId)
+                        .map((m) => ({ user_id: m.id, room_id: roomId, name: m.name }))
+                    : []))
             }
             onSent={() => void query.refetch()}
           />
@@ -1307,6 +1340,13 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   );
 }
 
+/** High-level members' names are drawn in their tier's colours so everyone notices them. */
+function nameTier(level: number | null) {
+  return (level ?? 1) >= ENTRANCE_LEVEL
+    ? `kt-name-tier is-${badgeForLevel(level ?? 1)}`
+    : undefined;
+}
+
 /** Joined / liked / shared / gift / match lines, styled apart from comments. */
 function FeedRow({ line, onProfile }: { line: FeedLine; onProfile: (id: string) => void }) {
   const { t } = useI18n();
@@ -1321,7 +1361,8 @@ function FeedRow({ line, onProfile }: { line: FeedLine; onProfile: (id: string) 
     <div className={`kt-room-line is-${line.kind}`}>
       <button type="button" className="kt-room-line-who" onClick={() => onProfile(line.userId)}>
         {line.level !== null && <LevelBadge level={line.level} />}
-        <b>{line.name}</b>
+        <b className={nameTier(line.level)}>{line.name}</b>
+        <VerifiedTick id={line.userId} size={13} />
       </button>
       {line.kind === "join" && (
         <>
@@ -1371,6 +1412,7 @@ function EntranceBanner({ entrance }: { entrance: Entrance }) {
         <span className="kt-entrance-who">
           <LevelBadge level={entrance.level} />
           <strong>{entrance.name}</strong>
+          <VerifiedTick id={entrance.userId} size={14} />
         </span>
         <small>{t(royal ? "has made a grand entrance" : "joined the LIVE")}</small>
       </span>
@@ -1534,6 +1576,17 @@ function BattleView({
                 compact
                 onSelect={onProfile}
               />
+              {!mine && (
+                <button
+                  type="button"
+                  className="kt-battle-open"
+                  aria-label={`${side.name} · ${t("Go to their LIVE")}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onProfile(side.user_id);
+                  }}
+                />
+              )}
               {!mine &&
                 (canManage ? (
                   <button
@@ -1737,7 +1790,10 @@ function GiftPanel({
         .parse(await authenticatedApi("wallet")),
   });
   const [selected, setSelected] = useState("");
-  const [recipient, setRecipient] = useState(host);
+  // Default to the host, or to the first guest when the host is the one sending.
+  const [recipient, setRecipient] = useState(() =>
+    hosts.length && !hosts.some((h) => h.user_id === host) ? (hosts[0]?.user_id ?? host) : host,
+  );
   const [quantity, setQuantity] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

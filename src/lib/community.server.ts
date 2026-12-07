@@ -198,6 +198,12 @@ export async function communityOperation(
       messages: snapshot.messages.filter((m) => !hidden.has(m.user_id)),
     };
   }
+  if (data.op === "verified") {
+    // Ids of verified (blue tick) accounts only — public, like the tick itself.
+    const r = await (db as unknown as SupabaseClient).rpc("verified_accounts");
+    if (r.error) throw new Error("Unable to load verified accounts");
+    return { verified: z.array(z.string()).parse(r.data ?? []) };
+  }
   if (data.op === "close_account") {
     const r = await db.rpc("close_community_account", { _actor: actor });
     if (r.error)

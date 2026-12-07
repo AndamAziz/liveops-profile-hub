@@ -48,7 +48,7 @@ export function listSearch(search: Record<string, unknown>): ListInput {
     q: typeof search["q"] === "string" ? search["q"].slice(0, 80) : "",
   };
 }
-export const badgeGroups = ["bronze", "silver", "gold", "diamond", "royal"] as const;
+export const badgeGroups = ["bronze", "silver", "gold", "diamond", "royal", "legend"] as const;
 export type BadgeGroup = (typeof badgeGroups)[number];
 // Presentation only: the level itself always comes from the database.
 export function badgeForLevel(level: number): BadgeGroup {
@@ -60,5 +60,7 @@ export function badgeForLevel(level: number): BadgeGroup {
         ? "gold"
         : level <= 40
           ? "diamond"
-          : "royal";
+          : level <= 50
+            ? "royal"
+            : "legend";
 }

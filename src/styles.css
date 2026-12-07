@@ -1725,3 +1725,24 @@ body { -webkit-font-smoothing: antialiased; }
 .kt-auth-logo img { display: block; }
 @media (max-height: 700px) { .kt-auth-logo img { width: 60px; height: 60px; } }
 .kt-auth-glow { background: radial-gradient(42% 38% at 22% 30%, oklch(0.6 0.22 27 / .4), transparent 70%), radial-gradient(36% 34% at 52% 22%, oklch(0.86 0.16 85 / .28), transparent 70%), radial-gradient(40% 36% at 82% 38%, oklch(0.62 0.16 150 / .3), transparent 70%); }
+
+/* Legend tier (honorary levels above 50), tier-coloured names, blue tick */
+.badge-legend { --lb-bg: linear-gradient(110deg, #c8961a 0%, #ffd24a 25%, #fff6cf 45%, #ffd24a 62%, #c8961a 82%, #ffd24a 100%); --lb-gem: #fff3b0; --lb-glow: oklch(0.85 0.17 85); background-size: 220% 100%; color: #3a2400; text-shadow: 0 1px 0 oklch(1 0 0 / .45); box-shadow: inset 0 0 0 1px oklch(1 0 0 / .5), 0 0 10px -1px oklch(0.85 0.17 85 / .9); animation: lb-legend 2.8s linear infinite; }
+.badge-legend svg { stroke: #5a3a00; fill: #fff3b0; }
+.badge-legend .lb-facet { stroke: #8a5a00; }
+@keyframes lb-legend { to { background-position: -220% 0; } }
+.kt-name-tier { font-weight: 850; }
+.kt-name-tier.is-silver { color: oklch(0.9 0.03 250); }
+.kt-name-tier.is-gold { color: oklch(0.88 0.15 85); }
+.kt-name-tier.is-diamond { color: oklch(0.82 0.13 220); }
+.kt-name-tier.is-royal { background: linear-gradient(90deg, oklch(0.78 0.2 330), oklch(0.75 0.18 295)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.kt-name-tier.is-legend { background: linear-gradient(90deg, #ffd24a, #fff6cf, #ffb703, #ffd24a); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: lb-legend 2.4s linear infinite; filter: drop-shadow(0 0 6px oklch(0.85 0.17 85 / .6)); }
+.kt-entrance.is-legend { --en-a: #3a2500; --en-b: #b8860b; --en-glow: oklch(0.85 0.17 85 / .95); border: 1px solid oklch(0.88 0.16 85 / .8); border-inline-start: 0; }
+.kt-entrance.is-legend .kt-entrance-glow { background: radial-gradient(closest-side, oklch(0.9 0.16 88 / .55), transparent); }
+.kt-entrance.is-legend small { color: #ffe58a; font-weight: 800; }
+.kt-verified { display: inline-block; flex-shrink: 0; vertical-align: -2px; margin-inline-start: 3px; }
+.kt-room-msg-name .kt-verified, .kt-room-line-who .kt-verified, .kt-entrance-who .kt-verified { margin-inline-start: 0; }
+@media (prefers-reduced-motion: reduce) { .badge-legend, .kt-name-tier.is-legend { animation: none; } }
+.kt-battle-open { position: absolute; inset: 0; z-index: 3; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.kt-battle-open:active { background: oklch(1 0 0 / .06); }
+.kt-go-live { background: var(--kt-grad); color: #fff; font-weight: 800; }

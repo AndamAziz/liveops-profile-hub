@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { verifyAdmin } from "@/lib/admin.functions";
 import {
   Save,
   Upload,
@@ -36,6 +37,7 @@ import {
   ShieldBan,
   LogOut,
   Lock,
+  ShieldCheck,
 } from "lucide-react";
 import { community } from "@/lib/community.functions";
 import {
@@ -63,6 +65,7 @@ import { Input } from "./ui/input";
 import { Switch } from "./ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
+import { VerifiedTick } from "./kt/verified";
 
 export function ProfilePage({ id }: { id: string }) {
   const { data } = useSuspenseQuery(directoryQuery());
@@ -149,7 +152,7 @@ export function ProfilePage({ id }: { id: string }) {
           )}
           <div className="kt-profile-id">
             <h1>
-              {name} <LevelBadge level={level} />
+              {name} <VerifiedTick id={id} size={20} /> <LevelBadge level={level} />
             </h1>
             <p dir="ltr">@{username}</p>
           </div>
@@ -322,7 +325,8 @@ export function ProfilePage({ id }: { id: string }) {
               />
               <span>
                 <strong>
-                  {f.display_name || f.username} <LevelBadge level={f.level} />
+                  {f.display_name || f.username} <VerifiedTick id={f.id} />{" "}
+                  <LevelBadge level={f.level} />
                 </strong>
                 <small dir="ltr">@{f.username}</small>
               </span>
@@ -859,7 +863,8 @@ export function AccountPage() {
             <Avatar src={me.self.avatar_url} name={me.self.display_name} size={56} />
             <span>
               <strong>
-                {me.self.display_name || me.self.username} <LevelBadge level={me.self.level} />
+                {me.self.display_name || me.self.username} <VerifiedTick id={me.self.id} />{" "}
+                <LevelBadge level={me.self.level} />
               </strong>
               <small dir="ltr">@{me.self.username}</small>
             </span>
@@ -898,6 +903,7 @@ export function AccountPage() {
           </p>
           <LanguagePicker wide />
         </section>
+        <AdminEntry />
         {account.data && <FollowPrivacy initial={account.data} />}
         <section className="kt-card">
           <h2 className="kt-card-title">
@@ -1012,5 +1018,35 @@ export function AccountPage() {
         )}
       </div>
     </UserShell>
+  );
+}
+
+/** Shortcut to the admin console, shown only after the server confirms the admin role. */
+function AdminEntry() {
+  const { t } = useI18n();
+  const check = useServerFn(verifyAdmin);
+  const admin = useQuery({
+    queryKey: ["is-admin"],
+    queryFn: () =>
+      check().then(
+        () => true,
+        () => false,
+      ),
+    staleTime: 10 * 60_000,
+    retry: false,
+  });
+  if (!admin.data) return null;
+  return (
+    <section className="kt-card kt-admin-entry">
+      <h2 className="kt-card-title">
+        <ShieldCheck size={18} /> {t("Admin console")}
+      </h2>
+      <p className="kt-muted text-sm mb-3">
+        {t("Manage users, blue ticks, levels, reports and coin packages.")}
+      </p>
+      <Link to="/admin/users" search={{ page: 0, q: "" }} className="kt-btn kt-btn-grad w-full">
+        <ShieldCheck size={16} /> {t("Open admin console")}
+      </Link>
+    </section>
   );
 }

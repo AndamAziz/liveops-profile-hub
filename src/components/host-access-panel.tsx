@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Radio } from "lucide-react";
+import { BadgeCheck, Crown, Radio } from "lucide-react";
 import { adminCommunity } from "@/lib/admin-community.functions";
 import { Button } from "./ui/button";
 
@@ -15,7 +15,7 @@ export function HostAccessPanel({ userId }: { userId: string }) {
     queryKey: ["admin-host-status", userId],
     queryFn: async () => {
       const r = await adminCommunity({ data: { op: "host_status", id: userId } });
-      return r as { host: boolean; admin: boolean };
+      return r as { host: boolean; admin: boolean; verified: boolean; levelGrant: number };
     },
   });
   async function toggle(grant: boolean) {
@@ -31,8 +31,77 @@ export function HostAccessPanel({ userId }: { userId: string }) {
     }
   }
   const host = status.data?.host ?? false;
+  async function badge(op: "verify_grant" | "verify_revoke" | "level_grant", level = 0) {
+    setBusy(true);
+    setError("");
+    try {
+      await run({
+        data: op === "level_grant" ? { op, id: userId, level } : { op, id: userId },
+      });
+      await cache.invalidateQueries({ queryKey: ["admin-host-status", userId] });
+    } catch {
+      setError("Unable to change the badge.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const verified = status.data?.verified ?? false;
   return (
     <div className="activity-sections">
+      <h3>
+        <BadgeCheck size={16} />
+        Blue tick
+      </h3>
+      <div className="level-event">
+        <div>
+          <strong>{verified ? "Verified account" : "Not verified"}</strong>
+          <span>The blue tick shows next to this member's name across Kurd Tik.</span>
+        </div>
+        <Button
+          type="button"
+          variant={verified ? "outline" : "default"}
+          disabled={busy || status.isPending}
+          onClick={() => void badge(verified ? "verify_revoke" : "verify_grant")}
+        >
+          {verified ? "Remove blue tick" : "Give blue tick"}
+        </Button>
+      </div>
+      <h3>
+        <Crown size={16} />
+        Honorary level
+      </h3>
+      <div className="level-event">
+        <div>
+          <strong>
+            {status.data?.levelGrant ? `Level ${status.data.levelGrant}` : "No honorary level"}
+          </strong>
+          <span>
+            Shown when higher than the level earned from gifts. Levels above 50 are honorary only.
+          </span>
+        </div>
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const v = Number(new FormData(e.currentTarget).get("level"));
+            if (Number.isInteger(v) && v >= 0 && v <= 99) void badge("level_grant", v);
+          }}
+        >
+          <input
+            key={status.data?.levelGrant ?? 0}
+            name="level"
+            type="number"
+            min={0}
+            max={99}
+            defaultValue={status.data?.levelGrant ?? 0}
+            aria-label="Honorary level (0 removes it)"
+            className="w-20 rounded-md border border-input bg-transparent px-2"
+          />
+          <Button type="submit" variant="outline" disabled={busy || status.isPending}>
+            Save
+          </Button>
+        </form>
+      </div>
       <h3>
         <Radio size={16} />
         LIVE hosting

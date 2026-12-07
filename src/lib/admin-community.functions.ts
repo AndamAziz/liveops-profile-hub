@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { adminAccess } from "./admin-data.functions";
 import { adminCommunitySchema } from "./community-schemas";
 
@@ -73,7 +74,10 @@ export const adminCommunity = createServerFn({ method: "POST" })
       data.op === "report_status" ||
       data.op === "package_save" ||
       data.op === "host_grant" ||
-      data.op === "host_revoke"
+      data.op === "host_revoke" ||
+      data.op === "verify_grant" ||
+      data.op === "verify_revoke" ||
+      data.op === "level_grant"
     ) {
       const r = await db.rpc("admin_community_action", {
         _actor: context.userId,
@@ -83,6 +87,7 @@ export const adminCommunity = createServerFn({ method: "POST" })
           : {
               _entity: data.id,
               ...(data.op === "report_status" ? { _data: { status: data.status } } : {}),
+              ...(data.op === "level_grant" ? { _data: { level: data.level } } : {}),
             }),
       });
       if (r.error) throw new Error("Admin action rejected");
@@ -92,7 +97,20 @@ export const adminCommunity = createServerFn({ method: "POST" })
       const r = await db.from("user_roles").select("role").eq("user_id", data.id);
       if (r.error) throw new Error("Roles unavailable");
       const roles = r.data.map((row) => row.role);
-      return { host: roles.includes("host"), admin: roles.includes("admin") };
+      // verified / level_grant are newer than the generated types.
+      const badge = await (db as unknown as SupabaseClient)
+        .from("profiles")
+        .select("verified,level_grant")
+        .eq("id", data.id)
+        .single();
+      if (badge.error) throw new Error("Profile unavailable");
+      const b = badge.data as { verified: boolean; level_grant: number };
+      return {
+        host: roles.includes("host"),
+        admin: roles.includes("admin"),
+        verified: b.verified,
+        levelGrant: b.level_grant,
+      };
     }
     if (!("page" in data)) throw new Error("Invalid admin operation");
     const table =

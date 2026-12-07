@@ -718,6 +718,14 @@ const words: Record<string, [string, string]> = {
   "Mute opponent": ["بێدەنگکردنی بەرامبەر", "كتم الخصم"],
   "Unmute opponent": ["دەنگکردنەوەی بەرامبەر", "إلغاء كتم الخصم"],
   "Opponent muted": ["بەرامبەر بێدەنگکراوە", "الخصم مكتوم"],
+  "Gift your guests": ["گیفت بۆ میوانەکانت", "أرسل هدية لضيوفك"],
+  "Go to their LIVE": ["بڕۆ بۆ لایڤەکەی", "اذهب إلى بثه المباشر"],
+  "Manage users, blue ticks, levels, reports and coin packages.": [
+    "بەڕێوەبردنی بەکارهێنەران، بلوتیک، لیڤڵ، ڕاپۆرت و پاکێجی کۆین.",
+    "إدارة المستخدمين والشارات الزرقاء والمستويات والبلاغات وباقات العملات.",
+  ],
+  "Open admin console": ["کردنەوەی بەشی ئەدمین", "فتح لوحة الإدارة"],
+  Verified: ["پشتڕاستکراوە", "موثّق"],
 };
 const Context = createContext({
   locale: "en" as Locale,

@@ -60,6 +60,7 @@ export const communityRequestSchema = z.discriminatedUnion("op", [
     .refine((d) => Boolean(d.target || d.room)),
   z.object({ op: z.literal("notification_read"), id }).strict(),
   z.object({ op: z.literal("room"), room: id }).strict(),
+  z.object({ op: z.literal("verified") }).strict(),
 ]);
 export type CommunityRequest = z.infer<typeof communityRequestSchema>;
 export const personSchema = z.object({
@@ -137,6 +138,8 @@ export const adminCommunitySchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("package_save"), values: packageSchema }).strict(),
   z.object({ op: z.enum(["host_grant", "host_revoke", "retry_deletion"]), id }).strict(),
   z.object({ op: z.literal("host_status"), id }).strict(),
+  z.object({ op: z.enum(["verify_grant", "verify_revoke"]), id }).strict(),
+  z.object({ op: z.literal("level_grant"), id, level: z.number().int().min(0).max(99) }).strict(),
   z.object({ op: z.literal("end_room"), id }).strict(),
 ]);
 export type AdminCommunityRequest = z.infer<typeof adminCommunitySchema>;

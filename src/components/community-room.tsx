@@ -32,6 +32,7 @@ import {
   Trash2,
   ShieldOff,
   SwitchCamera,
+  Flag,
 } from "lucide-react";
 import {
   authenticatedApi,
@@ -1620,6 +1621,12 @@ function BattleView({
   const cache = useQueryClient();
   const [busy, setBusy] = useState("");
   const [failed, setFailed] = useState("");
+  // A running match can be given up (it counts as a loss); the question closes when it ends.
+  const running = battle.phase === "countdown" || battle.phase === "active";
+  const [confirmForfeit, setConfirmForfeit] = useState(false);
+  useEffect(() => {
+    if (!running) setConfirmForfeit(false);
+  }, [running]);
   // This room's host always sits on the pink (left) side.
   const sides = [...battle.participants].sort((a, b) =>
     a.room_id === roomId ? -1 : b.room_id === roomId ? 1 : 0,
@@ -1683,7 +1690,7 @@ function BattleView({
     }
   }
 
-  async function act(action: "match_request" | "match_decline" | "disconnect") {
+  async function act(action: "match_request" | "match_decline" | "disconnect" | "forfeit") {
     setBusy(action);
     setFailed("");
     try {
@@ -1724,6 +1731,9 @@ function BattleView({
           const mine = side.room_id === roomId;
           return (
             <div key={side.room_id} className={`kt-battle-side ${i ? "is-blue" : "is-pink"}`}>
+              <span className="kt-battle-wins" title={side.name}>
+                {side.wins.toLocaleString()} {t("Win")}
+              </span>
               <LiveStage
                 roomId={side.room_id}
                 host={{
@@ -1785,6 +1795,21 @@ function BattleView({
                     </span>
                   )
                 ))}
+              {running && side.user_id === selfId && (
+                <button
+                  type="button"
+                  className="kt-battle-forfeit"
+                  title={t("Give up the match")}
+                  aria-label={t("Give up the match")}
+                  disabled={Boolean(busy)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setConfirmForfeit(true);
+                  }}
+                >
+                  <Flag size={14} />
+                </button>
+              )}
               {result && (
                 <span className={`kt-battle-result is-${result}`}>
                   {result === "win" ? (
@@ -1816,6 +1841,38 @@ function BattleView({
             )}
           </div>
         )}
+        {confirmForfeit && running && (
+          <div className="kt-battle-confirm" onClick={(e) => e.stopPropagation()}>
+            <p>{t("Give up? It counts as a loss and the other host wins.")}</p>
+            <div>
+              <button
+                type="button"
+                className="is-quiet"
+                disabled={Boolean(busy)}
+                onClick={() => setConfirmForfeit(false)}
+              >
+                {t("Keep playing")}
+              </button>
+              <button
+                type="button"
+                className="is-danger"
+                disabled={Boolean(busy)}
+                onClick={() => {
+                  setConfirmForfeit(false);
+                  void act("forfeit");
+                }}
+              >
+                {busy === "forfeit" ? (
+                  <LoaderCircle className="spinner" size={14} />
+                ) : (
+                  <Flag size={14} />
+                )}
+                {t("Give up")}
+              </button>
+            </div>
+          </div>
+        )}
+        {failed && !connected && <span className="kt-battle-failed is-floating">{failed}</span>}
         {battle.phase === "countdown" && seconds > 0 && (
           <span key={seconds} className="kt-battle-count">
             {seconds}

@@ -2174,3 +2174,17 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-room:not(.has-battle):has(.kt-stage.is-tiktok) .kt-room-chat { top: calc(var(--grid-bottom, 62%) + 8px); max-height: none; }
 .kt-room:not(.has-battle):has(.kt-stage.is-tiktok) .kt-room-chat > :first-child { margin-top: auto; }
 .kt-room:not(.has-battle):has(.kt-stage.is-tiktok) .kt-gift-banners { top: calc(var(--grid-bottom, 62%) + 6px); bottom: auto; }
+
+/* PK: lifetime wins in each host's own corner, give-up button + confirm */
+.kt-battle-wins { position: absolute; z-index: 6; top: 6px; display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 6px; font-size: 10.5px; font-weight: 800; color: #fff; white-space: nowrap; pointer-events: none; backdrop-filter: blur(6px); }
+.is-pink > .kt-battle-wins { left: 6px; background: oklch(0.55 0.2 10 / .78); }
+.is-blue > .kt-battle-wins { right: 6px; background: oklch(0.55 0.16 245 / .78); }
+.kt-battle-side > .kt-battle-result { top: 30px; }
+.kt-battle-forfeit { position: absolute; z-index: 6; left: 8px; bottom: 36px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 99px; color: #fff; background: oklch(0 0 0 / .45); border: 1px solid oklch(1 0 0 / .18); backdrop-filter: blur(6px); }
+.kt-battle-confirm { position: absolute; z-index: 9; left: 50%; top: 50%; translate: -50% -50%; width: min(260px, 86%); padding: 12px; border-radius: 14px; text-align: center; color: #fff; background: oklch(0.16 0.01 270 / .94); border: 1px solid oklch(1 0 0 / .12); box-shadow: 0 10px 30px oklch(0 0 0 / .5); }
+.kt-battle-confirm p { margin: 0 0 10px; font-size: 13px; font-weight: 600; line-height: 1.35; }
+.kt-battle-confirm div { display: flex; gap: 8px; }
+.kt-battle-confirm button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 32px; border-radius: 99px; font-size: 12.5px; font-weight: 700; color: #fff; background: oklch(1 0 0 / .12); }
+.kt-battle-confirm .is-danger { background: #fe2c55; }
+.kt-battle-failed.is-floating { position: absolute; z-index: 9; left: 0; bottom: 8px; text-shadow: 0 1px 2px #000; }
+.kt-room.is-typing .kt-battle-forfeit { display: none; }

@@ -48,7 +48,7 @@ export const hostBattleActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.enum(["accept", "decline"]), battleId: z.uuid() }).strict(),
   z
     .object({
-      action: z.enum(["match_request", "match_decline", "disconnect"]),
+      action: z.enum(["match_request", "match_decline", "disconnect", "forfeit"]),
       battleId: z.uuid(),
     })
     .strict(),
@@ -75,6 +75,8 @@ const participant = z.object({
   name: z.string(),
   level: z.number().nullable(),
   badge_tier: z.string(),
+  /** Lifetime match wins (on points, or because the other host gave up). */
+  wins: z.number().default(0),
   top_supporters: z.array(supporter).max(3),
 });
 export const battleSnapshotSchema = z.object({

@@ -217,6 +217,8 @@ export function ProfilePage({ id }: { id: string }) {
                       });
                       await cache.invalidateQueries({ queryKey: ["community-profile"] });
                       await cache.invalidateQueries({ queryKey: ["video-creator-stats", id] });
+                      // A private account's posts appear (or go) with the follow.
+                      await cache.invalidateQueries({ queryKey: ["video-feed"] });
                     } catch {
                       setFollowing(!next);
                     }
@@ -282,7 +284,13 @@ export function ProfilePage({ id }: { id: string }) {
             </>
           )}
         </div>
-        {grid.isPending ? (
+        {grid.data?.pages[0]?.private ? (
+          <div className="kt-private-note">
+            <Lock size={28} />
+            <strong>{t("This account is private")}</strong>
+            <small>{t("Follow this account to see their videos.")}</small>
+          </div>
+        ) : grid.isPending ? (
           <div className="kt-grid">
             {Array.from({ length: 6 }, (_, i) => (
               <span key={i} className="kt-grid-item kt-skeleton" />
@@ -788,7 +796,11 @@ type ListVisibility = "everyone" | "followers" | "only_me";
 function FollowPrivacy({
   initial,
 }: {
-  initial: { following_list_visibility: ListVisibility; followers_list_visibility: ListVisibility };
+  initial: {
+    following_list_visibility: ListVisibility;
+    followers_list_visibility: ListVisibility;
+    private_account: boolean;
+  };
 }) {
   const { t } = useI18n();
   const cache = useQueryClient();
@@ -797,6 +809,19 @@ function FollowPrivacy({
     followers: initial.followers_list_visibility,
   });
   const [state, setState] = useState<"" | "saving" | "saved" | "error">("");
+  const [closed, setClosed] = useState(initial.private_account);
+  async function savePrivate(next: boolean) {
+    setClosed(next);
+    setState("saving");
+    try {
+      await community({ data: { op: "private_account", private: next } });
+      await cache.invalidateQueries({ queryKey: ["community-account"] });
+      setState("saved");
+    } catch {
+      setClosed(!next);
+      setState("error");
+    }
+  }
   async function save(next: typeof value) {
     const before = value;
     setValue(next);
@@ -843,6 +868,19 @@ function FollowPrivacy({
       <h2 className="kt-card-title">
         <Lock size={18} /> {t("Privacy")}
       </h2>
+      <div className="kt-privacy-row">
+        <span>
+          <strong>{t("Private account")}</strong>
+          <small>
+            {t("Only your followers can see your videos. Everyone can still find your profile.")}
+          </small>
+        </span>
+        <Switch
+          checked={closed}
+          onCheckedChange={(v) => void savePrivate(v)}
+          aria-label={t("Private account")}
+        />
+      </div>
       {row("following", "Following list")}
       {row("followers", "Followers list")}
       {state && (

@@ -131,6 +131,8 @@ export const feedResponseSchema = z.object({
   ready: z.boolean(),
   videos: z.array(videoItemSchema),
   hasMore: z.boolean(),
+  /** The account is private and the viewer does not follow it. */
+  private: z.boolean().optional(),
 });
 export type FeedResponse = z.infer<typeof feedResponseSchema>;
 

@@ -113,6 +113,7 @@ export async function communityOperation(
           last_sign_in_at: z.string().nullable(),
           following_list_visibility: visibility,
           followers_list_visibility: visibility,
+          private_account: z.boolean().default(false),
         })
         .parse(r.data),
     };
@@ -125,6 +126,15 @@ export async function communityOperation(
     });
     if (r.error) throw new Error("Unable to save privacy settings");
     return { privacy: { following: data.following, followers: data.followers } };
+  }
+  if (data.op === "private_account") {
+    // set_private_account is newer than the generated types; it changes only the caller's row.
+    const r = await (db as unknown as SupabaseClient).rpc("set_private_account", {
+      _actor: actor,
+      _private: data.private,
+    });
+    if (r.error) throw new Error("Unable to save privacy settings");
+    return { private_account: data.private };
   }
   if (data.op === "notifications") {
     // Service read scoped to the verified caller; the actor profile is a public projection.

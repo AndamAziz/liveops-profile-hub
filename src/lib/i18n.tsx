@@ -140,6 +140,17 @@ const words: Record<string, [string, string]> = {
   ],
   Stop: ["وەستان", "إيقاف"],
   "Suggested creators": ["دروستکەرانی پێشنیارکراو", "مبدعون مقترحون"],
+  "New users": ["بەکارهێنەرە نوێیەکان", "مستخدمون جدد"],
+  "Private account": ["هەژماری تایبەت", "حساب خاص"],
+  "Only your followers can see your videos. Everyone can still find your profile.": [
+    "تەنها فۆڵۆوەرەکانت ڤیدیۆکانت دەبینن. هەموو کەس دەتوانێت پرۆفایلەکەت بدۆزێتەوە.",
+    "يرى متابعوك فقط فيديوهاتك. يمكن للجميع العثور على ملفك الشخصي.",
+  ],
+  "This account is private": ["ئەم هەژمارە تایبەتە", "هذا الحساب خاص"],
+  "Follow this account to see their videos.": [
+    "فۆڵۆی بکە بۆ بینینی ڤیدیۆکانی.",
+    "تابع هذا الحساب لمشاهدة فيديوهاته.",
+  ],
   "The video database is waiting for the Lovable setup step. LIVE rooms already work.": [
     "داتابەیسی ڤیدیۆ چاوەڕێی هەنگاوی ڕێکخستنی Lovable دەکات. پخشی زیندوو ئێستا کاردەکات.",
     "قاعدة بيانات الفيديو بانتظار خطوة إعداد Lovable. البث المباشر يعمل بالفعل.",

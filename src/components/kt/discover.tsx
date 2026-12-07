@@ -161,7 +161,7 @@ function Explore() {
         )}
       </section>
       <section className="kt-section">
-        <h2 className="kt-h2">{t("Suggested creators")}</h2>
+        <h2 className="kt-h2">{t("New users")}</h2>
         <CreatorRow
           people={people.data?.profiles.filter((p) => p.id !== people.data?.self.id) ?? []}
         />

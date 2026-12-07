@@ -1815,17 +1815,7 @@ function BattleView({
                 onSelect={onProfile}
                 onGuestMic={mine && canManage ? (id, mute) => void guestMic(id, mute) : undefined}
               />
-              {!mine && (
-                <button
-                  type="button"
-                  className="kt-battle-open"
-                  aria-label={`${side.name} · ${t("Go to their LIVE")}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onProfile(side.user_id);
-                  }}
-                />
-              )}
+              {/* The whole side is a like area; only the host's picture or name opens a profile. */}
               {!mine &&
                 (canManage ? (
                   <button

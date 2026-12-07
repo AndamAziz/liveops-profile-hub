@@ -2216,3 +2216,11 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-entrance.is-royal-grand .kt-entrance-who strong { max-width: 150px; }
 .kt-entrance.is-royal-grand .kt-entrance-text small { font-size: 11px; }
 .kt-entrance.is-royal-grand { padding: 6px 30px 6px 8px; }
+
+/* Private account notice on a profile the viewer does not follow */
+.kt-private-note { display: grid; justify-items: center; gap: 6px; padding: 36px 16px; text-align: center; color: var(--kt-muted, oklch(0.7 0 0)); }
+.kt-private-note svg { padding: 12px; width: 52px; height: 52px; border-radius: 99px; border: 1.5px solid currentColor; opacity: .8; }
+.kt-private-note strong { font-size: 15px; color: var(--kt-fg, #fff); }
+.kt-private-note small { font-size: 12.5px; }
+.kt-privacy-row > span { min-width: 0; }
+.kt-privacy-row > button[role="switch"] { flex-shrink: 0; }

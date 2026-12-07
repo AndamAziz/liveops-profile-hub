@@ -39,6 +39,7 @@ export const communityRequestSchema = z.discriminatedUnion("op", [
       followers: z.enum(["everyone", "followers", "only_me"]),
     })
     .strict(),
+  z.object({ op: z.literal("private_account"), private: z.boolean() }).strict(),
   z.object({ op: z.literal("blocked") }).strict(),
   z.object({ op: z.literal("close_account"), confirmation: z.literal("DELETE") }).strict(),
   z
@@ -75,6 +76,7 @@ export const personSchema = z.object({
   badge_tier: z.string(),
   following: z.boolean(),
   followers_count: z.number(),
+  private_account: z.boolean().default(false),
 });
 export const directorySchema = z.object({
   self: z.object({

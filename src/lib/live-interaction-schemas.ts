@@ -3,6 +3,15 @@ const id = z.uuid();
 export const interactionSchema = z.discriminatedUnion("op", [
   z
     .object({
+      op: z.literal("engage"),
+      roomId: id,
+      kind: z.enum(["tap", "share", "layout"]),
+      count: z.number().int().min(1).max(30).default(1),
+      layout: z.enum(["panel", "grid"]).optional(),
+    })
+    .strict(),
+  z
+    .object({
       op: z.literal("chat"),
       roomId: id,
       body: z.string().trim().min(1).max(500),

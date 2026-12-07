@@ -1,0 +1,531 @@
+import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { Eye, ImagePlus, LoaderCircle, Plus, Trash2, X, Clock } from "lucide-react";
+import { stories } from "@/lib/stories.functions";
+import type { StoryGroup } from "@/lib/stories-schemas";
+import { storyViewersSchema } from "@/lib/stories-schemas";
+import { compactNumber, timeAgo, uploadToVideos } from "@/lib/video-queries";
+import { useI18n } from "@/lib/i18n";
+import { Avatar } from "./avatar";
+import { Sheet } from "./sheet";
+import { LevelBadge } from "../level-badge";
+
+const IMAGE_MS = 5000;
+const MAX_VIDEO_SECONDS = 60;
+const MAX_BYTES = 100 * 1024 * 1024;
+const EXT: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+  "video/quicktime": "mov",
+};
+
+export const storiesQuery = (target?: string) =>
+  queryOptions({
+    queryKey: ["stories", target ?? "feed"],
+    queryFn: async (): Promise<StoryGroup[]> => {
+      const r = await stories({ data: target ? { op: "feed", target } : { op: "feed" } });
+      return "groups" in r ? r.groups : [];
+    },
+    refetchInterval: 60000,
+    staleTime: 15000,
+  });
+
+export function storyUrl(path: string) {
+  const base = String(import.meta.env["VITE_SUPABASE_URL"] ?? "").replace(/\/$/, "");
+  return `${base}/storage/v1/object/public/videos/${path.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+/** The row of story rings: "Your story" first, then people you follow, unseen before seen. */
+export function StoriesBar({
+  self,
+}: {
+  self: { id: string; name: string; avatar: string | null };
+}) {
+  const { t } = useI18n();
+  const { data: groups = [] } = useQuery(storiesQuery());
+  const [open, setOpen] = useState<number | null>(null);
+  const [composing, setComposing] = useState(false);
+  const own = groups.findIndex((g) => g.user_id === self.id);
+  const others = groups.filter((g) => g.user_id !== self.id);
+  return (
+    <>
+      <div className="kt-stories" role="list" aria-label={t("Stories")}>
+        <div className="kt-story-item is-self" role="listitem">
+          <button
+            type="button"
+            className={`kt-story-ring ${own >= 0 ? (groups[own]?.seen ? "is-seen" : "") : "is-empty"}`}
+            onClick={() => (own >= 0 ? setOpen(own) : setComposing(true))}
+            aria-label={t("Your story")}
+          >
+            <Avatar src={self.avatar} name={self.name} size={58} />
+          </button>
+          <button
+            type="button"
+            className="kt-story-add"
+            aria-label={t("Add to story")}
+            title={t("Add to story")}
+            onClick={() => setComposing(true)}
+          >
+            <Plus size={14} strokeWidth={3} />
+          </button>
+          <span>{t("Your story")}</span>
+        </div>
+        {others.map((g) => (
+          <div key={g.user_id} className="kt-story-item" role="listitem">
+            <button
+              type="button"
+              className={`kt-story-ring ${g.seen ? "is-seen" : ""} ${g.live_room ? "is-live" : ""}`}
+              onClick={() => setOpen(groups.indexOf(g))}
+              aria-label={`${g.name} · ${t("Stories")}`}
+            >
+              <Avatar src={g.avatar_url} name={g.name} size={58} />
+              {g.live_room && <em className="kt-live-badge">LIVE</em>}
+            </button>
+            <span>{g.name}</span>
+          </div>
+        ))}
+        {others.length === 0 && <p className="kt-stories-hint">{t("Disappears after 24 hours")}</p>}
+      </div>
+      {open !== null && groups[open] && (
+        <StoryViewer groups={groups} start={open} selfId={self.id} onClose={() => setOpen(null)} />
+      )}
+      <StoryComposer selfId={self.id} open={composing} onOpenChange={setComposing} />
+    </>
+  );
+}
+
+/** A ring around a profile avatar that opens that person's stories. */
+export function StoryRingAvatar({
+  userId,
+  selfId,
+  name,
+  avatar,
+  size,
+}: {
+  userId: string;
+  selfId: string;
+  name: string;
+  avatar: string | null;
+  size: number;
+}) {
+  const { t } = useI18n();
+  const { data: groups = [] } = useQuery(storiesQuery(userId));
+  const [open, setOpen] = useState(false);
+  const group = groups.find((g) => g.user_id === userId);
+  if (!group?.stories.length) return <Avatar src={avatar} name={name} size={size} />;
+  return (
+    <>
+      <button
+        type="button"
+        className={`kt-story-ring is-large ${group.seen ? "is-seen" : ""}`}
+        onClick={() => setOpen(true)}
+        aria-label={`${name} · ${t("Stories")}`}
+      >
+        <Avatar src={avatar} name={name} size={size} />
+      </button>
+      {open && (
+        <StoryViewer groups={[group]} start={0} selfId={selfId} onClose={() => setOpen(false)} />
+      )}
+    </>
+  );
+}
+
+function StoryViewer({
+  groups,
+  start,
+  selfId,
+  onClose,
+}: {
+  groups: StoryGroup[];
+  start: number;
+  selfId: string;
+  onClose: () => void;
+}) {
+  const { t, locale } = useI18n();
+  const cache = useQueryClient();
+  const [gi, setGi] = useState(start);
+  const group = groups[gi];
+  const firstUnseen = (g: StoryGroup | undefined) =>
+    Math.max(0, g?.stories.findIndex((s) => !s.viewed) ?? 0);
+  const [si, setSi] = useState(() => firstUnseen(groups[start]));
+  const [progress, setProgress] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [duration, setDuration] = useState(IMAGE_MS);
+  const [viewers, setViewers] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const seen = useRef(new Set<string>());
+  const video = useRef<HTMLVideoElement>(null);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const held = useRef(false);
+  const advanced = useRef("");
+  const story = group?.stories[si];
+  const own = group?.user_id === selfId;
+
+  function close() {
+    void cache.invalidateQueries({ queryKey: ["stories"] });
+    onClose();
+  }
+  function next() {
+    // Timers and video events can both fire at the end of a story; advance only once.
+    if (story && advanced.current === story.id) return;
+    advanced.current = story?.id ?? "";
+    if (!group) return close();
+    if (si + 1 < group.stories.length) setSi(si + 1);
+    else if (gi + 1 < groups.length) {
+      setGi(gi + 1);
+      setSi(firstUnseen(groups[gi + 1]));
+    } else close();
+  }
+  function prev() {
+    if (si > 0) setSi(si - 1);
+    else if (gi > 0) {
+      setGi(gi - 1);
+      setSi(0);
+    } else setProgress(0);
+  }
+
+  // Count a view once per story (never for one's own).
+  useEffect(() => {
+    setProgress(0);
+    setDuration(IMAGE_MS);
+    advanced.current = "";
+    if (!story || own || story.viewed || seen.current.has(story.id)) return;
+    seen.current.add(story.id);
+    void stories({ data: { op: "view", story: story.id } }).catch(() => {});
+  }, [story?.id]);
+  // Images advance on a timer; videos follow their playback.
+  useEffect(() => {
+    if (!story || story.media_type === "video" || paused || viewers) return;
+    const began = performance.now() - progress * duration;
+    let frame = 0;
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - began) / duration);
+      setProgress(p);
+      if (p >= 1) next();
+      else frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [story?.id, paused, viewers, duration]);
+  useEffect(() => {
+    const v = video.current;
+    if (!v) return;
+    if (paused || viewers) v.pause();
+    else void v.play().catch(() => {});
+  }, [paused, viewers, story?.id]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+      else if (e.key === "ArrowRight") (document.dir === "rtl" ? prev : next)();
+      else if (e.key === "ArrowLeft") (document.dir === "rtl" ? next : prev)();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  if (!group || !story) return null;
+
+  function onDown() {
+    held.current = false;
+    holdTimer.current = setTimeout(() => {
+      held.current = true;
+      setPaused(true);
+    }, 220);
+  }
+  function onUp(e: PointerEvent<HTMLDivElement>) {
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    if (held.current) {
+      setPaused(false);
+      return;
+    }
+    const box = e.currentTarget.getBoundingClientRect();
+    const leftSide = e.clientX - box.left < box.width * 0.35;
+    const back = document.dir === "rtl" ? !leftSide : leftSide;
+    if (back) prev();
+    else next();
+  }
+  async function remove() {
+    if (!story || !window.confirm(t("Delete this story?"))) return;
+    setDeleting(true);
+    try {
+      await stories({ data: { op: "delete", story: story.id } });
+      close();
+    } catch {
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <div className="kt-story-viewer" role="dialog" aria-modal="true" aria-label={t("Stories")}>
+      <div className="kt-story-frame">
+        <div
+          className="kt-story-media"
+          onPointerDown={onDown}
+          onPointerUp={onUp}
+          onPointerLeave={() => {
+            if (holdTimer.current) clearTimeout(holdTimer.current);
+            if (held.current) setPaused(false);
+          }}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          {story.media_type === "video" ? (
+            <video
+              key={story.id}
+              ref={video}
+              src={storyUrl(story.media_path)}
+              playsInline
+              autoPlay
+              onLoadedMetadata={(e) =>
+                setDuration(Math.min(MAX_VIDEO_SECONDS, e.currentTarget.duration || 15) * 1000)
+              }
+              onTimeUpdate={(e) => {
+                const v = e.currentTarget;
+                const d = Math.min(MAX_VIDEO_SECONDS, v.duration || 15);
+                setProgress(Math.min(1, v.currentTime / d));
+                if (v.currentTime >= d) next();
+              }}
+              onEnded={next}
+            />
+          ) : (
+            <img
+              key={story.id}
+              src={storyUrl(story.media_path)}
+              alt={story.caption || group.name}
+            />
+          )}
+        </div>
+        <div className="kt-story-top">
+          <div className="kt-story-bars">
+            {group.stories.map((s, i) => (
+              <i key={s.id}>
+                <b
+                  style={{
+                    width: `${i < si ? 100 : i === si ? Math.round(progress * 100) : 0}%`,
+                  }}
+                />
+              </i>
+            ))}
+          </div>
+          <div className="kt-story-head">
+            <Avatar src={group.avatar_url} name={group.name} size={34} />
+            <span>
+              <strong>
+                {group.name} <LevelBadge level={group.level} />
+              </strong>
+              <small>
+                <Clock size={11} /> {timeAgo(story.created_at, locale)}
+              </small>
+            </span>
+            {group.live_room && (
+              <Link
+                to="/room/$roomId"
+                params={{ roomId: group.live_room }}
+                className="kt-live-badge"
+                onClick={close}
+              >
+                LIVE
+              </Link>
+            )}
+            <button
+              type="button"
+              className="kt-story-close"
+              aria-label={t("Close")}
+              onClick={close}
+            >
+              <X size={22} />
+            </button>
+          </div>
+        </div>
+        {story.caption && <p className="kt-story-caption">{story.caption}</p>}
+        {own && (
+          <div className="kt-story-own">
+            <button type="button" onClick={() => setViewers(true)}>
+              <Eye size={18} /> {compactNumber(story.views ?? 0, locale)}
+            </button>
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => void remove()}
+              aria-label={t("Delete story")}
+              title={t("Delete story")}
+            >
+              {deleting ? <LoaderCircle className="spinner" size={18} /> : <Trash2 size={18} />}
+            </button>
+          </div>
+        )}
+      </div>
+      <Sheet open={viewers} onOpenChange={setViewers} title={t("Seen by")}>
+        {viewers && <StoryViewers story={story.id} />}
+      </Sheet>
+    </div>
+  );
+}
+
+function StoryViewers({ story }: { story: string }) {
+  const { t, locale } = useI18n();
+  const { data, isPending } = useQuery({
+    queryKey: ["stories", "viewers", story],
+    queryFn: async () =>
+      storyViewersSchema.parse(await stories({ data: { op: "viewers", story } })).viewers,
+  });
+  if (isPending) return <p className="kt-muted kt-center">{t("Loading…")}</p>;
+  if (!data?.length) return <p className="kt-muted kt-center">{t("No viewers yet")}</p>;
+  return (
+    <ul className="kt-story-viewers">
+      {data.map((v) => (
+        <li key={v.user_id}>
+          <Avatar src={v.avatar_url} name={v.name} size={38} />
+          <span>
+            <strong>
+              {v.name} <LevelBadge level={v.level} />
+            </strong>
+            <small>{timeAgo(v.viewed_at, locale)}</small>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Pick a photo or a short video, add a caption, and post it for 24 hours. */
+export function StoryComposer({
+  selfId,
+  open,
+  onOpenChange,
+}: {
+  selfId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useI18n();
+  const cache = useQueryClient();
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState("");
+  const [caption, setCaption] = useState("");
+  const [progress, setProgress] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const picker = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  useEffect(() => {
+    if (open) return;
+    setFile(null);
+    setPreview("");
+    setCaption("");
+    setProgress(null);
+    setError("");
+  }, [open]);
+
+  function choose(f: File | undefined) {
+    setError("");
+    if (!f) return;
+    if (!EXT[f.type]) return setError(t("Choose a photo or video"));
+    if (f.size > MAX_BYTES) return setError(t("File too large"));
+    setFile(f);
+  }
+  async function post() {
+    if (!file || progress !== null) return;
+    setError("");
+    setProgress(0);
+    try {
+      if (file.type.startsWith("video/")) {
+        const seconds = await new Promise<number>((resolve) => {
+          const v = document.createElement("video");
+          v.preload = "metadata";
+          v.onloadedmetadata = () => resolve(v.duration);
+          v.onerror = () => resolve(0);
+          v.src = preview;
+        });
+        if (seconds > MAX_VIDEO_SECONDS + 1) throw new Error("Videos up to 60 seconds");
+      }
+      const path = `${selfId}/stories/${crypto.randomUUID()}.${EXT[file.type]}`;
+      await uploadToVideos(file, path, file.type, setProgress);
+      await stories({
+        data: {
+          op: "create",
+          path,
+          type: file.type.startsWith("video/") ? "video" : "image",
+          caption,
+        },
+      });
+      await cache.invalidateQueries({ queryKey: ["stories"] });
+      onOpenChange(false);
+    } catch (e) {
+      setError(t(e instanceof Error ? e.message : "Unable to post story"));
+      setProgress(null);
+    }
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange} title={t("Add to story")}>
+      <div className="kt-story-compose">
+        <input
+          ref={picker}
+          type="file"
+          accept={Object.keys(EXT).join(",")}
+          hidden
+          onChange={(e) => choose(e.target.files?.[0])}
+        />
+        {file ? (
+          <button
+            type="button"
+            className="kt-story-preview"
+            onClick={() => picker.current?.click()}
+            aria-label={t("Choose a photo or video")}
+          >
+            {file.type.startsWith("video/") ? (
+              <video src={preview} muted autoPlay loop playsInline />
+            ) : (
+              <img src={preview} alt="" />
+            )}
+          </button>
+        ) : (
+          <button type="button" className="kt-story-pick" onClick={() => picker.current?.click()}>
+            <ImagePlus size={34} />
+            <strong>{t("Choose a photo or video")}</strong>
+            <small>{t("Videos up to 60 seconds")}</small>
+          </button>
+        )}
+        <input
+          className="kt-input"
+          value={caption}
+          maxLength={150}
+          placeholder={t("Caption")}
+          aria-label={t("Caption")}
+          onChange={(e) => setCaption(e.target.value)}
+        />
+        <p className="kt-story-note">
+          <Clock size={13} /> {t("Disappears after 24 hours")}
+        </p>
+        {error && (
+          <p className="kt-error" role="alert">
+            {error}
+          </p>
+        )}
+        <button
+          type="button"
+          className="kt-btn kt-btn-grad"
+          disabled={!file || progress !== null}
+          onClick={() => void post()}
+        >
+          {progress !== null ? (
+            <>
+              <LoaderCircle className="spinner" size={17} /> {Math.round(progress * 100)}%
+            </>
+          ) : (
+            t("Post story")
+          )}
+        </button>
+      </div>
+    </Sheet>
+  );
+}

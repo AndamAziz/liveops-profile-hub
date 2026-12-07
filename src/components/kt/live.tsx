@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Radio, Eye, Swords, Video } from "lucide-react";
 import { directoryQuery } from "@/lib/community-queries";
 import { compactNumber } from "@/lib/video-queries";
@@ -8,6 +8,7 @@ import { useI18n } from "@/lib/i18n";
 import { UserShell } from "../user-shell";
 import { Avatar } from "./avatar";
 import { LevelBadge } from "../level-badge";
+import { StoriesBar } from "./stories";
 
 type Feed = "recommended" | "popular" | "following" | "pk";
 
@@ -16,6 +17,7 @@ export function LivePage() {
   const [feed, setFeed] = useState<Feed>("recommended");
   const query = useQuery(directoryQuery("", feed));
   const rooms = query.data?.rooms ?? [];
+  const { data: me } = useSuspenseQuery(directoryQuery());
   return (
     <UserShell>
       <div className="kt-page">
@@ -32,6 +34,13 @@ export function LivePage() {
             <Video size={18} /> {t("Go LIVE")}
           </Link>
         </header>
+        <StoriesBar
+          self={{
+            id: me.self.id,
+            name: me.self.display_name || me.self.username || "",
+            avatar: me.self.avatar_url,
+          }}
+        />
         <div className="kt-tabs">
           {(
             [

@@ -1,0 +1,227 @@
+/**
+ * Gift and entrance sounds, synthesised with Web Audio so no recorded audio ships with the app.
+ * Melodies use a Kurdish-flavoured Hijaz scale; drums imitate a daf "doum / tek" pattern.
+ */
+const KEY = "kt-gift-sound";
+let ctx: AudioContext | null = null;
+
+export function giftSoundEnabled() {
+  if (typeof window === "undefined") return false;
+  return window.localStorage.getItem(KEY) !== "off";
+}
+export function setGiftSoundEnabled(on: boolean) {
+  window.localStorage.setItem(KEY, on ? "on" : "off");
+}
+
+function audio() {
+  if (typeof window === "undefined") return null;
+  const Ctor =
+    window.AudioContext ??
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctor) return null;
+  ctx ??= new Ctor();
+  if (ctx.state === "suspended") void ctx.resume().catch(() => {});
+  return ctx;
+}
+
+// D Hijaz: D Eb F# G A Bb C D
+const HIJAZ = [293.66, 311.13, 369.99, 392.0, 440.0, 466.16, 523.25, 587.33, 622.25, 739.99];
+
+function tone(
+  c: AudioContext,
+  out: AudioNode,
+  at: number,
+  freq: number,
+  dur: number,
+  type: OscillatorType,
+  gain = 0.2,
+  vibrato = 0,
+) {
+  const o = c.createOscillator();
+  const g = c.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, at);
+  if (vibrato) {
+    const lfo = c.createOscillator();
+    const depth = c.createGain();
+    lfo.frequency.value = 5.5;
+    depth.gain.value = vibrato;
+    lfo.connect(depth).connect(o.frequency);
+    lfo.start(at);
+    lfo.stop(at + dur);
+  }
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(gain, at + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  o.connect(g).connect(out);
+  o.start(at);
+  o.stop(at + dur + 0.05);
+}
+
+function noise(
+  c: AudioContext,
+  out: AudioNode,
+  at: number,
+  dur: number,
+  filter: BiquadFilterType,
+  freq: number,
+  gain = 0.2,
+  attack = 0.005,
+) {
+  const length = Math.max(1, Math.floor(c.sampleRate * dur));
+  const buffer = c.createBuffer(1, length, c.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+  const src = c.createBufferSource();
+  src.buffer = buffer;
+  const f = c.createBiquadFilter();
+  f.type = filter;
+  f.frequency.value = freq;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(gain, at + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  src.connect(f).connect(g).connect(out);
+  src.start(at);
+  src.stop(at + dur + 0.05);
+}
+
+function daf(c: AudioContext, out: AudioNode, at: number, bars = 2) {
+  // doum . tek tek doum . tek .
+  const pattern = [1, 0, 2, 2, 1, 0, 2, 0];
+  const step = 0.16;
+  for (let b = 0; b < bars; b++)
+    pattern.forEach((hit, i) => {
+      const t = at + (b * pattern.length + i) * step;
+      if (hit === 1) {
+        tone(c, out, t, 90, 0.35, "sine", 0.5);
+        noise(c, out, t, 0.12, "lowpass", 600, 0.25);
+      } else if (hit === 2) {
+        noise(c, out, t, 0.09, "highpass", 2500, 0.18);
+        // the daf's ring chimes
+        noise(c, out, t, 0.25, "bandpass", 7000, 0.05);
+      }
+    });
+}
+
+function pluck(c: AudioContext, out: AudioNode, at: number, notes: number[], step = 0.18) {
+  notes.forEach((n, i) => {
+    const f = HIJAZ[n % HIJAZ.length]!;
+    tone(c, out, at + i * step, f, 0.5, "triangle", 0.16);
+    tone(c, out, at + i * step, f * 2, 0.25, "sine", 0.05);
+  });
+}
+
+function chime(c: AudioContext, out: AudioNode, at: number, notes = [4, 6, 9]) {
+  notes.forEach((n, i) => {
+    const f = HIJAZ[n % HIJAZ.length]! * 2;
+    tone(c, out, at + i * 0.07, f, 0.6, "sine", 0.12);
+  });
+}
+
+function fanfare(c: AudioContext, out: AudioNode, at: number) {
+  const chords = [
+    [0, 4, 7],
+    [3, 5, 9],
+    [0, 4, 7],
+    [2, 4, 9],
+  ];
+  const lp = c.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.value = 2200;
+  lp.connect(out);
+  chords.forEach((ch, i) =>
+    ch.forEach((n) =>
+      tone(
+        c,
+        lp,
+        at + i * 0.32,
+        HIJAZ[n % HIJAZ.length]! / 2,
+        i === 3 ? 1.2 : 0.3,
+        "sawtooth",
+        0.07,
+      ),
+    ),
+  );
+  tone(c, out, at, 73.4, 1.6, "sine", 0.35);
+}
+
+/** Plays the sound that belongs to a gift (or entrance) once, if sound is on. */
+export function playGiftSound(artKey: string, rarity = "common") {
+  if (!giftSoundEnabled()) return;
+  const c = audio();
+  if (!c) return;
+  const out = c.createGain();
+  out.gain.value = rarity === "legendary" ? 0.9 : 0.7;
+  out.connect(c.destination);
+  const t = c.currentTime + 0.02;
+  switch (artKey) {
+    case "daf":
+      daf(c, out, t, 2);
+      break;
+    case "tembur":
+      pluck(c, out, t, [0, 2, 3, 4, 3, 2, 1, 0], 0.16);
+      break;
+    case "dance":
+    case "dress":
+      daf(c, out, t, 2);
+      pluck(c, out, t, [4, 5, 4, 3, 2, 3, 4, 7], 0.32);
+      break;
+    case "fire":
+    case "newroz":
+      noise(c, out, t, 2.4, "bandpass", 900, 0.25, 0.4);
+      for (let i = 0; i < 14; i++)
+        noise(c, out, t + Math.random() * 2.2, 0.04, "highpass", 3000, 0.25);
+      pluck(c, out, t + 0.4, [0, 3, 4, 7], 0.3);
+      break;
+    case "waterfall":
+      noise(c, out, t, 3, "lowpass", 1400, 0.3, 0.6);
+      chime(c, out, t + 0.5, [4, 6, 7, 9]);
+      break;
+    case "halgurd":
+    case "lalish":
+    case "castle":
+      noise(c, out, t, 2.5, "bandpass", 500, 0.12, 0.8);
+      [0, 0.9].forEach((d) => {
+        tone(c, out, t + d, 146.8, 2.2, "sine", 0.3);
+        tone(c, out, t + d, 293.7, 1.6, "sine", 0.1);
+        tone(c, out, t + d, 440, 1.2, "sine", 0.06);
+      });
+      break;
+    case "eagle": {
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(2200, t);
+      o.frequency.exponentialRampToValueAtTime(1100, t + 0.9);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.08, t + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1);
+      const f = c.createBiquadFilter();
+      f.type = "bandpass";
+      f.frequency.value = 1800;
+      o.connect(f).connect(g).connect(out);
+      o.start(t);
+      o.stop(t + 1.1);
+      noise(c, out, t + 0.6, 1.6, "lowpass", 400, 0.2, 0.3);
+      fanfare(c, out, t + 1);
+      break;
+    }
+    case "peshmerga":
+    case "sun_flag":
+      daf(c, out, t, 1);
+      fanfare(c, out, t + 0.3);
+      chime(c, out, t + 1.6, [4, 7, 9]);
+      break;
+    case "entrance":
+      chime(c, out, t, [0, 4, 7, 9]);
+      noise(c, out, t, 0.6, "highpass", 5000, 0.05, 0.2);
+      break;
+    case "entrance_royal":
+      fanfare(c, out, t);
+      chime(c, out, t + 0.9, [4, 7, 9]);
+      break;
+    default:
+      chime(c, out, t, rarity === "common" ? [4, 7] : [2, 4, 7]);
+  }
+}

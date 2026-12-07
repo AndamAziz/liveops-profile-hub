@@ -10,6 +10,7 @@ import {
   Volume2,
   LogOut,
   Crown,
+  Plus,
 } from "lucide-react";
 import { z } from "zod";
 import { authenticatedApi } from "@/lib/community-queries";
@@ -41,6 +42,8 @@ export function LiveStage({
   compact = false,
   onLeaveSeat,
   onSelect,
+  layout = "panel",
+  onRequest,
 }: {
   roomId: string;
   host: StageMember;
@@ -52,6 +55,10 @@ export function LiveStage({
   compact?: boolean;
   onLeaveSeat?: (() => void) | undefined;
   onSelect?: ((id: string) => void) | undefined;
+  /** "panel": host full screen, guests in a side column. "grid": everyone in tiles. */
+  layout?: "panel" | "grid";
+  /** Shows a "+ Request" tile that opens the join sheet (viewers with a free seat). */
+  onRequest?: (() => void) | undefined;
 }) {
   const { t } = useI18n();
   const room = useRef<Room | null>(null);
@@ -156,31 +163,46 @@ export function LiveStage({
   const selfMic = micOn(self);
   const onStage = publishing && state === "connected";
 
+  const panel = layout === "panel" && !compact;
+  const tile = (m: StageMember, i: number) => {
+    const p = participant(m.id);
+    return (
+      <StageTile
+        key={m.id}
+        member={m}
+        index={i}
+        video={videoOf(p)}
+        mirror={m.id === selfId}
+        speaking={Boolean(p?.isSpeaking)}
+        micOff={m.muted || (p ? !micOn(p) : false)}
+        showLabel={panel ? i > 0 : members.length > 1}
+        onSelect={onSelect}
+      />
+    );
+  };
+  const request = onRequest && !compact && (
+    <button type="button" className="kt-tile kt-tile-request" onClick={onRequest}>
+      <Plus size={22} />
+      <span>{t("Request")}</span>
+    </button>
+  );
+
   return (
     <section
-      className={`kt-stage ${compact ? "is-compact" : ""}`}
-      data-count={members.length}
+      className={`kt-stage ${compact ? "is-compact" : ""} is-${panel ? "panel" : "grid"}`}
+      data-count={panel ? 1 : members.length + (request ? 1 : 0)}
       aria-label={t("LIVE")}
     >
       <div className="kt-stage-grid">
-        {members.map((m, i) => {
-          const p = participant(m.id);
-          const video = videoOf(p);
-          return (
-            <StageTile
-              key={m.id}
-              member={m}
-              index={i}
-              video={video}
-              mirror={m.id === selfId}
-              speaking={Boolean(p?.isSpeaking)}
-              micOff={m.muted || (p ? !micOn(p) : false)}
-              showLabel={members.length > 1}
-              onSelect={onSelect}
-            />
-          );
-        })}
+        {panel ? tile(host, 0) : members.map(tile)}
+        {!panel && request}
       </div>
+      {panel && (guests.length > 0 || request) && (
+        <div className="kt-stage-side">
+          {request}
+          {guests.map((g, i) => tile(g, i + 1))}
+        </div>
+      )}
       <div ref={audio} hidden />
       {state !== "connected" && (
         <div className="kt-stage-status" role="status">

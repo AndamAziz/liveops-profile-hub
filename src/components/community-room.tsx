@@ -1,13 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
 import {
-  Gift,
   Send,
   Heart,
-  Share2,
-  Users,
   Settings,
   X,
   Swords,
@@ -25,6 +22,12 @@ import {
   ShieldCheck,
   UserPlus,
   ChevronDown,
+  Volume2,
+  VolumeX,
+  Expand,
+  Shrink,
+  ChevronRight,
+  Users,
 } from "lucide-react";
 import {
   authenticatedApi,
@@ -42,6 +45,8 @@ import {
 } from "@/lib/live-room";
 import { useLiveUpdates } from "@/hooks/use-live-updates";
 import { useI18n } from "@/lib/i18n";
+import { giftSoundEnabled, playGiftSound, setGiftSoundEnabled } from "@/lib/gift-sound";
+import { badgeForLevel } from "@/lib/phase2-schemas";
 import { UserShell } from "./user-shell";
 import { ProfilePreview } from "./profile-preview";
 import { LevelBadge } from "./level-badge";
@@ -52,6 +57,8 @@ import { Sheet } from "./kt/sheet";
 import { LiveStage, type StageMember } from "./kt/live-stage";
 import { HostSeatPanel, SeatInvitePrompt, ViewerSeatPanel } from "./kt/room-seats";
 import { PkIncoming, PkPanel, pkInvites, usePkSearch } from "./kt/room-pk";
+import { GiftScene, type SceneGift } from "./kt/gift-scene";
+import { GiftBoxIcon, GuestsIcon, ShareArrowIcon, WaveIcon } from "./kt/room-icons";
 import { compactNumber } from "@/lib/video-queries";
 import type { LiveSnapshot } from "@/lib/phase3-schemas";
 
@@ -67,6 +74,22 @@ const catalogSchema = z.object({
     }),
   ),
 });
+const eventsSchema = z.object({
+  nextCursor: z.number(),
+  events: z.array(
+    z.object({
+      id: z.coerce.number(),
+      event_type: z.string(),
+      created_at: z.string(),
+      payload: z.record(z.string(), z.unknown()),
+    }),
+  ),
+});
+const engageSchema = z.object({
+  likes: z.number().optional(),
+  accepted: z.number().optional(),
+  shares: z.number().optional(),
+});
 
 const QUICK_EMOJI = ["❤️", "😂", "🔥", "👏", "😍", "🌹", "💯", "🙏"];
 
@@ -80,7 +103,33 @@ type GiftBanner = {
   count: number;
   at: number;
 };
-type BigGift = { id: string; name: string; art: string; sender: string; type: string };
+/** A system line in the chat: someone joined, liked, shared, sent a gift, or a match began. */
+type FeedLine = {
+  id: string;
+  kind: "join" | "like" | "share" | "gift" | "match";
+  at: number;
+  userId: string;
+  name: string;
+  avatar: string | null;
+  level: number | null;
+  gift?: { name: string; art: string; quantity: number };
+};
+type Entrance = { id: string; name: string; avatar: string | null; level: number };
+type ChatItem =
+  | { type: "msg"; key: string; at: number; m: LiveSnapshot["messages"][number] }
+  | { type: "line"; key: string; at: number; l: FeedLine };
+
+/** Levels from which an entrance is announced, plays a chime, and gets the royal treatment. */
+const ENTRANCE_LEVEL = 11;
+const ENTRANCE_SOUND_LEVEL = 21;
+const ROYAL_LEVEL = 31;
+
+function str(v: unknown, fallback = "") {
+  return typeof v === "string" ? v : fallback;
+}
+function num(v: unknown) {
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
 
 /** Subscribes a host to their private battle channel so requests arrive at once. */
 function HostChannel({ selfId }: { selfId: string }) {
@@ -110,16 +159,34 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const [typing, setTyping] = useState(false);
   const [now, setNow] = useState(0);
   const [followBusy, setFollowBusy] = useState(false);
+  const [clean, setClean] = useState(false);
+  const [sound, setSound] = useState(true);
   const messageKey = useRef<string | null>(null);
   const eventCursor = useRef<number | null>(null);
   const [banners, setBanners] = useState<GiftBanner[]>([]);
-  const [bigGift, setBigGift] = useState<BigGift | null>(null);
-  const bigQueue = useRef<BigGift[]>([]);
+  const [scene, setScene] = useState<SceneGift | null>(null);
+  const sceneQueue = useRef<SceneGift[]>([]);
+  const [feed, setFeed] = useState<FeedLine[]>([]);
+  const [entrance, setEntrance] = useState<Entrance | null>(null);
+  const entranceQueue = useRef<Entrance[]>([]);
   const [hearts, setHearts] = useState<{ id: number; dx: number; hue: number }[]>([]);
-  const chatEnd = useRef<HTMLDivElement>(null);
+  const [taps, setTaps] = useState<{ id: number; x: number; y: number; r: number }[]>([]);
+  const chatBox = useRef<HTMLElement>(null);
+  const stuck = useRef(true);
+  const [unread, setUnread] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  // Tap likes are counted locally and sent in batches of at most 30, about once a second.
+  const pendingTaps = useRef(0);
+  const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [pendingShown, setPendingShown] = useState(0);
+  const [serverLikes, setServerLikes] = useState(0);
+  const seenLikes = useRef(p.likes);
+  const [serverShares, setServerShares] = useState(0);
+  const announcedBattles = useRef(new Set<string>());
 
   const seats = extras.data?.seats ?? [];
+  const capacity = extras.data?.capacity ?? 10;
   const activeSeats = seats.filter((s) => s.status === "active");
   const mySeat = seats.find(
     (s) => s.user_id === selfId && ["requested", "invited", "active"].includes(s.status),
@@ -130,6 +197,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       ? data.battle
       : null;
   const { incoming, skew } = pkInvites(inbox.data, selfId, now || Date.now());
+  const offset = Date.parse(data.serverTime) - query.dataUpdatedAt;
+  const likes = Math.max(p.likes, serverLikes) + pendingShown;
+  const shares = Math.max(p.shares, serverShares);
 
   useEffect(() => {
     let gone = false;
@@ -146,12 +216,24 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   }, [roomId]);
   useEffect(() => {
     setNow(Date.now());
+    setSound(giftSoundEnabled());
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
+  // Likes from other viewers do not broadcast; a light refresh keeps the counter moving.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") void query.refetch();
+    }, 12000);
+    return () => clearInterval(timer);
+  }, [query]);
 
-  // Gift events: small gifts stack as TikTok-style banners with a combo count; big ones play
-  // one at a time over the whole stage.
+  function pushFeed(lines: FeedLine[]) {
+    if (!lines.length) return;
+    setFeed((list) => [...list, ...lines].slice(-60));
+  }
+
+  // Room events become chat lines, entrance banners, gift banners and gift scenes.
   useEffect(() => {
     if (eventCursor.current === null) {
       eventCursor.current = data.eventCursor;
@@ -160,58 +242,104 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     let gone = false;
     void authenticatedApi(`rooms/events?roomId=${roomId}&after=${eventCursor.current}`)
       .then((raw) => {
-        const events = z
-          .object({
-            nextCursor: z.number(),
-            events: z.array(
-              z.object({ event_type: z.string(), payload: z.record(z.string(), z.unknown()) }),
-            ),
-          })
-          .parse(raw);
+        const parsed = eventsSchema.parse(raw);
         if (gone) return;
-        eventCursor.current = events.nextCursor;
-        const gifts = events.events.filter((e) => e.event_type === "gift_sent");
+        eventCursor.current = parsed.nextCursor;
+        const lines: FeedLine[] = [];
+        const arrivals: Entrance[] = [];
+        const gifts: FeedLine[] = [];
+        for (const e of parsed.events) {
+          const at = Date.parse(e.created_at) || Date.now();
+          const pl = e.payload;
+          if (e.event_type === "gift_sent") {
+            const line: FeedLine = {
+              id: `e${e.id}`,
+              kind: "gift",
+              at,
+              userId: str(pl["senderId"]),
+              name: str(pl["senderName"]),
+              avatar: null,
+              level: num(pl["level"]),
+              gift: {
+                name: str(pl["giftName"]),
+                art: str(pl["artKey"], "gift"),
+                quantity: num(pl["quantity"]) ?? 1,
+              },
+            };
+            gifts.push(line);
+            lines.push(line);
+            const type = str(pl["animationType"], "small");
+            if (type === "fullscreen" || type === "medium")
+              sceneQueue.current.push({
+                id: str(pl["eventId"], `e${e.id}`),
+                type,
+                name: line.gift!.name,
+                art: line.gift!.art,
+                sender: line.name,
+                quantity: line.gift!.quantity,
+              });
+            continue;
+          }
+          const kind =
+            e.event_type === "user_joined"
+              ? "join"
+              : e.event_type === "room_liked"
+                ? "like"
+                : e.event_type === "room_shared"
+                  ? "share"
+                  : null;
+          if (!kind) continue;
+          const line: FeedLine = {
+            id: `e${e.id}`,
+            kind,
+            at,
+            userId: str(pl["userId"]),
+            name: str(pl["name"]),
+            avatar: typeof pl["avatar"] === "string" ? pl["avatar"] : null,
+            level: num(pl["level"]),
+          };
+          lines.push(line);
+          if (kind === "join" && (line.level ?? 1) >= ENTRANCE_LEVEL)
+            arrivals.push({
+              id: line.id,
+              name: line.name,
+              avatar: line.avatar,
+              level: line.level ?? ENTRANCE_LEVEL,
+            });
+        }
+        pushFeed(lines);
+        if (arrivals.length) {
+          entranceQueue.current.push(...arrivals);
+          setEntrance((current) => current ?? entranceQueue.current.shift() ?? null);
+        }
         if (!gifts.length) return;
-        const at = Date.now();
+        const now = Date.now();
         setBanners((list) => {
           let next = [...list];
           for (const g of gifts) {
-            const senderId = String(g.payload["senderId"] ?? "");
-            const name = String(g.payload["giftName"] ?? "");
-            const quantity = Number(g.payload["quantity"] ?? 1) || 1;
-            const key = `${senderId}:${name}`;
+            const key = `${g.userId}:${g.gift!.name}`;
             const found = next.find((b) => b.key === key);
             if (found)
               next = [
                 ...next.filter((b) => b.key !== key),
-                { ...found, count: found.count + quantity, at },
+                { ...found, count: found.count + g.gift!.quantity, at: now },
               ];
             else
               next.push({
                 key,
-                senderId,
-                name,
-                sender: String(g.payload["senderName"] ?? ""),
-                level: typeof g.payload["level"] === "number" ? g.payload["level"] : null,
-                art: String(g.payload["artKey"] ?? "gift"),
-                count: quantity,
-                at,
+                senderId: g.userId,
+                name: g.gift!.name,
+                sender: g.name,
+                level: g.level,
+                art: g.gift!.art,
+                count: g.gift!.quantity,
+                at: now,
               });
           }
           return next.slice(-2);
         });
-        for (const g of gifts) {
-          const type = String(g.payload["animationType"] ?? "small");
-          if (type === "fullscreen" || type === "medium")
-            bigQueue.current.push({
-              id: String(g.payload["eventId"] ?? Math.random()),
-              type,
-              name: String(g.payload["giftName"] ?? ""),
-              art: String(g.payload["artKey"] ?? "gift"),
-              sender: String(g.payload["senderName"] ?? ""),
-            });
-        }
-        setBigGift((current) => current ?? bigQueue.current.shift() ?? null);
+        if (!sceneQueue.current.length) playGiftSound(gifts[0]!.gift!.art, "common");
+        setScene((current) => current ?? sceneQueue.current.shift() ?? null);
       })
       .catch(() => {});
     return () => {
@@ -227,16 +355,95 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     return () => clearTimeout(timer);
   }, [banners]);
   useEffect(() => {
-    if (!bigGift) return;
+    if (!scene) return;
     const timer = setTimeout(
-      () => setBigGift(bigQueue.current.shift() ?? null),
-      bigGift.type === "fullscreen" ? 4000 : 2600,
+      () => setScene(sceneQueue.current.shift() ?? null),
+      scene.type === "fullscreen" ? 4600 : 3000,
     );
     return () => clearTimeout(timer);
-  }, [bigGift]);
+  }, [scene]);
   useEffect(() => {
-    chatEnd.current?.scrollIntoView({ block: "end" });
-  }, [data.messages.length]);
+    if (!entrance) return;
+    if (entrance.level >= ROYAL_LEVEL) playGiftSound("entrance_royal", "legendary");
+    else if (entrance.level >= ENTRANCE_SOUND_LEVEL) playGiftSound("entrance", "epic");
+    const timer = setTimeout(
+      () => setEntrance(entranceQueue.current.shift() ?? null),
+      entrance.level >= ROYAL_LEVEL ? 4200 : 3000,
+    );
+    return () => clearTimeout(timer);
+  }, [entrance]);
+  // "LIVE Match has started!" once per battle.
+  useEffect(() => {
+    if (!battle || battle.phase !== "active" || announcedBattles.current.has(battle.id)) return;
+    announcedBattles.current.add(battle.id);
+    pushFeed([
+      {
+        id: `match-${battle.id}`,
+        kind: "match",
+        at: Date.now() + offset,
+        userId: "",
+        name: "",
+        avatar: null,
+        level: null,
+      },
+    ]);
+  }, [battle?.id, battle?.phase]);
+  // Likes from others float up on the right.
+  useEffect(() => {
+    const diff = p.likes - seenLikes.current;
+    seenLikes.current = Math.max(seenLikes.current, p.likes);
+    if (diff > 0) for (let i = 0; i < Math.min(6, diff); i++) setTimeout(burst, i * 140);
+  }, [p.likes]);
+  useEffect(
+    () => () => {
+      if (flushTimer.current) clearTimeout(flushTimer.current);
+      const count = Math.min(30, pendingTaps.current);
+      if (count)
+        void authenticatedApi("live/interactions", {
+          op: "engage",
+          roomId,
+          kind: "tap",
+          count,
+        }).catch(() => {});
+    },
+    [roomId],
+  );
+
+  const chatItems = useMemo<ChatItem[]>(
+    () =>
+      [
+        ...data.messages.map((m): ChatItem => ({
+          type: "msg",
+          key: m.id,
+          at: Date.parse(m.created_at),
+          m,
+        })),
+        ...feed.map((l): ChatItem => ({ type: "line", key: l.id, at: l.at, l })),
+      ]
+        .sort((a, b) => a.at - b.at)
+        .slice(-90),
+    [data.messages, feed],
+  );
+  const lastKey = chatItems.at(-1)?.key;
+  // Stay pinned to the newest line unless the viewer scrolled up to read; then count what's new.
+  useEffect(() => {
+    const box = chatBox.current;
+    if (!box || !lastKey) return;
+    if (stuck.current) box.scrollTop = box.scrollHeight;
+    else setUnread((n) => n + 1);
+  }, [lastKey]);
+  function onChatScroll() {
+    const box = chatBox.current;
+    if (!box) return;
+    stuck.current = box.scrollHeight - box.scrollTop - box.clientHeight < 36;
+    if (stuck.current) setUnread(0);
+  }
+  function toLatest() {
+    const box = chatBox.current;
+    if (box) box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
+    stuck.current = true;
+    setUnread(0);
+  }
 
   async function send(e?: FormEvent) {
     e?.preventDefault();
@@ -253,6 +460,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       });
       setMessage("");
       messageKey.current = null;
+      stuck.current = true;
       await query.refetch();
     } catch (e) {
       setError(e instanceof Error ? t(e.message) : t("Try again"));
@@ -278,9 +486,47 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     ]);
     setTimeout(() => setHearts((h) => h.filter((x) => x.id !== id)), 1800);
   }
-  function like() {
+  async function flushTaps() {
+    flushTimer.current = null;
+    const count = Math.min(30, pendingTaps.current);
+    if (!count) return;
+    try {
+      const r = engageSchema.parse(
+        await authenticatedApi("live/interactions", { op: "engage", roomId, kind: "tap", count }),
+      );
+      const accepted = r.accepted ?? 0;
+      pendingTaps.current = Math.max(0, pendingTaps.current - accepted);
+      setPendingShown(pendingTaps.current);
+      if (typeof r.likes === "number") {
+        const total = r.likes;
+        seenLikes.current = Math.max(seenLikes.current, total);
+        setServerLikes((l) => Math.max(l, total));
+      }
+      if (pendingTaps.current > 0) flushTimer.current = setTimeout(() => void flushTaps(), 1000);
+    } catch {
+      pendingTaps.current = 0;
+      setPendingShown(0);
+    }
+  }
+  /** One tap = one like, with a heart where the finger landed (or by the like button). */
+  function tapLike(x?: number, y?: number) {
+    pendingTaps.current = Math.min(300, pendingTaps.current + 1);
+    setPendingShown(pendingTaps.current);
     burst();
-    if (!p.liked) void control("like");
+    const box = stageRef.current?.getBoundingClientRect();
+    if (box && x !== undefined && y !== undefined) {
+      const id = Date.now() + Math.random();
+      setTaps((list) => [
+        ...list.slice(-10),
+        { id, x: x - box.left, y: y - box.top, r: Math.round(Math.random() * 40 - 20) },
+      ]);
+      setTimeout(() => setTaps((list) => list.filter((h) => h.id !== id)), 900);
+    }
+    flushTimer.current ??= setTimeout(() => void flushTaps(), 900);
+  }
+  function onStageTap(e: MouseEvent<HTMLDivElement>) {
+    if (p.is_host || (e.target as HTMLElement).closest("button, a, input, video[controls]")) return;
+    tapLike(e.clientX, e.clientY);
   }
   async function follow() {
     setFollowBusy(true);
@@ -295,6 +541,15 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   }
   async function share() {
     const url = `${window.location.origin}/room/${roomId}`;
+    void authenticatedApi("live/interactions", { op: "engage", roomId, kind: "share" })
+      .then((raw) => {
+        const r = engageSchema.parse(raw);
+        if (typeof r.shares === "number") {
+          const total = r.shares;
+          setServerShares((s) => Math.max(s, total));
+        }
+      })
+      .catch(() => {});
     try {
       if (navigator.share) await navigator.share({ title: data.room.title, url });
       else {
@@ -304,6 +559,19 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     } catch {
       /* dismissed */
     }
+  }
+  async function setLayout(layout: "panel" | "grid") {
+    try {
+      await authenticatedApi("live/interactions", { op: "engage", roomId, kind: "layout", layout });
+      await query.refetch();
+    } catch {
+      setError(t("Try again"));
+    }
+  }
+  function toggleSound() {
+    setGiftSoundEnabled(!sound);
+    setSound(!sound);
+    if (!sound) playGiftSound("entrance", "common");
   }
   useEffect(() => {
     if (!error) return;
@@ -324,20 +592,22 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   }));
   const publishing = p.is_host || mySeat?.status === "active";
   const openProfile = (id: string) => {
+    if (!id) return;
     if (p.can_moderate && id !== selfId && id !== data.room.host_id) setActionsFor(id);
     else setProfile(id);
   };
   const gifters = extras.data?.gifters ?? [];
   const showFollow = !p.is_host && extras.data && !extras.data.following;
+  const canRequest = mySeat?.status !== "active" && activeSeats.length < capacity;
 
   return (
     <UserShell immersive>
       {p.is_host && <HostChannel selfId={selfId} />}
-      <div className={`kt-room ${battle ? "has-battle" : ""}`}>
-        <div className="kt-room-stage">
+      <div className={`kt-room ${battle ? "has-battle" : ""} ${clean ? "is-clean" : ""}`}>
+        <div className="kt-room-stage" ref={stageRef}>
           <div
-            className={`kt-room-media ${battle ? "is-battle" : ""} ${!battle && guestMembers.length ? "has-guests" : ""}`}
-            onDoubleClick={like}
+            className={`kt-room-media ${battle ? "is-battle" : ""} ${!battle && guestMembers.length && p.stage_layout === "grid" ? "has-guests" : ""}`}
+            onClick={onStageTap}
           >
             {battle ? (
               <BattleView
@@ -345,7 +615,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 roomId={roomId}
                 selfId={selfId}
                 now={now}
-                offset={Date.parse(data.serverTime) - query.dataUpdatedAt}
+                offset={offset}
                 hostAvatar={p.host_avatar}
                 onProfile={setProfile}
               />
@@ -358,6 +628,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 publishing={publishing}
                 startCamera={p.is_host || mySeat?.media === "video"}
                 hostMuted={!p.is_host && Boolean(mySeat?.host_muted)}
+                layout={p.stage_layout}
+                onRequest={canRequest ? () => setSheet("seats") : undefined}
                 onLeaveSeat={
                   !p.is_host && mySeat?.status === "active"
                     ? () =>
@@ -385,7 +657,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 <span>
                   <strong>{p.host_name || p.host_username}</strong>
                   <small>
-                    <Heart size={10} fill="currentColor" /> {compactNumber(p.likes, locale)}
+                    <Heart size={10} fill="currentColor" /> {compactNumber(likes, locale)}
                   </small>
                 </span>
               </button>
@@ -438,9 +710,19 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             <span className="kt-room-title-text">{data.room.title}</span>
             {activeSeats.length > 0 && (
               <button type="button" className="kt-room-chip" onClick={() => setSheet("seats")}>
-                <Mic size={12} /> {activeSeats.length}/{extras.data?.capacity ?? 10}
+                <Mic size={12} /> {activeSeats.length}/{capacity}
               </button>
             )}
+            <button
+              type="button"
+              className="kt-room-chip"
+              aria-pressed={sound}
+              title={t(sound ? "Gift sounds on" : "Gift sounds off")}
+              aria-label={t(sound ? "Gift sounds on" : "Gift sounds off")}
+              onClick={toggleSound}
+            >
+              {sound ? <Volume2 size={13} /> : <VolumeX size={13} />}
+            </button>
             {p.can_moderate && (
               <button
                 type="button"
@@ -453,6 +735,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               </button>
             )}
           </div>
+
+          {entrance && <EntranceBanner key={entrance.id} entrance={entrance} />}
 
           <div className="kt-gift-banners" aria-live="polite">
             {banners.map((b) => (
@@ -467,26 +751,14 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                   </small>
                 </span>
                 <span className="kt-gift-banner-art">
-                  <GiftArt artKey={b.art} rarity="legendary" />
+                  <GiftArt artKey={b.art} rarity="legendary" animate />
                 </span>
                 <b className="kt-gift-combo">x{b.count}</b>
               </div>
             ))}
           </div>
 
-          {bigGift && (
-            <div key={bigGift.id} className={`kt-gift-fx fx-${bigGift.type}`} role="status">
-              <span className="kt-gift-fx-art">
-                <GiftArt artKey={bigGift.art} rarity="legendary" />
-              </span>
-              <span className="kt-gift-fx-text">
-                <strong>{bigGift.sender}</strong>
-                <small>
-                  {t("sent")} {bigGift.name}
-                </small>
-              </span>
-            </div>
-          )}
+          {scene && <GiftScene key={scene.id} gift={scene} />}
 
           <div className="kt-hearts" aria-hidden="true">
             {hearts.map((h) => (
@@ -497,34 +769,57 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               />
             ))}
           </div>
+          <div className="kt-tap-hearts" aria-hidden="true">
+            {taps.map((h) => (
+              <Heart
+                key={h.id}
+                fill="currentColor"
+                style={{ left: h.x, top: h.y, ["--r" as string]: `${h.r}deg` }}
+              />
+            ))}
+          </div>
 
-          <section className={`kt-room-chat ${typing ? "is-open" : ""}`} aria-label={t("Comments")}>
+          <section
+            ref={chatBox}
+            className={`kt-room-chat ${typing ? "is-open" : ""}`}
+            aria-label={t("Comments")}
+            onScroll={onChatScroll}
+          >
             <div className="kt-room-chat-welcome">
               {t("Welcome to Kurd Tik LIVE! Be kind and respect the community guidelines.")}
             </div>
-            {data.messages.map((m) => (
-              <div key={m.id} className="kt-room-msg">
-                <button type="button" onClick={() => openProfile(m.user_id)}>
-                  <Avatar src={m.avatar_url ?? null} name={m.name} size={28} />
-                </button>
-                <div>
-                  <button
-                    type="button"
-                    className="kt-room-msg-name"
-                    onClick={() => openProfile(m.user_id)}
-                  >
-                    <LevelBadge level={m.level} />
-                    {m.user_id === data.room.host_id && (
-                      <span className="kt-room-tag">{t("Host")}</span>
-                    )}
-                    <span>{m.name}</span>
+            {chatItems.map((item) =>
+              item.type === "msg" ? (
+                <div key={item.key} className="kt-room-msg">
+                  <button type="button" onClick={() => openProfile(item.m.user_id)}>
+                    <Avatar src={item.m.avatar_url ?? null} name={item.m.name} size={28} />
                   </button>
-                  <p>{m.body}</p>
+                  <div>
+                    <button
+                      type="button"
+                      className="kt-room-msg-name"
+                      onClick={() => openProfile(item.m.user_id)}
+                    >
+                      <LevelBadge level={item.m.level} />
+                      {item.m.user_id === data.room.host_id && (
+                        <span className="kt-room-tag">{t("Host")}</span>
+                      )}
+                      <span>{item.m.name}</span>
+                    </button>
+                    <p>{item.m.body}</p>
+                  </div>
                 </div>
-              </div>
-            ))}
-            <div ref={chatEnd} />
+              ) : (
+                <FeedRow key={item.key} line={item.l} onProfile={openProfile} />
+              ),
+            )}
           </section>
+          {unread > 0 && (
+            <button type="button" className="kt-room-newmsg" onClick={toLatest}>
+              <ChevronDown size={14} />
+              {t("New comments")}
+            </button>
+          )}
 
           {mySeat?.status === "invited" && (
             <SeatInvitePrompt key={mySeat.id} roomId={roomId} seat={mySeat} />
@@ -538,6 +833,17 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               onProfile={setProfile}
             />
           )}
+
+          <button
+            type="button"
+            className="kt-room-clean"
+            aria-pressed={clean}
+            title={t(clean ? "Show everything" : "Clear screen")}
+            aria-label={t(clean ? "Show everything" : "Clear screen")}
+            onClick={() => setClean((c) => !c)}
+          >
+            {clean ? <Shrink size={17} /> : <Expand size={17} />}
+          </button>
 
           <footer className={`kt-room-bar ${typing ? "is-typing" : ""}`}>
             {typing && p.comments_enabled && (
@@ -596,7 +902,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                   aria-label={t("Guests")}
                   onClick={() => setSheet("seats")}
                 >
-                  <Users size={21} />
+                  <GuestsIcon size={24} />
                   {p.is_host && pendingRequests > 0 && <em>{pendingRequests}</em>}
                 </button>
                 {p.is_host && !inbox.isError ? (
@@ -619,18 +925,19 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                       aria-label={t("Gift")}
                       onClick={() => setSheet("gift")}
                     >
-                      <Gift size={22} />
+                      <GiftBoxIcon size={25} />
                     </button>
                   )
                 )}
                 <button
                   type="button"
-                  className="kt-room-round"
-                  aria-label={t("Share")}
+                  className="kt-room-round kt-room-share"
+                  aria-label={`${t("Share")} · ${shares}`}
                   title={t("Share")}
                   onClick={() => void share()}
                 >
-                  <Share2 size={20} />
+                  <ShareArrowIcon size={22} />
+                  {shares > 0 && <small>{compactNumber(shares, locale)}</small>}
                 </button>
                 {p.is_host ? (
                   <button
@@ -653,13 +960,12 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 ) : (
                   <button
                     type="button"
-                    className={`kt-room-round kt-room-like ${p.liked ? "is-liked" : ""}`}
+                    className={`kt-room-round kt-room-like ${p.liked || pendingShown ? "is-liked" : ""}`}
                     aria-label={t("Like")}
-                    aria-pressed={p.liked}
                     title={t("Like")}
-                    onClick={like}
+                    onClick={() => tapLike()}
                   >
-                    <Heart size={22} fill={p.liked ? "currentColor" : "none"} />
+                    <Heart size={22} fill={p.liked || pendingShown ? "currentColor" : "none"} />
                   </button>
                 )}
               </>
@@ -683,31 +989,41 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           <GiftPanel
             roomId={roomId}
             host={data.room.host_id}
+            hostName={p.host_name || p.host_username || ""}
             hosts={battle?.participants ?? []}
-            onSent={() => {
-              setSheet("");
-              void query.refetch();
-            }}
+            onSent={() => void query.refetch()}
           />
         )}
       </Sheet>
       <Sheet
         open={sheet === "seats"}
         onOpenChange={(o) => setSheet(o ? "seats" : "")}
-        title={t(p.is_host ? "Guests" : "Join the LIVE")}
+        title={t(p.is_host ? "Guests" : "Request to join as a guest")}
+        className={p.is_host ? "" : "kt-join-sheet"}
       >
         {sheet === "seats" &&
           (p.is_host ? (
             <HostSeatPanel
               roomId={roomId}
               seats={seats}
+              layout={p.stage_layout}
+              onLayout={(l) => void setLayout(l)}
               onProfile={(id) => {
                 setSheet("");
                 setProfile(id);
               }}
             />
           ) : (
-            <ViewerSeatPanel roomId={roomId} mine={mySeat} active={activeSeats} />
+            <ViewerSeatPanel
+              roomId={roomId}
+              mine={mySeat}
+              active={activeSeats}
+              host={{ name: p.host_name || p.host_username || "", avatar: p.host_avatar }}
+              self={{
+                name: directory.self.display_name || directory.self.username || "",
+                avatar: directory.self.avatar_url,
+              }}
+            />
           ))}
       </Sheet>
       {p.is_host && (
@@ -789,9 +1105,81 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   );
 }
 
+/** Joined / liked / shared / gift / match lines, styled apart from comments. */
+function FeedRow({ line, onProfile }: { line: FeedLine; onProfile: (id: string) => void }) {
+  const { t } = useI18n();
+  if (line.kind === "match")
+    return (
+      <div className="kt-room-line is-match">
+        <Swords size={14} />
+        <span>{t("LIVE Match has started!")}</span>
+      </div>
+    );
+  return (
+    <div className={`kt-room-line is-${line.kind}`}>
+      <button type="button" className="kt-room-line-who" onClick={() => onProfile(line.userId)}>
+        {line.level !== null && <LevelBadge level={line.level} />}
+        <b>{line.name}</b>
+      </button>
+      {line.kind === "join" && (
+        <>
+          <span>{t("joined")}</span>
+          <WaveIcon size={15} />
+        </>
+      )}
+      {line.kind === "like" && (
+        <>
+          <span>{t("liked the LIVE")}</span>
+          <Heart size={13} fill="currentColor" />
+        </>
+      )}
+      {line.kind === "share" && (
+        <>
+          <span>{t("shared the LIVE")}</span>
+          <ShareArrowIcon size={14} />
+        </>
+      )}
+      {line.kind === "gift" && line.gift && (
+        <>
+          <span>
+            {t("sent")} {line.gift.name} ×{line.gift.quantity}
+          </span>
+          <span className="kt-room-line-art">
+            <GiftArt artKey={line.gift.art} rarity="legendary" />
+          </span>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** High-level members enter with a banner in their tier's colours; royals get a grand entrance. */
+function EntranceBanner({ entrance }: { entrance: Entrance }) {
+  const { t } = useI18n();
+  const tier = badgeForLevel(entrance.level);
+  const royal = entrance.level >= ROYAL_LEVEL;
+  return (
+    <div className={`kt-entrance is-${tier} ${royal ? "is-royal-grand" : ""}`} role="status">
+      {royal && <span className="kt-entrance-glow" aria-hidden="true" />}
+      <span className="kt-entrance-avatar">
+        <Avatar src={entrance.avatar} name={entrance.name} size={royal ? 40 : 32} />
+        {royal && <Crown size={16} className="kt-entrance-crown" />}
+      </span>
+      <span className="kt-entrance-text">
+        <span className="kt-entrance-who">
+          <LevelBadge level={entrance.level} />
+          <strong>{entrance.name}</strong>
+        </span>
+        <small>{t(royal ? "has made a grand entrance" : "joined the LIVE")}</small>
+      </span>
+      <ChevronRight size={16} className="kt-entrance-trail" aria-hidden="true" />
+    </div>
+  );
+}
+
 type BattleSnapshot = NonNullable<LiveSnapshot["battle"]>;
 
-/** PK battle: both hosts side by side, the pink/blue score bar, timer and top supporters. */
+/** PK battle: score bar on top, both hosts side by side with the timer, then top supporters. */
 function BattleView({
   battle,
   roomId,
@@ -838,18 +1226,12 @@ function BattleView({
           : "lose";
   return (
     <div className="kt-battle">
-      <div className="kt-battle-timer">
-        <Swords size={14} />
-        {battle.phase === "countdown" ? (
-          <span>
-            {t("Starting")} {seconds}
-          </span>
-        ) : (
-          <span>
-            {lap ? `${t("Victory lap")} ` : ""}
-            {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
-          </span>
-        )}
+      <div className="kt-battle-bar">
+        <span className="kt-battle-pink" style={{ width: `${share}%` }}>
+          {left.score.toLocaleString()}
+        </span>
+        <span className="kt-battle-blue">{right.score.toLocaleString()}</span>
+        <i className="kt-battle-spark" style={{ left: `${share}%` }} />
       </div>
       <div className="kt-battle-videos">
         {[left, right].map((side, i) => {
@@ -881,7 +1263,7 @@ function BattleView({
                 <span className={`kt-battle-result is-${result}`}>
                   {result === "win" ? (
                     <>
-                      <Crown size={18} /> {t("WIN")}
+                      <Crown size={14} /> {t("WIN")}
                     </>
                   ) : result === "lose" ? (
                     t("LOSE")
@@ -893,18 +1275,24 @@ function BattleView({
             </div>
           );
         })}
+        <div className="kt-battle-timer">
+          <Swords size={14} />
+          {battle.phase === "countdown" ? (
+            <span>
+              {t("Starting")} {seconds}
+            </span>
+          ) : (
+            <span>
+              {lap ? `${t("Victory lap")} ` : ""}
+              {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+            </span>
+          )}
+        </div>
         {battle.phase === "countdown" && seconds > 0 && (
           <span key={seconds} className="kt-battle-count">
             {seconds}
           </span>
         )}
-      </div>
-      <div className="kt-battle-bar">
-        <span className="kt-battle-pink" style={{ width: `${share}%` }}>
-          {left.score.toLocaleString()}
-        </span>
-        <span className="kt-battle-blue">{right.score.toLocaleString()}</span>
-        <i className="kt-battle-spark" style={{ left: `${share}%` }} />
       </div>
       <div className="kt-battle-supporters">
         {[left, right].map((side, i) => (
@@ -934,18 +1322,26 @@ function BattleView({
   );
 }
 
+const QUANTITIES = [1, 10, 99];
+
+/**
+ * Gift drawer: a 4-column grid where the selected gift carries its own Send button. Tapping Send
+ * again within a few seconds builds a combo, and the drawer stays open like TikTok's.
+ */
 function GiftPanel({
   roomId,
   host,
+  hostName,
   hosts,
   onSent,
 }: {
   roomId: string;
   host: string;
+  hostName: string;
   hosts: { user_id: string; room_id: string; name: string }[];
   onSent: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const cache = useQueryClient();
   const { data } = useQuery({
     queryKey: ["community-catalog"],
@@ -963,53 +1359,131 @@ function GiftPanel({
   const [quantity, setQuantity] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [combo, setCombo] = useState<{ gift: string; count: number; at: number } | null>(null);
   const pending = useRef<{ signature: string; key: string } | null>(null);
   const gift = data?.gifts.find((g) => g.id === selected);
   const target = hosts.find((h) => h.user_id === recipient);
+  const balance = wallet?.wallet.balance ?? 0;
   const cost = (gift?.coin_cost ?? 0) * quantity;
+  const recipients = hosts.length ? hosts : [{ user_id: host, room_id: roomId, name: hostName }];
+  useEffect(() => {
+    if (!combo) return;
+    const timer = setTimeout(() => setCombo(null), 3500);
+    return () => clearTimeout(timer);
+  }, [combo]);
+
+  async function sendGift() {
+    if (!gift || busy) return;
+    if (balance < cost) {
+      setError("Not enough coins");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    const signature = `${gift.id}:${recipient}:${quantity}`;
+    if (pending.current?.signature !== signature)
+      pending.current = { signature, key: crypto.randomUUID() };
+    try {
+      await authenticatedApi("gifts/send", {
+        giftId: gift.id,
+        roomId: target?.room_id ?? roomId,
+        recipientId: recipient,
+        quantity,
+        idempotencyKey: pending.current.key,
+      });
+      pending.current = null;
+      setCombo((c) =>
+        c && c.gift === gift.id
+          ? { gift: gift.id, count: c.count + quantity, at: Date.now() }
+          : { gift: gift.id, count: quantity, at: Date.now() },
+      );
+      await cache.invalidateQueries({ queryKey: ["community-wallet"] });
+      void cache.invalidateQueries({ queryKey: ["community-history"] });
+      void cache.invalidateQueries({ queryKey: ["community-directory"] });
+      onSent();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Try again");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="kt-gift-panel">
-      {hosts.length > 0 && (
-        <div className="kt-segment kt-gift-to">
-          {hosts.map((h) => (
-            <button
-              key={h.user_id}
-              type="button"
-              className={recipient === h.user_id ? "is-active" : ""}
-              onClick={() => setRecipient(h.user_id)}
-            >
-              {h.name}
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="kt-gift-grid">
-        {!data && <p className="kt-muted kt-center">{t("Loading…")}</p>}
-        {data?.gifts.map((g) => (
+      <div className="kt-gift-to" role="radiogroup" aria-label={t("Send to")}>
+        <span className="kt-gift-to-label">{t("Send to")}</span>
+        {recipients.map((h) => (
           <button
-            key={g.id}
+            key={h.user_id}
             type="button"
-            className={`kt-gift-item ${selected === g.id ? "is-active" : ""}`}
-            onClick={() => setSelected(g.id)}
+            role="radio"
+            aria-checked={recipient === h.user_id}
+            className={recipient === h.user_id ? "is-active" : ""}
+            onClick={() => setRecipient(h.user_id)}
           >
-            <GiftArt artKey={g.art_key} rarity={g.rarity} />
-            <span>{g.name}</span>
-            <small>
-              <Coins size={12} /> {g.coin_cost.toLocaleString()}
-            </small>
+            <Avatar src={null} name={h.name} size={20} />
+            <span>{h.name}</span>
           </button>
         ))}
       </div>
+      <div className="kt-gift-grid">
+        {!data && <p className="kt-muted kt-center">{t("Loading…")}</p>}
+        {data?.gifts.map((g) => {
+          const active = selected === g.id;
+          return (
+            <div
+              key={g.id}
+              className={`kt-gift-item rarity-${g.rarity} ${active ? "is-active" : ""}`}
+            >
+              <button
+                type="button"
+                className="kt-gift-pick"
+                aria-pressed={active}
+                onClick={() => {
+                  setSelected(g.id);
+                  setError("");
+                }}
+              >
+                <GiftArt artKey={g.art_key} rarity={g.rarity} animate={active} />
+                {!active && <span>{g.name}</span>}
+                <small>
+                  <Coins size={11} /> {g.coin_cost.toLocaleString()}
+                </small>
+              </button>
+              {active && (
+                <button
+                  type="button"
+                  className="kt-gift-send"
+                  disabled={busy}
+                  onClick={() => void sendGift()}
+                >
+                  {busy ? <LoaderCircle className="spinner" size={14} /> : t("Send")}
+                </button>
+              )}
+              {active && combo?.gift === g.id && (
+                <b key={combo.at} className="kt-gift-combo-tag">
+                  ×{combo.count}
+                </b>
+              )}
+            </div>
+          );
+        })}
+      </div>
       <div className="kt-gift-foot">
-        <Link to="/wallet" className="kt-gift-balance">
+        <span className="kt-gift-balance">
           <Coins size={16} />
-          {(wallet?.wallet.balance ?? 0).toLocaleString()}
+          {compactNumber(balance, locale)}
+        </span>
+        <Link to="/wallet" className="kt-gift-recharge">
+          {t("Recharge")} <ChevronRight size={14} />
         </Link>
-        <div className="kt-gift-qty">
-          {[1, 5, 10, 99].map((n) => (
+        <div className="kt-gift-qty" role="radiogroup" aria-label={t("Quantity")}>
+          {QUANTITIES.map((n) => (
             <button
               key={n}
               type="button"
+              role="radio"
+              aria-checked={quantity === n}
               className={quantity === n ? "is-active" : ""}
               onClick={() => setQuantity(n)}
             >
@@ -1017,50 +1491,11 @@ function GiftPanel({
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          className="kt-btn kt-btn-grad"
-          disabled={
-            !gift ||
-            busy ||
-            quantity < 1 ||
-            quantity > 100 ||
-            !Number.isInteger(quantity) ||
-            (wallet?.wallet.balance ?? 0) < cost
-          }
-          onClick={async () => {
-            if (!gift) return;
-            setBusy(true);
-            setError("");
-            const signature = `${gift.id}:${recipient}:${quantity}`;
-            if (pending.current?.signature !== signature)
-              pending.current = { signature, key: crypto.randomUUID() };
-            try {
-              await authenticatedApi("gifts/send", {
-                giftId: gift.id,
-                roomId: target?.room_id ?? roomId,
-                recipientId: recipient,
-                quantity,
-                idempotencyKey: pending.current.key,
-              });
-              pending.current = null;
-              await cache.invalidateQueries({ queryKey: ["community-wallet"] });
-              await cache.invalidateQueries({ queryKey: ["community-history"] });
-              await cache.invalidateQueries({ queryKey: ["community-directory"] });
-              onSent();
-            } catch (e) {
-              setError(e instanceof Error ? e.message : t("Try again"));
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          {busy ? <LoaderCircle className="spinner" size={17} /> : <Gift size={17} />}
-          {t("Send")} {cost ? `· ${cost.toLocaleString()}` : ""}
-        </button>
       </div>
-      {gift && (wallet?.wallet.balance ?? 0) < cost && (
-        <p className="kt-error">{t("Not enough coins")}</p>
+      {gift && (
+        <p className="kt-gift-total">
+          {gift.name} ×{quantity} · <Coins size={12} /> {cost.toLocaleString()}
+        </p>
       )}
       {error && (
         <p className="kt-error" role="alert">

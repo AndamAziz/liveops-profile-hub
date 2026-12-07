@@ -45,82 +45,104 @@ function useSeatRunner(roomId: string) {
   return { run, busy, error };
 }
 
-/** Viewer side: ask for a mic or camera seat, follow the request, or leave the stage. */
+/** Viewer side: TikTok-style sheet to request a guest seat (mic only or with camera). */
 export function ViewerSeatPanel({
   roomId,
   mine,
   active,
+  host,
+  self,
 }: {
   roomId: string;
   mine: Seat | undefined;
   active: Seat[];
+  host: { name: string; avatar: string | null };
+  self: { name: string; avatar: string | null };
 }) {
   const { t } = useI18n();
   const { run, busy, error } = useSeatRunner(roomId);
+  const [camera, setCamera] = useState(false);
   const full = active.length >= SEAT_CAPACITY;
   return (
-    <div className="kt-seats">
-      <div className="kt-seats-head">
-        <strong>{t("Join the LIVE")}</strong>
-        <span className="kt-seats-count">
-          {active.length}/{SEAT_CAPACITY}
-        </span>
+    <div className="kt-join">
+      <div className="kt-join-faces">
+        <Avatar src={host.avatar} name={host.name} size={84} />
+        <Avatar src={self.avatar} name={self.name} size={84} />
       </div>
-      <SeatStrip seats={active} />
       {mine?.status === "active" ? (
-        <div className="kt-seats-state">
-          <Mic size={18} />
-          <span>{t("You are on stage")}</span>
-          <button type="button" className="kt-btn kt-btn-ghost" onClick={() => run("leave")}>
+        <>
+          <h3>{t("You are on stage")}</h3>
+          <p>{t("Everyone in this LIVE can hear you")}</p>
+          <button type="button" className="kt-join-main is-quiet" onClick={() => run("leave")}>
             {t("Leave seat")}
           </button>
-        </div>
+        </>
       ) : mine?.status === "requested" ? (
-        <div className="kt-seats-state">
-          <Clock size={18} />
-          <span>{t("Request sent. Waiting for the host…")}</span>
-          <button type="button" className="kt-btn kt-btn-ghost" onClick={() => run("cancel")}>
-            {t("Cancel")}
-          </button>
-        </div>
-      ) : mine?.status === "invited" ? (
-        <div className="kt-seats-state is-invite">
-          <span>{t("The host invited you to join")}</span>
-          <div>
-            <button type="button" className="kt-btn kt-btn-grad" onClick={() => run("accept")}>
-              {t("Accept")}
-            </button>
-            <button type="button" className="kt-btn kt-btn-ghost" onClick={() => run("decline")}>
-              {t("Decline")}
-            </button>
+        <>
+          <h3>{t("Request sent")}</h3>
+          <p>{t("You'll join as soon as the host approves.")}</p>
+          <div className="kt-join-wait">
+            <LoaderCircle className="spinner" size={16} />
+            {t("Waiting for the host…")}
           </div>
-        </div>
+          <button type="button" className="kt-join-main is-quiet" onClick={() => run("cancel")}>
+            {t("Cancel request")}
+          </button>
+        </>
+      ) : mine?.status === "invited" ? (
+        <>
+          <h3>{t("The host invited you to join")}</h3>
+          <p>{t(mine.media === "audio" ? "Join with mic" : "Join with camera")}</p>
+          <button type="button" className="kt-join-main" onClick={() => run("accept")}>
+            {t("Join")}
+          </button>
+          <button type="button" className="kt-join-link" onClick={() => run("decline")}>
+            {t("Decline")}
+          </button>
+        </>
       ) : (
-        <div className="kt-seats-options">
-          {(["audio", "video"] as const).map((media) => (
-            <button
-              key={media}
-              type="button"
-              disabled={full || Boolean(busy)}
-              onClick={() => run("request", { media })}
-            >
-              <span className={`kt-seats-icon is-${media}`}>
-                {media === "audio" ? <Mic size={24} /> : <Video size={24} />}
-              </span>
-              <strong>{t(media === "audio" ? "Join with mic" : "Join with camera")}</strong>
+        <>
+          <h3>{t("Request to join as a guest")}</h3>
+          <p>
+            {full
+              ? t("All seats are taken")
+              : `${t("You'll be waitlisted for an available spot.")} ${active.length}/${SEAT_CAPACITY}`}
+          </p>
+          <label className="kt-join-toggle">
+            <span className={`kt-seats-icon is-${camera ? "video" : "audio"}`}>
+              {camera ? <Video size={18} /> : <Mic size={18} />}
+            </span>
+            <span>
+              <strong>{t(camera ? "Join with camera" : "Join with mic")}</strong>
               <small>
                 {t(
-                  media === "audio"
-                    ? "Voice only — your camera stays off"
-                    : "Camera and mic, you can turn either off",
+                  camera
+                    ? "Camera and mic, you can turn either off"
+                    : "Voice only — your camera stays off",
                 )}
               </small>
-              {busy === `request::${media}` && <LoaderCircle className="spinner" size={16} />}
-            </button>
-          ))}
-        </div>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={camera}
+              onChange={(e) => setCamera(e.target.checked)}
+              aria-label={t("Camera")}
+            />
+          </label>
+          <small className="kt-join-note">
+            {t("Gifts sent to you while you are a guest count for the host.")}
+          </small>
+          <button
+            type="button"
+            className="kt-join-main"
+            disabled={full || Boolean(busy)}
+            onClick={() => run("request", { media: camera ? "video" : "audio" })}
+          >
+            {busy ? <LoaderCircle className="spinner" size={18} /> : t("Request")}
+          </button>
+        </>
       )}
-      {full && !mine && <p className="kt-muted kt-center">{t("All seats are taken")}</p>}
       {error && (
         <p className="kt-error" role="alert">
           {error}
@@ -134,10 +156,14 @@ export function ViewerSeatPanel({
 export function HostSeatPanel({
   roomId,
   seats,
+  layout,
+  onLayout,
   onProfile,
 }: {
   roomId: string;
   seats: Seat[];
+  layout: "panel" | "grid";
+  onLayout: (layout: "panel" | "grid") => void;
   onProfile: (id: string) => void;
 }) {
   const { t } = useI18n();
@@ -174,6 +200,26 @@ export function HostSeatPanel({
   const requests = pending.filter((s) => s.status === "requested").length;
   return (
     <div className="kt-seats">
+      <div className="kt-layout-pick" role="radiogroup" aria-label={t("Room style")}>
+        {(["panel", "grid"] as const).map((l) => (
+          <button
+            key={l}
+            type="button"
+            role="radio"
+            aria-checked={layout === l}
+            className={layout === l ? "is-active" : ""}
+            onClick={() => onLayout(l)}
+          >
+            <span className={`kt-layout-icon is-${l}`} aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+            {t(l === "panel" ? "Side panel" : "Grid")}
+          </button>
+        ))}
+      </div>
       <div className="kt-segment kt-seats-tabs" role="tablist">
         <button
           type="button"
@@ -353,7 +399,7 @@ function SeatRow({
   );
 }
 
-function SeatStrip({ seats }: { seats: Seat[] }) {
+export function SeatStrip({ seats }: { seats: Seat[] }) {
   return (
     <div className="kt-seat-strip">
       {Array.from({ length: SEAT_CAPACITY }, (_, i) => {

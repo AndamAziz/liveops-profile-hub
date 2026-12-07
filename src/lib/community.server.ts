@@ -54,6 +54,8 @@ export async function communityOperation(
     return { ok: true };
   }
   if (data.op === "history") {
+    const { grantWelcomeCoins } = await import("./welcome-coins.server");
+    await grantWelcomeCoins(actor);
     const [wallet, ledger, purchases, gifts] = await Promise.all([
       client.from("wallets").select("balance,test_coins_claimed").eq("user_id", actor).single(),
       client

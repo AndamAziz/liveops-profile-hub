@@ -54,6 +54,8 @@ import { LanguagePicker } from "./language-picker";
 import { Avatar } from "./kt/avatar";
 import { Sheet } from "./kt/sheet";
 import { VideoGrid } from "./kt/video-grid";
+import { StoriesBar, StoryRingAvatar } from "./kt/stories";
+import { LevelProgram } from "./kt/level-program";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Switch } from "./ui/switch";
@@ -132,7 +134,13 @@ export function ProfilePage({ id }: { id: string }) {
             </Link>
           ) : (
             <span className="kt-profile-avatar">
-              <Avatar src={avatar} name={name} size={112} />
+              <StoryRingAvatar
+                userId={id}
+                selfId={data.self.id}
+                name={name}
+                avatar={avatar}
+                size={112}
+              />
             </span>
           )}
           <div className="kt-profile-id">
@@ -459,6 +467,7 @@ function ProfileEditor({ onDone }: { onDone: () => void }) {
 export function WalletPage() {
   const [page, setPage] = useState(0);
   const { data } = useSuspenseQuery(historyQuery(page));
+  const { data: me } = useSuspenseQuery(directoryQuery());
   const { t, locale } = useI18n();
   const reasonLabel = (r: string) =>
     t(
@@ -497,6 +506,7 @@ export function WalletPage() {
           </div>
           <small className="kt-wallet-note">{t("Recharge opens with Google Play Billing.")}</small>
         </section>
+        <LevelProgram level={me.self.level} coins={me.self.total_coins_sent} />
         <h2 className="kt-h2">{t("History")}</h2>
         <div className="kt-ledger">
           {data.ledger.map((l) => (
@@ -580,6 +590,7 @@ const NOTIFICATION_ICONS: Record<string, ReactNode> = {
 };
 export function NotificationsPage() {
   const { data } = useSuspenseQuery(notificationsQuery());
+  const { data: me } = useSuspenseQuery(directoryQuery());
   const run = useServerFn(community);
   const cache = useQueryClient();
   const { t, locale } = useI18n();
@@ -616,6 +627,13 @@ export function NotificationsPage() {
             </button>
           )}
         </header>
+        <StoriesBar
+          self={{
+            id: me.self.id,
+            name: me.self.display_name || me.self.username || "",
+            avatar: me.self.avatar_url,
+          }}
+        />
         <div className="kt-chips">
           {(
             [

@@ -1,0 +1,57 @@
+import { z } from "zod";
+
+const id = z.uuid();
+
+export const storyRequestSchema = z.discriminatedUnion("op", [
+  z.object({ op: z.literal("feed"), target: id.optional() }).strict(),
+  z
+    .object({
+      op: z.literal("create"),
+      path: z
+        .string()
+        .regex(/^[0-9a-f-]{36}\/stories\/[A-Za-z0-9._-]{8,120}$/)
+        .max(200),
+      type: z.enum(["image", "video"]),
+      caption: z.string().trim().max(150).default(""),
+    })
+    .strict(),
+  z.object({ op: z.enum(["view", "delete", "viewers"]), story: id }).strict(),
+]);
+export type StoryRequest = z.infer<typeof storyRequestSchema>;
+
+export const storyItemSchema = z.object({
+  id,
+  media_path: z.string(),
+  media_type: z.enum(["image", "video"]),
+  caption: z.string(),
+  created_at: z.string(),
+  expires_at: z.string(),
+  viewed: z.boolean(),
+  views: z.number().nullable().optional(),
+});
+export type StoryItem = z.infer<typeof storyItemSchema>;
+
+export const storyGroupSchema = z.object({
+  user_id: id,
+  name: z.string(),
+  username: z.string().nullable(),
+  avatar_url: z.string().nullable(),
+  level: z.number().nullable(),
+  seen: z.boolean(),
+  live_room: id.nullable(),
+  stories: z.array(storyItemSchema),
+});
+export type StoryGroup = z.infer<typeof storyGroupSchema>;
+
+export const storyViewersSchema = z.object({
+  viewers: z.array(
+    z.object({
+      user_id: id,
+      name: z.string(),
+      username: z.string().nullable(),
+      avatar_url: z.string().nullable(),
+      level: z.number().nullable(),
+      viewed_at: z.string(),
+    }),
+  ),
+});

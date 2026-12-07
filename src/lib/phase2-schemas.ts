@@ -12,6 +12,16 @@ export const artworkKeys = [
   "dance",
   "sun_flag",
   "castle",
+  "nergiz",
+  "tea",
+  "kew",
+  "waterfall",
+  "halgurd",
+  "lalish",
+  "peshmerga",
+  "klaw",
+  "tembur",
+  "newroz",
 ] as const;
 export const giftEditSchema = z
   .object({

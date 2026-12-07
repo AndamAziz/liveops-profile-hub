@@ -62,6 +62,22 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
               userId: auth.userId,
             });
           }
+          if (d.op === "engage") {
+            // room_engage is newer than the generated types.
+            const r = await (db as unknown as SupabaseClient).rpc("room_engage", {
+              _actor: auth.userId,
+              _room: d.roomId,
+              _kind: d.kind,
+              _count: d.count,
+              ...(d.layout ? { _layout: d.layout } : {}),
+            });
+            if (r.error)
+              return apiResponse(
+                { error: "engage_rejected" },
+                r.error.code === "42501" ? 403 : r.error.code === "22023" ? 409 : 503,
+              );
+            return apiResponse(r.data);
+          }
           if (d.op === "extras" || d.op === "seat") {
             // seat_action/room_extras are newer than the generated types.
             const rpc = db as unknown as SupabaseClient;

@@ -37,12 +37,30 @@ function NotFoundComponent() {
   );
 }
 
+/**
+ * A tab opened before a deploy still asks for the previous build's page files, which are gone.
+ * Those load errors are fixed by loading the current build, so the page reloads itself once.
+ */
+const STALE_BUILD =
+  /dynamically imported module|Importing a module script failed|error loading dynamically|ChunkLoadError|Loading chunk|Unable to preload CSS|Failed to fetch module|reading 'component'/i;
+const RELOADED_AT = "kurd-tik-stale-reload-at";
+function reloadForNewBuild() {
+  if (typeof window === "undefined") return false;
+  const last = Number(sessionStorage.getItem(RELOADED_AT) ?? 0);
+  if (Date.now() - last < 30_000) return false; // already tried: show the error instead of looping
+  sessionStorage.setItem(RELOADED_AT, String(Date.now()));
+  window.location.reload();
+  return true;
+}
+
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
+  const stale = STALE_BUILD.test(error instanceof Error ? error.message : String(error));
   useEffect(() => {
+    if (stale && reloadForNewBuild()) return;
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
+  }, [error, stale]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -56,6 +74,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
+              if (stale) return window.location.reload();
               router.invalidate();
               reset();
             }}
@@ -168,6 +187,14 @@ function RootComponent() {
     });
     return () => data.subscription.unsubscribe();
   }, [router, queryClient]);
+  // Vite reports a page file it could not preload (usually a deploy happened): load the new build.
+  useEffect(() => {
+    const onPreloadError = (e: Event) => {
+      if (reloadForNewBuild()) e.preventDefault();
+    };
+    window.addEventListener("vite:preloadError", onPreloadError);
+    return () => window.removeEventListener("vite:preloadError", onPreloadError);
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

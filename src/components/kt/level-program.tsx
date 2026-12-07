@@ -1,18 +1,7 @@
 import { Coins, Lock, Sparkles } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { LEVEL_BANDS as TIERS, MAX_LEVEL, coinsFor } from "@/lib/levels";
 import { LevelBadge } from "../level-badge";
-
-const MAX_LEVEL = 50;
-/** Mirrors PostgreSQL level_for_coins: level L starts at 50 · (L − 1)³ lifetime coins sent. */
-const coinsFor = (level: number) => 50 * (level - 1) ** 3;
-
-const TIERS = [
-  { group: "bronze", from: 1, to: 10, perk: "Level badge in chat and profile" },
-  { group: "silver", from: 11, to: 20, perk: "Your entrance is announced in LIVE rooms" },
-  { group: "gold", from: 21, to: 30, perk: "Entrance chime for everyone in the room" },
-  { group: "diamond", from: 31, to: 40, perk: "Grand royal entrance with fanfare" },
-  { group: "royal", from: 41, to: 50, perk: "Shining royal badge everywhere" },
-] as const;
 
 /** Gifter level programme: the level grows with every coin spent on gifts, up to level 50. */
 export function LevelProgram({ level, coins }: { level: number | null; coins: number }) {

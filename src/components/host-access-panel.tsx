@@ -46,6 +46,8 @@ export function HostAccessPanel({ userId }: { userId: string }) {
     }
   }
   const verified = status.data?.verified ?? false;
+  // The database keeps golden levels (above 50) for the owner's own account.
+  const maxGrant = status.data?.admin ? 99 : 50;
   return (
     <div className="activity-sections">
       <h3>
@@ -76,7 +78,8 @@ export function HostAccessPanel({ userId }: { userId: string }) {
             {status.data?.levelGrant ? `Level ${status.data.levelGrant}` : "No honorary level"}
           </strong>
           <span>
-            Shown when higher than the level earned from gifts. Levels above 50 are honorary only.
+            Shown when higher than the level earned from gifts. Levels above 50 (the golden badge)
+            are reserved for the owner.
           </span>
         </div>
         <form
@@ -84,7 +87,7 @@ export function HostAccessPanel({ userId }: { userId: string }) {
           onSubmit={(e) => {
             e.preventDefault();
             const v = Number(new FormData(e.currentTarget).get("level"));
-            if (Number.isInteger(v) && v >= 0 && v <= 99) void badge("level_grant", v);
+            if (Number.isInteger(v) && v >= 0 && v <= maxGrant) void badge("level_grant", v);
           }}
         >
           <input
@@ -92,7 +95,7 @@ export function HostAccessPanel({ userId }: { userId: string }) {
             name="level"
             type="number"
             min={0}
-            max={99}
+            max={maxGrant}
             defaultValue={status.data?.levelGrant ?? 0}
             aria-label="Honorary level (0 removes it)"
             className="w-20 rounded-md border border-input bg-transparent px-2"

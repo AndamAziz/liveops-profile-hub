@@ -30,12 +30,14 @@ const GEMS: Record<string, React.ReactNode> = {
   ),
 };
 
+/** Tapping a badge opens the level guide (see LevelInfoHost). */
 export function LevelBadge({ level }: { level: number | null }) {
   const value = level ?? 1;
   const group = badgeForLevel(value);
   return (
     <span
       className={`level-badge badge-${group}`}
+      data-level={value}
       title={`${group} · Level ${value}`}
       aria-label={`${group} level ${value}`}
     >

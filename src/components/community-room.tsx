@@ -476,7 +476,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     else if (entrance.level >= ENTRANCE_SOUND_LEVEL) playGiftSound("entrance", "epic");
     const timer = setTimeout(
       () => setEntrance(entranceQueue.current.shift() ?? null),
-      entrance.level >= ROYAL_LEVEL ? 4200 : 3000,
+      badgeForLevel(entrance.level) === "legend" ? 4200 : 3000,
     );
     return () => clearTimeout(timer);
   }, [entrance]);
@@ -1602,7 +1602,20 @@ function FeedRow({ line, onProfile }: { line: FeedLine; onProfile: (id: string) 
 function EntranceBanner({ entrance }: { entrance: Entrance }) {
   const { t } = useI18n();
   const tier = badgeForLevel(entrance.level);
-  const royal = entrance.level >= ROYAL_LEVEL;
+  // Legend (honorary, above 50) keeps the big golden entrance; everyone else gets TikTok's
+  // slim pill, coloured by their level group.
+  const royal = tier === "legend";
+  if (!royal)
+    return (
+      <div className={`kt-entrance is-slim is-${tier}`} role="status">
+        <LevelBadge level={entrance.level} />
+        <strong>
+          <DisplayName name={entrance.name} />
+        </strong>
+        <VerifiedTick id={entrance.userId} size={12} />
+        <span className="kt-entrance-joined">{t("joined")}</span>
+      </div>
+    );
   return (
     <div className={`kt-entrance is-${tier} ${royal ? "is-royal-grand" : ""}`} role="status">
       {royal && <span className="kt-entrance-glow" aria-hidden="true" />}

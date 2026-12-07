@@ -2200,3 +2200,19 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-room-msg.is-mention > div { padding: 3px 8px 4px; margin-inline-start: -2px; border-radius: 10px; background: oklch(0.62 0.2 10 / .16); box-shadow: inset 2px 0 0 #fe2c55; }
 .kt-room-to-you { display: inline-flex; align-items: center; gap: 3px; margin-top: 1px; font-size: 10.5px; font-weight: 700; color: oklch(0.8 0.13 10); }
 .kt-room.is-typing .kt-battle-wins { display: none; }
+
+/* Entrances: TikTok's slim pill (colour by level group); the legend entrance stays big but neater */
+.kt-entrance.is-slim { width: fit-content; align-self: flex-start; gap: 6px; height: 26px; padding: 0 12px 0 4px; margin-inline-start: 0; border-radius: 99px; background: linear-gradient(90deg, var(--en-a), var(--en-b)); box-shadow: 0 4px 14px -6px var(--en-glow); font-size: 12.5px; }
+.kt-gift-banners .kt-entrance.is-slim { margin-inline-start: 0; max-width: min(300px, calc(100vw - 100px)); }
+.kt-entrance.is-slim strong { min-width: 0; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 750; }
+.kt-entrance.is-slim .level-badge { height: 18px; min-width: 32px; font-size: 10px; }
+.kt-entrance.is-slim .kt-entrance-joined { flex-shrink: 0; font-weight: 600; opacity: .95; }
+.kt-entrance.is-slim.is-bronze { --en-a: oklch(0.55 0.1 50 / .92); --en-b: oklch(0.45 0.08 40 / .85); }
+.kt-entrance.is-slim.is-silver { --en-a: oklch(0.55 0.08 250 / .92); --en-b: oklch(0.48 0.1 265 / .85); }
+.kt-entrance.is-slim.is-gold { --en-a: oklch(0.66 0.14 70 / .94); --en-b: oklch(0.55 0.14 50 / .86); }
+.kt-entrance.is-slim.is-diamond { --en-a: oklch(0.52 0.2 285 / .94); --en-b: oklch(0.5 0.17 255 / .86); }
+.kt-entrance.is-slim.is-royal { --en-a: oklch(0.55 0.24 330 / .94); --en-b: oklch(0.45 0.22 295 / .86); }
+.kt-entrance.is-royal-grand strong { font-size: 13.5px; }
+.kt-entrance.is-royal-grand .kt-entrance-who strong { max-width: 150px; }
+.kt-entrance.is-royal-grand .kt-entrance-text small { font-size: 11px; }
+.kt-entrance.is-royal-grand { padding: 6px 30px 6px 8px; }

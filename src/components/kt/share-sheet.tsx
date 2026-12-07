@@ -1,3 +1,4 @@
+import { canShareNatively, copyText, shareLink } from "@/lib/share";
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -64,7 +65,7 @@ export function ShareSheet({ video, onClose }: { video: VideoItem | null; onClos
             type="button"
             className="kt-share-target"
             onClick={async () => {
-              await navigator.clipboard.writeText(url).catch(() => {});
+              await copyText(url).catch(() => {});
               track("copy");
               setCopied(true);
               setTimeout(() => setCopied(false), 1600);
@@ -84,13 +85,13 @@ export function ShareSheet({ video, onClose }: { video: VideoItem | null; onClos
               {s.label}
             </button>
           ))}
-          {typeof navigator !== "undefined" && "share" in navigator && (
+          {canShareNatively() && (
             <button
               type="button"
               className="kt-share-target"
               onClick={async () => {
                 try {
-                  await navigator.share({ title: "Kurd Tik", text, url });
+                  await shareLink({ title: "Kurd Tik", text, url });
                   track("native");
                 } catch {
                   /* dismissed */

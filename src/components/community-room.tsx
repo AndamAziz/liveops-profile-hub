@@ -1,3 +1,4 @@
+import { canShareNatively, copyText, shareLink } from "@/lib/share";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
@@ -15,7 +16,6 @@ import {
   LoaderCircle,
   Plus,
   Check,
-  Smile,
   Mic,
   UserRound,
   MicOff,
@@ -35,6 +35,7 @@ import {
   SwitchCamera,
   Flag,
   Sparkles,
+  Languages,
 } from "lucide-react";
 import {
   authenticatedApi,
@@ -43,6 +44,9 @@ import {
   roomQuery,
 } from "@/lib/community-queries";
 import { community } from "@/lib/community.functions";
+import { translate } from "@/lib/translate.functions";
+import { deviceLanguage, type TranslateResponse } from "@/lib/translate-schemas";
+import { CommentMenu } from "./kt/comment-menu";
 import {
   ACTIVE_BATTLE_PHASES,
   pkInboxQuery,
@@ -102,8 +106,6 @@ const engageSchema = z.object({
   accepted: z.number().optional(),
   shares: z.number().optional(),
 });
-
-const QUICK_EMOJI = ["❤️", "😂", "🔥", "👏", "😍", "🌹", "💯", "🙏"];
 
 type GiftBanner = {
   key: string;
@@ -204,6 +206,12 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const [clean, setClean] = useState(false);
   const [sound, setSound] = useState(true);
   const messageKey = useRef<string | null>(null);
+  /** The comment whose TikTok-style menu is open (reply, translate, +1, report). */
+  const [menuFor, setMenuFor] = useState<RoomMessage | null>(null);
+  /** Comments translated into the device language, by message id. */
+  const [translations, setTranslations] = useState<
+    Record<string, (TranslateResponse & { same: boolean }) | "loading" | "error">
+  >({});
   const eventCursor = useRef<number | null>(null);
   const [banners, setBanners] = useState<GiftBanner[]>([]);
   const [scene, setScene] = useState<SceneGift | null>(null);
@@ -717,9 +725,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       })
       .catch(() => {});
     try {
-      if (navigator.share) await navigator.share({ title: data.room.title, url });
+      if (canShareNatively()) await shareLink({ title: data.room.title, url });
       else {
-        await navigator.clipboard.writeText(url);
+        await copyText(url);
         setError(t("Link copied"));
       }
     } catch {
@@ -780,6 +788,35 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     messageKey.current = null;
     input.current?.focus();
   };
+  async function translateMessage(m: RoomMessage) {
+    const current = translations[m.id];
+    if (current === "loading") return;
+    if (current && current !== "error") {
+      // Translated already: tapping again shows the original words.
+      setTranslations(({ [m.id]: _gone, ...rest }) => rest);
+      return;
+    }
+    const to = deviceLanguage();
+    setTranslations((all) => ({ ...all, [m.id]: "loading" }));
+    try {
+      const r = await translate({ data: { text: m.body, to } });
+      const same = Boolean(r.from && r.from.split("-")[0] === to.split("-")[0]);
+      setTranslations((all) => ({ ...all, [m.id]: { ...r, same } }));
+    } catch {
+      setTranslations((all) => ({ ...all, [m.id]: "error" }));
+    }
+  }
+  /** "+1 Copy to send": post the same words as your own comment. */
+  async function sendCopy(m: RoomMessage) {
+    await authenticatedApi("live/interactions", {
+      op: "chat",
+      roomId,
+      body: m.body,
+      idempotencyKey: crypto.randomUUID(),
+    });
+    stuck.current = true;
+    await query.refetch();
+  }
   const openMessage = (m: RoomMessage) => {
     if (!p.can_moderate) return setProfile(m.user_id);
     setActionsFor({
@@ -1111,12 +1148,41 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                         )
                       )}
                     </button>
-                    <p
-                      onClick={() => replyTo(item.m)}
-                      title={item.m.user_id !== selfId ? t("Reply") : undefined}
-                    >
-                      <ChatBody body={item.m.body} me={myHandle} />
+                    <p onClick={() => setMenuFor(item.m)}>
+                      <ChatBody
+                        body={(() => {
+                          const tr = translations[item.m.id];
+                          return tr && typeof tr === "object" && !tr.same ? tr.text : item.m.body;
+                        })()}
+                        me={myHandle}
+                      />
                     </p>
+                    {(() => {
+                      const tr = translations[item.m.id];
+                      if (!tr) return null;
+                      if (tr === "loading")
+                        return (
+                          <small className="kt-room-tr">
+                            <LoaderCircle className="spinner" size={11} /> {t("Translating…")}
+                          </small>
+                        );
+                      if (tr === "error")
+                        return (
+                          <small className="kt-room-tr is-error">
+                            {t("Translation is unavailable right now.")}
+                          </small>
+                        );
+                      return (
+                        <button
+                          type="button"
+                          className="kt-room-tr"
+                          onClick={() => void translateMessage(item.m)}
+                        >
+                          <Languages size={11} strokeWidth={2.4} />
+                          {t(tr.same ? "Already in your language" : "Translated · Show original")}
+                        </button>
+                      );
+                    })()}
                     {item.m.user_id !== selfId && mentions(item.m.body, myHandle) && (
                       <small className="kt-room-to-you">
                         <Reply size={11} strokeWidth={2.6} /> {t("Replied to you")}
@@ -1161,24 +1227,6 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           </button>
 
           <footer className={`kt-room-bar ${typing ? "is-typing" : ""}`}>
-            {typing && p.comments_enabled && (
-              <div className="kt-room-emoji">
-                {QUICK_EMOJI.map((e) => (
-                  <button
-                    key={e}
-                    type="button"
-                    onMouseDown={(ev) => ev.preventDefault()}
-                    onClick={() => {
-                      setMessage((m) => (m + e).slice(0, 500));
-                      messageKey.current = null;
-                      input.current?.focus();
-                    }}
-                  >
-                    {e}
-                  </button>
-                ))}
-              </div>
-            )}
             <form onSubmit={send} className="kt-room-input">
               <input
                 ref={input}
@@ -1196,7 +1244,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                   messageKey.current = null;
                 }}
               />
-              {message.trim() ? (
+              {message.trim() && (
                 <button
                   type="submit"
                   disabled={busy || !p.comments_enabled}
@@ -1206,8 +1254,6 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 >
                   {busy ? <LoaderCircle className="spinner" size={16} /> : <Send size={16} />}
                 </button>
-              ) : (
-                <Smile size={20} className="kt-room-input-icon" aria-hidden="true" />
               )}
             </form>
             {!typing && (
@@ -1474,6 +1520,45 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               setSheet("");
               openProfile(id);
             }}
+          />
+        )}
+      </Sheet>
+      <Sheet
+        open={Boolean(menuFor)}
+        onOpenChange={(o) => !o && setMenuFor(null)}
+        title={t("Comment")}
+        className="kt-cmenu-sheet"
+      >
+        {menuFor && (
+          <CommentMenu
+            key={menuFor.id}
+            message={menuFor}
+            roomId={roomId}
+            own={menuFor.user_id === selfId}
+            canReply={p.comments_enabled && menuFor.user_id !== selfId && Boolean(menuFor.username)}
+            canSend={p.comments_enabled}
+            canManage={p.can_moderate}
+            translated={(() => {
+              const tr = translations[menuFor.id];
+              return Boolean(tr && typeof tr === "object");
+            })()}
+            onReply={() => {
+              const m = menuFor;
+              setMenuFor(null);
+              // Let the sheet close before the keyboard opens on the chat input.
+              setTimeout(() => replyTo(m), 60);
+            }}
+            onTranslate={() => {
+              void translateMessage(menuFor);
+              setMenuFor(null);
+            }}
+            onSendCopy={() => sendCopy(menuFor)}
+            onManage={() => {
+              const m = menuFor;
+              setMenuFor(null);
+              openMessage(m);
+            }}
+            onClose={() => setMenuFor(null)}
           />
         )}
       </Sheet>

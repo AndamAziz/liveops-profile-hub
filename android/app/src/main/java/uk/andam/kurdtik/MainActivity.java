@@ -4,6 +4,9 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -14,6 +17,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -23,6 +27,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -82,10 +87,13 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
+        // Lay out like the web app, not scaled by the phone's font size setting.
+        s.setTextZoom(100);
         s.setUserAgentString(s.getUserAgentString() + " KurdTikAndroid/" + BuildConfig.VERSION_NAME);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
+        web.addJavascriptInterface(new NativeBridge(), "KurdTikNative");
         web.setWebViewClient(new ShellClient());
         web.setWebChromeClient(new ShellChrome());
         web.setDownloadListener((url, ua, disposition, mime, length) -> openExternal(Uri.parse(url)));
@@ -123,6 +131,36 @@ public class MainActivity extends Activity {
             startActivity(i);
         } catch (Exception ignored) {
             // No app can open this link; stay on the current page.
+        }
+    }
+
+    /** window.KurdTikNative: the Android share sheet and clipboard for the web app. */
+    private class NativeBridge {
+        @JavascriptInterface
+        public void share(String title, String text, String url) {
+            runOnUiThread(() -> {
+                String body = text == null || text.isEmpty() ? url : text + "\n" + url;
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("text/plain");
+                send.putExtra(Intent.EXTRA_SUBJECT, title);
+                send.putExtra(Intent.EXTRA_TEXT, body);
+                try {
+                    startActivity(Intent.createChooser(send, title));
+                } catch (ActivityNotFoundException ignored) {
+                    copy(url);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void copy(String text) {
+            runOnUiThread(() -> {
+                ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (clipboard == null) return;
+                clipboard.setPrimaryClip(ClipData.newPlainText("Kurd Tik", text));
+                // Android 13+ shows its own copied notice.
+                if (Build.VERSION.SDK_INT < 33) Toast.makeText(MainActivity.this, "✓", Toast.LENGTH_SHORT).show();
+            });
         }
     }
 

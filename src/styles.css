@@ -1754,3 +1754,19 @@ body { -webkit-font-smoothing: antialiased; }
 .admin-coin-grant-form label { display: grid; gap: 6px; font-size: 12px; color: var(--muted-foreground); }
 .admin-coin-grant-ok { margin-top: 12px; font-size: 13px; color: var(--success); }
 @media (max-width: 760px) { .admin-coin-grant-form { grid-template-columns: 1fr; } }
+
+/* PK v3 — mic guests sit in the bottom-left corner as round faces with a mic switch */
+.kt-battle-side .kt-stage-mini { inset-inline: auto; left: 8px; bottom: 36px; width: auto; max-width: none; flex-direction: column-reverse; gap: 8px; }
+.kt-mini { position: relative; width: 50px; height: 50px; }
+.kt-stage .kt-stage-mini .kt-mini .kt-tile { width: 50px; height: 50px; aspect-ratio: 1; border-radius: 50%; border: 0; padding: 2px; background: linear-gradient(135deg, #ff2e63, #ffc53d); box-shadow: 0 6px 16px -6px oklch(0 0 0 / .8); overflow: hidden; }
+.kt-stage .kt-stage-mini .kt-mini .kt-tile video { border-radius: 50%; }
+.kt-stage .kt-stage-mini .kt-mini .kt-tile.is-speaking { background: linear-gradient(135deg, #2ee59d, #1fb6ff); animation: kt-mini-talk 1s ease-in-out infinite; }
+.kt-stage .kt-stage-mini .kt-mini.is-off .kt-tile { background: oklch(0.45 0.02 285); }
+.kt-stage .kt-stage-mini .kt-tile-avatar .kt-avatar { width: 44px !important; height: 44px !important; font-size: 16px !important; border: 2px solid #111; }
+.kt-stage .kt-stage-mini .kt-tile-voicebg, .kt-stage .kt-stage-mini .kt-tile-label { display: none; }
+@keyframes kt-mini-talk { 50% { box-shadow: 0 0 0 4px oklch(0.8 0.15 170 / .35), 0 6px 16px -6px oklch(0 0 0 / .8); } }
+.kt-mini-mic { position: absolute; right: -4px; bottom: -3px; z-index: 2; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; background: oklch(0.62 0.17 155); border: 2px solid #0b0b10; box-shadow: 0 2px 6px oklch(0 0 0 / .5); }
+.kt-mini.is-off .kt-mini-mic { background: oklch(0.6 0.22 20); }
+.kt-mini-mic.is-static { pointer-events: none; }
+button.kt-mini-mic:active { transform: scale(.9); }
+.kt-battle-side.is-blue .kt-battle-mute { top: auto; bottom: 36px; right: 8px; width: 30px; height: 30px; }

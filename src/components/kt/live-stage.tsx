@@ -52,6 +52,7 @@ export function LiveStage({
   onSelect,
   layout = "panel",
   onRequest,
+  onGuestMic,
 }: {
   roomId: string;
   host: StageMember;
@@ -71,6 +72,8 @@ export function LiveStage({
   layout?: "panel" | "grid";
   /** Shows a "+ Request" tile that opens the join sheet (viewers with a free seat). */
   onRequest?: (() => void) | undefined;
+  /** Host / LIVE admin: take a guest's mic away or give it back (compact PK view). */
+  onGuestMic?: ((id: string, mute: boolean) => void) | undefined;
 }) {
   const { t } = useI18n();
   const room = useRef<Room | null>(null);
@@ -309,7 +312,50 @@ export function LiveStage({
         {!panel && request}
       </div>
       {compact && guests.length > 0 && (
-        <div className="kt-stage-mini">{guests.slice(0, 4).map((g, i) => tile(g, i + 1))}</div>
+        <div className="kt-stage-mini">
+          {guests.slice(0, 4).map((g, i) => {
+            const mine = g.id === selfId;
+            const live = micOn(participant(g.id));
+            const off = Boolean(g.muted) || !live;
+            // The guest switches their own mic; the host (or a LIVE admin) can take it away.
+            const canToggle = mine ? !g.muted && onStage : Boolean(onGuestMic);
+            return (
+              <div key={g.id} className={`kt-mini ${off ? "is-off" : ""}`}>
+                {tile(g, i + 1)}
+                {canToggle ? (
+                  <button
+                    type="button"
+                    className="kt-mini-mic"
+                    aria-pressed={off}
+                    aria-label={`${g.name} · ${t(off ? "Unmute" : "Mute")}`}
+                    title={t(off ? "Unmute" : "Mute")}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (mine)
+                        void room.current?.localParticipant
+                          .setMicrophoneEnabled(!live)
+                          .then(bump)
+                          .catch(() => {});
+                      else onGuestMic?.(g.id, !g.muted);
+                    }}
+                  >
+                    {off ? (
+                      <MicOff size={11} strokeWidth={2.6} />
+                    ) : (
+                      <Mic size={11} strokeWidth={2.6} />
+                    )}
+                  </button>
+                ) : (
+                  off && (
+                    <span className="kt-mini-mic is-static" aria-label={t("Muted")}>
+                      <MicOff size={11} strokeWidth={2.6} />
+                    </span>
+                  )
+                )}
+              </div>
+            );
+          })}
+        </div>
       )}
       {panel && (guests.length > 0 || request) && (
         <div className="kt-stage-side">

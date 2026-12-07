@@ -728,6 +728,7 @@ const words: Record<string, [string, string]> = {
   Verified: ["پشتڕاستکراوە", "موثّق"],
   "Coins from Kurd Tik": ["کۆین لە Kurd Tik ەوە", "عملات من Kurd Tik"],
   "Owner top-up": ["پڕکردنەوەی خاوەن", "تعبئة المالك"],
+  "The other host muted the connection": ["لایڤچییەکەی تر پەیوەندییەکەی بێدەنگ کرد", "المضيف الآخر كتم الاتصال"],
 };
 const Context = createContext({
   locale: "en" as Locale,

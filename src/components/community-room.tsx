@@ -676,6 +676,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 offset={offset}
                 hostAvatar={p.host_avatar}
                 opponentMuted={p.opponent_muted}
+                mutedByOpponent={p.muted_by_opponent}
                 canManage={p.can_moderate}
                 own={{
                   guests: guestMembers,
@@ -1444,6 +1445,7 @@ function BattleView({
   offset,
   hostAvatar,
   opponentMuted,
+  mutedByOpponent,
   canManage,
   own,
   onProfile,
@@ -1454,8 +1456,10 @@ function BattleView({
   now: number;
   offset: number;
   hostAvatar: string | null;
-  /** The other host's audio is muted in this room. */
+  /** This room's switch: the other host is muted here (and this host there). */
   opponentMuted: boolean;
+  /** The other host flipped their switch: the two rooms do not hear each other either way. */
+  mutedByOpponent: boolean;
   /** Host or LIVE admin of this room. */
   canManage: boolean;
   own: OwnStage;
@@ -1501,6 +1505,15 @@ function BattleView({
           ? "win"
           : "lose";
 
+  const silenced = opponentMuted || mutedByOpponent;
+  async function guestMic(id: string, mute: boolean) {
+    try {
+      await seatAction(roomId, mute ? "mute" : "unmute", { targetId: id });
+      await cache.invalidateQueries({ queryKey: ["community-room", roomId] });
+    } catch {
+      setFailed(t("Try again"));
+    }
+  }
   async function toggleOpponent() {
     setBusy("mute");
     setFailed("");
@@ -1572,9 +1585,10 @@ function BattleView({
                 publishing={mine ? own.publishing : side.user_id === selfId}
                 startCamera={mine ? own.startCamera : false}
                 hostMuted={mine ? own.hostMuted : false}
-                silent={!mine && opponentMuted}
+                silent={!mine && silenced}
                 compact
                 onSelect={onProfile}
+                onGuestMic={mine && canManage ? (id, mute) => void guestMic(id, mute) : undefined}
               />
               {!mine && (
                 <button
@@ -1591,20 +1605,26 @@ function BattleView({
                 (canManage ? (
                   <button
                     type="button"
-                    className={`kt-battle-mute ${opponentMuted ? "is-muted" : ""}`}
+                    className={`kt-battle-mute ${silenced ? "is-muted" : ""}`}
                     aria-pressed={opponentMuted}
                     aria-label={t(opponentMuted ? "Unmute opponent" : "Mute opponent")}
-                    title={t(opponentMuted ? "Unmute opponent" : "Mute opponent")}
+                    title={t(
+                      opponentMuted
+                        ? "Unmute opponent"
+                        : mutedByOpponent
+                          ? "The other host muted the connection"
+                          : "Mute opponent",
+                    )}
                     disabled={busy === "mute"}
                     onClick={(e) => {
                       e.stopPropagation();
                       void toggleOpponent();
                     }}
                   >
-                    {opponentMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+                    {silenced ? <VolumeX size={15} /> : <Volume2 size={15} />}
                   </button>
                 ) : (
-                  opponentMuted && (
+                  silenced && (
                     <span
                       className="kt-battle-mute is-muted is-static"
                       title={t("Opponent muted")}

@@ -53,6 +53,6 @@ use the editor.
 - Room moderation and guest consent are room-scoped service-only operations; moderator assignments never create administrative or wallet authority.
 - Media discovery requires a verified host media-track callback (camera or microphone, so voice LIVEs are discoverable); WebCrypto token/webhook helpers fail closed without provider configuration, keeping logical room status separate from broadcast status.
 - Public OpenAPI derives input schemas from the same validators used by the first-party Android handlers, preventing contract drift.
-- Comment toggling and PK opponent mute are moderator room_control actions; opponent mute is a per-room presentation flag that silences playback for that room's audience only, never the other host's broadcast.
+- Comment toggling and PK opponent mute are moderator room_control actions; opponent mute is a per-room flag that silences playback only (never a broadcast); either host's switch silences both rooms of the connection (muted_by_opponent).
 - Displayed levels are `greatest(earned level, admin level_grant)`; levels above 50 are honorary only. Blue ticks (`profiles.verified`) and grants change only through audited admin_community_action, and clients read verified ids from a service-only RPC.
 - Unlimited wallets (the owner) never fail a gift: process_gift first mints only the shortfall as an owner_mint ledger row, so wallet balances always equal their ledger sums.

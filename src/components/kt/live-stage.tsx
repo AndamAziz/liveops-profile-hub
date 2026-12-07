@@ -1,0 +1,881 @@
+import { useEffect, useRef, useState } from "react";
+import type { Room, Participant, VideoTrack, LocalVideoTrack } from "livekit-client";
+import {
+  Mic,
+  MicOff,
+  Video,
+  VideoOff,
+  RefreshCw,
+  Volume2,
+  Crown,
+  Plus,
+  ScreenShareOff,
+  Coins,
+  X,
+} from "lucide-react";
+import { ScreenShareIcon } from "./room-icons";
+import { z } from "zod";
+import { authenticatedApi } from "@/lib/community-queries";
+import { useI18n } from "@/lib/i18n";
+import { compactNumber } from "@/lib/video-queries";
+import { publishStage, registerStage } from "@/lib/stage-control";
+import { Avatar } from "./avatar";
+
+export type StageMember = {
+  id: string;
+  name: string;
+  avatar: string | null;
+  muted?: boolean;
+  /** Coins this person has received in the LIVE (shown next to their name). */
+  coins?: number;
+};
+
+type Sdk = typeof import("livekit-client");
+
+/**
+ * LIVE stage: one LiveKit room rendered as TikTok-style tiles — the host, then up to ten guests
+ * on mic or camera. Audio-only seats show the member's avatar with a speaking ring. The local
+ * member gets mic/camera controls when the server token allows publishing.
+ */
+/** Connections kept for a few seconds after a stage unmounts, keyed by room and role. */
+const parked = new Map<string, { room: Room; sdk: Sdk; timer: ReturnType<typeof setTimeout> }>();
+
+const MAX_SILENT_RETRIES = 4;
+
+export function LiveStage({
+  roomId,
+  host,
+  guests,
+  selfId,
+  publishing,
+  startCamera,
+  startScreen = false,
+  hostMuted = false,
+  compact = false,
+  silent = false,
+  onLeaveSeat,
+  onSelect,
+  layout = "panel",
+  onRequest,
+  onInvite,
+  capacity = 10,
+  onGuestMic,
+  onClosed,
+}: {
+  roomId: string;
+  host: StageMember;
+  guests: StageMember[];
+  selfId: string;
+  publishing: boolean;
+  startCamera: boolean;
+  /** Gaming mode: offer screen sharing first (browsers only allow it after a tap). */
+  startScreen?: boolean;
+  hostMuted?: boolean;
+  compact?: boolean;
+  /** Mutes this stage's audio for the local viewer (a host muting the PK opponent). */
+  silent?: boolean;
+  onLeaveSeat?: (() => void) | undefined;
+  onSelect?: ((id: string) => void) | undefined;
+  /** "panel": host full screen, guests in a side column. "grid": everyone in tiles. */
+  layout?: "panel" | "grid";
+  /** Shows a "+ Request" tile that opens the join sheet (viewers with a free seat). */
+  onRequest?: (() => void) | undefined;
+  /** Host: empty seats in the grid open the guests sheet to invite someone. */
+  onInvite?: (() => void) | undefined;
+  /** Seats on the stage besides the host; the grid shows free ones as empty slots. */
+  capacity?: number;
+  /** The media room was closed (the LIVE ended): the room page refreshes and shows the end. */
+  onClosed?: (() => void) | undefined;
+  /** Host / LIVE admin: take a guest's mic away or give it back (compact PK view). */
+  onGuestMic?: ((id: string, mute: boolean) => void) | undefined;
+}) {
+  const { t } = useI18n();
+  const room = useRef<Room | null>(null);
+  const sdk = useRef<Sdk | null>(null);
+  const audio = useRef<HTMLDivElement>(null);
+  const [, setVersion] = useState(0);
+  // "elsewhere": this account took the same stage in another tab or device (LiveKit keeps one).
+  const [state, setState] = useState<
+    "connecting" | "connected" | "unavailable" | "elsewhere" | "closed"
+  >("connecting");
+  const [retry, setRetry] = useState(0);
+  // Consecutive failed connects; short drops reconnect silently before anything is shown.
+  const [failures, setFailures] = useState(0);
+  const [wasConnected, setWasConnected] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  // A reconnect we started on purpose (a new token, back from the background): no pill for it.
+  const [quiet, setQuiet] = useState(false);
+  // The server changed what this connection may publish (a seat was granted or taken away).
+  const [permissions, setPermissions] = useState(0);
+  // Connections on which this member's mic/camera were switched on for their seat.
+  const published = useRef(new WeakSet<Room>());
+  const bump = () => setVersion((v) => v + 1);
+  const onClosedRef = useRef(onClosed);
+  onClosedRef.current = onClosed;
+  const silentRef = useRef(silent);
+  silentRef.current = silent;
+  useEffect(() => {
+    audio.current?.querySelectorAll("audio").forEach((el) => {
+      el.muted = silent;
+    });
+  }, [silent]);
+
+  useEffect(() => {
+    let disposed = false;
+    let current: Room | null = null;
+    const sink = audio.current;
+    // One connection per room: taking or leaving a seat changes what it publishes, not the
+    // connection itself, so nobody drops off the stage while moving on or off the mic.
+    const key = roomId;
+    setState("connecting");
+    function wire(r: Room, lk: Sdk) {
+      const E = lk.RoomEvent;
+      r.on(E.TrackSubscribed, (track) => {
+        if (track.kind === "audio" && sink) {
+          const el = track.attach();
+          el.muted = silentRef.current;
+          sink.appendChild(el);
+        }
+        bump();
+      })
+        .on(E.TrackUnsubscribed, (track) => {
+          if (track.kind === "audio") track.detach().forEach((el) => el.remove());
+          bump();
+        })
+        .on(E.AudioPlaybackStatusChanged, () => setBlocked(!r.canPlaybackAudio))
+        .on(E.ParticipantPermissionsChanged, (_prev, who) => {
+          if (who === r.localParticipant) setPermissions((v) => v + 1);
+        })
+        .on(E.Disconnected, (reason) => {
+          if (disposed) return;
+          const R = lk.DisconnectReason;
+          if (reason === R.DUPLICATE_IDENTITY) setState("elsewhere");
+          else if (reason === R.ROOM_DELETED) {
+            // The host ended the LIVE: let the room page close itself instead of retrying.
+            setState("closed");
+            onClosedRef.current?.();
+          } else if (reason !== R.CLIENT_INITIATED) {
+            setQuiet(false);
+            setState("unavailable");
+          }
+        });
+      for (const e of [
+        E.ParticipantConnected,
+        E.ParticipantDisconnected,
+        E.TrackMuted,
+        E.TrackUnmuted,
+        E.TrackPublished,
+        E.TrackUnpublished,
+        E.LocalTrackPublished,
+        E.LocalTrackUnpublished,
+        E.ActiveSpeakersChanged,
+      ])
+        r.on(e, bump);
+    }
+    async function connect() {
+      // The stage switching between solo and PK views remounts; reuse the parked connection so
+      // the host never drops off the media server (which would look like leaving the LIVE).
+      const kept = parked.get(key);
+      if (kept && retry === 0) {
+        parked.delete(key);
+        clearTimeout(kept.timer);
+        const lk = kept.sdk;
+        sdk.current = lk;
+        current = kept.room;
+        room.current = current;
+        wire(current, lk);
+        for (const p of current.remoteParticipants.values())
+          for (const pub of p.audioTrackPublications.values())
+            if (pub.track && sink) {
+              const el = pub.track.attach();
+              el.muted = silentRef.current;
+              sink.appendChild(el);
+            }
+        // Already publishing from before the remount: keep the member's own mic/camera choice.
+        if (current.localParticipant.trackPublications.size > 0) published.current.add(current);
+        setBlocked(!current.canPlaybackAudio);
+        setState("connected");
+        setFailures(0);
+        setQuiet(false);
+        setWasConnected(true);
+        bump();
+        return;
+      }
+      // A deliberate reconnect (new token, retry): never keep two connections of one account.
+      if (kept) {
+        parked.delete(key);
+        clearTimeout(kept.timer);
+        kept.room.removeAllListeners();
+        await kept.room.disconnect().catch(() => {});
+      }
+      if (disposed) return;
+      try {
+        const token = z
+          .object({ token: z.string(), url: z.string(), canPublish: z.boolean() })
+          .parse(await authenticatedApi("media/token", { roomId }));
+        const lk = await import("livekit-client");
+        if (disposed) return;
+        sdk.current = lk;
+        current = new lk.Room({ adaptiveStream: true, dynacast: true });
+        room.current = current;
+        wire(current, lk);
+        await current.connect(token.url, token.token);
+        if (disposed) {
+          await current.disconnect();
+          return;
+        }
+        setBlocked(!current.canPlaybackAudio);
+        setState("connected");
+        setFailures(0);
+        setQuiet(false);
+        setWasConnected(true);
+        bump();
+      } catch (e) {
+        if (disposed) return;
+        // The LIVE is over or no longer open to this account: no point retrying.
+        if (e instanceof Error && /^Action not permitted|^reason:/.test(e.message)) {
+          setState("closed");
+          onClosedRef.current?.();
+        } else {
+          setQuiet(false);
+          setState("unavailable");
+        }
+      }
+    }
+    void connect();
+    return () => {
+      disposed = true;
+      room.current = null;
+      sink?.replaceChildren();
+      const r = current;
+      const lk = sdk.current;
+      if (!r) return;
+      r.removeAllListeners();
+      if (lk && r.state === lk.ConnectionState.Connected && !parked.has(key)) {
+        parked.set(key, {
+          room: r,
+          sdk: lk,
+          timer: setTimeout(() => {
+            parked.delete(key);
+            void r.disconnect();
+          }, 4000),
+        });
+      } else void r.disconnect();
+    };
+  }, [roomId, retry]);
+
+  // Taking a seat switches the mic (and camera) on over the same connection once the server
+  // allows it; leaving switches them off. Only if the permission never arrives (an old
+  // server, or the connection was elsewhere) does it reconnect with a publishing token.
+  useEffect(() => {
+    const r = room.current;
+    if (!r || state !== "connected") return undefined;
+    if (publishing) {
+      if (published.current.has(r)) return undefined;
+      if (!r.localParticipant.permissions?.canPublish) {
+        const timer = setTimeout(() => {
+          setQuiet(true);
+          setRetry((x) => x + 1);
+        }, 4000);
+        return () => clearTimeout(timer);
+      }
+      published.current.add(r);
+      void (async () => {
+        if (!hostMuted) await r.localParticipant.setMicrophoneEnabled(true).catch(() => {});
+        if (startCamera) await r.localParticipant.setCameraEnabled(true).catch(() => {});
+        bump();
+      })();
+    } else if (published.current.has(r)) {
+      published.current.delete(r);
+      void (async () => {
+        await r.localParticipant.setScreenShareEnabled(false).catch(() => {});
+        await r.localParticipant.setCameraEnabled(false).catch(() => {});
+        await r.localParticipant.setMicrophoneEnabled(false).catch(() => {});
+        bump();
+      })();
+    }
+    return undefined;
+    // startCamera/hostMuted only shape the first publish of a seat.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [publishing, state, permissions]);
+
+  // Phones: switching to another app pauses the camera (the browser stops it anyway) but keeps
+  // the connection and the voice; coming back turns the camera on again, or reconnects at once
+  // if the phone dropped the connection meanwhile.
+  useEffect(() => {
+    let paused = false;
+    async function onVisibility() {
+      const r = room.current;
+      const lk = sdk.current;
+      if (!lk) return;
+      const cam = r?.localParticipant.getTrackPublication(lk.Track.Source.Camera)?.track as
+        LocalVideoTrack | undefined;
+      if (document.visibilityState === "hidden") {
+        if (cam && !cam.isMuted) {
+          paused = true;
+          await cam.mute().catch(() => {});
+          bump();
+        }
+        return;
+      }
+      if (!r || r.state === lk.ConnectionState.Disconnected) {
+        setQuiet(true);
+        setFailures(0);
+        setRetry((x) => x + 1);
+        return;
+      }
+      if (paused && cam) {
+        paused = false;
+        if (cam.mediaStreamTrack.readyState === "ended") await cam.restartTrack().catch(() => {});
+        await cam.unmute().catch(() => {});
+        bump();
+      }
+    }
+    const handler = () => void onVisibility();
+    document.addEventListener("visibilitychange", handler);
+    return () => document.removeEventListener("visibilitychange", handler);
+  }, []);
+
+  // Retry a dropped or failed connection on its own (1.5s, 3s, 6s… up to 15s) a few times.
+  useEffect(() => {
+    if (state !== "unavailable" || failures >= MAX_SILENT_RETRIES) return;
+    const timer = setTimeout(
+      () => {
+        setFailures((f) => f + 1);
+        setRetry((r) => r + 1);
+      },
+      Math.min(1500 * 2 ** failures, 15000),
+    );
+    return () => clearTimeout(timer);
+  }, [state, failures]);
+
+  // The room's Settings sheet switches the camera and microphone through this registration.
+  useEffect(() => {
+    if (!publishing) return;
+    return registerStage(roomId, {
+      mic: async (on) => {
+        await room.current?.localParticipant.setMicrophoneEnabled(on).catch(() => {});
+        bump();
+      },
+      camera: async (on) => {
+        await room.current?.localParticipant.setCameraEnabled(on).catch(() => {});
+        bump();
+      },
+      flip: () => flipCamera(),
+    });
+  }, [roomId, publishing]);
+
+  // A host mute takes the microphone away at once (the server also revokes it in LiveKit).
+  useEffect(() => {
+    if (hostMuted) void room.current?.localParticipant.setMicrophoneEnabled(false).catch(() => {});
+  }, [hostMuted]);
+
+  const lk = sdk.current;
+  const live = room.current;
+  const participant = (id: string): Participant | undefined =>
+    !live ? undefined : id === selfId ? live.localParticipant : live.remoteParticipants.get(id);
+  const trackOf = (p: Participant | undefined, source: "camera" | "screen") => {
+    if (!p || !lk) return undefined;
+    const pub = p.getTrackPublication(
+      source === "camera" ? lk.Track.Source.Camera : lk.Track.Source.ScreenShare,
+    );
+    return pub && !pub.isMuted && pub.track ? (pub.track as VideoTrack) : undefined;
+  };
+  const videoOf = (p: Participant | undefined) => trackOf(p, "camera");
+  const screenOf = (p: Participant | undefined) => trackOf(p, "screen");
+  const micOn = (p: Participant | undefined) => {
+    if (!p || !lk) return false;
+    const pub = p.getTrackPublication(lk.Track.Source.Microphone);
+    return Boolean(pub && !pub.isMuted);
+  };
+  const members = compact ? [host] : [host, ...guests];
+  const self = participant(selfId);
+  const selfCamera = Boolean(videoOf(self));
+  const selfMic = micOn(self);
+  const selfScreen = Boolean(screenOf(self));
+  const onStage = publishing && state === "connected";
+  useEffect(() => {
+    if (publishing)
+      publishStage(roomId, {
+        ready: state === "connected",
+        mic: selfMic,
+        camera: selfCamera,
+        micLocked: Boolean(hostMuted),
+      });
+  });
+  const canShareScreen =
+    typeof navigator !== "undefined" &&
+    typeof navigator.mediaDevices?.getDisplayMedia === "function";
+  const [screenError, setScreenError] = useState("");
+  async function toggleScreen() {
+    setScreenError("");
+    try {
+      await room.current?.localParticipant.setScreenShareEnabled(!selfScreen, {
+        audio: true,
+        selfBrowserSurface: "exclude",
+        surfaceSwitching: "include",
+        systemAudio: "include",
+      });
+      bump();
+    } catch {
+      setScreenError(t("Screen sharing was cancelled or is not allowed"));
+    }
+  }
+
+  async function flipCamera() {
+    const sdkNow = sdk.current;
+    const pub = sdkNow
+      ? room.current?.localParticipant.getTrackPublication(sdkNow.Track.Source.Camera)
+      : undefined;
+    const track = pub?.track as LocalVideoTrack | undefined;
+    if (track)
+      await track
+        .restartTrack({
+          facingMode:
+            track.mediaStreamTrack.getSettings().facingMode === "user" ? "environment" : "user",
+        })
+        .catch(() => {});
+  }
+  const unmuteSelf = () =>
+    void room.current?.localParticipant
+      .setMicrophoneEnabled(true)
+      .then(bump)
+      .catch(() => {});
+  // The host's own mic/camera switches live in the room's Settings; guests keep them on the stage.
+  const guestTools = Boolean(onLeaveSeat);
+  const hostP = participant(host.id);
+  const hostMicOff = state === "connected" && Boolean(hostP) && !micOn(hostP);
+  const hostIsSelf = host.id === selfId;
+  const panel = layout === "panel" && !compact;
+  // The host's shared screen gets its own 16:9 band at the top with the mic guests in a row below.
+  const hostScreen = panel && !compact && Boolean(screenOf(participant(host.id)));
+  const tile = (m: StageMember, i: number) => {
+    const p = participant(m.id);
+    return (
+      <StageTile
+        key={m.id}
+        member={m}
+        index={i}
+        video={screenOf(p) ?? videoOf(p)}
+        pip={screenOf(p) ? videoOf(p) : undefined}
+        screen={Boolean(screenOf(p))}
+        mirror={m.id === selfId}
+        speaking={Boolean(p?.isSpeaking)}
+        micOff={m.muted || (p ? !micOn(p) : false)}
+        onUnmute={
+          m.id === selfId && !m.muted && !hostMuted && onStage && i > 0 ? unmuteSelf : undefined
+        }
+        own={
+          m.id === selfId && i > 0 && onStage && !compact && guestTools
+            ? {
+                mic: selfMic,
+                camera: selfCamera,
+                locked: hostMuted,
+                onMic: () =>
+                  void room.current?.localParticipant
+                    .setMicrophoneEnabled(!selfMic)
+                    .then(bump)
+                    .catch(() => {}),
+                onCamera: () =>
+                  void room.current?.localParticipant
+                    .setCameraEnabled(!selfCamera)
+                    .then(bump)
+                    .catch(() => {}),
+                onLeave: onLeaveSeat,
+              }
+            : undefined
+        }
+        showLabel={panel ? i > 0 : members.length > 1}
+        onSelect={onSelect}
+      />
+    );
+  };
+  // Grid with guests, TikTok style: host and first guest large, the rest in a 4-column grid,
+  // topped up with empty seats ("+ Request" for viewers, "+ Invite" for the host).
+  const tiktokGrid = !panel && !compact && guests.length > 0;
+  const smalls = Math.max(0, guests.length - 1);
+  const free = tiktokGrid
+    ? Math.max(
+        0,
+        Math.min(Math.max(4, Math.ceil(smalls / 4) * 4) - smalls, capacity - guests.length),
+      )
+    : 0;
+  const emptySeat = (i: number) =>
+    onRequest || onInvite ? (
+      <button
+        key={`free-${i}`}
+        type="button"
+        className="kt-tile kt-tile-request kt-tile-free"
+        onClick={onRequest ?? onInvite}
+      >
+        <Plus size={20} />
+        <span>{t(onRequest ? "Request" : "Invite")}</span>
+      </button>
+    ) : (
+      <span key={`free-${i}`} className="kt-tile kt-tile-free is-idle" aria-hidden="true">
+        <i />
+      </span>
+    );
+  const request = onRequest && !compact && (
+    <button type="button" className="kt-tile kt-tile-request" onClick={onRequest}>
+      <Plus size={22} />
+      <span>{t("Request")}</span>
+    </button>
+  );
+
+  return (
+    <section
+      className={`kt-stage ${compact ? "is-compact" : ""} is-${panel ? "panel" : "grid"} ${hostScreen ? "has-screen" : ""} ${tiktokGrid ? "is-tiktok" : ""}`}
+      data-count={panel ? 1 : members.length + (request ? 1 : 0)}
+      aria-label={t("LIVE")}
+    >
+      <div className="kt-stage-grid">
+        {panel ? tile(host, 0) : members.map(tile)}
+        {tiktokGrid ? Array.from({ length: free }, (_, i) => emptySeat(i)) : !panel && request}
+      </div>
+      {compact && guests.length > 0 && (
+        <div className="kt-stage-mini">
+          {guests.slice(0, 4).map((g, i) => {
+            const mine = g.id === selfId;
+            const live = micOn(participant(g.id));
+            const off = Boolean(g.muted) || !live;
+            // The guest switches their own mic; the host (or a LIVE admin) can take it away.
+            const canToggle = mine ? !g.muted && onStage : Boolean(onGuestMic);
+            return (
+              <div key={g.id} className={`kt-mini ${off ? "is-off" : ""}`}>
+                {tile(g, i + 1)}
+                {canToggle ? (
+                  <button
+                    type="button"
+                    className="kt-mini-mic"
+                    aria-pressed={off}
+                    aria-label={`${g.name} · ${t(off ? "Unmute" : "Mute")}`}
+                    title={t(off ? "Unmute" : "Mute")}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (mine)
+                        void room.current?.localParticipant
+                          .setMicrophoneEnabled(!live)
+                          .then(bump)
+                          .catch(() => {});
+                      else onGuestMic?.(g.id, !g.muted);
+                    }}
+                  >
+                    {off ? (
+                      <MicOff size={11} strokeWidth={2.6} />
+                    ) : (
+                      <Mic size={11} strokeWidth={2.6} />
+                    )}
+                  </button>
+                ) : (
+                  off && (
+                    <span className="kt-mini-mic is-static" aria-label={t("Muted")}>
+                      <MicOff size={11} strokeWidth={2.6} />
+                    </span>
+                  )
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {panel && (guests.length > 0 || request) && (
+        <div className="kt-stage-side">
+          {request}
+          {guests.map((g, i) => tile(g, i + 1))}
+        </div>
+      )}
+      <div ref={audio} hidden />
+      {state === "connecting" && failures === 0 && !wasConnected && (
+        <div className="kt-stage-status" role="status">
+          <span className="kt-stage-spinner" aria-hidden="true" />
+          <small>{t("Connecting video…")}</small>
+        </div>
+      )}
+      {(state === "connecting" || state === "unavailable") &&
+        !quiet &&
+        (failures > 0 || wasConnected) &&
+        failures < MAX_SILENT_RETRIES && (
+          <span className="kt-stage-reconnect" role="status">
+            <span className="kt-stage-spinner" aria-hidden="true" />
+            {t("Reconnecting…")}
+          </span>
+        )}
+      {state === "elsewhere" && (
+        <button
+          type="button"
+          className="kt-stage-reconnect is-failed"
+          onClick={() => {
+            setFailures(0);
+            setRetry((r) => r + 1);
+          }}
+        >
+          <RefreshCw size={14} />
+          {t("Open in another tab · Watch here")}
+        </button>
+      )}
+      {state === "unavailable" && failures >= MAX_SILENT_RETRIES && (
+        <button
+          type="button"
+          className="kt-stage-reconnect is-failed"
+          onClick={() => {
+            setFailures(0);
+            setRetry((r) => r + 1);
+          }}
+        >
+          <RefreshCw size={14} />
+          {t("Video is not connected")}
+        </button>
+      )}
+      {blocked && state === "connected" && (
+        <button
+          type="button"
+          className="kt-stage-unmute"
+          onClick={() => void room.current?.startAudio().then(() => setBlocked(false))}
+        >
+          <Volume2 size={16} />
+          {t("Tap to hear")}
+        </button>
+      )}
+      {onStage && !compact && startScreen && !selfScreen && (
+        <div className="kt-stage-screen-cta">
+          {canShareScreen ? (
+            <button type="button" onClick={() => void toggleScreen()}>
+              <ScreenShareIcon size={22} />
+              {t("Share your game screen")}
+            </button>
+          ) : (
+            <p>
+              {t(
+                "Screen sharing works in a computer browser. On phones it needs the Kurd Tik app — you are LIVE with voice for now.",
+              )}
+            </p>
+          )}
+        </div>
+      )}
+      {screenError && <p className="kt-stage-screen-error">{screenError}</p>}
+      {!compact && hostMicOff && (
+        <div className="kt-stage-hostmute">
+          {hostIsSelf && onStage ? (
+            <button type="button" onClick={unmuteSelf} title={t("Unmute")}>
+              <MicOff size={13} strokeWidth={2.5} />
+              {t("Tap to unmute")}
+            </button>
+          ) : (
+            <span role="status">
+              <MicOff size={13} strokeWidth={2.5} />
+              {t("Muted")}
+            </span>
+          )}
+        </div>
+      )}
+      {/* Mic, camera and leave live in Settings (host) or on your own tile (guest); only
+          screen sharing, which needs a computer browser, stays here. */}
+      {onStage && !compact && canShareScreen && (
+        <div className="kt-stage-tools">
+          <button
+            type="button"
+            aria-pressed={selfScreen ? "true" : undefined}
+            className={selfScreen ? "is-on" : ""}
+            title={t(selfScreen ? "Stop sharing" : "Share screen")}
+            aria-label={t(selfScreen ? "Stop sharing" : "Share screen")}
+            onClick={() => void toggleScreen()}
+          >
+            {selfScreen ? <ScreenShareOff size={20} /> : <ScreenShareIcon size={20} />}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function StageTile({
+  member,
+  index,
+  video,
+  pip,
+  screen,
+  mirror,
+  speaking,
+  micOff,
+  onUnmute,
+  own,
+  showLabel,
+  onSelect,
+}: {
+  member: StageMember;
+  index: number;
+  video: VideoTrack | undefined;
+  /** The camera as a small picture-in-picture while the screen is shared. */
+  pip: VideoTrack | undefined;
+  screen: boolean;
+  mirror: boolean;
+  speaking: boolean;
+  micOff: boolean;
+  /** Set for your own muted guest tile: the mute badge then turns your mic back on. */
+  onUnmute?: (() => void) | undefined;
+  /** Your own guest tile: small mic / camera switches and an X to step down from the mic. */
+  own?:
+    | {
+        mic: boolean;
+        camera: boolean;
+        locked: boolean;
+        onMic: () => void;
+        onCamera: () => void;
+        onLeave: (() => void) | undefined;
+      }
+    | undefined;
+  showLabel: boolean;
+  onSelect: ((id: string) => void) | undefined;
+}) {
+  const { t } = useI18n();
+  const ref = useRef<HTMLVideoElement>(null);
+  const pipRef = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!video || !el) return;
+    video.attach(el);
+    return () => {
+      video.detach(el);
+    };
+  }, [video]);
+  useEffect(() => {
+    const el = pipRef.current;
+    if (!pip || !el) return;
+    pip.attach(el);
+    return () => {
+      pip.detach(el);
+    };
+  }, [pip]);
+  return (
+    <div
+      className={`kt-tile ${index === 0 ? "is-host" : ""} ${speaking ? "is-speaking" : ""} ${video ? "has-video" : ""} ${screen ? "is-screen" : ""}`}
+    >
+      {video ? (
+        <video
+          ref={ref}
+          autoPlay
+          playsInline
+          muted
+          className={mirror && !screen ? "is-mirror" : ""}
+        />
+      ) : (
+        <>
+          {/* Voice LIVE: the host's picture, blurred, fills the stage behind the avatar. */}
+          {index === 0 && (
+            <span
+              className="kt-tile-voicebg"
+              style={
+                member.avatar
+                  ? { backgroundImage: `url(${JSON.stringify(member.avatar)})` }
+                  : undefined
+              }
+              aria-hidden="true"
+            />
+          )}
+          {index === 0 ? (
+            // The host's big picture sits where viewers tap to like, so it is not a button:
+            // their profile opens from the header or their name label instead.
+            <span className="kt-tile-avatar">
+              <Avatar src={member.avatar} name={member.name} size={84} />
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="kt-tile-avatar"
+              onClick={() => onSelect?.(member.id)}
+              aria-label={member.name}
+            >
+              <Avatar src={member.avatar} name={member.name} size={60} />
+            </button>
+          )}
+        </>
+      )}
+      {pip && (
+        <video
+          ref={pipRef}
+          autoPlay
+          playsInline
+          muted
+          className={`kt-tile-pip ${mirror ? "is-mirror" : ""}`}
+        />
+      )}
+      {showLabel && (
+        <button type="button" className="kt-tile-label" onClick={() => onSelect?.(member.id)}>
+          {index === 0 ? <Crown size={11} /> : <em>{index}</em>}
+          <span>{member.name}</span>
+        </button>
+      )}
+      {index > 0 && member.coins !== undefined && (
+        <span className="kt-tile-points" title={t("Coins received")}>
+          <Coins size={10} strokeWidth={2.6} />
+          {compactNumber(member.coins)}
+        </span>
+      )}
+      {own && (
+        <span className="kt-tile-own">
+          <button
+            type="button"
+            className={own.mic ? "" : "is-off"}
+            disabled={own.locked}
+            title={t(own.locked ? "Muted by host" : own.mic ? "Mute" : "Unmute")}
+            aria-label={t(own.mic ? "Mute" : "Unmute")}
+            onClick={(e) => {
+              e.stopPropagation();
+              own.onMic();
+            }}
+          >
+            {own.mic ? <Mic size={12} /> : <MicOff size={12} />}
+          </button>
+          <button
+            type="button"
+            className={own.camera ? "" : "is-off"}
+            title={t("Camera")}
+            aria-label={t("Camera")}
+            onClick={(e) => {
+              e.stopPropagation();
+              own.onCamera();
+            }}
+          >
+            {own.camera ? <Video size={12} /> : <VideoOff size={12} />}
+          </button>
+          {own.onLeave && (
+            <button
+              type="button"
+              className="is-leave"
+              title={t("Leave seat")}
+              aria-label={t("Leave seat")}
+              onClick={(e) => {
+                e.stopPropagation();
+                own.onLeave?.();
+              }}
+            >
+              <X size={12} strokeWidth={2.8} />
+            </button>
+          )}
+        </span>
+      )}
+      {index > 0 &&
+        !own &&
+        micOff &&
+        (onUnmute ? (
+          <button
+            type="button"
+            className="kt-tile-mute is-self"
+            title={t("Unmute")}
+            aria-label={t("Unmute")}
+            onClick={(e) => {
+              e.stopPropagation();
+              onUnmute();
+            }}
+          >
+            <MicOff size={12} strokeWidth={2.6} />
+          </button>
+        ) : (
+          <span className="kt-tile-mute" aria-label={t("Muted")}>
+            <MicOff size={12} strokeWidth={2.6} />
+          </span>
+        ))}
+    </div>
+  );
+}

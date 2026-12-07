@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { useInfiniteQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import {
   Search,
   ChevronUp,
@@ -11,8 +11,10 @@ import {
   Compass,
   Swords,
   Sparkles,
+  Mic,
 } from "lucide-react";
 import { directoryQuery } from "@/lib/community-queries";
+import { roomExtrasQuery } from "@/lib/live-room";
 import { videoFeedQuery, compactNumber, type FeedArgs } from "@/lib/video-queries";
 import type { VideoItem } from "@/lib/videos-schemas";
 import { useI18n } from "@/lib/i18n";
@@ -21,6 +23,7 @@ import { VideoSlide } from "./video-slide";
 import { CommentsSheet } from "./comments-sheet";
 import { ShareSheet } from "./share-sheet";
 import { Avatar } from "./avatar";
+import { LiveStage } from "./live-stage";
 import { LevelBadge } from "../level-badge";
 
 type Room = ReturnType<typeof useRooms>[number];
@@ -32,6 +35,10 @@ type Slide =
 function useRooms() {
   const { data } = useSuspenseQuery(directoryQuery());
   return data.rooms;
+}
+function useSelfId() {
+  const { data } = useSuspenseQuery(directoryQuery());
+  return data.self.id;
 }
 
 export function FeedPage({ feed }: { feed: "for_you" | "following" }) {
@@ -83,6 +90,7 @@ export function FeedView({
 }) {
   const { t } = useI18n();
   const rooms = useRooms();
+  const selfId = useSelfId();
   const query = useInfiniteQuery(videoFeedQuery(args));
   const scroller = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
@@ -98,7 +106,7 @@ export function FeedView({
       if (seen.has(video.id)) return;
       seen.add(video.id);
       out.push({ kind: "video", key: video.id, video });
-      if (interleaveLive && (i + 1) % 5 === 0 && rooms[live]) {
+      if (interleaveLive && (i + 1) % 3 === 0 && rooms[live]) {
         const room = rooms[live++]!;
         out.push({ kind: "live", key: `live-${room.id}-${i}`, room });
       }
@@ -177,7 +185,7 @@ export function FeedView({
                 onShare={setShare}
               />
             ) : s.kind === "live" ? (
-              <LiveSlide room={s.room} />
+              <LiveSlide room={s.room} active={i === active} selfId={selfId} />
             ) : (
               <EndSlide
                 ready={ready}
@@ -212,42 +220,94 @@ export function FeedView({
   );
 }
 
-export function LiveSlide({ room }: { room: Room }) {
+/**
+ * A LIVE room in the feed, TikTok style: when the slide is on screen the host's real video plays
+ * behind (watch-only, no seat), with "LIVE now", the host and a "Tap to watch LIVE" prompt.
+ */
+export function LiveSlide({
+  room,
+  active = false,
+  selfId,
+}: {
+  room: Room;
+  active?: boolean;
+  selfId?: string;
+}) {
   const { t, locale } = useI18n();
+  const name = room.display_name || room.username || "";
+  // Who is on the mic, so viewers see the guests before they enter.
+  const extras = useQuery({ ...roomExtrasQuery(room.id), enabled: active });
+  const guests = (extras.data?.seats ?? [])
+    .filter((s) => s.status === "active" && s.user_id !== room.host_id)
+    .map((s) => ({
+      id: s.user_id,
+      name: s.name || s.username || "",
+      avatar: s.avatar_url,
+      muted: s.host_muted,
+    }));
   return (
     <article className="kt-slide">
-      <div className="kt-stage kt-live-stage">
+      <Link
+        to="/room/$roomId"
+        params={{ roomId: room.id }}
+        className="kt-stage kt-live-stage kt-live-preview"
+        aria-label={`${t("Tap to watch LIVE")} · ${name}`}
+      >
         {room.avatar_url && (
           <img className="kt-stage-blur" src={room.avatar_url} alt="" aria-hidden />
         )}
         <div className="kt-live-glow" />
-        <div className="kt-live-center">
-          <span className="kt-live-badge">
-            <Radio size={14} /> LIVE
-          </span>
-          <Avatar src={room.avatar_url} name={room.display_name} size={112} live />
-          <h2>{room.title}</h2>
-          <p className="kt-live-host">
-            {room.display_name}
-            <LevelBadge level={room.level} />
-          </p>
-          <p className="kt-live-stats">
-            <Eye size={15} /> {compactNumber(room.viewer_count, locale)} {t("watching")}
+        <div className="kt-live-center" aria-hidden={active}>
+          <Avatar src={room.avatar_url} name={name} size={104} live />
+        </div>
+        {active && selfId && (
+          <div className="kt-live-video">
+            <LiveStage
+              roomId={room.id}
+              host={{ id: room.host_id, name, avatar: room.avatar_url }}
+              guests={guests}
+              selfId={selfId}
+              publishing={false}
+              startCamera={false}
+              compact
+            />
+          </div>
+        )}
+        <span className="kt-live-tap">
+          <i aria-hidden="true">
+            <b />
+            <b />
+            <b />
+          </i>
+          {t("Tap to watch LIVE")}
+        </span>
+        <div className="kt-live-meta">
+          <span className="kt-live-now">{t("LIVE now")}</span>
+          <strong>
+            {name} <LevelBadge level={room.level} />
+          </strong>
+          <p>{room.title}</p>
+          {guests.length > 0 && (
+            <span className="kt-live-onmic">
+              <Mic size={12} />
+              <span className="kt-live-onmic-faces">
+                {guests.slice(0, 5).map((g) => (
+                  <Avatar key={g.id} src={g.avatar} name={g.name} size={24} />
+                ))}
+              </span>
+              {t("{n} on mic").replace("{n}", String(guests.length))}
+            </span>
+          )}
+          <small>
+            <Eye size={13} /> {compactNumber(room.viewer_count, locale)} {t("watching")}
             {room.battle_active && (
               <span className="kt-chip kt-chip-hot">
-                <Swords size={13} /> PK
+                <Swords size={12} /> PK
               </span>
             )}
-          </p>
-          <Link
-            to="/room/$roomId"
-            params={{ roomId: room.id }}
-            className="kt-btn kt-btn-grad kt-btn-lg"
-          >
-            {t("Watch LIVE")}
-          </Link>
+          </small>
         </div>
-      </div>
+      </Link>
     </article>
   );
 }

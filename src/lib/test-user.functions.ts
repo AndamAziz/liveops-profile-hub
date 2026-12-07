@@ -32,7 +32,7 @@ export const getTestAccount = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const room = await supabaseAdmin
       .from("live_rooms")
-      .select("id,title,host_id,profiles(display_name)")
+      .select("id,title,host_id,profiles!live_rooms_host_id_fkey(display_name)")
       .eq("title", "Kurd Tik Test Room")
       .eq("status", "live")
       .neq("host_id", context.userId)

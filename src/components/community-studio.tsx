@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
-import { Radio } from "lucide-react";
+import { Camera, Gamepad2, Mic, Radio } from "lucide-react";
+import { canShareScreen, saveLiveMode, type LiveMode } from "@/lib/live-mode";
 import { authenticatedApi } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
 import { UserShell } from "./user-shell";
@@ -31,8 +32,7 @@ export function CommunityStudio() {
     refetchInterval: 15000,
   });
   const [title, setTitle] = useState("");
-  const [target, setTarget] = useState("");
-  const [targetRoom, setTargetRoom] = useState("");
+  const [mode, setMode] = useState<LiveMode>("camera");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const room = query.data?.rooms[0];
@@ -42,8 +42,10 @@ export function CommunityStudio() {
     try {
       await authenticatedApi(path, body);
       await query.refetch();
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : t("Try again"));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -53,83 +55,39 @@ export function CommunityStudio() {
       <div className="kt-page kt-narrow kt-studio">
         <header className="kt-page-head">
           <div>
-            <h1>{t("Studio")}</h1>
-            <p>{t("Start a LIVE, invite guests and challenge other hosts to PK battles.")}</p>
+            <h1>{t("Go LIVE")}</h1>
+            <p>{t("Go LIVE with your camera, your voice or your game screen.")}</p>
           </div>
-          <span className="kt-live-badge kt-live-badge-lg">LIVE</span>
         </header>
         {query.isPending ? (
           <p>{t("Loading…")}</p>
         ) : query.data?.isHost ? (
-          <section className="kt-card kt-studio-card">
+          <section className="kt-card kt-golive">
             {room ? (
-              <>
-                <h2 className="text-lg">{room.title}</h2>
-                <Button asChild>
+              <div className="kt-golive-active">
+                <span className="kt-live-badge">LIVE</span>
+                <h2>{room.title}</h2>
+                <p className="kt-muted">{t("Your LIVE is still on.")}</p>
+                <Button asChild className="kt-golive-go">
                   <Link to="/room/$roomId" params={{ roomId: room.id }}>
                     <Radio />
-                    {t("Studio")}
+                    {t("Return to LIVE")}
                   </Link>
                 </Button>
                 <Button
                   variant="outline"
                   disabled={busy}
-                  onClick={() => act({ op: "end_room", roomId: room.id })}
+                  onClick={async () => {
+                    if (await act({ op: "end_room", roomId: room.id }))
+                      void navigate({ to: "/live-report/$roomId", params: { roomId: room.id } });
+                  }}
                 >
-                  {t("End room")}
+                  {t("End LIVE")}
                 </Button>
-                <label className="block text-sm">
-                  {t("User ID")}
-                  <Input value={target} onChange={(e) => setTarget(e.target.value)} dir="ltr" />
-                </label>
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() =>
-                    act({ op: "guest", action: "invite", roomId: room.id, receiverId: target })
-                  }
-                >
-                  {t("Invite guest")}
-                </Button>
-                <label className="block text-sm">
-                  PK · Room ID
-                  <Input
-                    value={targetRoom}
-                    onChange={(e) => setTargetRoom(e.target.value)}
-                    dir="ltr"
-                  />
-                </label>
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() =>
-                      act(
-                        { action: "invite", roomId: room.id, targetRoomId: targetRoom },
-                        "pk-battles",
-                      )
-                    }
-                  >
-                    {t("PK Battles")}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => act({ action: "queue_join", roomId: room.id }, "pk-battles")}
-                  >
-                    {t("Find a host")}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => act({ action: "queue_leave" }, "pk-battles")}
-                  >
-                    {t("Cancel")}
-                  </Button>
-                </div>
-              </>
+              </div>
             ) : (
               <form
+                className="kt-golive-form"
                 onSubmit={async (e) => {
                   e.preventDefault();
                   setBusy(true);
@@ -137,6 +95,7 @@ export function CommunityStudio() {
                     const r = z
                       .object({ roomId: z.string() })
                       .parse(await authenticatedApi("rooms", { title }));
+                    saveLiveMode(r.roomId, mode);
                     await navigate({ to: "/room/$roomId", params: { roomId: r.roomId } });
                   } catch (e) {
                     setError(e instanceof Error ? e.message : t("Try again"));
@@ -145,18 +104,58 @@ export function CommunityStudio() {
                   }
                 }}
               >
-                <label className="block text-sm mb-4">
-                  {t("Title")}
+                <div className="kt-golive-modes" role="radiogroup" aria-label={t("LIVE type")}>
+                  {(
+                    [
+                      { id: "camera", icon: Camera, label: "Camera", note: "Your face on screen" },
+                      { id: "voice", icon: Mic, label: "Voice only", note: "Camera stays off" },
+                      {
+                        id: "screen",
+                        icon: Gamepad2,
+                        label: "Gaming",
+                        note: "Share your game screen",
+                      },
+                    ] as const
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={mode === m.id}
+                      className={mode === m.id ? "is-active" : ""}
+                      onClick={() => setMode(m.id)}
+                    >
+                      <m.icon size={22} />
+                      <strong>{t(m.label)}</strong>
+                      <small>{t(m.note)}</small>
+                    </button>
+                  ))}
+                </div>
+                {mode === "screen" && (
+                  <p className="kt-golive-note">
+                    {canShareScreen()
+                      ? t(
+                          "After you go LIVE, tap “Share your game screen” and pick the game window. You can turn your camera on too.",
+                        )
+                      : t(
+                          "This browser cannot share the screen. Use a computer browser (Chrome, Edge or Firefox) to stream PC games. Phone games such as PUBG MOBILE need the Kurd Tik app.",
+                        )}
+                  </p>
+                )}
+                <label className="kt-golive-title">
+                  <span>{t("Title")}</span>
                   <Input
                     value={title}
+                    placeholder={t("Add a title")}
                     onChange={(e) => setTitle(e.target.value)}
                     maxLength={120}
+                    enterKeyHint="go"
                     required
                   />
                 </label>
-                <Button disabled={busy} type="submit">
+                <Button disabled={busy} type="submit" className="kt-golive-go">
                   <Radio />
-                  {t("Start broadcast")}
+                  {t("Go LIVE")}
                 </Button>
               </form>
             )}
@@ -165,66 +164,68 @@ export function CommunityStudio() {
           <div className="kt-card kt-center">
             <p className="kt-muted">{t("Host access required")}</p>
             <p className="kt-muted">
-              {t("Ask the Kurd Tik team to enable LIVE hosting on your account.")}
+              {t("Confirm your email address, then come back to go LIVE.")}
             </p>
           </div>
         )}
-        <section className="kt-card">
-          <h2 className="kt-card-title">{t("Invitations")}</h2>
-          {query.data?.invitations.map((i) => (
-            <div key={i.id} className="flex flex-wrap gap-3 py-3 border-b border-border">
-              <span className="text-sm">
-                {i.status} · {i.id.slice(0, 8)}
-              </span>
-              {i.status === "pending" && i.receiver_id === query.data?.userId && (
-                <>
+        {(query.data?.invitations.length ?? 0) > 0 && (
+          <section className="kt-card">
+            <h2 className="kt-card-title">{t("Invitations")}</h2>
+            {query.data?.invitations.map((i) => (
+              <div key={i.id} className="flex flex-wrap gap-3 py-3 border-b border-border">
+                <span className="text-sm">
+                  {i.status} · {i.id.slice(0, 8)}
+                </span>
+                {i.status === "pending" && i.receiver_id === query.data?.userId && (
+                  <>
+                    <Button
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => act({ op: "guest", action: "accept", invitationId: i.id })}
+                    >
+                      {t("Accept")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => act({ op: "guest", action: "reject", invitationId: i.id })}
+                    >
+                      {t("Decline")}
+                    </Button>
+                  </>
+                )}
+                {i.status === "pending" && i.sender_id === query.data?.userId && (
                   <Button
                     size="sm"
+                    variant="ghost"
                     disabled={busy}
-                    onClick={() => act({ op: "guest", action: "accept", invitationId: i.id })}
+                    onClick={() => act({ op: "guest", action: "cancel", invitationId: i.id })}
                   >
-                    {t("Accept")}
+                    {t("Cancel")}
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => act({ op: "guest", action: "reject", invitationId: i.id })}
-                  >
-                    {t("Decline")}
-                  </Button>
-                </>
-              )}
-              {i.status === "pending" && i.sender_id === query.data?.userId && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => act({ op: "guest", action: "cancel", invitationId: i.id })}
-                >
-                  {t("Cancel")}
-                </Button>
-              )}
-              {i.status === "accepted" && (
-                <>
-                  <Button asChild size="sm">
-                    <Link to="/room/$roomId" params={{ roomId: i.room_id }}>
-                      {t("Studio")}
-                    </Link>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => act({ op: "guest", action: "leave", invitationId: i.id })}
-                  >
-                    {t("End room")}
-                  </Button>
-                </>
-              )}
-            </div>
-          ))}
-        </section>
+                )}
+                {i.status === "accepted" && (
+                  <>
+                    <Button asChild size="sm">
+                      <Link to="/room/$roomId" params={{ roomId: i.room_id }}>
+                        {t("Studio")}
+                      </Link>
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => act({ op: "guest", action: "leave", invitationId: i.id })}
+                    >
+                      {t("End room")}
+                    </Button>
+                  </>
+                )}
+              </div>
+            ))}
+          </section>
+        )}
         {error && (
           <p className="text-destructive text-sm" role="alert">
             {error}

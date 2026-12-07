@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { authenticateAndroid, apiResponse, boundedJson } from "./android-api.server";
 import { hostBattleActionSchema, battleSnapshotSchema } from "./phase3-schemas";
@@ -46,8 +47,17 @@ export async function hostBattleGet(request: Request) {
   try {
     const auth = await authenticateAndroid(request);
     if (!auth) return apiResponse({ error: "unauthorized" }, 401);
-    const raw = new URL(request.url).searchParams.get("battleId");
+    const params = new URL(request.url).searchParams;
+    const raw = params.get("battleId");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (params.get("candidates") === "1") {
+      // pk_candidates is newer than the generated types.
+      const r = await (supabaseAdmin as unknown as SupabaseClient).rpc("pk_candidates", {
+        _actor: auth.userId,
+      });
+      if (r.error) return failed(r.error.code);
+      return apiResponse({ hosts: r.data });
+    }
     if (raw) {
       const id = z.uuid().safeParse(raw);
       if (!id.success) return apiResponse({ error: "invalid_input" }, 400);

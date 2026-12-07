@@ -15,11 +15,20 @@ export function requireMediaConfig(c: MediaConfig) {
     throw new Error("Secure media URL required");
   return { url: u, key: c.key, secret: new TextEncoder().encode(c.secret) };
 }
+export type PublishSource = "camera" | "microphone" | "screen_share" | "screen_share_audio";
+/** LiveKit TrackSource enum values for the RoomService API. */
+const SOURCE_CODE: Record<PublishSource, number> = {
+  camera: 1,
+  microphone: 2,
+  screen_share: 3,
+  screen_share_audio: 4,
+};
 export async function signMediaToken(
   c: MediaConfig,
   identity: string,
   room: string,
   publish: boolean,
+  sources: PublishSource[] = ["camera", "microphone"],
 ) {
   const config = requireMediaConfig(c);
   // LiveKit's documented HS256 grants; jose uses WebCrypto rather than a Node-only SDK.
@@ -30,7 +39,7 @@ export async function signMediaToken(
       canPublish: publish,
       canSubscribe: true,
       canPublishData: false,
-      ...(publish ? { canPublishSources: ["camera", "microphone"] } : {}),
+      ...(publish ? { canPublishSources: sources } : {}),
     },
   })
     .setProtectedHeader({ alg: "HS256" })
@@ -58,6 +67,46 @@ export async function terminateMediaRoom(room: string, c: MediaConfig) {
   });
   if (!response.ok && response.status !== 404)
     throw new Error(`Media termination failed (${response.status})`);
+}
+/**
+ * Changes what a connected participant may publish (LiveKit unpublishes tracks it no longer
+ * allows), so a removed or host-muted guest loses the stage without trusting their client.
+ */
+export async function updateMediaPermission(
+  room: string,
+  identity: string,
+  sources: PublishSource[],
+  c: MediaConfig,
+) {
+  const config = requireMediaConfig(c);
+  const token = await new SignJWT({ video: { roomAdmin: true, room } })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuer(config.key)
+    .setIssuedAt()
+    .setExpirationTime("1m")
+    .sign(config.secret);
+  config.url.protocol = "https:";
+  const response = await fetch(
+    new URL("/twirp/livekit.RoomService/UpdateParticipant", config.url),
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        room,
+        identity,
+        permission: {
+          canSubscribe: true,
+          canPublish: sources.length > 0,
+          canPublishData: false,
+          canPublishSources: sources.map((s) => SOURCE_CODE[s]),
+        },
+      }),
+      redirect: "manual",
+    },
+  );
+  // 404: the guest is not connected right now; their next token already carries the change.
+  if (!response.ok && response.status !== 404)
+    throw new Error(`Media permission update failed (${response.status})`);
 }
 export async function verifiedMediaWebhook(
   body: string,

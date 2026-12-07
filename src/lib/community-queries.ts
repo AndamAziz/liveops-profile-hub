@@ -58,6 +58,8 @@ export const presentationSchema = z.object({
   media_state: z.string(),
   test_only: z.boolean(),
   comments_enabled: z.boolean(),
+  opponent_muted: z.boolean().default(false),
+  muted_by_opponent: z.boolean().default(false),
   category: z.string(),
   host_name: z.string(),
   host_username: z.string().nullable(),
@@ -67,6 +69,41 @@ export const presentationSchema = z.object({
   keyword_filters: z.array(z.string()),
   likes: z.number(),
   liked: z.boolean(),
+  shares: z.number().default(0),
+  stage_layout: z.enum(["panel", "grid"]).default("panel"),
+  pinned: z
+    .object({
+      id: z.string(),
+      userId: z.string(),
+      name: z.string(),
+      avatar: z.string().nullable(),
+      level: z.number().nullable(),
+      body: z.string(),
+      until: z.string(),
+    })
+    .nullable()
+    .default(null),
+  admins: z.array(z.string()).default([]),
+  /** Team match between the people on the mic (current, or just finished). */
+  team: z
+    .object({
+      id: z.string(),
+      phase: z.enum(["active", "ended", "stopped"]),
+      ends_at: z.string(),
+      result: z.string().nullable(),
+      winner_team: z.number().nullable(),
+      members: z.array(
+        z.object({
+          user_id: z.string(),
+          team: z.number(),
+          score: z.number(),
+          name: z.string(),
+          avatar_url: z.string().nullable(),
+        }),
+      ),
+    })
+    .nullable()
+    .default(null),
 });
 export async function authenticatedApi(path: string, body?: unknown) {
   const { supabase } = await import("@/integrations/supabase/client");
@@ -81,6 +118,11 @@ export async function authenticatedApi(path: string, body?: unknown) {
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   const data: unknown = await r.json();
+  const reason =
+    data && typeof data === "object" && "reason" in data && typeof data.reason === "string"
+      ? data.reason
+      : "";
+  if (!r.ok && reason && r.status !== 503) throw new Error(`reason:${reason}`);
   if (!r.ok)
     throw new Error(
       r.status === 429
@@ -91,3 +133,21 @@ export async function authenticatedApi(path: string, body?: unknown) {
     );
   return data;
 }
+export const liveReportQuery = (room: string) =>
+  queryOptions({
+    queryKey: ["live-report", room],
+    queryFn: async () => {
+      const r = await community({ data: { op: "live_report", room } });
+      if (!("report" in r) || !r.report) throw new Error("Report unavailable");
+      return r.report;
+    },
+  });
+export const liveReportsQuery = () =>
+  queryOptions({
+    queryKey: ["live-reports"],
+    queryFn: async () => {
+      const r = await community({ data: { op: "live_reports" } });
+      if (!("reports" in r) || !r.reports) throw new Error("Reports unavailable");
+      return r.reports;
+    },
+  });

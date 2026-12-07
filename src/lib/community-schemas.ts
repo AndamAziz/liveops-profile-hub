@@ -31,6 +31,15 @@ export const communityRequestSchema = z.discriminatedUnion("op", [
     .object({ op: z.literal("history"), page: z.number().int().min(0).max(100000).default(0) })
     .strict(),
   z.object({ op: z.literal("notifications") }).strict(),
+  z.object({ op: z.literal("account") }).strict(),
+  z
+    .object({
+      op: z.literal("privacy"),
+      following: z.enum(["everyone", "followers", "only_me"]),
+      followers: z.enum(["everyone", "followers", "only_me"]),
+    })
+    .strict(),
+  z.object({ op: z.literal("private_account"), private: z.boolean() }).strict(),
   z.object({ op: z.literal("blocked") }).strict(),
   z.object({ op: z.literal("close_account"), confirmation: z.literal("DELETE") }).strict(),
   z
@@ -52,6 +61,9 @@ export const communityRequestSchema = z.discriminatedUnion("op", [
     .refine((d) => Boolean(d.target || d.room)),
   z.object({ op: z.literal("notification_read"), id }).strict(),
   z.object({ op: z.literal("room"), room: id }).strict(),
+  z.object({ op: z.literal("verified") }).strict(),
+  z.object({ op: z.literal("live_report"), room: id }).strict(),
+  z.object({ op: z.literal("live_reports") }).strict(),
 ]);
 export type CommunityRequest = z.infer<typeof communityRequestSchema>;
 export const personSchema = z.object({
@@ -64,6 +76,7 @@ export const personSchema = z.object({
   badge_tier: z.string(),
   following: z.boolean(),
   followers_count: z.number(),
+  private_account: z.boolean().default(false),
 });
 export const directorySchema = z.object({
   self: z.object({
@@ -76,6 +89,7 @@ export const directorySchema = z.object({
     total_coins_sent: z.number(),
   }),
   profiles: z.array(personSchema),
+  listHidden: z.boolean().optional(),
   rooms: z.array(
     z.object({
       id,
@@ -128,6 +142,54 @@ export const adminCommunitySchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("package_save"), values: packageSchema }).strict(),
   z.object({ op: z.enum(["host_grant", "host_revoke", "retry_deletion"]), id }).strict(),
   z.object({ op: z.literal("host_status"), id }).strict(),
+  z.object({ op: z.enum(["verify_grant", "verify_revoke"]), id }).strict(),
+  z.object({ op: z.literal("level_grant"), id, level: z.number().int().min(0).max(99) }).strict(),
+  z
+    .object({
+      op: z.literal("coin_grant"),
+      username: z
+        .string()
+        .trim()
+        .regex(/^@?[A-Za-z0-9_]{3,34}$/),
+      amount: z.number().int().min(1).max(1000000000),
+      key: id,
+      note: z.string().trim().max(200).default(""),
+    })
+    .strict(),
   z.object({ op: z.literal("end_room"), id }).strict(),
 ]);
 export type AdminCommunityRequest = z.infer<typeof adminCommunitySchema>;
+
+const reportCount = z.coerce.number().int().nonnegative();
+export const liveReportRowSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  status: z.string(),
+  started_at: z.string(),
+  ended_at: z.string().nullable(),
+  duration_seconds: reportCount,
+  coins: reportCount,
+  likes: reportCount,
+  views: reportCount,
+});
+export const liveReportSchema = liveReportRowSchema.extend({
+  gifts: reportCount,
+  gifters: reportCount,
+  likers: reportCount,
+  peak_viewers: reportCount,
+  comments: reportCount,
+  shares: reportCount,
+  new_followers: reportCount,
+  top_gifters: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string().nullable(),
+      username: z.string().nullable(),
+      avatar_url: z.string().nullable(),
+      level: z.number().nullable(),
+      coins: reportCount,
+    }),
+  ),
+});
+export type LiveReport = z.infer<typeof liveReportSchema>;
+export type LiveReportRow = z.infer<typeof liveReportRowSchema>;

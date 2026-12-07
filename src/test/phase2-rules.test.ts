@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
 import { giftEditSchema, badgeForLevel } from '@/lib/phase2-schemas';
+import { coinsFor, stepCost } from '@/lib/levels';
 import { profileSchema } from '@/lib/validation';
 import type { Database } from '@/integrations/supabase/types';
 
@@ -19,20 +20,25 @@ describe('Phase 2 input protections', () => {
 const url = process.env['SUPABASE_URL'];
 const key = process.env['SUPABASE_SERVICE_ROLE_KEY'];
 const client = url && key ? createClient<Database>(url, key, { auth: { persistSession: false }, global: { fetch: (input, init) => { const headers = new Headers(init?.headers); headers.set('apikey', key); if (key.startsWith('sb_') && headers.get('Authorization') === `Bearer ${key}`) headers.delete('Authorization'); return fetch(input, { ...init, headers }); } } }) : null;
-describe.skipIf(!client)('Phase 2 real database rules', () => {
-  it('starts at level 1, reaches level 2 at 100 coins and level 3 at 400', async () => {
-    if (!client) throw new Error('Test database access required');
-    for (const [coins, level] of [[0,1],[99,1],[100,2],[399,2],[400,3]] as const) { const result = await client.rpc('level_for_coins', { coins }); expect(result.error).toBeNull(); expect(result.data).toBe(level); }
+describe('Level curve', () => {
+  it('mirrors the database thresholds', () => {
+    for (const [level, coins] of [[1,0],[2,100],[3,500],[5,3000],[10,28500],[11,38500],[21,535500],[31,3169500],[41,13317500],[50,42573500]] as const) expect(coinsFor(level)).toBe(coins);
   });
-  it('requires increasingly more coins for each level and caps at 50', async () => {
+  it('makes every level cost more than the one before', () => {
+    for (let level = 2; level < 50; level++) expect(stepCost(level)).toBeGreaterThan(stepCost(level - 1));
+  });
+});
+describe.skipIf(!client)('Phase 2 real database rules', () => {
+  it('starts at level 1, reaches level 2 at 100 coins and level 3 at 500', async () => {
     if (!client) throw new Error('Test database access required');
-    let prior = 0; let priorStep = 0;
+    for (const [coins, level] of [[0,1],[99,1],[100,2],[499,2],[500,3]] as const) { const result = await client.rpc('level_for_coins', { coins }); expect(result.error).toBeNull(); expect(result.data).toBe(level); }
+  });
+  it('matches the client level curve for every level and caps at 50', async () => {
+    if (!client) throw new Error('Test database access required');
     for (let level = 2; level <= 50; level++) {
-      const coins = 100 * (level - 1) ** 2;
-      expect(coins - prior).toBeGreaterThan(priorStep);
+      const coins = coinsFor(level);
       const result = await client.rpc('level_for_coins', { coins }); expect(result.error).toBeNull(); expect(result.data).toBe(level);
       const below = await client.rpc('level_for_coins', { coins: coins - 1 }); expect(below.data).toBe(level - 1);
-      priorStep = coins - prior; prior = coins;
     }
     const capped = await client.rpc('level_for_coins', { coins: 1000000000 }); expect(capped.data).toBe(50);
   }, 20000);

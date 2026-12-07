@@ -59,6 +59,22 @@ async function followedIds(db: Db, actor: string) {
   return new Set(r.map((f) => f.followed_id));
 }
 
+/** Drops posts of private accounts the actor does not follow (owners always see their own). */
+async function hidePrivate(db: Db, actor: string, follows: Set<string>, rows: Row[]) {
+  const authors = [...new Set(rows.map((r) => String(r["author_id"])))].filter(
+    (a) => a !== actor && !follows.has(a),
+  );
+  if (!authors.length) return rows;
+  const closed = new Set(
+    (
+      check(
+        await db.from("profiles").select("id").in("id", authors).eq("private_account", true),
+      ) as { id: string }[]
+    ).map((p) => p.id),
+  );
+  return closed.size ? rows.filter((v) => !closed.has(String(v["author_id"]))) : rows;
+}
+
 async function hydrate(db: Db, actor: string, rows: Row[], follows?: Set<string>) {
   if (rows.length === 0) return [] as VideoItem[];
   const ids = rows.map((r) => String(r["id"]));
@@ -198,6 +214,10 @@ async function feed(db: Db, actor: string, data: Extract<VideoRequest, { op: "fe
   } else if (data.mode === "user") {
     const target = data.target ?? actor;
     if (target !== actor && blocked.has(target)) return { ready: true, videos: [], hasMore: false };
+    if (target !== actor && !follows.has(target)) {
+      if ((await hidePrivate(db, actor, follows, [{ author_id: target }])).length === 0)
+        return { ready: true, videos: [], hasMore: false, private: true };
+    }
     let q = base().eq("author_id", target);
     if (target !== actor)
       q = q.in("visibility", follows.has(target) ? ["public", "followers"] : ["public"]);
@@ -256,6 +276,7 @@ async function feed(db: Db, actor: string, data: Extract<VideoRequest, { op: "fe
       visible(v, actor, follows, blocked),
     );
   }
+  rows = await hidePrivate(db, actor, follows, rows);
   return { ready: true, videos: await hydrate(db, actor, rows), hasMore };
 }
 
@@ -273,6 +294,8 @@ async function loadVideo(db: Db, actor: string, video: string) {
   if (author !== actor) {
     const [blocked, follows] = await Promise.all([blockedIds(db, actor), followedIds(db, actor)]);
     if (!visible(v, actor, follows, blocked)) throw new Error("Video unavailable");
+    if ((await hidePrivate(db, actor, follows, [v])).length === 0)
+      throw new Error("Video unavailable");
   } else if (v["deleted_at"]) throw new Error("Video unavailable");
   return v;
 }
@@ -295,6 +318,7 @@ async function notify(db: Db, actor: string, user: string, kind: string, title: 
     kind,
     title,
     body: String(name["display_name"] || name["username"] || "Kurd Tik"),
+    actor_id: actor,
   });
 }
 
@@ -377,7 +401,12 @@ async function trending(db: Db, actor: string) {
       .order("views_count", { ascending: false })
       .limit(600),
   ]);
-  const rows = (check(recent) as Row[]).filter((v) => !blocked.has(String(v["author_id"])));
+  const rows = await hidePrivate(
+    db,
+    actor,
+    await followedIds(db, actor),
+    (check(recent) as Row[]).filter((v) => !blocked.has(String(v["author_id"]))),
+  );
   const tags = new Map<string, { videos: number; views: number }>();
   for (const v of rows)
     for (const tag of (v["hashtags"] as string[] | null) ?? []) {

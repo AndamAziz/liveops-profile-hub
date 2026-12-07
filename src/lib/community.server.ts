@@ -1,7 +1,9 @@
+import { z } from "zod";
+const visibility = z.enum(["everyone", "followers", "only_me"]).catch("everyone");
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { CommunityRequest } from "./community-schemas";
-import { directorySchema } from "./community-schemas";
+import { directorySchema, liveReportRowSchema, liveReportSchema } from "./community-schemas";
 import { liveSnapshotSchema } from "./phase3-schemas";
 
 export async function communityOperation(
@@ -54,8 +56,15 @@ export async function communityOperation(
     return { ok: true };
   }
   if (data.op === "history") {
+    const { grantWelcomeCoins } = await import("./welcome-coins.server");
+    await grantWelcomeCoins(actor);
     const [wallet, ledger, purchases, gifts] = await Promise.all([
-      client.from("wallets").select("balance,test_coins_claimed").eq("user_id", actor).single(),
+      // `unlimited` is newer than the generated types (the owner's never-ending wallet).
+      (client as unknown as SupabaseClient)
+        .from("wallets")
+        .select("balance,test_coins_claimed,unlimited")
+        .eq("user_id", actor)
+        .single(),
       client
         .from("wallet_ledger")
         .select("id,delta,balance_after,reason,created_at,gift_transaction_id")
@@ -79,21 +88,97 @@ export async function communityOperation(
     if (wallet.error || ledger.error || purchases.error || gifts.error)
       throw new Error("Unable to load wallet history");
     return {
-      wallet: wallet.data,
+      wallet: z
+        .object({
+          balance: z.number(),
+          test_coins_claimed: z.boolean(),
+          unlimited: z.boolean().default(false),
+        })
+        .parse(wallet.data),
       ledger: ledger.data,
       purchases: purchases.data,
       gifts: gifts.data,
     };
   }
+  if (data.op === "account") {
+    // own_account_info is newer than the generated types; it reads only the caller's own row.
+    const r = await (db as unknown as SupabaseClient).rpc("own_account_info", { _actor: actor });
+    if (r.error) throw new Error("Account unavailable");
+    return {
+      account: z
+        .object({
+          email: z.string().nullable(),
+          created_at: z.string(),
+          provider: z.string(),
+          last_sign_in_at: z.string().nullable(),
+          following_list_visibility: visibility,
+          followers_list_visibility: visibility,
+          private_account: z.boolean().default(false),
+        })
+        .parse(r.data),
+    };
+  }
+  if (data.op === "privacy") {
+    const r = await (db as unknown as SupabaseClient).rpc("set_follow_privacy", {
+      _actor: actor,
+      _following: data.following,
+      _followers: data.followers,
+    });
+    if (r.error) throw new Error("Unable to save privacy settings");
+    return { privacy: { following: data.following, followers: data.followers } };
+  }
+  if (data.op === "private_account") {
+    // set_private_account is newer than the generated types; it changes only the caller's row.
+    const r = await (db as unknown as SupabaseClient).rpc("set_private_account", {
+      _actor: actor,
+      _private: data.private,
+    });
+    if (r.error) throw new Error("Unable to save privacy settings");
+    return { private_account: data.private };
+  }
   if (data.op === "notifications") {
-    const r = await client
+    // Service read scoped to the verified caller; the actor profile is a public projection.
+    const r = await (db as unknown as SupabaseClient)
       .from("notifications")
-      .select("id,kind,title,body,read_at,created_at")
+      .select(
+        "id,kind,title,body,read_at,created_at,actor:profiles!notifications_actor_id_fkey(id,display_name,username,avatar_url,closed_at)",
+      )
       .eq("user_id", actor)
       .order("created_at", { ascending: false })
       .limit(50);
     if (r.error) throw new Error("Unable to load notifications");
-    return { notifications: r.data };
+    const person = z
+      .object({
+        id: z.string(),
+        display_name: z.string(),
+        username: z.string().nullable(),
+        avatar_url: z.string().nullable(),
+        closed_at: z.string().nullable(),
+      })
+      .nullable()
+      .catch(null);
+    return {
+      notifications: z
+        .array(
+          z.object({
+            id: z.string(),
+            kind: z.string(),
+            title: z.string(),
+            body: z.string().nullable(),
+            read_at: z.string().nullable(),
+            created_at: z.string(),
+            actor: person,
+          }),
+        )
+        .parse(r.data)
+        .map(({ actor: a, ...n }) => ({
+          ...n,
+          actor:
+            a && !a.closed_at
+              ? { id: a.id, name: a.display_name, username: a.username, avatar_url: a.avatar_url }
+              : null,
+        })),
+    };
   }
   if (data.op === "blocked") {
     const r = await db
@@ -107,7 +192,11 @@ export async function communityOperation(
   }
   if (data.op === "room") {
     const r = await db.rpc("room_presentation", { _actor: actor, _room: data.room });
-    if (r.error) throw new Error("Room access denied");
+    if (r.error) {
+      // Tell an ended LIVE apart from a refused one, so viewers still inside can leave cleanly.
+      const room = await db.from("live_rooms").select("status").eq("id", data.room).maybeSingle();
+      throw new Error(room.data?.status === "ended" ? "LIVE ended" : "Room access denied");
+    }
     const snapshot = liveSnapshotSchema.parse(r.data);
     const blocks = await db
       .from("user_blocks")
@@ -133,6 +222,26 @@ export async function communityOperation(
       presentation,
       messages: snapshot.messages.filter((m) => !hidden.has(m.user_id)),
     };
+  }
+  if (data.op === "verified") {
+    // Ids of verified (blue tick) accounts only — public, like the tick itself.
+    const r = await (db as unknown as SupabaseClient).rpc("verified_accounts");
+    if (r.error) throw new Error("Unable to load verified accounts");
+    return { verified: z.array(z.string()).parse(r.data ?? []) };
+  }
+  if (data.op === "live_report") {
+    // Host-only analytics for one LIVE (the RPC checks the caller hosts it or is an admin).
+    const r = await (db as unknown as SupabaseClient).rpc("live_room_report", {
+      _actor: actor,
+      _room: data.room,
+    });
+    if (r.error) throw new Error("Report unavailable");
+    return { report: liveReportSchema.parse(r.data) };
+  }
+  if (data.op === "live_reports") {
+    const r = await (db as unknown as SupabaseClient).rpc("my_live_reports", { _actor: actor });
+    if (r.error) throw new Error("Reports unavailable");
+    return { reports: z.array(liveReportRowSchema).parse(r.data ?? []) };
   }
   if (data.op === "close_account") {
     const r = await db.rpc("close_community_account", { _actor: actor });

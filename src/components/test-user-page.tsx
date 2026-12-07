@@ -90,7 +90,7 @@ export function TestUserPage() {
   async function signOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     setAccount(null);
     setError("");
     setNotice("");

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="kt_background">#0D131C</color>
+    <style name="KurdTikTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/kt_background</item>
+        <item name="android:colorPrimary">@color/kt_background</item>
+        <item name="android:colorAccent">#FE2C55</item>
+        <item name="android:statusBarColor">@color/kt_background</item>
+        <item name="android:navigationBarColor">@color/kt_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

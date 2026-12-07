@@ -1,0 +1,10 @@
+.gradle/
+build/
+app/build/
+local.properties
+release/
+# Signing material stays with the owner, never in git.
+keystore/
+keystore.properties
+*.jks
+*.keystore

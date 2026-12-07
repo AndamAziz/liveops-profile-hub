@@ -37,12 +37,21 @@ export const liveEventNames = [
   "victory_lap_started",
   "battle_ended",
   "gift_sent",
+  "battle_connected",
+  "match_requested",
+  "match_declined",
 ] as const;
 export const hostBattleActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("invite"), roomId: z.uuid(), targetRoomId: z.uuid() }).strict(),
   z.object({ action: z.literal("queue_join"), roomId: z.uuid() }).strict(),
   z.object({ action: z.literal("queue_leave") }).strict(),
   z.object({ action: z.enum(["accept", "decline"]), battleId: z.uuid() }).strict(),
+  z
+    .object({
+      action: z.enum(["match_request", "match_decline", "disconnect", "forfeit"]),
+      battleId: z.uuid(),
+    })
+    .strict(),
 ]);
 export const battleSettingsSchema = z
   .object({
@@ -66,6 +75,8 @@ const participant = z.object({
   name: z.string(),
   level: z.number().nullable(),
   badge_tier: z.string(),
+  /** Lifetime match wins (on points, or because the other host gave up). */
+  wins: z.number().default(0),
   top_supporters: z.array(supporter).max(3),
 });
 export const battleSnapshotSchema = z.object({
@@ -76,6 +87,7 @@ export const battleSnapshotSchema = z.object({
     "invited",
     "declined",
     "expired",
+    "connected",
     "countdown",
     "active",
     "victory_lap",
@@ -92,6 +104,9 @@ export const battleSnapshotSchema = z.object({
   battle_seconds: z.number(),
   victory_seconds: z.number(),
   booster_enabled: z.boolean(),
+  link_mode: z.enum(["match", "connect"]).default("match"),
+  match_requested_by: z.string().nullable().default(null),
+  match_requested_at: z.string().nullable().default(null),
   serverTime: z.string(),
   participants: z.array(participant),
 });

@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { verifyAdmin } from "@/lib/admin.functions";
 import {
   Save,
   Upload,
@@ -35,6 +36,10 @@ import {
   Languages,
   ShieldBan,
   LogOut,
+  Lock,
+  ShieldCheck,
+  ChevronDown,
+  History,
 } from "lucide-react";
 import { community } from "@/lib/community.functions";
 import {
@@ -51,13 +56,20 @@ import { UserShell } from "./user-shell";
 import { ProfilePreview } from "./profile-preview";
 import { LevelBadge } from "./level-badge";
 import { LanguagePicker } from "./language-picker";
+import { useLiveHosts } from "@/lib/live-hosts";
 import { Avatar } from "./kt/avatar";
 import { Sheet } from "./kt/sheet";
 import { VideoGrid } from "./kt/video-grid";
+import { StoriesBar, StoryRingAvatar } from "./kt/stories";
+import { LevelProgram } from "./kt/level-program";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Switch } from "./ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
+import { VerifiedTick } from "./kt/verified";
+import { DisplayName } from "./kt/display-name";
+import { LiveReportsCard } from "./kt/live-report";
 
 export function ProfilePage({ id }: { id: string }) {
   const { data } = useSuspenseQuery(directoryQuery());
@@ -70,6 +82,7 @@ export function ProfilePage({ id }: { id: string }) {
   const [copied, setCopied] = useState(false);
   const [tab, setTab] = useState<"videos" | "liked" | "saved">("videos");
   const [list, setList] = useState<"followers" | "followed" | null>(null);
+  const liveHosts = useLiveHosts();
   const self = data.self.id === id;
   const p = person.data?.profiles.find((v) => v.id === id);
   const [following, setFollowing] = useState<boolean | null>(null);
@@ -123,44 +136,58 @@ export function ProfilePage({ id }: { id: string }) {
   return (
     <UserShell>
       <div className="kt-page kt-profile">
-        <div className="kt-profile-cover" />
-        <header className="kt-profile-head">
+        <header className="kt-profile-head is-split">
+          <div className="kt-profile-main">
+            <div className="kt-profile-id">
+              <h1 className={[...name].length > 14 ? "is-long" : ""}>
+                <DisplayName name={name} />
+                <VerifiedTick id={id} size={20} />
+                <LevelBadge level={level} />
+              </h1>
+              <p dir="ltr">@{username}</p>
+            </div>
+            <div className="kt-stats">
+              <button type="button" onClick={() => setList("followed")}>
+                <strong>{compactNumber(stats.data?.following ?? 0, locale)}</strong>
+                <span>{t("Following")}</span>
+              </button>
+              <button type="button" onClick={() => setList("followers")}>
+                <strong>
+                  {compactNumber(stats.data?.followers ?? p?.followers_count ?? 0, locale)}
+                </strong>
+                <span>{t("Followers")}</span>
+              </button>
+              <span>
+                <strong>{compactNumber(stats.data?.likes ?? 0, locale)}</strong>
+                <span>{t("Likes")}</span>
+              </span>
+            </div>
+            {bio && (
+              <p className="kt-profile-bio" dir="auto">
+                {bio}
+              </p>
+            )}
+          </div>
           {live ? (
             <Link to="/room/$roomId" params={{ roomId: live.id }} className="kt-profile-avatar">
-              <Avatar src={avatar} name={name} size={112} live />
+              <Avatar src={avatar} name={name} size={88} live />
               <span className="kt-live-badge">LIVE</span>
             </Link>
           ) : (
             <span className="kt-profile-avatar">
-              <Avatar src={avatar} name={name} size={112} />
+              <StoryRingAvatar
+                userId={id}
+                selfId={data.self.id}
+                name={name}
+                avatar={avatar}
+                size={88}
+              />
             </span>
           )}
-          <div className="kt-profile-id">
-            <h1>
-              {name} <LevelBadge level={level} />
-            </h1>
-            <p dir="ltr">@{username}</p>
-          </div>
-          <div className="kt-stats">
-            <button type="button" onClick={() => setList("followed")}>
-              <strong>{compactNumber(stats.data?.following ?? 0, locale)}</strong>
-              <span>{t("Following")}</span>
-            </button>
-            <button type="button" onClick={() => setList("followers")}>
-              <strong>
-                {compactNumber(stats.data?.followers ?? p?.followers_count ?? 0, locale)}
-              </strong>
-              <span>{t("Followers")}</span>
-            </button>
-            <span>
-              <strong>{compactNumber(stats.data?.likes ?? 0, locale)}</strong>
-              <span>{t("Likes")}</span>
-            </span>
-          </div>
           <div className="kt-profile-actions">
             {self ? (
               <>
-                <button type="button" className="kt-btn kt-btn-grad" onClick={() => setEdit(true)}>
+                <button type="button" className="kt-btn kt-btn-ghost" onClick={() => setEdit(true)}>
                   <Pencil size={16} />
                   {t("Edit profile")}
                 </button>
@@ -190,6 +217,8 @@ export function ProfilePage({ id }: { id: string }) {
                       });
                       await cache.invalidateQueries({ queryKey: ["community-profile"] });
                       await cache.invalidateQueries({ queryKey: ["video-creator-stats", id] });
+                      // A private account's posts appear (or go) with the follow.
+                      await cache.invalidateQueries({ queryKey: ["video-feed"] });
                     } catch {
                       setFollowing(!next);
                     }
@@ -217,7 +246,6 @@ export function ProfilePage({ id }: { id: string }) {
               </>
             )}
           </div>
-          {bio && <p className="kt-profile-bio">{bio}</p>}
         </header>
         <div className="kt-tabs kt-tabs-icons" role="tablist">
           <button
@@ -256,7 +284,13 @@ export function ProfilePage({ id }: { id: string }) {
             </>
           )}
         </div>
-        {grid.isPending ? (
+        {grid.data?.pages[0]?.private ? (
+          <div className="kt-private-note">
+            <Lock size={28} />
+            <strong>{t("This account is private")}</strong>
+            <small>{t("Follow this account to see their videos.")}</small>
+          </div>
+        ) : grid.isPending ? (
           <div className="kt-grid">
             {Array.from({ length: 6 }, (_, i) => (
               <span key={i} className="kt-grid-item kt-skeleton" />
@@ -302,17 +336,31 @@ export function ProfilePage({ id }: { id: string }) {
               className="kt-user-row"
               onClick={() => setList(null)}
             >
-              <Avatar src={f.avatar_url} name={f.display_name} size={48} />
+              <Avatar
+                src={f.avatar_url}
+                name={f.display_name}
+                size={48}
+                live={liveHosts.has(f.id)}
+              />
               <span>
                 <strong>
-                  {f.display_name || f.username} <LevelBadge level={f.level} />
+                  {f.display_name || f.username} <VerifiedTick id={f.id} />{" "}
+                  <LevelBadge level={f.level} />
                 </strong>
                 <small dir="ltr">@{f.username}</small>
               </span>
             </Link>
           ))}
           {followList.data?.profiles.length === 0 && (
-            <p className="kt-muted kt-center">{t("No results")}</p>
+            <p className="kt-muted kt-center">
+              {followList.data.listHidden ? (
+                <>
+                  <Lock size={16} className="inline -mt-0.5" /> {t("This list is private")}
+                </>
+              ) : (
+                t("No results")
+              )}
+            </p>
           )}
         </div>
       </Sheet>
@@ -458,7 +506,9 @@ function ProfileEditor({ onDone }: { onDone: () => void }) {
 }
 export function WalletPage() {
   const [page, setPage] = useState(0);
+  const [showHistory, setShowHistory] = useState(false);
   const { data } = useSuspenseQuery(historyQuery(page));
+  const { data: me } = useSuspenseQuery(directoryQuery());
   const { t, locale } = useI18n();
   const reasonLabel = (r: string) =>
     t(
@@ -466,11 +516,15 @@ export function WalletPage() {
         ? "Gift sent"
         : r === "gift_received"
           ? "Gift received"
-          : r === "test_coins"
+          : r === "test_coins" || r === "adjustment"
             ? "Welcome coins"
-            : r === "purchase"
-              ? "Recharge"
-              : r,
+            : r === "admin_grant"
+              ? "Coins from Kurd Tik"
+              : r === "owner_mint"
+                ? "Owner top-up"
+                : r === "purchase"
+                  ? "Recharge"
+                  : r,
     );
   return (
     <UserShell>
@@ -485,7 +539,11 @@ export function WalletPage() {
           <span className="kt-wallet-label">
             <Coins size={18} /> {t("Balance")}
           </span>
-          <strong>{data.wallet.balance.toLocaleString(locale === "ckb" ? "en" : locale)}</strong>
+          <strong>
+            {data.wallet.unlimited
+              ? "∞"
+              : data.wallet.balance.toLocaleString(locale === "ckb" ? "en" : locale)}
+          </strong>
           <span className="kt-wallet-unit">{t("Coins")}</span>
           <div className="kt-wallet-actions">
             <button type="button" className="kt-btn kt-btn-light" disabled title={t("Coming soon")}>
@@ -497,51 +555,65 @@ export function WalletPage() {
           </div>
           <small className="kt-wallet-note">{t("Recharge opens with Google Play Billing.")}</small>
         </section>
-        <h2 className="kt-h2">{t("History")}</h2>
-        <div className="kt-ledger">
-          {data.ledger.map((l) => (
-            <div key={l.id} className="kt-ledger-row">
-              <span className={`kt-ledger-icon ${l.delta > 0 ? "is-in" : "is-out"}`}>
-                {l.delta > 0 ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}
-              </span>
-              <span className="kt-ledger-main">
-                <strong>{reasonLabel(l.reason)}</strong>
-                <small>{new Date(l.created_at).toLocaleString()}</small>
-              </span>
-              <span className="kt-ledger-amount">
-                <strong className={l.delta > 0 ? "is-in" : ""}>
-                  {l.delta > 0 ? "+" : ""}
-                  {l.delta.toLocaleString()}
-                </strong>
-                <small>{l.balance_after.toLocaleString()}</small>
-              </span>
+        <LevelProgram level={me.self.level} coins={me.self.total_coins_sent} />
+        <button
+          type="button"
+          className={`kt-history-toggle ${showHistory ? "is-open" : ""}`}
+          aria-expanded={showHistory}
+          onClick={() => setShowHistory((v) => !v)}
+        >
+          <History size={18} />
+          <span>{t("History")}</span>
+          <ChevronDown size={18} className="kt-history-chevron" />
+        </button>
+        {showHistory && (
+          <>
+            <div className="kt-ledger">
+              {data.ledger.map((l) => (
+                <div key={l.id} className="kt-ledger-row">
+                  <span className={`kt-ledger-icon ${l.delta > 0 ? "is-in" : "is-out"}`}>
+                    {l.delta > 0 ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}
+                  </span>
+                  <span className="kt-ledger-main">
+                    <strong>{reasonLabel(l.reason)}</strong>
+                    <small>{new Date(l.created_at).toLocaleString()}</small>
+                  </span>
+                  <span className="kt-ledger-amount">
+                    <strong className={l.delta > 0 ? "is-in" : ""}>
+                      {l.delta > 0 ? "+" : ""}
+                      {l.delta.toLocaleString()}
+                    </strong>
+                    <small>{l.balance_after.toLocaleString()}</small>
+                  </span>
+                </div>
+              ))}
+              {data.ledger.length === 0 && (
+                <p className="kt-muted kt-center kt-pad">{t("No transactions")}</p>
+              )}
             </div>
-          ))}
-          {data.ledger.length === 0 && (
-            <p className="kt-muted kt-center kt-pad">{t("No transactions")}</p>
-          )}
-        </div>
-        <div className="kt-pager">
-          <button
-            type="button"
-            className="kt-icon-btn"
-            aria-label={t("Previous")}
-            disabled={page === 0}
-            onClick={() => setPage(page - 1)}
-          >
-            <ArrowLeft size={18} className="rtl:rotate-180" />
-          </button>
-          <span>{page + 1}</span>
-          <button
-            type="button"
-            className="kt-icon-btn"
-            aria-label={t("Next")}
-            disabled={data.ledger.length < 25}
-            onClick={() => setPage(page + 1)}
-          >
-            <ArrowRight size={18} className="rtl:rotate-180" />
-          </button>
-        </div>
+            <div className="kt-pager">
+              <button
+                type="button"
+                className="kt-icon-btn"
+                aria-label={t("Previous")}
+                disabled={page === 0}
+                onClick={() => setPage(page - 1)}
+              >
+                <ArrowLeft size={18} className="rtl:rotate-180" />
+              </button>
+              <span>{page + 1}</span>
+              <button
+                type="button"
+                className="kt-icon-btn"
+                aria-label={t("Next")}
+                disabled={data.ledger.length < 25}
+                onClick={() => setPage(page + 1)}
+              >
+                <ArrowRight size={18} className="rtl:rotate-180" />
+              </button>
+            </div>
+          </>
+        )}
         <h2 className="kt-h2">{t("Purchases")}</h2>
         {data.purchases.length === 0 ? (
           <p className="kt-muted">{t("No purchases")}</p>
@@ -576,10 +648,20 @@ const NOTIFICATION_ICONS: Record<string, ReactNode> = {
   video_like: <Heart size={18} />,
   video_comment: <MessageCircle size={18} />,
   live: <Radio size={18} />,
+  live_started: <Radio size={18} />,
   guest_invitation: <Users size={18} />,
+  coins_received: <Coins size={18} />,
 };
+/** "+1,000 coins · balance 5,000" (written by the server) → amount and new balance. */
+function topUp(body: string) {
+  const m = /^\+([\d,]+)\D+([\d,]+)/.exec(body);
+  return m
+    ? { amount: Number(m[1]!.replace(/,/g, "")), balance: Number(m[2]!.replace(/,/g, "")) }
+    : null;
+}
 export function NotificationsPage() {
   const { data } = useSuspenseQuery(notificationsQuery());
+  const { data: me } = useSuspenseQuery(directoryQuery());
   const run = useServerFn(community);
   const cache = useQueryClient();
   const { t, locale } = useI18n();
@@ -592,6 +674,8 @@ export function NotificationsPage() {
     (filter === "live" && !["video_like", "video_comment", "follow"].includes(kind));
   const items = data.filter((n) => match(n.kind));
   const unread = data.filter((n) => !n.read_at);
+  const liveHosts = useLiveHosts();
+  const navigate = useNavigate();
   async function read(id: string) {
     await run({ data: { op: "notification_read", id } }).catch(() => {});
   }
@@ -616,6 +700,13 @@ export function NotificationsPage() {
             </button>
           )}
         </header>
+        <StoriesBar
+          self={{
+            id: me.self.id,
+            name: me.self.display_name || me.self.username || "",
+            avatar: me.self.avatar_url,
+          }}
+        />
         <div className="kt-chips">
           {(
             [
@@ -652,18 +743,67 @@ export function NotificationsPage() {
                 type="button"
                 className={`kt-note ${n.read_at ? "" : "is-unread"}`}
                 onClick={async () => {
-                  if (n.read_at) return;
-                  await read(n.id);
-                  await cache.invalidateQueries({ queryKey: ["community-notifications"] });
+                  const room = n.actor ? liveHosts.get(n.actor.id) : undefined;
+                  if (!n.read_at) {
+                    await read(n.id);
+                    void cache.invalidateQueries({ queryKey: ["community-notifications"] });
+                  }
+                  if (n.kind === "coins_received") {
+                    void cache.invalidateQueries({ queryKey: ["community-history"] });
+                    void navigate({ to: "/wallet" });
+                  } else if (n.kind === "live_started" && room)
+                    void navigate({ to: "/room/$roomId", params: { roomId: room } });
+                  else if (n.actor)
+                    void navigate({ to: "/profile/$userId", params: { userId: n.actor.id } });
                 }}
               >
-                <span className={`kt-note-icon kind-${n.kind}`}>
-                  {NOTIFICATION_ICONS[n.kind] ?? <Bell size={18} />}
-                </span>
-                <span className="kt-note-main">
-                  <strong>{n.body || "Kurd Tik"}</strong>
-                  <span>{t(n.title)}</span>
-                </span>
+                {n.actor ? (
+                  <span className="kt-note-face">
+                    <Avatar
+                      src={n.actor.avatar_url}
+                      name={n.actor.name}
+                      size={48}
+                      live={liveHosts.has(n.actor.id)}
+                    />
+                    {/* A "went LIVE" badge only while that LIVE is still on air. */}
+                    {(n.kind !== "live_started" || liveHosts.has(n.actor.id)) && (
+                      <i className={`kt-note-badge kind-${n.kind}`}>
+                        {NOTIFICATION_ICONS[n.kind] ?? <Bell size={11} />}
+                      </i>
+                    )}
+                  </span>
+                ) : (
+                  <span className={`kt-note-icon kind-${n.kind}`}>
+                    {NOTIFICATION_ICONS[n.kind] ?? <Bell size={18} />}
+                  </span>
+                )}
+                {n.kind === "coins_received" && topUp(n.body ?? "") ? (
+                  <span className="kt-note-main">
+                    <strong className="kt-note-coins">
+                      +{topUp(n.body ?? "")!.amount.toLocaleString("en")} {t("Coins")}
+                    </strong>
+                    <span>
+                      {t(n.title)} · {t("Balance")}:{" "}
+                      {topUp(n.body ?? "")!.balance.toLocaleString("en")}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="kt-note-main">
+                    <strong>
+                      {n.actor?.name ||
+                        (n.kind === "live_started" ? "Kurd Tik" : n.body) ||
+                        "Kurd Tik"}
+                    </strong>
+                    {n.actor?.username && <em>@{n.actor.username}</em>}
+                    <span>
+                      {t(
+                        n.kind === "live_started" && !(n.actor && liveHosts.has(n.actor.id))
+                          ? "LIVE has ended"
+                          : n.title,
+                      )}
+                    </span>
+                  </span>
+                )}
                 <small>{timeAgo(n.created_at, locale)}</small>
                 {!n.read_at && <i className="kt-unread-dot" aria-label={t("New")} />}
               </button>
@@ -674,6 +814,107 @@ export function NotificationsPage() {
     </UserShell>
   );
 }
+type ListVisibility = "everyone" | "followers" | "only_me";
+/** Who can see my Following and Followers lists. Enforced by the server, not just hidden here. */
+function FollowPrivacy({
+  initial,
+}: {
+  initial: {
+    following_list_visibility: ListVisibility;
+    followers_list_visibility: ListVisibility;
+    private_account: boolean;
+  };
+}) {
+  const { t } = useI18n();
+  const cache = useQueryClient();
+  const [value, setValue] = useState({
+    following: initial.following_list_visibility,
+    followers: initial.followers_list_visibility,
+  });
+  const [state, setState] = useState<"" | "saving" | "saved" | "error">("");
+  const [closed, setClosed] = useState(initial.private_account);
+  async function savePrivate(next: boolean) {
+    setClosed(next);
+    setState("saving");
+    try {
+      await community({ data: { op: "private_account", private: next } });
+      await cache.invalidateQueries({ queryKey: ["community-account"] });
+      setState("saved");
+    } catch {
+      setClosed(!next);
+      setState("error");
+    }
+  }
+  async function save(next: typeof value) {
+    const before = value;
+    setValue(next);
+    setState("saving");
+    try {
+      await community({ data: { op: "privacy", ...next } });
+      await cache.invalidateQueries({ queryKey: ["community-account"] });
+      setState("saved");
+    } catch {
+      setValue(before);
+      setState("error");
+    }
+  }
+  const options: [ListVisibility, string][] = [
+    ["everyone", "Everyone"],
+    ["followers", "Followers"],
+    ["only_me", "Only me"],
+  ];
+  const row = (key: "following" | "followers", label: string) => (
+    <div className="kt-privacy-row">
+      <span>
+        <strong>{t(label)}</strong>
+        <small>{t("Who can see this list")}</small>
+      </span>
+      <Select
+        value={value[key]}
+        onValueChange={(v) => void save({ ...value, [key]: v as ListVisibility })}
+      >
+        <SelectTrigger className="w-36 h-10" aria-label={t(label)}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map(([v, l]) => (
+            <SelectItem key={v} value={v}>
+              {t(l)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+  return (
+    <section className="kt-card">
+      <h2 className="kt-card-title">
+        <Lock size={18} /> {t("Privacy")}
+      </h2>
+      <div className="kt-privacy-row">
+        <span>
+          <strong>{t("Private account")}</strong>
+          <small>
+            {t("Only your followers can see your videos. Everyone can still find your profile.")}
+          </small>
+        </span>
+        <Switch
+          checked={closed}
+          onCheckedChange={(v) => void savePrivate(v)}
+          aria-label={t("Private account")}
+        />
+      </div>
+      {row("following", "Following list")}
+      {row("followers", "Followers list")}
+      {state && (
+        <p className={`text-sm mt-2 ${state === "error" ? "text-destructive" : "kt-muted"}`}>
+          {t(state === "saving" ? "Saving…" : state === "saved" ? "Saved" : "Try again")}
+        </p>
+      )}
+    </section>
+  );
+}
+
 export function AccountPage() {
   const { t } = useI18n();
   const run = useServerFn(community);
@@ -686,6 +927,23 @@ export function AccountPage() {
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState(true);
   const [social, setSocial] = useState(true);
+  const account = useQuery({
+    queryKey: ["community-account"],
+    queryFn: async () => {
+      const r = await community({ data: { op: "account" } });
+      if (!("account" in r)) throw new Error("Unavailable");
+      return r.account;
+    },
+  });
+  const { locale } = useI18n();
+  const dateFmt = (iso: string | null | undefined) =>
+    iso
+      ? new Date(iso).toLocaleDateString(locale === "ckb" ? "en-GB" : locale, {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        })
+      : "—";
   const blocked = useQuery({
     queryKey: ["community-blocked"],
     queryFn: async () => {
@@ -708,18 +966,50 @@ export function AccountPage() {
             <Avatar src={me.self.avatar_url} name={me.self.display_name} size={56} />
             <span>
               <strong>
-                {me.self.display_name || me.self.username} <LevelBadge level={me.self.level} />
+                {me.self.display_name || me.self.username} <VerifiedTick id={me.self.id} />{" "}
+                <LevelBadge level={me.self.level} />
               </strong>
               <small dir="ltr">@{me.self.username}</small>
             </span>
           </Link>
+          <dl className="kt-account-facts">
+            <div>
+              <dt>{t("Signed in as")}</dt>
+              <dd dir="ltr">{account.data?.email ?? "…"}</dd>
+            </div>
+            <div>
+              <dt>{t("Sign-in method")}</dt>
+              <dd>
+                {account.data
+                  ? account.data.provider === "google"
+                    ? "Google"
+                    : t("Email and password")
+                  : "…"}
+              </dd>
+            </div>
+            <div>
+              <dt>{t("Account created")}</dt>
+              <dd>{dateFmt(account.data?.created_at)}</dd>
+            </div>
+            <div>
+              <dt>{t("Username")}</dt>
+              <dd dir="ltr">@{me.self.username}</dd>
+            </div>
+          </dl>
         </section>
+        <BalanceCard />
+        <LiveReportsCard />
         <section className="kt-card">
           <h2 className="kt-card-title">
             <Languages size={18} /> {t("Language")}
           </h2>
-          <LanguagePicker />
+          <p className="kt-muted text-sm mb-2">
+            {t("Choose the language of the app. English is the default.")}
+          </p>
+          <LanguagePicker wide />
         </section>
+        <AdminEntry />
+        {account.data && <FollowPrivacy initial={account.data} />}
         <section className="kt-card">
           <h2 className="kt-card-title">
             <Bell size={18} /> {t("Notifications")}
@@ -783,7 +1073,7 @@ export function AccountPage() {
             onClick={async () => {
               await cache.cancelQueries();
               cache.clear();
-              await supabase.auth.signOut();
+              await supabase.auth.signOut({ scope: "local" });
               await navigate({ to: "/auth" });
             }}
           >
@@ -833,5 +1123,61 @@ export function AccountPage() {
         )}
       </div>
     </UserShell>
+  );
+}
+
+/** Shortcut to the admin console, shown only after the server confirms the admin role. */
+function AdminEntry() {
+  const { t } = useI18n();
+  const check = useServerFn(verifyAdmin);
+  const admin = useQuery({
+    queryKey: ["is-admin"],
+    queryFn: () =>
+      check().then(
+        () => true,
+        () => false,
+      ),
+    staleTime: 10 * 60_000,
+    retry: false,
+  });
+  if (!admin.data) return null;
+  return (
+    <section className="kt-card kt-admin-entry">
+      <h2 className="kt-card-title">
+        <ShieldCheck size={18} /> {t("Admin console")}
+      </h2>
+      <p className="kt-muted text-sm mb-3">
+        {t("Manage users, blue ticks, levels, reports and coin packages.")}
+      </p>
+      <Link to="/admin/users" search={{ page: 0, q: "" }} className="kt-btn kt-btn-grad w-full">
+        <ShieldCheck size={16} /> {t("Open admin console")}
+      </Link>
+    </section>
+  );
+}
+
+/** Settings: the member's total coin balance (∞ for unlimited wallets), opening the wallet. */
+function BalanceCard() {
+  const { t, locale } = useI18n();
+  // Always fresh here, so a coin top-up shows as soon as Settings opens.
+  const query = useQuery({ ...historyQuery(), refetchOnMount: "always", refetchInterval: 30000 });
+  const wallet = query.data?.wallet;
+  return (
+    <Link to="/wallet" className="kt-balance-card">
+      <span className="kt-balance-icon">
+        <Coins size={22} />
+      </span>
+      <span className="kt-balance-text">
+        <small>{t("Your balance")}</small>
+        <strong>
+          {!wallet
+            ? "…"
+            : wallet.unlimited
+              ? "∞"
+              : wallet.balance.toLocaleString(locale === "ckb" ? "en" : locale)}
+        </strong>
+      </span>
+      <span className="kt-balance-unit">{t("Coins")}</span>
+    </Link>
   );
 }

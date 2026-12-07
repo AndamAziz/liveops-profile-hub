@@ -1,0 +1,113 @@
+import { queryOptions } from "@tanstack/react-query";
+import { z } from "zod";
+import { authenticatedApi } from "./community-queries";
+import { battleSnapshotSchema } from "./phase3-schemas";
+
+export const SEAT_CAPACITY = 10;
+
+export const seatSchema = z.object({
+  id: z.uuid(),
+  user_id: z.uuid(),
+  status: z.enum(["requested", "invited", "active", "ended", "rejected", "cancelled"]),
+  media: z.enum(["audio", "video"]),
+  host_muted: z.boolean(),
+  expires_at: z.string().nullable(),
+  created_at: z.string(),
+  name: z.string(),
+  username: z.string().nullable(),
+  avatar_url: z.string().nullable(),
+  level: z.number().nullable(),
+});
+export type Seat = z.infer<typeof seatSchema>;
+
+export const roomExtrasSchema = z.object({
+  capacity: z.number(),
+  following: z.boolean(),
+  seats: z.array(seatSchema),
+  /** Gifts each person has sent in this LIVE, keyed by user id. */
+  gift_counts: z.record(z.string(), z.number()).default({}),
+  /** Coins each person (host or mic guest) has received in this LIVE, keyed by user id. */
+  received: z.record(z.string(), z.number()).default({}),
+  gifters: z.array(
+    z.object({
+      user_id: z.uuid(),
+      name: z.string(),
+      avatar_url: z.string().nullable(),
+      level: z.number().nullable(),
+      coins: z.number(),
+    }),
+  ),
+});
+export type RoomExtras = z.infer<typeof roomExtrasSchema>;
+
+/** Seats, top gifters and follow state. Shares the room key prefix so room broadcasts refresh it. */
+export const roomExtrasQuery = (roomId: string) =>
+  queryOptions({
+    queryKey: ["community-room", roomId, "extras"],
+    queryFn: async () =>
+      roomExtrasSchema.parse(await authenticatedApi("live/interactions", { op: "extras", roomId })),
+    refetchInterval: 15000,
+  });
+
+export const pkInboxSchema = z.object({
+  serverTime: z.string(),
+  queue: z.object({ room_id: z.uuid(), expires_at: z.string() }).passthrough().nullable(),
+  battles: z.array(battleSnapshotSchema),
+});
+export type PkInbox = z.infer<typeof pkInboxSchema>;
+
+export const pkInboxQuery = (enabled: boolean) =>
+  queryOptions({
+    queryKey: ["community-inbox", "pk"],
+    queryFn: async () => pkInboxSchema.parse(await authenticatedApi("pk-battles")),
+    enabled,
+    refetchInterval: enabled ? 4000 : false,
+  });
+
+export const pkCandidateSchema = z.object({
+  room_id: z.uuid(),
+  title: z.string(),
+  host_id: z.uuid(),
+  name: z.string(),
+  username: z.string().nullable(),
+  avatar_url: z.string().nullable(),
+  level: z.number().nullable(),
+  viewers: z.number(),
+  following: z.boolean(),
+});
+export type PkCandidate = z.infer<typeof pkCandidateSchema>;
+
+export const pkCandidatesQuery = (enabled: boolean) =>
+  queryOptions({
+    queryKey: ["community-inbox", "pk-candidates"],
+    queryFn: async () =>
+      z
+        .object({ hosts: z.array(pkCandidateSchema) })
+        .parse(await authenticatedApi("pk-battles?candidates=1")).hosts,
+    enabled,
+    refetchInterval: enabled ? 8000 : false,
+  });
+
+/** Phases that put both hosts on screen: a connection without a match, or a match. */
+export const ACTIVE_BATTLE_PHASES = ["connected", "countdown", "active", "victory_lap"] as const;
+
+export type SeatAction =
+  | "request"
+  | "cancel"
+  | "accept"
+  | "decline"
+  | "leave"
+  | "approve"
+  | "reject"
+  | "invite"
+  | "kick"
+  | "mute"
+  | "unmute";
+
+export function seatAction(
+  roomId: string,
+  action: SeatAction,
+  extra: { targetId?: string; media?: "audio" | "video" } = {},
+) {
+  return authenticatedApi("live/interactions", { op: "seat", roomId, action, ...extra });
+}

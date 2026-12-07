@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { interactionSchema } from "@/lib/live-interaction-schemas";
 export const Route = createFileRoute("/api/public/v1/live/interactions")({
   server: {
@@ -61,6 +62,118 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
               userId: auth.userId,
             });
           }
+          if (d.op === "team") {
+            // team_match_action is newer than the generated types; it checks host/admin itself.
+            const r = await (db as unknown as SupabaseClient).rpc("team_match_action", {
+              _actor: auth.userId,
+              _room: d.roomId,
+              _action: d.action,
+              _teams: d.teams.map((m) => ({ user_id: m.userId, team: m.team })),
+              _seconds: d.seconds,
+            });
+            if (r.error)
+              return apiResponse(
+                { error: "team_rejected" },
+                r.error.code === "42501" ? 403 : r.error.code === "22023" ? 409 : 503,
+              );
+            return apiResponse({ ok: true, team: r.data });
+          }
+          if (d.op === "moderators") {
+            // host_moderator_list is newer than the generated types.
+            const r = await (db as unknown as SupabaseClient).rpc("host_moderator_list", {
+              _actor: auth.userId,
+            });
+            if (r.error) return apiResponse({ error: "moderators_unavailable" }, 503);
+            return apiResponse({ admins: r.data });
+          }
+          if (d.op === "engage") {
+            // room_engage is newer than the generated types.
+            const r = await (db as unknown as SupabaseClient).rpc("room_engage", {
+              _actor: auth.userId,
+              _room: d.roomId,
+              _kind: d.kind,
+              _count: d.count,
+              ...(d.layout ? { _layout: d.layout } : {}),
+            });
+            if (r.error)
+              return apiResponse(
+                { error: "engage_rejected" },
+                r.error.code === "42501" ? 403 : r.error.code === "22023" ? 409 : 503,
+              );
+            return apiResponse(r.data);
+          }
+          if (d.op === "extras" || d.op === "seat") {
+            // seat_action/room_extras are newer than the generated types.
+            const rpc = db as unknown as SupabaseClient;
+            if (d.op === "extras") {
+              const r = await rpc.rpc("room_extras", { _actor: auth.userId, _room: d.roomId });
+              if (r.error)
+                return apiResponse(
+                  { error: "room_unavailable" },
+                  r.error.code === "42501" ? 403 : 503,
+                );
+              return apiResponse(r.data);
+            }
+            const r = await rpc.rpc("seat_action", {
+              _actor: auth.userId,
+              _action: d.action,
+              _room: d.roomId,
+              ...(d.targetId ? { _target: d.targetId } : {}),
+              _media: d.media,
+            });
+            if (r.error)
+              return apiResponse(
+                {
+                  error: "seat_rejected",
+                  reason:
+                    {
+                      "Seats are full": "seats_full",
+                      "Guest busy": "guest_busy",
+                      "Eligible guest required": "guest_ineligible",
+                      "Host is already on stage": "host_on_stage",
+                    }[r.error.message] ?? "unavailable",
+                },
+                r.error.code === "42501" ? 403 : r.error.code === "22023" ? 409 : 503,
+              );
+            // The guest's existing media connection gains or loses the stage at once, so moving
+            // on or off the mic never needs a reconnect (their next token carries the same).
+            if (["kick", "mute", "unmute", "leave", "approve", "accept"].includes(d.action)) {
+              const target =
+                d.action === "leave" || d.action === "accept" ? auth.userId : d.targetId;
+              const room = await db
+                .from("live_rooms")
+                .select("media_room")
+                .eq("id", d.roomId)
+                .single();
+              if (target && room.data?.media_room) {
+                const { updateMediaPermission } = await import("@/lib/media.server");
+                await updateMediaPermission(
+                  room.data.media_room,
+                  target,
+                  d.action === "unmute" || d.action === "approve" || d.action === "accept"
+                    ? ["camera", "microphone"]
+                    : d.action === "mute"
+                      ? ["camera"]
+                      : [],
+                  {
+                    url: process.env["LIVEKIT_URL"],
+                    key: process.env["LIVEKIT_API_KEY"],
+                    secret: process.env["LIVEKIT_API_SECRET"],
+                  },
+                ).catch(() => {});
+              }
+            }
+            return apiResponse({ ok: true, seat: r.data });
+          }
+          if (d.op === "viewer_ranking") {
+            // Viewers ranked by the coins they sent in this LIVE (the RPC checks room access).
+            const r = await (db as unknown as SupabaseClient).rpc("room_viewer_ranking", {
+              _actor: auth.userId,
+              _room: d.roomId,
+            });
+            if (r.error) return apiResponse({ error: "viewers_unavailable" }, 403);
+            return apiResponse({ viewers: r.data ?? [] });
+          }
           if (d.op === "viewers") {
             const access = await auth.client.rpc("can_access_live_room", {
               _user_id: auth.userId,
@@ -72,6 +185,7 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
               .select("user_id,profiles(display_name,username,avatar_url,level)")
               .eq("room_id", d.roomId)
               .is("left_at", null)
+              .neq("user_id", auth.userId)
               .gt("last_seen_at", new Date(Date.now() - 60000).toISOString())
               .order("joined_at", { ascending: false })
               .limit(50);

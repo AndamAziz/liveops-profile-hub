@@ -1,5 +1,7 @@
+import type { PublishSource } from "@/lib/media.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
 export const Route = createFileRoute("/api/public/v1/media/token")({
   server: {
     handlers: {
@@ -42,7 +44,25 @@ export const Route = createFileRoute("/api/public/v1/media/token")({
             .eq("status", "accepted")
             .limit(1);
           if (guest.error) return apiResponse({ error: "access_check_failed" }, 503);
-          const publish = room.data.host_id === auth.userId || guest.data.length > 0;
+          // live_seats is newer than the generated types.
+          const seat = await (db as unknown as SupabaseClient)
+            .from("live_seats")
+            .select("host_muted")
+            .eq("room_id", parsed.data.roomId)
+            .eq("user_id", auth.userId)
+            .eq("status", "active")
+            .limit(1);
+          if (seat.error) return apiResponse({ error: "access_check_failed" }, 503);
+          const onSeat = (seat.data ?? []).length > 0;
+          const hostMuted = Boolean(seat.data?.[0]?.host_muted);
+          const publish = room.data.host_id === auth.userId || guest.data.length > 0 || onSeat;
+          // Only the host may share a screen (gaming LIVEs); guests use camera and microphone.
+          const sources: PublishSource[] =
+            room.data.host_id === auth.userId
+              ? ["camera", "microphone", "screen_share", "screen_share_audio"]
+              : onSeat && hostMuted
+                ? ["camera"]
+                : ["camera", "microphone"];
           const name = room.data.media_room ?? `kurd-tik-${parsed.data.roomId}`;
           if (!room.data.media_room) {
             const r = await db
@@ -52,7 +72,7 @@ export const Route = createFileRoute("/api/public/v1/media/token")({
             if (r.error) return apiResponse({ error: "provisioning_failed" }, 503);
           }
           return apiResponse({
-            token: await signMediaToken(config, auth.userId, name, publish),
+            token: await signMediaToken(config, auth.userId, name, publish, sources),
             url: config.url,
             room: name,
             expiresInSeconds: 300,

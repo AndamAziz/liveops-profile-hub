@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { Radio, Eye, Swords, Video } from "lucide-react";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { Radio, Eye, Swords } from "lucide-react";
 import { directoryQuery } from "@/lib/community-queries";
 import { compactNumber } from "@/lib/video-queries";
 import { useI18n } from "@/lib/i18n";
 import { UserShell } from "../user-shell";
 import { Avatar } from "./avatar";
 import { LevelBadge } from "../level-badge";
+import { StoriesBar } from "./stories";
+import { VerifiedTick } from "./verified";
 
 type Feed = "recommended" | "popular" | "following" | "pk";
 
@@ -16,22 +18,29 @@ export function LivePage() {
   const [feed, setFeed] = useState<Feed>("recommended");
   const query = useQuery(directoryQuery("", feed));
   const rooms = query.data?.rooms ?? [];
+  const { data: me } = useSuspenseQuery(directoryQuery());
   return (
     <UserShell>
       <div className="kt-page">
         <header className="kt-page-head">
           <div>
-            <h1>
-              <span className="kt-live-badge kt-live-badge-lg">
-                <Radio size={16} /> LIVE
-              </span>
+            <h1 className="kt-live-title">
+              <span className="kt-live-dot" aria-hidden="true" />
+              LIVE
             </h1>
             <p>{t("Watch Kurdish creators live, send gifts and join PK battles.")}</p>
           </div>
           <Link to="/studio" className="kt-btn kt-btn-live">
-            <Video size={18} /> {t("Go LIVE")}
+            <Radio size={16} /> {t("Go LIVE")}
           </Link>
         </header>
+        <StoriesBar
+          self={{
+            id: me.self.id,
+            name: me.self.display_name || me.self.username || "",
+            avatar: me.self.avatar_url,
+          }}
+        />
         <div className="kt-tabs">
           {(
             [
@@ -64,9 +73,6 @@ export function LivePage() {
             </span>
             <h2>{t("No broadcasts right now")}</h2>
             <p>{t("Be the first to go LIVE and gather your audience.")}</p>
-            <Link to="/studio" className="kt-btn kt-btn-grad">
-              <Video size={18} /> {t("Go LIVE")}
-            </Link>
           </div>
         ) : (
           <div className="kt-live-grid">
@@ -78,8 +84,15 @@ export function LivePage() {
                 className="kt-live-tile"
               >
                 <span className="kt-live-card-bg">
-                  {r.avatar_url && <img src={r.avatar_url} alt="" />}
+                  {r.avatar_url ? (
+                    <img src={r.avatar_url} alt="" loading="lazy" />
+                  ) : (
+                    <span className="kt-live-tile-art" aria-hidden="true">
+                      {(r.display_name || r.username || "").trim().charAt(0).toUpperCase()}
+                    </span>
+                  )}
                 </span>
+                <span className="kt-live-tile-shade" />
                 <span className="kt-live-tile-top">
                   <span className="kt-live-badge">LIVE</span>
                   {r.battle_active && (
@@ -91,15 +104,19 @@ export function LivePage() {
                     <Eye size={13} /> {compactNumber(r.viewer_count, locale)}
                   </span>
                 </span>
-                <span className="kt-live-tile-center">
-                  <Avatar src={r.avatar_url} name={r.display_name} size={76} live />
-                </span>
-                <span className="kt-live-card-foot">
-                  <span>
-                    <strong>{r.title}</strong>
-                    <small>
-                      {r.display_name} <LevelBadge level={r.level} />
-                    </small>
+                <span className="kt-live-tile-foot">
+                  <span className="kt-live-tile-wave" aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  <strong>{r.title}</strong>
+                  <span className="kt-live-tile-host">
+                    <Avatar src={r.avatar_url} name={r.display_name} size={28} />
+                    <span className="kt-live-tile-name">{r.display_name}</span>
+                    <VerifiedTick id={r.host_id} size={13} />
+                    <LevelBadge level={r.level} />
                   </span>
                 </span>
               </Link>

@@ -5,7 +5,6 @@ import {
   Heart,
   MessageCircle,
   Bookmark,
-  Share2,
   Music2,
   Plus,
   Check,
@@ -21,8 +20,11 @@ import { compactNumber, timeAgo } from "@/lib/video-queries";
 import type { VideoItem } from "@/lib/videos-schemas";
 import { useI18n } from "@/lib/i18n";
 import { Avatar } from "./avatar";
+import { useLiveHosts } from "@/lib/live-hosts";
+import { ShareArrowIcon } from "./room-icons";
 import { setMuted, useMuted } from "./use-muted";
 import { LevelBadge } from "../level-badge";
+import { VerifiedTick } from "./verified";
 
 export function RichCaption({ text }: { text: string }) {
   const parts = text.split(/(#[\p{L}\p{N}_]{1,50}|@[a-z0-9_]{3,34})/gu);
@@ -81,6 +83,7 @@ export function VideoSlide({
   const [saved, setSaved] = useState(video.saved);
   const [saves, setSaves] = useState(video.saves_count);
   const [following, setFollowing] = useState(video.author.following);
+  const liveRoom = useLiveHosts().get(video.author.id);
   const [expanded, setExpanded] = useState(false);
   const [hearts, setHearts] = useState<{ id: number; x: number; y: number; r: number }[]>([]);
   const [buffering, setBuffering] = useState(false);
@@ -277,6 +280,7 @@ export function VideoSlide({
         <div className="kt-meta">
           <Link to="/profile/$userId" params={{ userId: video.author.id }} className="kt-meta-name">
             <strong>{name}</strong>
+            <VerifiedTick id={video.author.id} />
             <LevelBadge level={video.author.level} />
             <span className="kt-meta-time">· {timeAgo(video.created_at, locale)}</span>
           </Link>
@@ -306,10 +310,22 @@ export function VideoSlide({
 
         <div className="kt-rail">
           <div className="kt-rail-avatar">
-            <Link to="/profile/$userId" params={{ userId: video.author.id }} aria-label={name}>
-              <Avatar src={video.author.avatar_url} name={name} size={50} />
-            </Link>
-            {!video.author.is_self && (
+            {liveRoom ? (
+              <Link
+                to="/room/$roomId"
+                params={{ roomId: liveRoom }}
+                aria-label={`${name} · LIVE`}
+                className="kt-rail-live"
+              >
+                <Avatar src={video.author.avatar_url} name={name} size={44} live />
+                <span className="kt-rail-live-tag">LIVE</span>
+              </Link>
+            ) : (
+              <Link to="/profile/$userId" params={{ userId: video.author.id }} aria-label={name}>
+                <Avatar src={video.author.avatar_url} name={name} size={44} />
+              </Link>
+            )}
+            {!video.author.is_self && !liveRoom && (
               <button
                 type="button"
                 className={`kt-follow-plus ${following ? "is-done" : ""}`}
@@ -333,7 +349,7 @@ export function VideoSlide({
             onClick={() => toggleLike()}
           >
             <span className="kt-rail-icon">
-              <Heart fill={liked ? "currentColor" : "none"} />
+              <Heart fill="currentColor" strokeWidth={1.4} />
             </span>
             <span>{compactNumber(likes, locale)}</span>
           </button>
@@ -344,7 +360,7 @@ export function VideoSlide({
             onClick={() => onComments(video)}
           >
             <span className="kt-rail-icon">
-              <MessageCircle fill="currentColor" />
+              <MessageCircle fill="currentColor" strokeWidth={1.4} />
             </span>
             <span>{compactNumber(video.comments_count, locale)}</span>
           </button>
@@ -356,7 +372,7 @@ export function VideoSlide({
             onClick={toggleSave}
           >
             <span className="kt-rail-icon">
-              <Bookmark fill={saved ? "currentColor" : "none"} />
+              <Bookmark fill="currentColor" strokeWidth={1.4} />
             </span>
             <span>{compactNumber(saves, locale)}</span>
           </button>
@@ -367,7 +383,7 @@ export function VideoSlide({
             onClick={() => onShare(video)}
           >
             <span className="kt-rail-icon">
-              <Share2 fill="currentColor" />
+              <ShareArrowIcon size={30} />
             </span>
             <span>{compactNumber(video.shares_count, locale)}</span>
           </button>

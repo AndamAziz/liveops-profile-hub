@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Flag, ShieldBan, UserPlus } from "lucide-react";
+import { Flag, Radio, ShieldBan, UserPlus } from "lucide-react";
 import { community } from "@/lib/community.functions";
 import { profileQuery } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
@@ -11,7 +11,21 @@ import { Input } from "./ui/input";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader } from "./ui/dialog";
 import { LevelBadge } from "./level-badge";
 import { Avatar } from "./kt/avatar";
-export function ProfilePreview({ id, onClose }: { id: string | null; onClose: () => void }) {
+import { VerifiedTick } from "./kt/verified";
+import { useLiveHosts } from "@/lib/live-hosts";
+export function ProfilePreview({
+  id,
+  onClose,
+  room,
+  currentRoom,
+}: {
+  id: string | null;
+  onClose: () => void;
+  /** LIVE room this person is known to host (e.g. the PK opponent's room). */
+  room?: string | null;
+  /** The room being watched, so the "Go to LIVE" button is not offered for it. */
+  currentRoom?: string;
+}) {
   return (
     <Dialog
       open={Boolean(id)}
@@ -24,13 +38,22 @@ export function ProfilePreview({ id, onClose }: { id: string | null; onClose: ()
           <DialogTitle>Profile · Kurd Tik</DialogTitle>
           <DialogDescription>{id?.slice(0, 8)}</DialogDescription>
         </DialogHeader>
-        {id && <PersonDetails id={id} />}
+        {id && <PersonDetails id={id} room={room ?? null} currentRoom={currentRoom} />}
       </DialogContent>
     </Dialog>
   );
 }
-export function PersonDetails({ id }: { id: string }) {
+export function PersonDetails({
+  id,
+  room = null,
+  currentRoom,
+}: {
+  id: string;
+  room?: string | null;
+  currentRoom?: string | undefined;
+}) {
   const query = useQuery(profileQuery(id));
+  const liveRoom = useLiveHosts().get(id) ?? room;
   const run = useServerFn(community);
   const cache = useQueryClient();
   const { t } = useI18n();
@@ -63,6 +86,7 @@ export function PersonDetails({ id }: { id: string }) {
         <div className="min-w-0">
           <h2 className="flex flex-wrap items-center gap-2 text-xl font-semibold">
             {p.display_name || p.username}
+            <VerifiedTick id={p.id} size={18} />
             <LevelBadge level={p.level} />
           </h2>
           <p className="text-sm text-muted-foreground" dir="ltr">
@@ -70,6 +94,14 @@ export function PersonDetails({ id }: { id: string }) {
           </p>
         </div>
       </div>
+      {liveRoom && liveRoom !== currentRoom && (
+        <Button asChild className="kt-go-live w-full">
+          <Link to="/room/$roomId" params={{ roomId: liveRoom }}>
+            <Radio />
+            {t("Go to their LIVE")}
+          </Link>
+        </Button>
+      )}
       <p className="break-words text-sm">{p.bio}</p>
       <div className="flex gap-6 text-sm">
         <span>

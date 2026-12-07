@@ -2,23 +2,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowRight,
-  ShieldCheck,
-  LockKeyhole,
-  Eye,
-  EyeOff,
-  LoaderCircle,
-  Mail,
-  Radio,
-  Swords,
-  Clapperboard,
-} from "lucide-react";
+import { ArrowRight, LockKeyhole, Eye, EyeOff, LoaderCircle, Mail } from "lucide-react";
 import { signInWithProvider } from "@/lib/oauth";
 import { supabase } from "@/integrations/supabase/client";
 import { verifyAdmin } from "@/lib/admin.functions";
 import { loginSchema } from "@/lib/validation";
-import { Brand, BrandMark } from "./brand";
+import { BrandMark } from "./brand";
 import { useI18n } from "@/lib/i18n";
 import { LanguagePicker } from "./language-picker";
 export function Login({
@@ -133,20 +122,26 @@ export function Login({
     setBusy(true);
     await queryClient.cancelQueries();
     queryClient.clear();
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     setAccount(null);
     setError("");
     setBusy(false);
   }
   return (
     <div className="kt-auth">
-      <section className="kt-auth-hero" aria-hidden={false}>
-        <div className="kt-auth-hero-top">
-          <Brand admin={adminOnly} />
-          <LanguagePicker />
-        </div>
-        <div className="kt-auth-hero-body">
-          <h1>
+      <div className="kt-auth-glow" aria-hidden="true" />
+      <header className="kt-auth-top">
+        <LanguagePicker />
+      </header>
+      <main className="kt-auth-main">
+        <div className="kt-auth-brand">
+          <span className="kt-auth-logo">
+            <BrandMark size={76} />
+          </span>
+          <span className="kt-wordmark kt-auth-word">
+            Kurd<span>Tik</span>
+          </span>
+          <p>
             {adminOnly ? (
               "Admin console"
             ) : (
@@ -154,54 +149,12 @@ export function Login({
                 {t("Your stage.")} <span>{t("Your voice.")}</span>
               </>
             )}
-          </h1>
-          <p>
-            {adminOnly
-              ? "Role-verified operations workspace."
-              : t(
-                  "Short videos, LIVE and PK battles from Kurdish creators — in Kurdish, Arabic and English.",
-                )}
           </p>
-          {!adminOnly && (
-            <ul className="kt-auth-points">
-              <li>
-                <Clapperboard size={18} /> {t("Post short videos")}
-              </li>
-              <li>
-                <Radio size={18} /> {t("Go LIVE and receive gifts")}
-              </li>
-              <li>
-                <Swords size={18} /> {t("PK battles with real-time scores")}
-              </li>
-            </ul>
-          )}
         </div>
-        <div className="kt-auth-phones" aria-hidden="true">
-          <span className="kt-auth-phone p1">
-            <i />
-          </span>
-          <span className="kt-auth-phone p2">
-            <i />
-          </span>
-          <span className="kt-auth-phone p3">
-            <i />
-          </span>
-        </div>
-      </section>
-      <main className="kt-auth-main">
         <section
           className="kt-auth-card"
           aria-label={adminOnly ? "Administrator sign in" : "User sign in"}
         >
-          <div className="kt-auth-card-head">
-            <BrandMark size={52} />
-            <h2>{t(mode === "signup" ? "Create account" : "Sign in to Kurd Tik")}</h2>
-            <p>
-              {adminOnly
-                ? "Administrator access only"
-                : t(mode === "signup" ? "Join the Kurdish creator community" : "Welcome back")}
-            </p>
-          </div>
           {account ? (
             <div className="kt-auth-signed">
               <span className="kt-muted">{t("Signed in as")}</span>
@@ -287,7 +240,7 @@ export function Login({
               </div>
               <form onSubmit={submit} noValidate>
                 <label className="kt-field">
-                  <span>{t("Email address")}</span>
+                  <span className="sr-only">{t("Email address")}</span>
                   <span className="kt-input-icon">
                     <Mail size={18} />
                     <input
@@ -299,13 +252,13 @@ export function Login({
                       maxLength={254}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@example.com"
+                      placeholder={t("Email address")}
                       required
                     />
                   </span>
                 </label>
                 <label className="kt-field">
-                  <span>{t("Password")}</span>
+                  <span className="sr-only">{t("Password")}</span>
                   <span className="kt-input-icon">
                     <LockKeyhole size={18} />
                     <input
@@ -317,7 +270,7 @@ export function Login({
                       maxLength={128}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder={mode === "signup" ? t("At least 8 characters") : "••••••••"}
+                      placeholder={mode === "signup" ? t("At least 8 characters") : t("Password")}
                       required
                     />
                     <button
@@ -363,17 +316,12 @@ export function Login({
               </form>
             </>
           )}
-          <p className="kt-auth-foot">
-            <ShieldCheck size={14} />
-            {adminOnly ? "Secure, role-verified access" : t("Secure account access")}
-          </p>
         </section>
         {!adminOnly && (
           <p className="kt-auth-legal">
             {t("By continuing you agree to the Kurd Tik community guidelines.")}
           </p>
         )}
-        <p className="kt-auth-copy">© {new Date().getUTCFullYear()} Kurd Tik</p>
       </main>
     </div>
   );

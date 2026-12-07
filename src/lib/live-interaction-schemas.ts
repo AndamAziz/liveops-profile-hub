@@ -3,6 +3,15 @@ const id = z.uuid();
 export const interactionSchema = z.discriminatedUnion("op", [
   z
     .object({
+      op: z.literal("engage"),
+      roomId: id,
+      kind: z.enum(["tap", "share", "layout"]),
+      count: z.number().int().min(1).max(30).default(1),
+      layout: z.enum(["panel", "grid"]).optional(),
+    })
+    .strict(),
+  z
+    .object({
       op: z.literal("chat"),
       roomId: id,
       body: z.string().trim().min(1).max(500),
@@ -23,7 +32,11 @@ export const interactionSchema = z.discriminatedUnion("op", [
         "hide_message",
         "moderator_add",
         "moderator_remove",
+        "pin_message",
+        "unpin",
         "settings",
+        "comments",
+        "opponent_mute",
       ]),
       targetId: id.optional(),
       messageId: id.optional(),
@@ -41,8 +54,44 @@ export const interactionSchema = z.discriminatedUnion("op", [
       invitationId: id.optional(),
     })
     .strict(),
+  z
+    .object({
+      op: z.literal("seat"),
+      roomId: id,
+      action: z.enum([
+        "request",
+        "cancel",
+        "accept",
+        "decline",
+        "leave",
+        "approve",
+        "reject",
+        "invite",
+        "kick",
+        "mute",
+        "unmute",
+      ]),
+      targetId: id.optional(),
+      media: z.enum(["audio", "video"]).default("audio"),
+    })
+    .strict(),
+  z.object({ op: z.literal("extras"), roomId: id }).strict(),
   z.object({ op: z.literal("inbox") }).strict(),
+  z.object({ op: z.literal("moderators") }).strict(),
+  z
+    .object({
+      op: z.literal("team"),
+      roomId: id,
+      action: z.enum(["start", "stop"]),
+      teams: z
+        .array(z.object({ userId: id, team: z.union([z.literal(1), z.literal(2)]) }).strict())
+        .max(11)
+        .default([]),
+      seconds: z.number().int().min(60).max(900).default(180),
+    })
+    .strict(),
   z.object({ op: z.literal("viewers"), roomId: id }).strict(),
+  z.object({ op: z.literal("viewer_ranking"), roomId: id }).strict(),
   z.object({ op: z.literal("end_room"), roomId: id }).strict(),
   z.object({ op: z.literal("preferences"), live: z.boolean(), social: z.boolean() }).strict(),
 ]);

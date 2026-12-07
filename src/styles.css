@@ -2285,3 +2285,15 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-li-all ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; padding: 0 12px 12px; }
 .kt-li-all li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px; border-radius: 8px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted-foreground); direction: ltr; }
 .kt-li-all li.is-here { background: oklch(0.65 0.235 12 / .14); color: var(--foreground); }
+/* Slim TikTok-style gift banners: one line, small avatar, gift art, "x N" outside the pill */
+.kt-gift-banners { gap: 5px; }
+.kt-gift-banner { height: 32px; width: fit-content; max-width: min(270px, calc(100vw - 120px)); gap: 6px; padding: 3px 4px 3px 3px; background: oklch(0 0 0 / .34); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: inset 0 0 0 1px oklch(1 0 0 / .06); }
+.kt-gift-banner > button { display: grid; flex-shrink: 0; border-radius: 99px; }
+.kt-gift-banner > span.kt-gift-banner-text { display: flex; align-items: baseline; gap: 5px; min-width: 0; line-height: 1; white-space: nowrap; }
+.kt-gift-banner .kt-gift-banner-text strong { flex-shrink: 1; min-width: 0; max-width: 92px; font-size: 13px; font-weight: 750; text-shadow: 0 1px 2px oklch(0 0 0 / .45); }
+.kt-gift-banner .kt-gift-banner-text small { flex-shrink: 2; min-width: 0; max-width: 104px; font-size: 12.5px; font-weight: 500; opacity: .72; }
+.kt-gift-banner .kt-gift-banner-art { position: relative; right: auto; top: auto; translate: none; flex-shrink: 0; width: 30px; height: 30px; margin: -5px 0; }
+.kt-gift-banner .kt-gift-banner-art .gift-art { width: 30px; height: 30px; }
+.kt-gift-banner .kt-gift-banner-art .gift-art svg { width: 30px; height: 30px; filter: drop-shadow(0 2px 5px oklch(0 0 0 / .45)); }
+.kt-gift-banner .kt-gift-combo { position: absolute; left: 100%; top: 50%; margin: 0 0 0 7px; translate: 0 -50%; display: inline-flex; align-items: baseline; gap: 2px; font-size: 21px; font-weight: 800; font-style: normal; line-height: 1; color: #fff; -webkit-text-stroke: 0; text-shadow: 0 1px 4px oklch(0 0 0 / .6); white-space: nowrap; }
+.kt-gift-banner .kt-gift-combo i { font-size: 13px; font-weight: 700; font-style: normal; }

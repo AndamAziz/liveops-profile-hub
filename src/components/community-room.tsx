@@ -109,6 +109,7 @@ type GiftBanner = {
   key: string;
   sender: string;
   senderId: string;
+  avatar: string | null;
   level: number | null;
   name: string;
   art: string;
@@ -380,7 +381,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               at,
               userId: str(pl["senderId"]),
               name: str(pl["senderName"]),
-              avatar: null,
+              avatar: typeof pl["senderAvatar"] === "string" ? pl["senderAvatar"] : null,
               level: num(pl["level"]),
               gift: {
                 name: str(pl["giftName"]),
@@ -482,6 +483,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 senderId: g.userId,
                 name: g.gift!.name,
                 sender: g.name,
+                avatar: g.avatar ?? null,
                 level: g.level,
                 art: g.gift!.art,
                 count: g.gift!.quantity,
@@ -1008,9 +1010,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             {banners.map((b) => (
               <div key={`${b.key}:${b.at}`} className="kt-gift-banner">
                 <button type="button" onClick={() => setProfile(b.senderId)}>
-                  <Avatar src={null} name={b.sender} size={34} />
+                  <Avatar src={b.avatar} name={b.sender} size={26} />
                 </button>
-                <span>
+                <span className="kt-gift-banner-text">
                   <strong>{b.sender}</strong>
                   <small>
                     {t("sent")} {b.name}
@@ -1019,7 +1021,10 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 <span className="kt-gift-banner-art">
                   <GiftArt artKey={b.art} rarity="legendary" animate />
                 </span>
-                <b className="kt-gift-combo">x{b.count}</b>
+                <b key={b.count} className="kt-gift-combo">
+                  <i>x</i>
+                  {b.count}
+                </b>
               </div>
             ))}
             {/* High-level entrances sit right above the chat, like the newest line of it. */}

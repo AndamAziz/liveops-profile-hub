@@ -2112,3 +2112,47 @@ button.kt-mini-mic:active { transform: scale(.9); }
 
 /* Grid layout: the media box already starts under the header, so the grid starts at its top */
 .kt-room-media.has-guests .kt-stage.is-tiktok .kt-stage-grid { top: 4px; }
+
+/* Profile v4 (TikTok style): name, stats and bio on one side, the photo on the other, so two rows of videos fit */
+.kt-profile { padding-top: 14px; }
+.kt-profile-head.is-split { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main photo" "actions actions"; align-items: start; justify-items: stretch; text-align: start; gap: 12px 14px; margin: 0 0 12px; max-width: 640px; }
+.kt-profile-head.is-split .kt-profile-main { grid-area: main; min-width: 0; display: grid; gap: 8px; }
+.kt-profile-head.is-split .kt-profile-avatar { grid-area: photo; }
+.kt-profile-head.is-split .kt-profile-avatar > .kt-avatar, .kt-profile-head.is-split .kt-profile-avatar .kt-avatar { border-width: 0; }
+.kt-profile-head.is-split .kt-profile-actions { grid-area: actions; max-width: none; margin: 0; }
+.kt-profile-head.is-split .kt-profile-id { justify-items: start; }
+.kt-profile-head.is-split .kt-profile-id h1 { justify-content: flex-start; max-width: 100%; font-size: 20px; }
+.kt-profile-head.is-split .kt-profile-id h1.is-long { font-size: 17px; }
+.kt-profile-head.is-split .kt-profile-id p { font-size: 13px; margin-top: 0; }
+.kt-profile-head.is-split .kt-stats { justify-content: flex-start; gap: 18px; }
+.kt-profile-head.is-split .kt-stats > * { display: grid; justify-items: start; padding: 0; gap: 0; border-radius: 0; }
+.kt-profile-head.is-split .kt-stats > * + *::before { display: none; }
+.kt-profile-head.is-split .kt-stats strong { font-size: 16px; }
+.kt-profile-head.is-split .kt-stats span span, .kt-profile-head.is-split .kt-stats button span { font-size: 12px; }
+.kt-profile-head.is-split .kt-profile-bio { max-width: none; margin: 0; padding: 0; background: none; font-size: 13.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.kt-profile-head.is-split .kt-profile-actions .kt-btn { height: 34px; font-size: 13px; font-weight: 650; border-radius: 8px; }
+.kt-profile-head.is-split .kt-profile-actions .kt-btn-icon { width: 34px; flex: 0 0 34px; }
+.kt-profile-head.is-split .kt-profile-actions .kt-btn svg { width: 15px; height: 15px; }
+.kt-profile .kt-tabs { margin-bottom: 2px; }
+.kt-profile .kt-tabs button { padding-block: 8px; font-size: 13px; }
+@media (max-width: 899.98px) {
+  .kt-profile { padding-top: 10px; }
+  .kt-profile-head.is-split .kt-profile-avatar .kt-avatar { width: 76px !important; height: 76px !important; }
+  .kt-profile .kt-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; margin-inline: -16px; }
+  .kt-profile .kt-grid-item { border-radius: 0; }
+}
+
+/* Upload: smaller, calmer drop zone */
+.kt-drop { gap: 6px; padding: 28px 18px; border-radius: 18px; border-width: 1.5px; }
+.kt-drop h2 { font-size: 16.5px; font-weight: 750; }
+.kt-drop p { font-size: 13px; }
+.kt-drop-icon { width: 56px; height: 56px; border-radius: 16px; margin-bottom: 4px; box-shadow: none; }
+.kt-drop-icon svg { width: 26px; height: 26px; }
+.kt-drop-rules { gap: 6px; margin: 6px 0 10px; }
+.kt-drop-rules li { padding: 4px 10px; font-size: 11.5px; }
+.kt-drop-actions { gap: 8px; }
+.kt-drop-actions .kt-btn { height: 38px; padding: 0 16px; font-size: 13.5px; border-radius: 8px; box-shadow: none; }
+.kt-drop-actions .kt-btn-grad { background: #fe2c55; }
+.kt-drop-actions .kt-btn svg { width: 16px; height: 16px; }
+.kt-create .kt-page-head { margin-bottom: 14px; }
+@media (max-width: 899.98px) { .kt-create .kt-page-head h1 { font-size: 21px; } .kt-create .kt-page-head p { font-size: 13px; } }

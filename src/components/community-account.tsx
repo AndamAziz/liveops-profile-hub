@@ -136,11 +136,41 @@ export function ProfilePage({ id }: { id: string }) {
   return (
     <UserShell>
       <div className="kt-page kt-profile">
-        <div className="kt-profile-cover" />
-        <header className="kt-profile-head">
+        <header className="kt-profile-head is-split">
+          <div className="kt-profile-main">
+            <div className="kt-profile-id">
+              <h1 className={[...name].length > 14 ? "is-long" : ""}>
+                <DisplayName name={name} />
+                <VerifiedTick id={id} size={20} />
+                <LevelBadge level={level} />
+              </h1>
+              <p dir="ltr">@{username}</p>
+            </div>
+            <div className="kt-stats">
+              <button type="button" onClick={() => setList("followed")}>
+                <strong>{compactNumber(stats.data?.following ?? 0, locale)}</strong>
+                <span>{t("Following")}</span>
+              </button>
+              <button type="button" onClick={() => setList("followers")}>
+                <strong>
+                  {compactNumber(stats.data?.followers ?? p?.followers_count ?? 0, locale)}
+                </strong>
+                <span>{t("Followers")}</span>
+              </button>
+              <span>
+                <strong>{compactNumber(stats.data?.likes ?? 0, locale)}</strong>
+                <span>{t("Likes")}</span>
+              </span>
+            </div>
+            {bio && (
+              <p className="kt-profile-bio" dir="auto">
+                {bio}
+              </p>
+            )}
+          </div>
           {live ? (
             <Link to="/room/$roomId" params={{ roomId: live.id }} className="kt-profile-avatar">
-              <Avatar src={avatar} name={name} size={96} live />
+              <Avatar src={avatar} name={name} size={88} live />
               <span className="kt-live-badge">LIVE</span>
             </Link>
           ) : (
@@ -150,34 +180,10 @@ export function ProfilePage({ id }: { id: string }) {
                 selfId={data.self.id}
                 name={name}
                 avatar={avatar}
-                size={96}
+                size={88}
               />
             </span>
           )}
-          <div className="kt-profile-id">
-            <h1 className={[...name].length > 14 ? "is-long" : ""}>
-              <DisplayName name={name} />
-              <VerifiedTick id={id} size={20} />
-              <LevelBadge level={level} />
-            </h1>
-            <p dir="ltr">@{username}</p>
-          </div>
-          <div className="kt-stats">
-            <button type="button" onClick={() => setList("followed")}>
-              <strong>{compactNumber(stats.data?.following ?? 0, locale)}</strong>
-              <span>{t("Following")}</span>
-            </button>
-            <button type="button" onClick={() => setList("followers")}>
-              <strong>
-                {compactNumber(stats.data?.followers ?? p?.followers_count ?? 0, locale)}
-              </strong>
-              <span>{t("Followers")}</span>
-            </button>
-            <span>
-              <strong>{compactNumber(stats.data?.likes ?? 0, locale)}</strong>
-              <span>{t("Likes")}</span>
-            </span>
-          </div>
           <div className="kt-profile-actions">
             {self ? (
               <>
@@ -238,11 +244,6 @@ export function ProfilePage({ id }: { id: string }) {
               </>
             )}
           </div>
-          {bio && (
-            <p className="kt-profile-bio" dir="auto">
-              {bio}
-            </p>
-          )}
         </header>
         <div className="kt-tabs kt-tabs-icons" role="tablist">
           <button

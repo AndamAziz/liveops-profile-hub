@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Coins, Gift, LogOut, Radio, Sun, UserRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable";
+import { signInWithProvider } from "@/lib/oauth";
 import { claimTestCoins, getTestAccount, sendTestGift } from "@/lib/test-user.functions";
 import { loginSchema } from "@/lib/validation";
 import { Button } from "./ui/button";
@@ -78,9 +78,7 @@ export function TestUserPage() {
     setBusy(true);
     setError("");
     try {
-      const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: `${window.location.origin}/test-user`,
-      });
+      const result = await signInWithProvider("google", `${window.location.origin}/test-user`);
       if (result.error) throw new Error("Unable to sign in with Google.");
       if (!result.redirected) await readSession();
     } catch {

@@ -9,12 +9,13 @@ import { AdminHeading, ListToolbar, Pagination } from './admin-list';
 import { LevelBadge } from './level-badge';
 import { ChatMessage } from './chat-message';
 import { ModerationPanel } from './moderation-panel';
+import { HostAccessPanel } from './host-access-panel';
 
 function UserActivity({ userId }: { userId: string }) {
   const { data, isPending, error } = useQuery(activityQuery(userId));
   if (isPending) return <div className="no-results"><LoaderCircle className="spinner" /></div>;
   if (error || !data) return <p role="alert" className="form-error">Unable to load activity.</p>;
-  return <div className="activity-sections"><ModerationPanel userId={userId} /><h3>Level history</h3>{data.levels.length === 0 && <p className="muted-copy">No level-ups yet.</p>}{data.levels.map(event => <div className="level-event" key={event.id}><ArrowUp size={16} /><div><strong>Level {event.previous_level} → {event.new_level}</strong><span>{event.total_coins_sent.toLocaleString()} coins sent · {new Date(event.created_at).toLocaleDateString()}</span></div><LevelBadge level={event.new_level} /></div>)}<h3><MessageSquare size={16} />Recent chat</h3>{data.chat.length === 0 && <p className="muted-copy">No messages yet.</p>}{data.chat.map(message => <ChatMessage key={message.id} name={message.profiles?.display_name ?? ''} level={message.profiles?.level ?? 1} body={message.body} />)}</div>;
+  return <div className="activity-sections"><HostAccessPanel userId={userId} /><ModerationPanel userId={userId} /><h3>Level history</h3>{data.levels.length === 0 && <p className="muted-copy">No level-ups yet.</p>}{data.levels.map(event => <div className="level-event" key={event.id}><ArrowUp size={16} /><div><strong>Level {event.previous_level} → {event.new_level}</strong><span>{event.total_coins_sent.toLocaleString()} coins sent · {new Date(event.created_at).toLocaleDateString()}</span></div><LevelBadge level={event.new_level} /></div>)}<h3><MessageSquare size={16} />Recent chat</h3>{data.chat.length === 0 && <p className="muted-copy">No messages yet.</p>}{data.chat.map(message => <ChatMessage key={message.id} name={message.profiles?.display_name ?? ''} level={message.profiles?.level ?? 1} body={message.body} />)}</div>;
 }
 export function UsersPage({ input, onSearch }: { input: ListInput; onSearch: (input: ListInput) => void }) {
   const { data } = useSuspenseQuery(usersQuery(input));

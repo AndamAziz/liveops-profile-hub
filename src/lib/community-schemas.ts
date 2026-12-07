@@ -127,6 +127,7 @@ export const adminCommunitySchema = z.discriminatedUnion("op", [
     .strict(),
   z.object({ op: z.literal("package_save"), values: packageSchema }).strict(),
   z.object({ op: z.enum(["host_grant", "host_revoke", "retry_deletion"]), id }).strict(),
+  z.object({ op: z.literal("host_status"), id }).strict(),
   z.object({ op: z.literal("end_room"), id }).strict(),
 ]);
 export type AdminCommunityRequest = z.infer<typeof adminCommunitySchema>;

@@ -14,7 +14,7 @@ import {
   Swords,
   Clapperboard,
 } from "lucide-react";
-import { lovable } from "@/integrations/lovable";
+import { signInWithProvider } from "@/lib/oauth";
 import { supabase } from "@/integrations/supabase/client";
 import { verifyAdmin } from "@/lib/admin.functions";
 import { loginSchema } from "@/lib/validation";
@@ -111,9 +111,10 @@ export function Login({
     setBusy(true);
     setError("");
     try {
-      const result = await lovable.auth.signInWithOAuth(provider, {
-        redirect_uri: `${window.location.origin}${adminOnly ? "/admin-login" : "/auth"}`,
-      });
+      const result = await signInWithProvider(
+        provider,
+        `${window.location.origin}${adminOnly ? "/admin-login" : "/auth"}`,
+      );
       if (result.error) {
         setError("Unable to sign in. Please try again.");
         return;

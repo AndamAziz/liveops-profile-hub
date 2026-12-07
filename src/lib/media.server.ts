@@ -8,6 +8,8 @@ export type MediaConfig = {
 };
 export function requireMediaConfig(c: MediaConfig) {
   if (!c.url || !c.key || !c.secret) throw new Error("Live video is not configured");
+  // A secret copied from a dashboard's masked field ("•••") or with stray spaces can never sign.
+  if (/[^\x21-\x7e]/.test(c.key + c.secret)) throw new Error("Live video is not configured");
   const u = new URL(c.url);
   if (u.protocol !== "wss:" && u.protocol !== "https:")
     throw new Error("Secure media URL required");

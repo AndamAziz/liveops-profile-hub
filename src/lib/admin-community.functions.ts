@@ -88,6 +88,12 @@ export const adminCommunity = createServerFn({ method: "POST" })
       if (r.error) throw new Error("Admin action rejected");
       return { id: r.data };
     }
+    if (data.op === "host_status") {
+      const r = await db.from("user_roles").select("role").eq("user_id", data.id);
+      if (r.error) throw new Error("Roles unavailable");
+      const roles = r.data.map((row) => row.role);
+      return { host: roles.includes("host"), admin: roles.includes("admin") };
+    }
     if (!("page" in data)) throw new Error("Invalid admin operation");
     const table =
       data.op === "reports"

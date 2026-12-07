@@ -142,7 +142,7 @@ export function ViewerSeatPanel({
             />
           </label>
           <small className="kt-join-note">
-            {t("Gifts sent to you while you are a guest count for the host.")}
+            {t("Gifts sent to you while you are a guest are yours.")}
           </small>
           <button
             type="button"

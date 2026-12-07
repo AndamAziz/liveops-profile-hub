@@ -82,6 +82,26 @@ export const presentationSchema = z.object({
     .nullable()
     .default(null),
   admins: z.array(z.string()).default([]),
+  /** Team match between the people on the mic (current, or just finished). */
+  team: z
+    .object({
+      id: z.string(),
+      phase: z.enum(["active", "ended", "stopped"]),
+      ends_at: z.string(),
+      result: z.string().nullable(),
+      winner_team: z.number().nullable(),
+      members: z.array(
+        z.object({
+          user_id: z.string(),
+          team: z.number(),
+          score: z.number(),
+          name: z.string(),
+          avatar_url: z.string().nullable(),
+        }),
+      ),
+    })
+    .nullable()
+    .default(null),
 });
 export async function authenticatedApi(path: string, body?: unknown) {
   const { supabase } = await import("@/integrations/supabase/client");

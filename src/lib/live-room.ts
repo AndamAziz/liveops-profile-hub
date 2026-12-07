@@ -84,7 +84,8 @@ export const pkCandidatesQuery = (enabled: boolean) =>
     refetchInterval: enabled ? 8000 : false,
   });
 
-export const ACTIVE_BATTLE_PHASES = ["countdown", "active", "victory_lap"] as const;
+/** Phases that put both hosts on screen: a connection without a match, or a match. */
+export const ACTIVE_BATTLE_PHASES = ["connected", "countdown", "active", "victory_lap"] as const;
 
 export type SeatAction =
   | "request"

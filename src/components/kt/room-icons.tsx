@@ -57,3 +57,45 @@ export function WaveIcon({ size = 16 }: P) {
     </svg>
   );
 }
+
+/** PK match: a pink and a cyan half with a white bolt between them. */
+export function MatchIcon({ size = 24 }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M11.2 3.05A9 9 0 0 0 11.2 20.95Z" fill="#ff3b6b" />
+      <path d="M12.8 3.05A9 9 0 0 1 12.8 20.95Z" fill="#25d7e6" />
+      <path
+        d="M13.6 4.6 8.4 12.9h3.4l-1.1 6.5 5.4-8.4h-3.5l1-6.4Z"
+        fill="#fff"
+        stroke="#14141c"
+        strokeWidth=".9"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** Screen sharing for gaming: a phone/monitor frame with an upward arrow. */
+export function ScreenShareIcon({ size = 24 }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill="none">
+      <rect
+        x="2.75"
+        y="4.25"
+        width="18.5"
+        height="12.5"
+        rx="2.4"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      />
+      <path d="M8.5 20.25h7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <path
+        d="M12 13.4V7.6m0 0-2.4 2.4M12 7.6l2.4 2.4"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

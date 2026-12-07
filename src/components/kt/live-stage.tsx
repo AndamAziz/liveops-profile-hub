@@ -11,7 +11,9 @@ import {
   LogOut,
   Crown,
   Plus,
+  ScreenShareOff,
 } from "lucide-react";
+import { ScreenShareIcon } from "./room-icons";
 import { z } from "zod";
 import { authenticatedApi } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
@@ -38,6 +40,7 @@ export function LiveStage({
   selfId,
   publishing,
   startCamera,
+  startScreen = false,
   hostMuted = false,
   compact = false,
   onLeaveSeat,
@@ -51,6 +54,8 @@ export function LiveStage({
   selfId: string;
   publishing: boolean;
   startCamera: boolean;
+  /** Gaming mode: offer screen sharing first (browsers only allow it after a tap). */
+  startScreen?: boolean;
   hostMuted?: boolean;
   compact?: boolean;
   onLeaveSeat?: (() => void) | undefined;
@@ -147,11 +152,15 @@ export function LiveStage({
   const live = room.current;
   const participant = (id: string): Participant | undefined =>
     !live ? undefined : id === selfId ? live.localParticipant : live.remoteParticipants.get(id);
-  const videoOf = (p: Participant | undefined) => {
+  const trackOf = (p: Participant | undefined, source: "camera" | "screen") => {
     if (!p || !lk) return undefined;
-    const pub = p.getTrackPublication(lk.Track.Source.Camera);
+    const pub = p.getTrackPublication(
+      source === "camera" ? lk.Track.Source.Camera : lk.Track.Source.ScreenShare,
+    );
     return pub && !pub.isMuted && pub.track ? (pub.track as VideoTrack) : undefined;
   };
+  const videoOf = (p: Participant | undefined) => trackOf(p, "camera");
+  const screenOf = (p: Participant | undefined) => trackOf(p, "screen");
   const micOn = (p: Participant | undefined) => {
     if (!p || !lk) return false;
     const pub = p.getTrackPublication(lk.Track.Source.Microphone);
@@ -161,7 +170,26 @@ export function LiveStage({
   const self = participant(selfId);
   const selfCamera = Boolean(videoOf(self));
   const selfMic = micOn(self);
+  const selfScreen = Boolean(screenOf(self));
   const onStage = publishing && state === "connected";
+  const canShareScreen =
+    typeof navigator !== "undefined" &&
+    typeof navigator.mediaDevices?.getDisplayMedia === "function";
+  const [screenError, setScreenError] = useState("");
+  async function toggleScreen() {
+    setScreenError("");
+    try {
+      await room.current?.localParticipant.setScreenShareEnabled(!selfScreen, {
+        audio: true,
+        selfBrowserSurface: "exclude",
+        surfaceSwitching: "include",
+        systemAudio: "include",
+      });
+      bump();
+    } catch {
+      setScreenError(t("Screen sharing was cancelled or is not allowed"));
+    }
+  }
 
   const panel = layout === "panel" && !compact;
   const tile = (m: StageMember, i: number) => {
@@ -171,7 +199,9 @@ export function LiveStage({
         key={m.id}
         member={m}
         index={i}
-        video={videoOf(p)}
+        video={screenOf(p) ?? videoOf(p)}
+        pip={screenOf(p) ? videoOf(p) : undefined}
+        screen={Boolean(screenOf(p))}
         mirror={m.id === selfId}
         speaking={Boolean(p?.isSpeaking)}
         micOff={m.muted || (p ? !micOn(p) : false)}
@@ -197,6 +227,9 @@ export function LiveStage({
         {panel ? tile(host, 0) : members.map(tile)}
         {!panel && request}
       </div>
+      {compact && guests.length > 0 && (
+        <div className="kt-stage-mini">{guests.slice(0, 4).map((g, i) => tile(g, i + 1))}</div>
+      )}
       {panel && (guests.length > 0 || request) && (
         <div className="kt-stage-side">
           {request}
@@ -227,6 +260,23 @@ export function LiveStage({
           {t("Tap to hear")}
         </button>
       )}
+      {onStage && !compact && startScreen && !selfScreen && (
+        <div className="kt-stage-screen-cta">
+          {canShareScreen ? (
+            <button type="button" onClick={() => void toggleScreen()}>
+              <ScreenShareIcon size={22} />
+              {t("Share your game screen")}
+            </button>
+          ) : (
+            <p>
+              {t(
+                "Screen sharing works in a computer browser. On phones it needs the Kurd Tik app — you are LIVE with voice for now.",
+              )}
+            </p>
+          )}
+        </div>
+      )}
+      {screenError && <p className="kt-stage-screen-error">{screenError}</p>}
       {onStage && !compact && (
         <div className="kt-stage-tools">
           <button
@@ -258,6 +308,18 @@ export function LiveStage({
           >
             {selfCamera ? <Video size={20} /> : <VideoOff size={20} />}
           </button>
+          {canShareScreen && (
+            <button
+              type="button"
+              aria-pressed={selfScreen ? "true" : undefined}
+              className={selfScreen ? "is-on" : ""}
+              title={t(selfScreen ? "Stop sharing" : "Share screen")}
+              aria-label={t(selfScreen ? "Stop sharing" : "Share screen")}
+              onClick={() => void toggleScreen()}
+            >
+              {selfScreen ? <ScreenShareOff size={20} /> : <ScreenShareIcon size={20} />}
+            </button>
+          )}
           {selfCamera && (
             <button
               type="button"
@@ -300,6 +362,8 @@ function StageTile({
   member,
   index,
   video,
+  pip,
+  screen,
   mirror,
   speaking,
   micOff,
@@ -309,6 +373,9 @@ function StageTile({
   member: StageMember;
   index: number;
   video: VideoTrack | undefined;
+  /** The camera as a small picture-in-picture while the screen is shared. */
+  pip: VideoTrack | undefined;
+  screen: boolean;
   mirror: boolean;
   speaking: boolean;
   micOff: boolean;
@@ -316,6 +383,7 @@ function StageTile({
   onSelect: ((id: string) => void) | undefined;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const pipRef = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const el = ref.current;
     if (!video || !el) return;
@@ -324,12 +392,26 @@ function StageTile({
       video.detach(el);
     };
   }, [video]);
+  useEffect(() => {
+    const el = pipRef.current;
+    if (!pip || !el) return;
+    pip.attach(el);
+    return () => {
+      pip.detach(el);
+    };
+  }, [pip]);
   return (
     <div
-      className={`kt-tile ${index === 0 ? "is-host" : ""} ${speaking ? "is-speaking" : ""} ${video ? "has-video" : ""}`}
+      className={`kt-tile ${index === 0 ? "is-host" : ""} ${speaking ? "is-speaking" : ""} ${video ? "has-video" : ""} ${screen ? "is-screen" : ""}`}
     >
       {video ? (
-        <video ref={ref} autoPlay playsInline muted className={mirror ? "is-mirror" : ""} />
+        <video
+          ref={ref}
+          autoPlay
+          playsInline
+          muted
+          className={mirror && !screen ? "is-mirror" : ""}
+        />
       ) : (
         <button
           type="button"
@@ -339,6 +421,15 @@ function StageTile({
         >
           <Avatar src={member.avatar} name={member.name} size={index === 0 ? 92 : 64} />
         </button>
+      )}
+      {pip && (
+        <video
+          ref={pipRef}
+          autoPlay
+          playsInline
+          muted
+          className={`kt-tile-pip ${mirror ? "is-mirror" : ""}`}
+        />
       )}
       {showLabel && (
         <button type="button" className="kt-tile-label" onClick={() => onSelect?.(member.id)}>

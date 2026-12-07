@@ -20,6 +20,7 @@ import { compactNumber, timeAgo } from "@/lib/video-queries";
 import type { VideoItem } from "@/lib/videos-schemas";
 import { useI18n } from "@/lib/i18n";
 import { Avatar } from "./avatar";
+import { useLiveHosts } from "@/lib/live-hosts";
 import { ShareArrowIcon } from "./room-icons";
 import { setMuted, useMuted } from "./use-muted";
 import { LevelBadge } from "../level-badge";
@@ -81,6 +82,7 @@ export function VideoSlide({
   const [saved, setSaved] = useState(video.saved);
   const [saves, setSaves] = useState(video.saves_count);
   const [following, setFollowing] = useState(video.author.following);
+  const liveRoom = useLiveHosts().get(video.author.id);
   const [expanded, setExpanded] = useState(false);
   const [hearts, setHearts] = useState<{ id: number; x: number; y: number; r: number }[]>([]);
   const [buffering, setBuffering] = useState(false);
@@ -306,10 +308,22 @@ export function VideoSlide({
 
         <div className="kt-rail">
           <div className="kt-rail-avatar">
-            <Link to="/profile/$userId" params={{ userId: video.author.id }} aria-label={name}>
-              <Avatar src={video.author.avatar_url} name={name} size={44} />
-            </Link>
-            {!video.author.is_self && (
+            {liveRoom ? (
+              <Link
+                to="/room/$roomId"
+                params={{ roomId: liveRoom }}
+                aria-label={`${name} · LIVE`}
+                className="kt-rail-live"
+              >
+                <Avatar src={video.author.avatar_url} name={name} size={44} live />
+                <span className="kt-rail-live-tag">LIVE</span>
+              </Link>
+            ) : (
+              <Link to="/profile/$userId" params={{ userId: video.author.id }} aria-label={name}>
+                <Avatar src={video.author.avatar_url} name={name} size={44} />
+              </Link>
+            )}
+            {!video.author.is_self && !liveRoom && (
               <button
                 type="button"
                 className={`kt-follow-plus ${following ? "is-done" : ""}`}

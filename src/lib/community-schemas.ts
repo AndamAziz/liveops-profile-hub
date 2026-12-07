@@ -32,6 +32,13 @@ export const communityRequestSchema = z.discriminatedUnion("op", [
     .strict(),
   z.object({ op: z.literal("notifications") }).strict(),
   z.object({ op: z.literal("account") }).strict(),
+  z
+    .object({
+      op: z.literal("privacy"),
+      following: z.enum(["everyone", "followers", "only_me"]),
+      followers: z.enum(["everyone", "followers", "only_me"]),
+    })
+    .strict(),
   z.object({ op: z.literal("blocked") }).strict(),
   z.object({ op: z.literal("close_account"), confirmation: z.literal("DELETE") }).strict(),
   z
@@ -77,6 +84,7 @@ export const directorySchema = z.object({
     total_coins_sent: z.number(),
   }),
   profiles: z.array(personSchema),
+  listHidden: z.boolean().optional(),
   rooms: z.array(
     z.object({
       id,

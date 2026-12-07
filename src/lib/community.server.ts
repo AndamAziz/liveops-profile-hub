@@ -1,4 +1,5 @@
 import { z } from "zod";
+const visibility = z.enum(["everyone", "followers", "only_me"]).catch("everyone");
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { CommunityRequest } from "./community-schemas";
@@ -99,9 +100,20 @@ export async function communityOperation(
           created_at: z.string(),
           provider: z.string(),
           last_sign_in_at: z.string().nullable(),
+          following_list_visibility: visibility,
+          followers_list_visibility: visibility,
         })
         .parse(r.data),
     };
+  }
+  if (data.op === "privacy") {
+    const r = await (db as unknown as SupabaseClient).rpc("set_follow_privacy", {
+      _actor: actor,
+      _following: data.following,
+      _followers: data.followers,
+    });
+    if (r.error) throw new Error("Unable to save privacy settings");
+    return { privacy: { following: data.following, followers: data.followers } };
   }
   if (data.op === "notifications") {
     const r = await client

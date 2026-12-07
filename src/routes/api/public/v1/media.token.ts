@@ -1,3 +1,4 @@
+import type { PublishSource } from "@/lib/media.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -55,8 +56,13 @@ export const Route = createFileRoute("/api/public/v1/media/token")({
           const onSeat = (seat.data ?? []).length > 0;
           const hostMuted = Boolean(seat.data?.[0]?.host_muted);
           const publish = room.data.host_id === auth.userId || guest.data.length > 0 || onSeat;
-          const sources: ("camera" | "microphone")[] =
-            onSeat && hostMuted ? ["camera"] : ["camera", "microphone"];
+          // Only the host may share a screen (gaming LIVEs); guests use camera and microphone.
+          const sources: PublishSource[] =
+            room.data.host_id === auth.userId
+              ? ["camera", "microphone", "screen_share", "screen_share_audio"]
+              : onSeat && hostMuted
+                ? ["camera"]
+                : ["camera", "microphone"];
           const name = room.data.media_room ?? `kurd-tik-${parsed.data.roomId}`;
           if (!room.data.media_room) {
             const r = await db

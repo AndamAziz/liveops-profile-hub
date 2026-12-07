@@ -10,7 +10,6 @@ import {
   Swords,
   Crown,
   Coins,
-  Power,
   LoaderCircle,
   Plus,
   Check,
@@ -59,9 +58,11 @@ import { Avatar } from "./kt/avatar";
 import { Sheet } from "./kt/sheet";
 import { LiveStage, type StageMember } from "./kt/live-stage";
 import { HostSeatPanel, SeatInvitePrompt, ViewerSeatPanel } from "./kt/room-seats";
+import { TeamMatchBar, TeamMatchPanel } from "./kt/team-match";
 import { PkIncoming, PkPanel, pkInvites, usePkSearch } from "./kt/room-pk";
 import { GiftScene, type SceneGift } from "./kt/gift-scene";
-import { GiftBoxIcon, GuestsIcon, ShareArrowIcon, WaveIcon } from "./kt/room-icons";
+import { readLiveMode, type LiveMode } from "@/lib/live-mode";
+import { GiftBoxIcon, GuestsIcon, MatchIcon, ShareArrowIcon, WaveIcon } from "./kt/room-icons";
 import { compactNumber } from "@/lib/video-queries";
 import type { LiveSnapshot } from "@/lib/phase3-schemas";
 
@@ -162,13 +163,16 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   } | null>(null);
   const [message, setMessage] = useState("");
   const [sheet, setSheet] = useState<
-    "" | "gift" | "seats" | "pk" | "viewers" | "settings" | "admins"
+    "" | "gift" | "seats" | "team" | "pk" | "viewers" | "settings" | "admins"
   >("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [typing, setTyping] = useState(false);
   const [now, setNow] = useState(0);
   const [followBusy, setFollowBusy] = useState(false);
+  // Chosen on the Go LIVE screen: camera, voice only, or gaming (screen share).
+  const [liveMode] = useState<LiveMode>(() => readLiveMode(roomId));
+  const hostCamera = liveMode === "camera";
   const [clean, setClean] = useState(false);
   const [sound, setSound] = useState(true);
   const messageKey = useRef<string | null>(null);
@@ -240,6 +244,14 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
+  // The team match finishes lazily on read: refetch once its clock runs out.
+  const teamEnds = p.team?.phase === "active" ? p.team.ends_at : null;
+  useEffect(() => {
+    if (!teamEnds) return;
+    const wait = Math.max(0, Date.parse(teamEnds) - Date.now()) + 1200;
+    const timer = setTimeout(() => void query.refetch(), wait);
+    return () => clearTimeout(timer);
+  }, [teamEnds, query]);
   // Likes from other viewers do not broadcast; a light refresh keeps the counter moving.
   useEffect(() => {
     const timer = setInterval(() => {
@@ -649,6 +661,12 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 now={now}
                 offset={offset}
                 hostAvatar={p.host_avatar}
+                own={{
+                  guests: guestMembers,
+                  publishing,
+                  startCamera: p.is_host ? hostCamera : mySeat?.media === "video",
+                  hostMuted: !p.is_host && Boolean(mySeat?.host_muted),
+                }}
                 onProfile={setProfile}
               />
             ) : (
@@ -658,10 +676,15 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 guests={guestMembers}
                 selfId={selfId}
                 publishing={publishing}
-                startCamera={p.is_host || mySeat?.media === "video"}
+                startCamera={p.is_host ? hostCamera : mySeat?.media === "video"}
+                startScreen={p.is_host && liveMode === "screen"}
                 hostMuted={!p.is_host && Boolean(mySeat?.host_muted)}
                 layout={p.stage_layout}
-                onRequest={canRequest ? () => setSheet("seats") : undefined}
+                onRequest={
+                  !p.is_host && canRequest && guestMembers.length > 0
+                    ? () => setSheet("seats")
+                    : undefined
+                }
                 onLeaveSeat={
                   !p.is_host && mySeat?.status === "active"
                     ? () =>
@@ -779,6 +802,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             )}
           </div>
 
+          {!battle && p.team && (
+            <TeamMatchBar team={p.team} now={now + offset} onProfile={openProfile} />
+          )}
           {pinned && (
             <div key={pinned.id + pinned.until} className="kt-room-pin" role="status">
               <Avatar src={pinned.avatar} name={pinned.name} size={30} />
@@ -992,7 +1018,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                     aria-label={t("PK Battles")}
                     onClick={() => setSheet("pk")}
                   >
-                    <Swords size={21} />
+                    <MatchIcon size={24} />
                     {incoming.length > 0 && <em>{incoming.length}</em>}
                   </button>
                 ) : (
@@ -1018,36 +1044,6 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                   <ShareArrowIcon size={22} />
                   {shares > 0 && <small>{compactNumber(shares, locale)}</small>}
                 </button>
-                {p.is_host ? (
-                  <button
-                    type="button"
-                    className="kt-room-round kt-room-end"
-                    title={t("End room")}
-                    aria-label={t("End room")}
-                    onClick={async () => {
-                      if (!window.confirm(t("End this LIVE?"))) return;
-                      try {
-                        await authenticatedApi("live/interactions", { op: "end_room", roomId });
-                        ending.current = true;
-                        await navigate({ to: "/studio" });
-                      } catch {
-                        setError(t("Try again"));
-                      }
-                    }}
-                  >
-                    <Power size={20} />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className={`kt-room-round kt-room-like ${p.liked || pendingShown ? "is-liked" : ""}`}
-                    aria-label={t("Like")}
-                    title={t("Like")}
-                    onClick={() => tapLike()}
-                  >
-                    <Heart size={22} fill={p.liked || pendingShown ? "currentColor" : "none"} />
-                  </button>
-                )}
               </>
             )}
           </footer>
@@ -1070,7 +1066,14 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             roomId={roomId}
             host={data.room.host_id}
             hostName={p.host_name || p.host_username || ""}
-            hosts={battle?.participants ?? []}
+            hosts={
+              battle?.participants ??
+              (guestMembers.length
+                ? [hostMember, ...guestMembers]
+                    .filter((m) => m.id !== selfId)
+                    .map((m) => ({ user_id: m.id, room_id: roomId, name: m.name }))
+                : [])
+            }
             onSent={() => void query.refetch()}
           />
         )}
@@ -1083,16 +1086,35 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       >
         {sheet === "seats" &&
           (manager ? (
-            <HostSeatPanel
-              roomId={roomId}
-              seats={seats}
-              layout={p.stage_layout}
-              onLayout={p.is_host ? (l) => void setLayout(l) : undefined}
-              onProfile={(id) => {
-                setSheet("");
-                setProfile(id);
-              }}
-            />
+            <>
+              <button
+                type="button"
+                className={`kt-team-entry ${p.team?.phase === "active" ? "is-live" : ""}`}
+                onClick={() => setSheet("team")}
+              >
+                <MatchIcon size={22} />
+                <span>
+                  <strong>{t("Team match")}</strong>
+                  <small>
+                    {t(
+                      p.team?.phase === "active"
+                        ? "A team match is running."
+                        : "Split the mic into two teams and play",
+                    )}
+                  </small>
+                </span>
+              </button>
+              <HostSeatPanel
+                roomId={roomId}
+                seats={seats}
+                layout={p.stage_layout}
+                onLayout={p.is_host ? (l) => void setLayout(l) : undefined}
+                onProfile={(id) => {
+                  setSheet("");
+                  setProfile(id);
+                }}
+              />
+            </>
           ) : (
             <ViewerSeatPanel
               roomId={roomId}
@@ -1106,6 +1128,23 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             />
           ))}
       </Sheet>
+      {manager && (
+        <Sheet
+          open={sheet === "team"}
+          onOpenChange={(o) => setSheet(o ? "team" : "")}
+          title={t("Team match")}
+        >
+          {sheet === "team" && (
+            <TeamMatchPanel
+              roomId={roomId}
+              host={hostMember}
+              guests={guestMembers}
+              team={p.team ?? null}
+              onDone={() => setSheet("")}
+            />
+          )}
+        </Sheet>
+      )}
       {p.is_host && (
         <Sheet
           open={sheet === "pk"}
@@ -1319,7 +1358,19 @@ function EntranceBanner({ entrance }: { entrance: Entrance }) {
 
 type BattleSnapshot = NonNullable<LiveSnapshot["battle"]>;
 
-/** PK battle: score bar on top, both hosts side by side with the timer, then top supporters. */
+/** What this room's own side publishes inside the PK view: the host and their mic guests. */
+type OwnStage = {
+  guests: StageMember[];
+  publishing: boolean;
+  startCamera: boolean;
+  hostMuted: boolean;
+};
+
+/**
+ * PK view. "connected": both hosts side by side with no score or timer — the hosts can start a
+ * match (both must agree) or leave. A match shows the score bar, timer and top supporters, and
+ * after the victory lap the hosts return to "connected" for a rematch.
+ */
 function BattleView({
   battle,
   roomId,
@@ -1327,6 +1378,7 @@ function BattleView({
   now,
   offset,
   hostAvatar,
+  own,
   onProfile,
 }: {
   battle: BattleSnapshot;
@@ -1335,15 +1387,28 @@ function BattleView({
   now: number;
   offset: number;
   hostAvatar: string | null;
+  own: OwnStage;
   onProfile: (id: string) => void;
 }) {
   const { t } = useI18n();
+  const cache = useQueryClient();
+  const [busy, setBusy] = useState("");
+  const [failed, setFailed] = useState("");
   // This room's host always sits on the pink (left) side.
   const sides = [...battle.participants].sort((a, b) =>
     a.room_id === roomId ? -1 : b.room_id === roomId ? 1 : 0,
   );
   const [left, right] = sides;
   if (!left || !right) return null;
+  const connected = battle.phase === "connected";
+  const iAmHost = battle.participants.some((x) => x.user_id === selfId);
+  const other = battle.participants.find((x) => x.user_id !== selfId);
+  const requestFresh =
+    Boolean(battle.match_requested_by) &&
+    Boolean(battle.match_requested_at) &&
+    Date.parse(battle.match_requested_at ?? "") > now + offset - 60_000;
+  const requestedByMe = requestFresh && battle.match_requested_by === selfId;
+  const requestedByOther = requestFresh && battle.match_requested_by !== selfId;
   const deadline =
     battle.phase === "countdown"
       ? battle.starts_at
@@ -1364,18 +1429,46 @@ function BattleView({
         : battle.winner_id === id
           ? "win"
           : "lose";
+
+  async function act(action: "match_request" | "match_decline" | "disconnect") {
+    setBusy(action);
+    setFailed("");
+    try {
+      await authenticatedApi("pk-battles", { action, battleId: battle.id });
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: ["community-room"] }),
+        cache.invalidateQueries({ queryKey: ["community-inbox"] }),
+      ]);
+    } catch {
+      setFailed(t("Try again"));
+    } finally {
+      setBusy("");
+    }
+  }
+
   return (
-    <div className="kt-battle">
-      <div className="kt-battle-bar">
-        <span className="kt-battle-pink" style={{ width: `${share}%` }}>
-          {left.score.toLocaleString()}
-        </span>
-        <span className="kt-battle-blue">{right.score.toLocaleString()}</span>
-        <i className="kt-battle-spark" style={{ left: `${share}%` }} />
-      </div>
+    <div className={`kt-battle ${connected ? "is-connected" : ""}`}>
+      {connected ? (
+        <div className="kt-battle-linkbar">
+          <span>{left.name}</span>
+          <i aria-hidden="true">
+            <MatchIcon size={16} />
+          </i>
+          <span>{right.name}</span>
+        </div>
+      ) : (
+        <div className="kt-battle-bar">
+          <span className="kt-battle-pink" style={{ width: `${share}%` }}>
+            {left.score.toLocaleString()}
+          </span>
+          <span className="kt-battle-blue">{right.score.toLocaleString()}</span>
+          <i className="kt-battle-spark" style={{ left: `${share}%` }} />
+        </div>
+      )}
       <div className="kt-battle-videos">
         {[left, right].map((side, i) => {
           const result = outcome(side.user_id);
+          const mine = side.room_id === roomId;
           return (
             <div key={side.room_id} className={`kt-battle-side ${i ? "is-blue" : "is-pink"}`}>
               <LiveStage
@@ -1383,12 +1476,13 @@ function BattleView({
                 host={{
                   id: side.user_id,
                   name: side.name,
-                  avatar: side.room_id === roomId ? hostAvatar : null,
+                  avatar: mine ? hostAvatar : null,
                 }}
-                guests={[]}
+                guests={mine ? own.guests : []}
                 selfId={selfId}
-                publishing={side.user_id === selfId}
-                startCamera={side.user_id === selfId}
+                publishing={mine ? own.publishing : side.user_id === selfId}
+                startCamera={mine ? own.startCamera : false}
+                hostMuted={mine ? own.hostMuted : false}
                 compact
                 onSelect={onProfile}
               />
@@ -1415,49 +1509,122 @@ function BattleView({
             </div>
           );
         })}
-        <div className="kt-battle-timer">
-          <Swords size={14} />
-          {battle.phase === "countdown" ? (
-            <span>
-              {t("Starting")} {seconds}
-            </span>
-          ) : (
-            <span>
-              {lap ? `${t("Victory lap")} ` : ""}
-              {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
-            </span>
-          )}
-        </div>
+        {!connected && (
+          <div className="kt-battle-timer">
+            <Swords size={14} />
+            {battle.phase === "countdown" ? (
+              <span>
+                {t("Starting")} {seconds}
+              </span>
+            ) : (
+              <span>
+                {lap ? `${t("Victory lap")} ` : ""}
+                {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+              </span>
+            )}
+          </div>
+        )}
         {battle.phase === "countdown" && seconds > 0 && (
           <span key={seconds} className="kt-battle-count">
             {seconds}
           </span>
         )}
       </div>
-      <div className="kt-battle-supporters">
-        {[left, right].map((side, i) => (
-          <div key={side.id} className={i ? "is-blue" : "is-pink"}>
-            {[0, 1, 2].map((rank) => {
-              const s = side.top_supporters[rank];
-              return s ? (
-                <button
-                  key={rank}
-                  type="button"
-                  title={`${s.name} · ${s.points.toLocaleString()}`}
-                  onClick={() => onProfile(s.user_id)}
-                >
-                  <Avatar src={null} name={s.name} size={26} />
-                  <em>{rank + 1}</em>
-                </button>
-              ) : (
-                <span key={rank} className="kt-battle-empty">
-                  <em>{rank + 1}</em>
+      {connected ? (
+        iAmHost && (
+          <div className="kt-battle-host">
+            {requestedByOther ? (
+              <>
+                <span className="kt-battle-ask">
+                  {other?.name} {t("wants to start a match")}
                 </span>
-              );
-            })}
+                <button
+                  type="button"
+                  className="is-quiet"
+                  disabled={Boolean(busy)}
+                  onClick={() => void act("match_decline")}
+                >
+                  {t("Not now")}
+                </button>
+                <button
+                  type="button"
+                  className="is-go"
+                  disabled={Boolean(busy)}
+                  onClick={() => void act("match_request")}
+                >
+                  {busy === "match_request" ? (
+                    <LoaderCircle className="spinner" size={15} />
+                  ) : (
+                    <MatchIcon size={16} />
+                  )}
+                  {t("Start match")}
+                </button>
+              </>
+            ) : requestedByMe ? (
+              <>
+                <span className="kt-battle-ask">
+                  <LoaderCircle className="spinner" size={14} /> {t("Waiting for")} {other?.name}…
+                </span>
+                <button
+                  type="button"
+                  className="is-quiet"
+                  disabled={Boolean(busy)}
+                  onClick={() => void act("match_decline")}
+                >
+                  {t("Cancel")}
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="is-go"
+                  disabled={Boolean(busy)}
+                  onClick={() => void act("match_request")}
+                >
+                  <MatchIcon size={16} />
+                  {t(battle.result ? "Rematch" : "Start match")}
+                </button>
+                <button
+                  type="button"
+                  className="is-quiet"
+                  disabled={Boolean(busy)}
+                  onClick={() => void act("disconnect")}
+                >
+                  <X size={15} />
+                  {t("Leave")}
+                </button>
+              </>
+            )}
+            {failed && <span className="kt-battle-failed">{failed}</span>}
           </div>
-        ))}
-      </div>
+        )
+      ) : (
+        <div className="kt-battle-supporters">
+          {[left, right].map((side, i) => (
+            <div key={side.id} className={i ? "is-blue" : "is-pink"}>
+              {[0, 1, 2].map((rank) => {
+                const s = side.top_supporters[rank];
+                return s ? (
+                  <button
+                    key={rank}
+                    type="button"
+                    title={`${s.name} · ${s.points.toLocaleString()}`}
+                    onClick={() => onProfile(s.user_id)}
+                  >
+                    <Avatar src={null} name={s.name} size={26} />
+                    <em>{rank + 1}</em>
+                  </button>
+                ) : (
+                  <span key={rank} className="kt-battle-empty">
+                    <em>{rank + 1}</em>
+                  </span>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

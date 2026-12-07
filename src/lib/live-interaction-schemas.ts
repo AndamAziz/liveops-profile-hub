@@ -76,6 +76,18 @@ export const interactionSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("extras"), roomId: id }).strict(),
   z.object({ op: z.literal("inbox") }).strict(),
   z.object({ op: z.literal("moderators") }).strict(),
+  z
+    .object({
+      op: z.literal("team"),
+      roomId: id,
+      action: z.enum(["start", "stop"]),
+      teams: z
+        .array(z.object({ userId: id, team: z.union([z.literal(1), z.literal(2)]) }).strict())
+        .max(11)
+        .default([]),
+      seconds: z.number().int().min(60).max(900).default(180),
+    })
+    .strict(),
   z.object({ op: z.literal("viewers"), roomId: id }).strict(),
   z.object({ op: z.literal("end_room"), roomId: id }).strict(),
   z.object({ op: z.literal("preferences"), live: z.boolean(), social: z.boolean() }).strict(),

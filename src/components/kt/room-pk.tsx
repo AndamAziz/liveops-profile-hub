@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Swords, Shuffle, LoaderCircle, Users, Check, X, Radio } from "lucide-react";
+import { Swords, Shuffle, LoaderCircle, Users, Check, X, Radio, UserPlus } from "lucide-react";
 import { authenticatedApi } from "@/lib/community-queries";
 import { pkCandidatesQuery, type PkInbox } from "@/lib/live-room";
 import { useI18n } from "@/lib/i18n";
@@ -183,6 +183,9 @@ export function PkPanel({
         <Radio size={15} />
         {t("Hosts LIVE now")}
       </h3>
+      <p className="kt-pk-hint">
+        {t("Invite a host to go LIVE side by side. Start a match whenever you both want.")}
+      </p>
       <div className="kt-pk-list">
         {candidates.isPending && <p className="kt-muted kt-center">{t("Loading…")}</p>}
         {candidates.isError && <p className="kt-muted kt-center">{t("Try again")}</p>}
@@ -213,7 +216,7 @@ export function PkPanel({
               {busy === h.room_id ? (
                 <LoaderCircle className="spinner" size={16} />
               ) : (
-                <Swords size={16} />
+                <UserPlus size={16} />
               )}
               {t("Invite")}
             </button>
@@ -247,6 +250,7 @@ export function PkIncoming({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const from = battle.participants.find((x) => x.user_id !== selfId);
+  const connect = battle.link_mode === "connect";
   const left = Math.max(
     0,
     Math.ceil((Date.parse(battle.invitation_expires_at ?? "") - now - skew) / 1000),
@@ -273,7 +277,7 @@ export function PkIncoming({
           <Swords size={20} />
         </span>
         <div>
-          <strong>{t("PK battle request")}</strong>
+          <strong>{t(connect ? "LIVE together request" : "PK battle request")}</strong>
           <small>{left}s</small>
         </div>
       </div>
@@ -288,7 +292,9 @@ export function PkIncoming({
             {from?.name ?? "—"} <LevelBadge level={from?.level ?? 1} />
           </strong>
           <small>
-            {t("wants to battle you")} · {Math.round(battle.battle_seconds / 60)} {t("min")}
+            {connect
+              ? t("wants to go LIVE side by side with you")
+              : `${t("wants to battle you")} · ${Math.round(battle.battle_seconds / 60)} ${t("min")}`}
           </small>
         </span>
       </button>

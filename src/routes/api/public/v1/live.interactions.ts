@@ -62,6 +62,22 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
               userId: auth.userId,
             });
           }
+          if (d.op === "team") {
+            // team_match_action is newer than the generated types; it checks host/admin itself.
+            const r = await (db as unknown as SupabaseClient).rpc("team_match_action", {
+              _actor: auth.userId,
+              _room: d.roomId,
+              _action: d.action,
+              _teams: d.teams.map((m) => ({ user_id: m.userId, team: m.team })),
+              _seconds: d.seconds,
+            });
+            if (r.error)
+              return apiResponse(
+                { error: "team_rejected" },
+                r.error.code === "42501" ? 403 : r.error.code === "22023" ? 409 : 503,
+              );
+            return apiResponse({ ok: true, team: r.data });
+          }
           if (d.op === "moderators") {
             // host_moderator_list is newer than the generated types.
             const r = await (db as unknown as SupabaseClient).rpc("host_moderator_list", {

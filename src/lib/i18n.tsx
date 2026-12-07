@@ -605,23 +605,114 @@ const words: Record<string, [string, string]> = {
     "لا يمكن لهذا الشخص الانضمام إلى المنصة",
   ],
   "The host is already on stage": ["خاوەن لایڤ خۆی لەسەر شاشەیە", "المضيف موجود على المنصة بالفعل"],
+  "A team match is running.": ["یاری تیمەکان بەردەوامە.", "مباراة الفرق جارية."],
+  "Add a title": ["ناونیشانێک زیاد بکە", "أضف عنوانًا"],
+  "After you go LIVE, tap “Share your game screen” and pick the game window. You can turn your camera on too.":
+    [
+      "دوای دەستپێکردنی لایڤ، «شاشەی یارییەکەت شێر بکە» دابگرە و پەنجەرەی یارییەکە هەڵبژێرە. دەتوانیت کامێراکەشت بکەیتەوە.",
+      "بعد بدء البث، اضغط «شارك شاشة لعبتك» واختر نافذة اللعبة. يمكنك تشغيل الكاميرا أيضًا.",
+    ],
+  Blue: ["شین", "أزرق"],
+  "Camera stays off": ["کامێرا کوژاوە دەمێنێت", "تبقى الكاميرا مطفأة"],
+  "Choose the language of the app. English is the default.": [
+    "زمانی ئەپەکە هەڵبژێرە. ئینگلیزی زمانی بنەڕەتییە.",
+    "اختر لغة التطبيق. الإنجليزية هي الافتراضية.",
+  ],
+  Duration: ["ماوە", "المدة"],
+  "End LIVE": ["کۆتایی بە لایڤ بهێنە", "إنهاء البث"],
+  Final: ["کۆتایی", "النتيجة النهائية"],
+  "Followers list": ["لیستی فۆڵۆوەرەکان", "قائمة المتابِعين"],
+  "Following list": ["لیستی ئەوانەی فۆڵۆت کردوون", "قائمة المتابَعين"],
+  Gaming: ["گەیمینگ", "الألعاب"],
+  "Gifts sent to you while you are a guest are yours.": [
+    "ئەو دیارییانەی کاتێک میوانیت بۆت دەنێردرێن هی خۆتن.",
+    "الهدايا المرسلة إليك أثناء كونك ضيفًا هي لك.",
+  ],
+  "Go LIVE with your camera, your voice or your game screen.": [
+    "بە کامێرا، دەنگ یان شاشەی یارییەکەت لایڤ بکەرەوە.",
+    "ابدأ البث بالكاميرا أو بصوتك أو بشاشة لعبتك.",
+  ],
+  "Invite a host to go LIVE side by side. Start a match whenever you both want.": [
+    "خاوەن لایڤێک بانگهێشت بکە بۆ ئەوەی لە تەنیشت یەک لایڤ بن. هەر کاتێک هەردووکتان ویستتان یاری دەست پێ بکەن.",
+    "ادعُ مضيفًا للبث جنبًا إلى جنب. ابدآ مباراة متى أردتما.",
+  ],
+  "Invite at least one person to the mic first.": [
+    "سەرەتا لانیکەم کەسێک بانگ بکە بۆ سەر مایک.",
+    "ادعُ شخصًا واحدًا على الأقل إلى المايك أولًا.",
+  ],
+  "LIVE together request": ["داواکاری لایڤی پێکەوە", "طلب بث مشترك"],
+  "LIVE type": ["جۆری لایڤ", "نوع البث"],
+  "Not now": ["ئێستا نا", "ليس الآن"],
+  Out: ["دەرەوە", "خارج"],
+  Privacy: ["تایبەتمەندی", "الخصوصية"],
+  Red: ["سوور", "أحمر"],
+  Rematch: ["دووبارە یاری", "إعادة المباراة"],
+  "Return to LIVE": ["گەڕانەوە بۆ لایڤ", "العودة إلى البث"],
+  "Saving…": ["پاشەکەوت دەکرێت…", "جارٍ الحفظ…"],
+  "Screen sharing was cancelled or is not allowed": [
+    "شێرکردنی شاشە هەڵوەشێنرایەوە یان ڕێگەپێنەدراوە",
+    "تم إلغاء مشاركة الشاشة أو أنها غير مسموحة",
+  ],
+  "Screen sharing works in a computer browser. On phones it needs the Kurd Tik app — you are LIVE with voice for now.":
+    [
+      "شێرکردنی شاشە لە وێبگەڕی کۆمپیوتەر کار دەکات. لە مۆبایل پێویستی بە ئەپی Kurd Tik هەیە — ئێستا بە دەنگ لایڤیت.",
+      "مشاركة الشاشة تعمل في متصفح الكمبيوتر. على الهاتف تحتاج تطبيق Kurd Tik — أنت الآن في بث صوتي.",
+    ],
+  "Share screen": ["شێرکردنی شاشە", "مشاركة الشاشة"],
+  "Share your game screen": ["شاشەی یارییەکەت شێر بکە", "شارك شاشة لعبتك"],
+  "Split the mic into two teams and play": [
+    "مایکەکان بکە بە دوو تیم و یاری بکەن",
+    "قسّم المايك إلى فريقين والعبوا",
+  ],
+  "Split the people on the mic into two teams. Gifts sent to a player count for their team — the team with more points wins.":
+    [
+      "کەسەکانی سەر مایک بکە بە دوو تیم. ئەو دیارییانەی بۆ یاریزانێک دەنێردرێن بۆ تیمەکەی دەژمێردرێن — ئەو تیمەی خاڵی زیاترە دەبێتە براوە.",
+      "قسّم الأشخاص على المايك إلى فريقين. الهدايا المرسلة للاعب تُحسب لفريقه — الفريق صاحب النقاط الأعلى يفوز.",
+    ],
+  "Start match": ["دەستپێکردنی یاری", "بدء المباراة"],
+  "Start team match": ["دەستپێکردنی یاری تیمەکان", "بدء مباراة الفرق"],
+  "Stop sharing": ["وەستاندنی شێرکردن", "إيقاف المشاركة"],
+  "Stop the match": ["وەستاندنی یارییەکە", "إيقاف المباراة"],
+  Stopped: ["وەستێنرا", "متوقفة"],
+  "Tap to watch LIVE": ["دابگرە بۆ سەیرکردنی لایڤ", "اضغط لمشاهدة البث"],
+  "Team match": ["یاری تیمەکان", "مباراة الفرق"],
+  "This browser cannot share the screen. Use a computer browser (Chrome, Edge or Firefox) to stream PC games. Phone games such as PUBG MOBILE need the Kurd Tik app.":
+    [
+      "ئەم وێبگەڕە ناتوانێت شاشە شێر بکات. بۆ پەخشکردنی یارییەکانی کۆمپیوتەر وێبگەڕی کۆمپیوتەر (Chrome، Edge یان Firefox) بەکاربهێنە. یارییەکانی مۆبایل وەک PUBG MOBILE پێویستیان بە ئەپی Kurd Tik هەیە.",
+      "لا يستطيع هذا المتصفح مشاركة الشاشة. استخدم متصفح كمبيوتر (Chrome أو Edge أو Firefox) لبث ألعاب الكمبيوتر. ألعاب الهاتف مثل PUBG MOBILE تحتاج تطبيق Kurd Tik.",
+    ],
+  "This list is private": ["ئەم لیستە تایبەتە", "هذه القائمة خاصة"],
+  "Voice only": ["تەنها دەنگ", "صوت فقط"],
+  "Who can see this list": ["کێ دەتوانێت ئەم لیستە ببینێت", "من يمكنه رؤية هذه القائمة"],
+  "Your LIVE is still on.": ["لایڤەکەت هێشتا کراوەیە.", "بثك لا يزال مستمرًا."],
+  "Your face on screen": ["ڕووخسارت لەسەر شاشە", "وجهك على الشاشة"],
+  "wants to go LIVE side by side with you": [
+    "دەیەوێت لە تەنیشتت لایڤ بێت",
+    "يريد البث جنبًا إلى جنب معك",
+  ],
+  "wants to start a match": ["دەیەوێت یاری دەست پێ بکات", "يريد بدء مباراة"],
 };
 const Context = createContext({
-  locale: "ckb" as Locale,
+  locale: "en" as Locale,
   setLocale: (_locale: Locale) => {},
   t: (key: string) => key,
 });
+/** English is the default; a language is only remembered after the person picks one. */
+const STORAGE_KEY = "kurd-tik-locale";
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocale] = useState<Locale>("ckb");
+  const [locale, setLocaleState] = useState<Locale>("en");
   useEffect(() => {
-    const saved = localStorage.getItem("kurd-tik-language");
-    if (saved === "en" || saved === "ar" || saved === "ckb") setLocale(saved);
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved === "en" || saved === "ar" || saved === "ckb") setLocaleState(saved);
   }, []);
   useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = locale === "en" ? "ltr" : "rtl";
-    localStorage.setItem("kurd-tik-language", locale);
   }, [locale]);
+  const setLocale = (next: Locale) => {
+    localStorage.setItem(STORAGE_KEY, next);
+    setLocaleState(next);
+  };
   return (
     <Context.Provider
       value={{

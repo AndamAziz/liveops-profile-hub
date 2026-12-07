@@ -35,6 +35,7 @@ import {
   Languages,
   ShieldBan,
   LogOut,
+  Lock,
 } from "lucide-react";
 import { community } from "@/lib/community.functions";
 import {
@@ -51,6 +52,7 @@ import { UserShell } from "./user-shell";
 import { ProfilePreview } from "./profile-preview";
 import { LevelBadge } from "./level-badge";
 import { LanguagePicker } from "./language-picker";
+import { useLiveHosts } from "@/lib/live-hosts";
 import { Avatar } from "./kt/avatar";
 import { Sheet } from "./kt/sheet";
 import { VideoGrid } from "./kt/video-grid";
@@ -59,6 +61,7 @@ import { LevelProgram } from "./kt/level-program";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Switch } from "./ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
 
 export function ProfilePage({ id }: { id: string }) {
@@ -72,6 +75,7 @@ export function ProfilePage({ id }: { id: string }) {
   const [copied, setCopied] = useState(false);
   const [tab, setTab] = useState<"videos" | "liked" | "saved">("videos");
   const [list, setList] = useState<"followers" | "followed" | null>(null);
+  const liveHosts = useLiveHosts();
   const self = data.self.id === id;
   const p = person.data?.profiles.find((v) => v.id === id);
   const [following, setFollowing] = useState<boolean | null>(null);
@@ -310,7 +314,12 @@ export function ProfilePage({ id }: { id: string }) {
               className="kt-user-row"
               onClick={() => setList(null)}
             >
-              <Avatar src={f.avatar_url} name={f.display_name} size={48} />
+              <Avatar
+                src={f.avatar_url}
+                name={f.display_name}
+                size={48}
+                live={liveHosts.has(f.id)}
+              />
               <span>
                 <strong>
                   {f.display_name || f.username} <LevelBadge level={f.level} />
@@ -320,7 +329,15 @@ export function ProfilePage({ id }: { id: string }) {
             </Link>
           ))}
           {followList.data?.profiles.length === 0 && (
-            <p className="kt-muted kt-center">{t("No results")}</p>
+            <p className="kt-muted kt-center">
+              {followList.data.listHidden ? (
+                <>
+                  <Lock size={16} className="inline -mt-0.5" /> {t("This list is private")}
+                </>
+              ) : (
+                t("No results")
+              )}
+            </p>
           )}
         </div>
       </Sheet>
@@ -692,6 +709,77 @@ export function NotificationsPage() {
     </UserShell>
   );
 }
+type ListVisibility = "everyone" | "followers" | "only_me";
+/** Who can see my Following and Followers lists. Enforced by the server, not just hidden here. */
+function FollowPrivacy({
+  initial,
+}: {
+  initial: { following_list_visibility: ListVisibility; followers_list_visibility: ListVisibility };
+}) {
+  const { t } = useI18n();
+  const cache = useQueryClient();
+  const [value, setValue] = useState({
+    following: initial.following_list_visibility,
+    followers: initial.followers_list_visibility,
+  });
+  const [state, setState] = useState<"" | "saving" | "saved" | "error">("");
+  async function save(next: typeof value) {
+    const before = value;
+    setValue(next);
+    setState("saving");
+    try {
+      await community({ data: { op: "privacy", ...next } });
+      await cache.invalidateQueries({ queryKey: ["community-account"] });
+      setState("saved");
+    } catch {
+      setValue(before);
+      setState("error");
+    }
+  }
+  const options: [ListVisibility, string][] = [
+    ["everyone", "Everyone"],
+    ["followers", "Followers"],
+    ["only_me", "Only me"],
+  ];
+  const row = (key: "following" | "followers", label: string) => (
+    <div className="kt-privacy-row">
+      <span>
+        <strong>{t(label)}</strong>
+        <small>{t("Who can see this list")}</small>
+      </span>
+      <Select
+        value={value[key]}
+        onValueChange={(v) => void save({ ...value, [key]: v as ListVisibility })}
+      >
+        <SelectTrigger className="w-36 h-10" aria-label={t(label)}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map(([v, l]) => (
+            <SelectItem key={v} value={v}>
+              {t(l)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+  return (
+    <section className="kt-card">
+      <h2 className="kt-card-title">
+        <Lock size={18} /> {t("Privacy")}
+      </h2>
+      {row("following", "Following list")}
+      {row("followers", "Followers list")}
+      {state && (
+        <p className={`text-sm mt-2 ${state === "error" ? "text-destructive" : "kt-muted"}`}>
+          {t(state === "saving" ? "Saving…" : state === "saved" ? "Saved" : "Try again")}
+        </p>
+      )}
+    </section>
+  );
+}
+
 export function AccountPage() {
   const { t } = useI18n();
   const run = useServerFn(community);
@@ -777,8 +865,12 @@ export function AccountPage() {
           <h2 className="kt-card-title">
             <Languages size={18} /> {t("Language")}
           </h2>
-          <LanguagePicker />
+          <p className="kt-muted text-sm mb-2">
+            {t("Choose the language of the app. English is the default.")}
+          </p>
+          <LanguagePicker wide />
         </section>
+        {account.data && <FollowPrivacy initial={account.data} />}
         <section className="kt-card">
           <h2 className="kt-card-title">
             <Bell size={18} /> {t("Notifications")}

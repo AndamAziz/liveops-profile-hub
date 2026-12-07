@@ -15,7 +15,14 @@ export function requireMediaConfig(c: MediaConfig) {
     throw new Error("Secure media URL required");
   return { url: u, key: c.key, secret: new TextEncoder().encode(c.secret) };
 }
-export type PublishSource = "camera" | "microphone";
+export type PublishSource = "camera" | "microphone" | "screen_share" | "screen_share_audio";
+/** LiveKit TrackSource enum values for the RoomService API. */
+const SOURCE_CODE: Record<PublishSource, number> = {
+  camera: 1,
+  microphone: 2,
+  screen_share: 3,
+  screen_share_audio: 4,
+};
 export async function signMediaToken(
   c: MediaConfig,
   identity: string,
@@ -91,7 +98,7 @@ export async function updateMediaPermission(
           canSubscribe: true,
           canPublish: sources.length > 0,
           canPublishData: false,
-          canPublishSources: sources.map((s) => (s === "camera" ? 1 : 2)),
+          canPublishSources: sources.map((s) => SOURCE_CODE[s]),
         },
       }),
       redirect: "manual",

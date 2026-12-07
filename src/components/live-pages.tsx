@@ -192,9 +192,9 @@ function RoomMonitor({ roomId }: { roomId: string }) {
                   ? "Stopped by admin"
                   : ""}
             </span>
-            {["invited", "countdown", "active", "victory_lap"].includes(data.battle.phase) && (
-              <StopBattleControl battleId={data.battle.id} />
-            )}
+            {["invited", "connected", "countdown", "active", "victory_lap"].includes(
+              data.battle.phase,
+            ) && <StopBattleControl battleId={data.battle.id} />}
           </div>
         </div>
       )}
@@ -380,7 +380,7 @@ export function PkBattlesPage({
             </div>
             <div className="battle-row-foot">
               <span>{new Date(b.created_at).toLocaleString()}</span>
-              {["invited", "countdown", "active", "victory_lap"].includes(b.phase) && (
+              {["invited", "connected", "countdown", "active", "victory_lap"].includes(b.phase) && (
                 <StopBattleControl battleId={b.id} />
               )}
             </div>

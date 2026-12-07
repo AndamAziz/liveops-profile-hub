@@ -650,7 +650,15 @@ const NOTIFICATION_ICONS: Record<string, ReactNode> = {
   live: <Radio size={18} />,
   live_started: <Radio size={18} />,
   guest_invitation: <Users size={18} />,
+  coins_received: <Coins size={18} />,
 };
+/** "+1,000 coins · balance 5,000" (written by the server) → amount and new balance. */
+function topUp(body: string) {
+  const m = /^\+([\d,]+)\D+([\d,]+)/.exec(body);
+  return m
+    ? { amount: Number(m[1]!.replace(/,/g, "")), balance: Number(m[2]!.replace(/,/g, "")) }
+    : null;
+}
 export function NotificationsPage() {
   const { data } = useSuspenseQuery(notificationsQuery());
   const { data: me } = useSuspenseQuery(directoryQuery());
@@ -740,7 +748,10 @@ export function NotificationsPage() {
                     await read(n.id);
                     void cache.invalidateQueries({ queryKey: ["community-notifications"] });
                   }
-                  if (n.kind === "live_started" && room)
+                  if (n.kind === "coins_received") {
+                    void cache.invalidateQueries({ queryKey: ["community-history"] });
+                    void navigate({ to: "/wallet" });
+                  } else if (n.kind === "live_started" && room)
                     void navigate({ to: "/room/$roomId", params: { roomId: room } });
                   else if (n.actor)
                     void navigate({ to: "/profile/$userId", params: { userId: n.actor.id } });
@@ -766,21 +777,33 @@ export function NotificationsPage() {
                     {NOTIFICATION_ICONS[n.kind] ?? <Bell size={18} />}
                   </span>
                 )}
-                <span className="kt-note-main">
-                  <strong>
-                    {n.actor?.name ||
-                      (n.kind === "live_started" ? "Kurd Tik" : n.body) ||
-                      "Kurd Tik"}
-                  </strong>
-                  {n.actor?.username && <em>@{n.actor.username}</em>}
-                  <span>
-                    {t(
-                      n.kind === "live_started" && !(n.actor && liveHosts.has(n.actor.id))
-                        ? "LIVE has ended"
-                        : n.title,
-                    )}
+                {n.kind === "coins_received" && topUp(n.body ?? "") ? (
+                  <span className="kt-note-main">
+                    <strong className="kt-note-coins">
+                      +{topUp(n.body ?? "")!.amount.toLocaleString("en")} {t("Coins")}
+                    </strong>
+                    <span>
+                      {t(n.title)} · {t("Balance")}:{" "}
+                      {topUp(n.body ?? "")!.balance.toLocaleString("en")}
+                    </span>
                   </span>
-                </span>
+                ) : (
+                  <span className="kt-note-main">
+                    <strong>
+                      {n.actor?.name ||
+                        (n.kind === "live_started" ? "Kurd Tik" : n.body) ||
+                        "Kurd Tik"}
+                    </strong>
+                    {n.actor?.username && <em>@{n.actor.username}</em>}
+                    <span>
+                      {t(
+                        n.kind === "live_started" && !(n.actor && liveHosts.has(n.actor.id))
+                          ? "LIVE has ended"
+                          : n.title,
+                      )}
+                    </span>
+                  </span>
+                )}
                 <small>{timeAgo(n.created_at, locale)}</small>
                 {!n.read_at && <i className="kt-unread-dot" aria-label={t("New")} />}
               </button>
@@ -1136,7 +1159,8 @@ function AdminEntry() {
 /** Settings: the member's total coin balance (∞ for unlimited wallets), opening the wallet. */
 function BalanceCard() {
   const { t, locale } = useI18n();
-  const query = useQuery(historyQuery());
+  // Always fresh here, so a coin top-up shows as soon as Settings opens.
+  const query = useQuery({ ...historyQuery(), refetchOnMount: "always", refetchInterval: 30000 });
   const wallet = query.data?.wallet;
   return (
     <Link to="/wallet" className="kt-balance-card">

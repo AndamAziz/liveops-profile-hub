@@ -13,7 +13,7 @@ import {
   Users,
   Clapperboard,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { directoryQuery, notificationsQuery } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
@@ -42,6 +42,12 @@ export function UserShell({
   const search = useRouterState({ select: (s) => s.location.search as Record<string, unknown> });
   const notifications = useQuery(notificationsQuery());
   const unread = notifications.data?.filter((n) => !n.read_at).length ?? 0;
+  // A new coin top-up notice refreshes the wallet balance everywhere (Settings, gift panel).
+  const latestTopUp =
+    notifications.data?.find((n) => n.kind === "coins_received" && !n.read_at)?.id ?? null;
+  useEffect(() => {
+    if (latestTopUp) void cache.invalidateQueries({ queryKey: ["community-history"] });
+  }, [latestTopUp, cache]);
   useLiveUpdates(`user:${data.self.id}`, "community");
   const selfPath = `/profile/${data.self.id}`;
   const homeFeed = path === "/home" ? String(search["feed"] ?? "for_you") : "";

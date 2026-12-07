@@ -2224,3 +2224,5 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-private-note small { font-size: 12.5px; }
 .kt-privacy-row > span { min-width: 0; }
 .kt-privacy-row > button[role="switch"] { flex-shrink: 0; }
+.kt-note-coins { color: oklch(0.85 0.16 85); }
+.kt-note-icon.kind-coins_received { color: oklch(0.85 0.16 85); }

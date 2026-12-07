@@ -2045,3 +2045,10 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-join-toggle { background: oklch(1 0 0 / .05); }
 .kt-join-toggle input { background: oklch(1 0 0 / .18); }
 .kt-join-sheet .kt-error { color: oklch(0.7 0.19 20); }
+
+/* LIVE admins/moderators: switch between asking for the mic and managing guests */
+.kt-seat-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 12px; border-radius: 12px; background: oklch(1 0 0 / .06); }
+.kt-seat-switch button { height: 36px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13.5px; font-weight: 750; color: oklch(0.75 0.01 285); }
+.kt-seat-switch button.is-active { color: #fff; background: oklch(0.65 0.235 12); }
+.kt-seat-switch em { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; font-size: 11px; font-style: normal; font-weight: 800; display: grid; place-items: center; color: #fff; background: oklch(0.6 0.22 25); }
+.kt-seat-switch button.is-active em { background: oklch(1 0 0 / .25); }

@@ -231,6 +231,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   );
   const pendingRequests = seats.filter((s) => s.status === "requested").length;
   const manager = p.is_host || p.can_moderate;
+  // LIVE admins and moderators are viewers too: they can ask for the mic or manage the guests.
+  const [seatView, setSeatView] = useState<"join" | "manage">("join");
+  const managing = p.is_host || (p.can_moderate && seatView === "manage");
   // Hosts and on-mic guests are asked before a stray tap takes them out of the LIVE.
   const onAir = p.is_host || mySeat?.status === "active";
   const ending = useRef(false);
@@ -1200,11 +1203,34 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       <Sheet
         open={sheet === "seats"}
         onOpenChange={(o) => setSheet(o ? "seats" : "")}
-        title={t(manager ? "Guests" : "Request to join as a guest")}
-        className={manager ? "" : "kt-join-sheet"}
+        title={t(managing ? "Guests" : "Request to join as a guest")}
+        className={managing ? "" : "kt-join-sheet"}
       >
+        {sheet === "seats" && !p.is_host && p.can_moderate && (
+          <div className="kt-seat-switch" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={seatView === "join"}
+              className={seatView === "join" ? "is-active" : ""}
+              onClick={() => setSeatView("join")}
+            >
+              {t("Join the mic")}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={seatView === "manage"}
+              className={seatView === "manage" ? "is-active" : ""}
+              onClick={() => setSeatView("manage")}
+            >
+              {t("Manage guests")}
+              {pendingRequests > 0 && <em>{pendingRequests}</em>}
+            </button>
+          </div>
+        )}
         {sheet === "seats" &&
-          (manager ? (
+          (managing ? (
             <>
               <button
                 type="button"

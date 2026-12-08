@@ -206,7 +206,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   } | null>(null);
   const [message, setMessage] = useState("");
   const [sheet, setSheet] = useState<
-    "" | "gift" | "seats" | "team" | "pk" | "viewers" | "settings" | "admins"
+    "" | "gift" | "seats" | "team" | "pk" | "viewers" | "settings" | "admins" | "seat"
   >("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -779,6 +779,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     avatar: s.avatar_url,
     muted: s.host_muted,
     coins: extras.data?.received[s.user_id] ?? 0,
+    background: s.background,
   }));
   const publishing = p.is_host || mySeat?.status === "active";
   const openProfile = (id: string) => {
@@ -788,6 +789,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   };
   /** Tapping someone on the stage: managers get member actions; viewers gift that guest. */
   const selectOnStage = (id: string) => {
+    if (id && id === selfId && !p.is_host && mySeat?.status === "active") return setSheet("seat");
     if (!id || id === selfId) return;
     if (id === data.room.host_id || p.can_moderate) return openProfile(id);
     setGiftTo(id);
@@ -1536,6 +1538,31 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             background={p.background_url}
             onDone={() => void query.refetch()}
             onViewers={() => setSheet("viewers")}
+          />
+        )}
+      </Sheet>
+      <Sheet
+        open={sheet === "seat"}
+        onOpenChange={(o) => setSheet(o ? "seat" : "")}
+        title={t("My seat")}
+      >
+        {sheet === "seat" && (
+          <RoomSettings
+            roomId={roomId}
+            isHost={false}
+            onAir={Boolean(publishing)}
+            opponent={null}
+            opponentMuted={false}
+            keywords={[]}
+            enabled={p.comments_enabled}
+            selfId={selfId}
+            background={mySeat?.background ?? null}
+            onDone={() => {
+              void query.refetch();
+              void extras.refetch();
+            }}
+            onViewers={() => setSheet("viewers")}
+            seatOnly
           />
         )}
       </Sheet>
@@ -2907,10 +2934,13 @@ function RoomSettings({
   background,
   onDone,
   onViewers,
+  seatOnly = false,
 }: {
   roomId: string;
   isHost: boolean;
   selfId: string;
+  /** A guest on the mic: only their picture, camera and microphone. */
+  seatOnly?: boolean;
   /** Host: the picture behind them while the camera is off. */
   background: string | null;
   /** The current user is publishing (host or a guest on the mic). */
@@ -2944,13 +2974,13 @@ function RoomSettings({
   }
   return (
     <div className="kt-settings-list">
-      {isHost && (
+      {(isHost || (seatOnly && onAir)) && (
         <BackgroundPicker
           userId={selfId}
           value={background}
           onChange={async (url) => {
             await setRoomBackground(roomId, url);
-            rememberLiveBackground(url);
+            if (isHost) rememberLiveBackground(url);
             // The picture shows while the camera is off, so choosing one turns the camera off.
             if (url && media.camera) await setStageCamera(roomId, false).catch(() => {});
             onDone();
@@ -3010,105 +3040,109 @@ function RoomSettings({
           </label>
         </>
       )}
-      <label className="kt-settings-row" htmlFor="room-comments">
-        <span>
-          <strong>{t("Comments")}</strong>
-          <small>
-            {t(
-              comments
-                ? "Viewers can write in the chat"
-                : "Chat is off — viewers can still tap to like",
-            )}
-          </small>
-        </span>
-        <Switch
-          id="room-comments"
-          checked={comments}
-          onCheckedChange={(on) => {
-            setComments(on);
-            void run("comments", { enabled: on });
-          }}
-        />
-      </label>
-      {opponent && (
-        <label className="kt-settings-row" htmlFor="room-opponent">
-          <span>
-            <strong>
-              {t("Mute")} {opponent}
-            </strong>
-            <small>{t("Your viewers will not hear the other host")}</small>
-          </span>
-          <Switch
-            id="room-opponent"
-            checked={muteOther}
-            onCheckedChange={(on) => {
-              setMuteOther(on);
-              void run("opponent_mute", { enabled: on });
-            }}
-          />
-        </label>
-      )}
-      {isHost && (
+      {!seatOnly && (
         <>
-          <label className="kt-field">
-            <span>{t("Keyword filters")}</span>
-            <input
-              value={filters}
-              placeholder={t("Words separated by commas")}
-              onChange={(e) => setFilters(e.target.value)}
+          <label className="kt-settings-row" htmlFor="room-comments">
+            <span>
+              <strong>{t("Comments")}</strong>
+              <small>
+                {t(
+                  comments
+                    ? "Viewers can write in the chat"
+                    : "Chat is off — viewers can still tap to like",
+                )}
+              </small>
+            </span>
+            <Switch
+              id="room-comments"
+              checked={comments}
+              onCheckedChange={(on) => {
+                setComments(on);
+                void run("comments", { enabled: on });
+              }}
             />
           </label>
-          <button
-            type="button"
-            className="kt-btn kt-btn-grad"
-            onClick={() =>
-              void run("settings", {
-                keywords: filters
-                  .split(",")
-                  .map((s) => s.trim())
-                  .filter(Boolean),
-                enabled: comments,
-              })
-            }
-          >
-            {t("Save")}
+          {opponent && (
+            <label className="kt-settings-row" htmlFor="room-opponent">
+              <span>
+                <strong>
+                  {t("Mute")} {opponent}
+                </strong>
+                <small>{t("Your viewers will not hear the other host")}</small>
+              </span>
+              <Switch
+                id="room-opponent"
+                checked={muteOther}
+                onCheckedChange={(on) => {
+                  setMuteOther(on);
+                  void run("opponent_mute", { enabled: on });
+                }}
+              />
+            </label>
+          )}
+          {isHost && (
+            <>
+              <label className="kt-field">
+                <span>{t("Keyword filters")}</span>
+                <input
+                  value={filters}
+                  placeholder={t("Words separated by commas")}
+                  onChange={(e) => setFilters(e.target.value)}
+                />
+              </label>
+              <button
+                type="button"
+                className="kt-btn kt-btn-grad"
+                onClick={() =>
+                  void run("settings", {
+                    keywords: filters
+                      .split(",")
+                      .map((s) => s.trim())
+                      .filter(Boolean),
+                    enabled: comments,
+                  })
+                }
+              >
+                {t("Save")}
+              </button>
+            </>
+          )}
+          <button type="button" className="kt-settings-row" onClick={onViewers}>
+            <span>
+              <strong>{t("Viewers")}</strong>
+              <small>{t("Tap a viewer to mute, block or invite them")}</small>
+            </span>
+            <Users size={18} />
           </button>
+          <details className="kt-settings-more">
+            <summary>{t("Unmute or unblock by user ID")}</summary>
+            <input
+              dir="ltr"
+              value={target}
+              placeholder="00000000-0000-0000-0000-000000000000"
+              onChange={(e) => setTarget(e.target.value.trim())}
+            />
+            <div>
+              {(["unmute", "unblock"] as const).map((a) => (
+                <button
+                  key={a}
+                  type="button"
+                  className="kt-btn kt-btn-ghost kt-btn-sm"
+                  disabled={!z.uuid().safeParse(target).success}
+                  onClick={() => void run(a, { targetId: target })}
+                >
+                  {t(a === "unmute" ? "Unmute" : "Unblock")}
+                </button>
+              ))}
+            </div>
+          </details>
+          {note && <p className="kt-muted kt-center">{note}</p>}
+          {error && (
+            <p role="alert" className="kt-error">
+              {error}
+            </p>
+          )}
         </>
-      )}
-      <button type="button" className="kt-settings-row" onClick={onViewers}>
-        <span>
-          <strong>{t("Viewers")}</strong>
-          <small>{t("Tap a viewer to mute, block or invite them")}</small>
-        </span>
-        <Users size={18} />
-      </button>
-      <details className="kt-settings-more">
-        <summary>{t("Unmute or unblock by user ID")}</summary>
-        <input
-          dir="ltr"
-          value={target}
-          placeholder="00000000-0000-0000-0000-000000000000"
-          onChange={(e) => setTarget(e.target.value.trim())}
-        />
-        <div>
-          {(["unmute", "unblock"] as const).map((a) => (
-            <button
-              key={a}
-              type="button"
-              className="kt-btn kt-btn-ghost kt-btn-sm"
-              disabled={!z.uuid().safeParse(target).success}
-              onClick={() => void run(a, { targetId: target })}
-            >
-              {t(a === "unmute" ? "Unmute" : "Unblock")}
-            </button>
-          ))}
-        </div>
-      </details>
-      {note && <p className="kt-muted kt-center">{note}</p>}
-      {error && (
-        <p role="alert" className="kt-error">
-          {error}
-        </p>
       )}
     </div>
   );

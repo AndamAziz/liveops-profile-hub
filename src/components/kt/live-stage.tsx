@@ -844,6 +844,14 @@ function StageTile({
                 aria-hidden="true"
               />
             ))}
+          {/* A guest on the mic may set their own picture behind them too. */}
+          {index > 0 && member.background && (
+            <span
+              className="kt-tile-voicebg is-custom is-guest"
+              style={{ backgroundImage: `url(${JSON.stringify(member.background)})` }}
+              aria-hidden="true"
+            />
+          )}
           {index === 0 ? (
             // The host's big picture sits where viewers tap to like, so it is not a button:
             // their profile opens from the header or their name label instead.

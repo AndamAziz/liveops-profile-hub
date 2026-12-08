@@ -2413,3 +2413,6 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-stage-micerror strong { font-size: 13.5px; }
 .kt-stage-micerror small { font-size: 12px; line-height: 1.35; color: oklch(1 0 0 / .75); }
 .kt-stage-micerror button { flex-shrink: 0; padding: 7px 12px; border-radius: 99px; font-size: 12.5px; font-weight: 700; background: #fe2c55; }
+/* A guest's own background picture on their mic tile (camera off) */
+.kt-stage .kt-tile .kt-tile-voicebg.is-custom.is-guest { display: block; inset: 0; border-radius: inherit; }
+.kt-tile:has(.kt-tile-voicebg.is-guest) .kt-tile-avatar { position: relative; z-index: 1; }

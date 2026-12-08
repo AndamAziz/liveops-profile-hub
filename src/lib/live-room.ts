@@ -17,6 +17,8 @@ export const seatSchema = z.object({
   username: z.string().nullable(),
   avatar_url: z.string().nullable(),
   level: z.number().nullable(),
+  /** The guest's own picture behind them while their camera is off (additive). */
+  background: z.string().nullable().default(null),
 });
 export type Seat = z.infer<typeof seatSchema>;
 

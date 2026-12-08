@@ -74,6 +74,8 @@ export const presentationSchema = z.object({
   stage_layout: z.enum(STAGE_LAYOUTS).catch("panel"),
   /** Host's picture shown behind them while the camera is off. */
   background_url: z.string().nullable().default(null),
+  /** The mic guest the host made big: they take the host's place and the host theirs. */
+  featured_user_id: z.string().nullable().default(null),
   pinned: z
     .object({
       id: z.string(),

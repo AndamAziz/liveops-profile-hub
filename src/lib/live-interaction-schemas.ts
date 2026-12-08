@@ -6,11 +6,13 @@ export const interactionSchema = z.discriminatedUnion("op", [
     .object({
       op: z.literal("engage"),
       roomId: id,
-      kind: z.enum(["tap", "share", "layout", "background"]),
+      kind: z.enum(["tap", "share", "layout", "background", "feature"]),
       count: z.number().int().min(1).max(30).default(1),
       layout: z.enum(STAGE_LAYOUTS).optional(),
       /** kind "background": the host's own uploaded picture URL, or null to remove it. */
       background: z.url().max(500).nullable().optional(),
+      /** kind "feature": the mic guest the host makes big (swapping places), or null for the host. */
+      target: id.nullable().optional(),
     })
     .strict(),
   z

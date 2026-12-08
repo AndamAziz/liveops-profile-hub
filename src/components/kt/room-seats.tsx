@@ -12,6 +12,8 @@ import {
   UserPlus,
   LoaderCircle,
   Clock,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
 import { authenticatedApi } from "@/lib/community-queries";
 import { seatAction, SEAT_CAPACITY, type Seat, type SeatAction } from "@/lib/live-room";
@@ -190,6 +192,8 @@ export function HostSeatPanel({
   seats,
   layout,
   onLayout,
+  featured,
+  onFeature,
   onProfile,
   onDone,
 }: {
@@ -197,6 +201,10 @@ export function HostSeatPanel({
   seats: Seat[];
   layout?: StageLayout;
   onLayout?: ((layout: StageLayout) => void) | undefined;
+  /** The guest the host made big (live_rooms.featured_user_id). */
+  featured?: string | null;
+  /** Host: make a guest big (they take the host's big place), or null for back to normal. */
+  onFeature?: ((id: string | null) => void) | undefined;
   onProfile: (id: string) => void;
   /** Called once the last request is answered or an invite is sent: the sheet closes. */
   onDone?: () => void;
@@ -346,6 +354,18 @@ export function HostSeatPanel({
           ) : (
             active.map((s) => (
               <SeatRow key={s.id} seat={s} onProfile={onProfile}>
+                {onFeature && (
+                  <button
+                    type="button"
+                    className={`kt-seat-btn ${featured === s.user_id ? "is-on" : ""}`}
+                    aria-pressed={featured === s.user_id}
+                    title={t(featured === s.user_id ? "Back to normal" : "Make big")}
+                    aria-label={t(featured === s.user_id ? "Back to normal" : "Make big")}
+                    onClick={() => onFeature(featured === s.user_id ? null : s.user_id)}
+                  >
+                    {featured === s.user_id ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+                  </button>
+                )}
                 <button
                   type="button"
                   className={`kt-seat-btn ${s.host_muted ? "is-on" : ""}`}

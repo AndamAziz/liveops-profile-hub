@@ -95,6 +95,7 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
               _count: d.count,
               ...(d.layout ? { _layout: d.layout } : {}),
               ...(d.kind === "background" ? { _background: d.background ?? null } : {}),
+              ...(d.kind === "feature" ? { _target: d.target ?? null } : {}),
             });
             if (r.error)
               return apiResponse(

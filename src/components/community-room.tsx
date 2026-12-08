@@ -52,6 +52,8 @@ import {
   MessageSquareOff,
   Video,
   VideoOff,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
 import {
   authenticatedApi,
@@ -1064,11 +1066,14 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     const other = target.closest<HTMLElement>(".kt-battle-side[data-opponent]");
     if (other) {
       // A guest on the other host's mic opens that guest; anywhere else the other host.
-      const guest = target.closest<HTMLElement>(".kt-tile[data-member]:not(.is-host)");
+      const guest = target.closest<HTMLElement>(".kt-tile[data-member]:not([data-host])");
       return void setProfile(guest?.dataset["member"] || other.dataset["opponent"] || null);
     }
-    const guest = target.closest<HTMLElement>(".kt-tile[data-member]:not(.is-host)");
+    const guest = target.closest<HTMLElement>(".kt-tile[data-member]:not([data-host])");
     if (guest) return void selectOnStage(guest.dataset["member"] ?? "");
+    // The host in a small tile (a guest was made big) opens the host instead of liking.
+    if (target.closest(".kt-tile[data-host]:not(.is-host)"))
+      return void (p.is_host ? undefined : setProfile(data.room.host_id));
     if (p.is_host || target.closest(".kt-tile-free, .kt-stage-side, .kt-stage-mini")) return;
     tapLike(e.clientX, e.clientY);
   }
@@ -1114,6 +1119,20 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   async function setLayout(layout: StageLayout) {
     try {
       await authenticatedApi("live/interactions", { op: "engage", roomId, kind: "layout", layout });
+      await query.refetch();
+    } catch {
+      setError(t("Try again"));
+    }
+  }
+  /** Host: put a mic guest in the big place (the host takes theirs), or null for back to normal. */
+  async function setFeatured(target: string | null) {
+    try {
+      await authenticatedApi("live/interactions", {
+        op: "engage",
+        roomId,
+        kind: "feature",
+        target,
+      });
       await query.refetch();
     } catch {
       setError(t("Try again"));
@@ -1303,6 +1322,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 away={away}
                 onPoints={setPointsFor}
                 layout={p.stage_layout}
+                featured={p.featured_user_id}
                 onRequest={
                   !p.is_host && canRequest && guestMembers.length > 0
                     ? () => setSheet("seats")
@@ -1888,6 +1908,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 seats={seats}
                 layout={p.stage_layout}
                 onLayout={p.is_host ? (l) => void setLayout(l) : undefined}
+                featured={p.featured_user_id}
+                onFeature={p.is_host ? (id) => void setFeatured(id) : undefined}
                 onProfile={(id) => {
                   setSheet("");
                   setProfile(id);
@@ -2101,6 +2123,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             isHost={p.is_host}
             isAdmin={admins.has(actionsFor.userId)}
             seat={seats.find((s) => s.user_id === actionsFor.userId)}
+            featured={p.featured_user_id === actionsFor.userId}
             message={actionsFor.message}
             limited={Boolean(actionsFor.limited)}
             onProfile={() => {
@@ -3524,6 +3547,7 @@ function UserActions({
   isHost,
   isAdmin,
   seat,
+  featured,
   message,
   limited,
   onProfile,
@@ -3534,6 +3558,8 @@ function UserActions({
   isHost: boolean;
   isAdmin: boolean;
   seat: Seat | undefined;
+  /** This guest is the one the host made big. */
+  featured: boolean;
   message: RoomMessage | undefined;
   limited: boolean;
   onProfile: () => void;
@@ -3637,6 +3663,26 @@ function UserActions({
           "invite",
           () => seatAction(roomId, "invite", { targetId: userId }),
           "Invitation sent",
+        ),
+    });
+  if (isHost && !limited && seat?.status === "active")
+    items.push({
+      // Puts this guest in the host's big place (the host takes theirs), or back.
+      key: "feature",
+      icon: featured ? <Minimize2 size={19} /> : <Maximize2 size={19} />,
+      label: t(featured ? "Back to normal" : "Make big"),
+      active: featured,
+      run: () =>
+        void run(
+          "feature",
+          () =>
+            authenticatedApi("live/interactions", {
+              op: "engage",
+              roomId,
+              kind: "feature",
+              target: featured ? null : userId,
+            }),
+          "Done",
         ),
     });
   if (!limited && seat?.status === "active")

@@ -78,6 +78,7 @@ export function LiveStage({
   onPoints,
   away = false,
   labelHost = false,
+  featured = null,
 }: {
   roomId: string;
   host: StageMember;
@@ -116,6 +117,8 @@ export function LiveStage({
   away?: boolean;
   /** Show the host's name on their tile too (the other side of a PK). */
   labelHost?: boolean;
+  /** A mic guest the host made big: they take the host's big place and the host moves to theirs. */
+  featured?: string | null;
 }) {
   const { t } = useI18n();
   const room = useRef<Room | null>(null);
@@ -485,7 +488,12 @@ export function LiveStage({
   // A PK side with mic guests is a team, TikTok style: the host on top and the guests in equal
   // tiles below them (up to four), each with their name and coins.
   const team = compact && guests.length > 0;
-  const members = compact ? [host, ...guests.slice(0, team ? 4 : 0)] : [host, ...guests];
+  // The host may make one mic guest big (live_rooms.featured_user_id): that guest takes the
+  // big place and the host takes theirs; the PK team view always keeps the host on top.
+  const feat = !compact && featured ? guests.find((g) => g.id === featured) : undefined;
+  const lead = feat ?? host;
+  const rest = feat ? [host, ...guests.filter((g) => g.id !== feat.id)] : guests;
+  const members = compact ? [host, ...guests.slice(0, team ? 4 : 0)] : [lead, ...rest];
   const self = participant(selfId);
   const selfCamera = Boolean(videoOf(self));
   const selfMic = micOn(self);
@@ -567,14 +575,17 @@ export function LiveStage({
   const tiled = isTiledLayout(layout);
   const panel = !tiled && !compact;
   // The host's shared screen gets its own 16:9 band at the top with the mic guests in a row below.
-  const hostScreen = panel && !compact && Boolean(screenOf(participant(host.id)));
+  const hostScreen = panel && !compact && Boolean(screenOf(participant(lead.id)));
+  // i is the tile's place (0: the big one); host-only behaviour follows the person, not the place.
   const tile = (m: StageMember, i: number) => {
     const p = participant(m.id);
+    const isHost = m.id === host.id;
     return (
       <StageTile
         key={m.id}
         member={m}
-        index={i}
+        index={isHost ? 0 : Math.max(i, 1)}
+        big={i === 0}
         video={screenOf(p) ?? videoOf(p)}
         pip={screenOf(p) ? videoOf(p) : undefined}
         screen={Boolean(screenOf(p))}
@@ -582,10 +593,10 @@ export function LiveStage({
         speaking={Boolean(p?.isSpeaking)}
         micOff={m.muted || (p ? !micOn(p) : false)}
         onUnmute={
-          m.id === selfId && !m.muted && !hostMuted && onStage && i > 0 ? unmuteSelf : undefined
+          m.id === selfId && !m.muted && !hostMuted && onStage && !isHost ? unmuteSelf : undefined
         }
         own={
-          m.id === selfId && i > 0 && onStage && !compact && guestTools
+          m.id === selfId && !isHost && onStage && !compact && guestTools
             ? {
                 mic: selfMic,
                 camera: selfCamera,
@@ -604,13 +615,13 @@ export function LiveStage({
               }
             : undefined
         }
-        showLabel={compact ? i > 0 || labelHost : panel ? i > 0 : members.length > 1}
-        bare={i === 0 && !compact && !tiktokGrid}
+        showLabel={compact ? i > 0 || labelHost : panel ? i > 0 || !isHost : members.length > 1}
+        bare={i === 0 && isHost && !compact && !tiktokGrid}
         onSelect={onSelect}
         onName={onGift ?? onSelect}
         onPoints={onPoints}
         onMic={
-          i === 0
+          isHost
             ? undefined
             : team && m.id === selfId
               ? // Your own team tile: your mic switch (unless the host has taken it away).
@@ -626,7 +637,7 @@ export function LiveStage({
                 : undefined
         }
         onFollow={
-          onFollow && i > 0 && m.id !== selfId && m.followed === false
+          onFollow && !isHost && m.id !== selfId && m.followed === false
             ? () => onFollow(m.id)
             : undefined
         }
@@ -655,9 +666,11 @@ export function LiveStage({
       )
     : 0;
   // Full screen shows only the host; a guest still sees their own small tile (mic, camera, X).
-  const sideGuests = layout === "full" ? guests.filter((g) => g.id === selfId) : guests;
+  // With a guest made big, the host keeps a small tile there too.
+  const sideGuests =
+    layout === "full" ? rest.filter((g) => g.id === selfId || (feat && g.id === host.id)) : rest;
   const round = layout === "roundtable" && !hostScreen;
-  const sideTile = (g: StageMember) => tile(g, guests.indexOf(g) + 1);
+  const sideTile = (g: StageMember) => tile(g, rest.indexOf(g) + 1);
   const emptySeat = (i: number) =>
     onRequest || onInvite ? (
       <button
@@ -689,7 +702,7 @@ export function LiveStage({
       aria-label={t("LIVE")}
     >
       <div className="kt-stage-grid">
-        {panel ? tile(host, 0) : members.map(tile)}
+        {panel ? tile(lead, 0) : members.map(tile)}
         {tiktokGrid ? Array.from({ length: free }, (_, i) => emptySeat(i)) : !panel && request}
       </div>
       {panel &&
@@ -698,10 +711,10 @@ export function LiveStage({
           <>
             <div className="kt-stage-side is-round is-end">
               {request}
-              {guests.filter((_, i) => i % 2 === 0).map(sideTile)}
+              {rest.filter((_, i) => i % 2 === 0).map(sideTile)}
             </div>
             <div className="kt-stage-side is-round is-start">
-              {guests.filter((_, i) => i % 2 === 1).map(sideTile)}
+              {rest.filter((_, i) => i % 2 === 1).map(sideTile)}
             </div>
           </>
         ) : (
@@ -840,6 +853,7 @@ export function LiveStage({
 function StageTile({
   member,
   index,
+  big,
   video,
   pip,
   screen,
@@ -857,7 +871,10 @@ function StageTile({
   onMic,
 }: {
   member: StageMember;
+  /** 0 for the host, above 0 for a mic guest. */
   index: number;
+  /** In the big place (the host, or a guest the host made big). */
+  big: boolean;
   video: VideoTrack | undefined;
   /** The camera as a small picture-in-picture while the screen is shared. */
   pip: VideoTrack | undefined;
@@ -910,7 +927,8 @@ function StageTile({
   return (
     <div
       data-member={member.id}
-      className={`kt-tile ${index === 0 ? "is-host" : ""} ${speaking ? "is-speaking" : ""} ${video ? "has-video" : ""} ${screen ? "is-screen" : ""}`}
+      data-host={index === 0 ? "" : undefined}
+      className={`kt-tile ${big ? "is-host" : ""} ${big && index > 0 ? "is-featured" : ""} ${speaking ? "is-speaking" : ""} ${video ? "has-video" : ""} ${screen ? "is-screen" : ""}`}
     >
       {video ? (
         <video
@@ -922,10 +940,10 @@ function StageTile({
         />
       ) : (
         <>
-          {/* Voice LIVE: the host's picture, blurred, fills the stage behind the avatar. */}
-          {index === 0 &&
+          {/* Voice LIVE: the big tile's picture, blurred, fills the stage behind the avatar. */}
+          {big &&
             (member.background ? (
-              // The host's own background picture, shown whole (never cropped) over a blurred
+              // The person's own background picture, shown whole (never cropped) over a blurred
               // copy that fills the rest of the tile, with no avatar on top (TikTok style).
               <>
                 <span
@@ -951,18 +969,19 @@ function StageTile({
               />
             ))}
           {/* A guest on the mic may set their own picture behind them too. */}
-          {index > 0 && member.background && (
+          {!big && member.background && (
             <span
               className="kt-tile-voicebg is-custom is-guest"
               style={{ backgroundImage: `url(${JSON.stringify(member.background)})` }}
               aria-hidden="true"
             />
           )}
-          {bare || (index === 0 && member.background) ? null : index === 0 ? (
+          {/* A background picture stands in for the avatar circle (no letter on top of it). */}
+          {bare || member.background ? null : index === 0 ? (
             // The host's big picture sits where viewers tap to like, so it is not a button:
             // their profile opens from the header or their name label instead.
             <span className="kt-tile-avatar">
-              <Avatar src={member.avatar} name={member.name} size={84} />
+              <Avatar src={member.avatar} name={member.name} size={big ? 84 : 60} />
             </span>
           ) : (
             <button
@@ -974,7 +993,7 @@ function StageTile({
               }}
               aria-label={member.name}
             >
-              <Avatar src={member.avatar} name={member.name} size={60} />
+              <Avatar src={member.avatar} name={member.name} size={big ? 84 : 60} />
             </button>
           )}
         </>

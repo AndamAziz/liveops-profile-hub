@@ -631,6 +631,15 @@ const words: Record<string, [string, string]> = {
     "مەچی لایڤ دەستی پێکرد! لایکی مەچەکە بکە و گیفت بنێرە.",
     "بدأت مباراة البث المباشر! أعجب بالمباراة وأرسل الهدايا.",
   ],
+  "Continue with Google in your browser. You will come back here signed in.": [
+    "لە وێبگەڕەکەتدا بە Google بەردەوام بە. دوای چوونەژوورەوە دەگەڕێیتەوە ئێرە.",
+    "تابع مع Google في المتصفح. ستعود إلى هنا بعد تسجيل الدخول.",
+  ],
+  "You are signed in. Go back to the Kurd Tik app.": [
+    "چوویتە ژوورەوە. بگەڕێوە بۆ ئەپی Kurd Tik.",
+    "تم تسجيل دخولك. عد إلى تطبيق Kurd Tik.",
+  ],
+  "Open Kurd Tik": ["کردنەوەی Kurd Tik", "افتح Kurd Tik"],
   "{name} won the match": ["{name} مەچەکەی بردەوە", "{name} فاز بالمباراة"],
   "The match ended in a draw": ["مەچەکە یەکسان کۆتایی هات", "انتهت المباراة بالتعادل"],
   "Send the first gift within 30s · the host unlocks ×3 points": [

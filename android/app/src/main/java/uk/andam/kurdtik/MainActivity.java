@@ -8,11 +8,14 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Base64;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -29,6 +32,7 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -42,6 +46,9 @@ public class MainActivity extends Activity {
     private static final int BG = Color.parseColor("#0D131C");
     private static final int REQ_FILES = 41;
     private static final int REQ_MEDIA = 42;
+    /** A Google sign-in started from the app must come back within this time. */
+    private static final long LOGIN_MS = 10 * 60_000L;
+    private static final String PREFS = "kurdtik";
 
     private FrameLayout root;
     private WebView web;
@@ -98,12 +105,21 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new ShellChrome());
         web.setDownloadListener((url, ua, disposition, mime, length) -> openExternal(Uri.parse(url)));
 
-        if (savedInstanceState != null && web.restoreState(savedInstanceState) != null) return;
+        // Back from a Google sign-in after Android closed the app meanwhile: load the session,
+        // not the page that was open before.
+        boolean login = isLogin(getIntent() != null ? getIntent().getData() : null);
+        if (!login && savedInstanceState != null && web.restoreState(savedInstanceState) != null) return;
         web.loadUrl(startUrl(getIntent()));
     }
 
     private String startUrl(Intent intent) {
         Uri data = intent != null ? intent.getData() : null;
+        if (isLogin(data)) {
+            String session = loginFragment(data);
+            // The web app reads the session from the address (as after any Google sign-in),
+            // keeps it on this device and goes on to the home page.
+            return session != null ? HOME + "?login=app#" + session : HOME;
+        }
         if (data != null && "https".equals(data.getScheme()) && HOST.equalsIgnoreCase(data.getHost())) {
             return data.toString();
         }
@@ -114,6 +130,72 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (intent.getData() != null) web.loadUrl(startUrl(intent));
+    }
+
+    private static boolean isLogin(Uri uri) {
+        return uri != null && "kurdtik".equals(uri.getScheme()) && "login".equals(uri.getHost());
+    }
+
+    /**
+     * The session from kurdtik://login, only when it carries the one-time code this app made for
+     * its own sign-in (used once, for ten minutes), so no other app or page can sign it in.
+     */
+    private String loginFragment(Uri uri) {
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        String expected = prefs.getString("login_nonce", null);
+        long at = prefs.getLong("login_at", 0);
+        prefs.edit().remove("login_nonce").remove("login_at").apply();
+        String nonce = uri.getQueryParameter("n");
+        if (expected == null || nonce == null || !expected.equals(nonce)) return null;
+        if (System.currentTimeMillis() - at > LOGIN_MS) return null;
+        String access = uri.getQueryParameter("access_token");
+        String refresh = uri.getQueryParameter("refresh_token");
+        if (access == null || !access.matches("[A-Za-z0-9_.-]+")) return null;
+        if (refresh == null || !refresh.matches("[A-Za-z0-9_-]+")) return null;
+        StringBuilder f = new StringBuilder()
+                .append("access_token=").append(access)
+                .append("&refresh_token=").append(refresh)
+                .append("&token_type=bearer");
+        for (String key : new String[] {"expires_in", "expires_at"}) {
+            String v = uri.getQueryParameter(key);
+            if (v != null && v.matches("\\d{1,12}")) f.append('&').append(key).append('=').append(v);
+        }
+        return f.toString();
+    }
+
+    /** Opens Google sign-in in the phone's browser (Google refuses it inside a WebView). */
+    private void startBrowserLogin() {
+        byte[] bytes = new byte[24];
+        new SecureRandom().nextBytes(bytes);
+        String nonce = Base64.encodeToString(bytes, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putString("login_nonce", nonce)
+                .putLong("login_at", System.currentTimeMillis())
+                .apply();
+        openInBrowser(Uri.parse(HOME + "app-login?n=" + nonce));
+    }
+
+    /** A real browser, never this app (it also handles tik.andam.uk links). */
+    private void openInBrowser(Uri uri) {
+        Intent view = new Intent(Intent.ACTION_VIEW, uri);
+        view.addCategory(Intent.CATEGORY_BROWSABLE);
+        Intent probe = new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com/"));
+        probe.addCategory(Intent.CATEGORY_BROWSABLE);
+        ResolveInfo preferred = getPackageManager().resolveActivity(probe, PackageManager.MATCH_DEFAULT_ONLY);
+        String browser = preferred != null && preferred.activityInfo != null ? preferred.activityInfo.packageName : null;
+        if (browser == null || browser.equals(getPackageName()) || "android".equals(browser)) {
+            browser = null;
+            for (ResolveInfo r : getPackageManager().queryIntentActivities(probe, 0)) {
+                String pkg = r.activityInfo != null ? r.activityInfo.packageName : null;
+                if (pkg != null && !pkg.equals(getPackageName())) { browser = pkg; break; }
+            }
+        }
+        if (browser != null) view.setPackage(browser);
+        try {
+            startActivity(view);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "No browser found", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private boolean isOwnSite(Uri uri) {
@@ -134,8 +216,14 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** window.KurdTikNative: the Android share sheet and clipboard for the web app. */
+    /** window.KurdTikNative: the Android share sheet, clipboard and Google sign-in for the web app. */
     private class NativeBridge {
+        @JavascriptInterface
+        public void openAuth(String provider) {
+            if (!"google".equals(provider)) return;
+            runOnUiThread(MainActivity.this::startBrowserLogin);
+        }
+
         @JavascriptInterface
         public void share(String title, String text, String url) {
             runOnUiThread(() -> {

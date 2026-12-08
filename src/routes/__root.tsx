@@ -15,6 +15,7 @@ import { LevelInfoHost } from "@/components/kt/level-info-host";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
+import { APP_LOGIN_INTERCEPT } from "@/lib/app-login";
 
 function NotFoundComponent() {
   return (
@@ -151,6 +152,9 @@ function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="en" dir="ltr">
       <head>
+        {/* Must run before any app code: a Google sign-in started by the Android app returns
+            here with the session in the URL, which belongs to the app, not this browser. */}
+        <script dangerouslySetInnerHTML={{ __html: APP_LOGIN_INTERCEPT }} />
         <HeadContent />
       </head>
       <body>

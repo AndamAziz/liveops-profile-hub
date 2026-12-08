@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, LockKeyhole, Eye, EyeOff, LoaderCircle, Mail } from "lucide-react";
 import { signInWithProvider } from "@/lib/oauth";
+import { appReturnUrl, nativeAuth, takeAppLogin } from "@/lib/app-login";
 import { supabase } from "@/integrations/supabase/client";
 import { verifyAdmin } from "@/lib/admin.functions";
 import { loginSchema } from "@/lib/validation";
@@ -34,6 +35,15 @@ export function Login({
   const [account, setAccount] = useState<string | null>(null);
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [notice, setNotice] = useState("");
+  // Back in the browser from a Google sign-in the Android app started: hand it to the app.
+  const [appReturn, setAppReturn] = useState<string | null>(null);
+  useEffect(() => {
+    const found = takeAppLogin();
+    const url = found && appReturnUrl(found.f, found.n);
+    if (!url) return;
+    setAppReturn(url);
+    window.location.href = url;
+  }, []);
   // The start page (and the Android app, which always opens it) skips sign-in when this
   // device already holds a session: the stored one is read locally, with no network wait.
   const [entering, setEntering] = useState(autoEnter);
@@ -115,6 +125,15 @@ export function Login({
     }
   }
   async function social(provider: "google") {
+    // Inside the Android app: Google only signs in from a real browser, so the app opens one
+    // and gets the session back (src/lib/app-login.ts). Older app versions sign in as before.
+    const native = adminOnly ? null : nativeAuth();
+    if (native) {
+      setError("");
+      setNotice(t("Continue with Google in your browser. You will come back here signed in."));
+      native.openAuth(provider);
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -145,6 +164,16 @@ export function Login({
     setError("");
     setBusy(false);
   }
+  if (appReturn)
+    return (
+      <div className="kt-auth-entering kt-app-return" role="status">
+        <BrandMark size={64} />
+        <p>{t("You are signed in. Go back to the Kurd Tik app.")}</p>
+        <a className="kt-btn kt-btn-grad kt-btn-lg" href={appReturn}>
+          {t("Open Kurd Tik")}
+        </a>
+      </div>
+    );
   if (entering)
     return (
       <div className="kt-auth-entering" role="status" aria-label={t("Loading…")}>

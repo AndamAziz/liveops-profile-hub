@@ -2712,3 +2712,7 @@ button.kt-mini-mic:active { transform: scale(.9); }
 [dir="rtl"] .kt-pk-strip-run{animation-name:kt-pk-run-rtl}
 @keyframes kt-pk-run-rtl{from{transform:translateX(0)}to{transform:translateX(100%)}}
 @media (prefers-reduced-motion:reduce){.kt-pk-strip-run{animation:none;padding:0}}
+/* Browser page after a Google sign-in started by the Android app: back to the app. */
+.kt-app-return{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
+.kt-app-return p,.kt-app-login-note{max-width:300px;margin:0;font-size:15px;font-weight:600;color:#fff}
+.kt-app-return .kt-btn{min-width:220px;text-decoration:none}

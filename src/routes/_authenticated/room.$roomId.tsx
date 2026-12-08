@@ -24,6 +24,11 @@ export const Route = createFileRoute("/_authenticated/room/$roomId")({
 });
 function Page() {
   const { roomId } = Route.useParams();
+  // Keyed by room: going to another LIVE (Watch LIVE in a PK) starts a fresh page, so open
+  // sheets, dialogs, queued gifts and chat of the previous room never carry over.
+  return <RoomPage key={roomId} roomId={roomId} />;
+}
+function RoomPage({ roomId }: { roomId: string }) {
   const query = useQuery(roomQuery(roomId));
   const data = query.data;
   // Read once: a LIVE started on this device stays here for as long as the page is open.

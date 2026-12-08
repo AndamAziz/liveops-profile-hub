@@ -82,6 +82,42 @@ export const VIDEO_GIFTS: Record<string, VideoGift> = {
     impacts: [],
     shipped: true,
   },
+  royal_dance: {
+    key: "royal_dance",
+    src: `${base}/royal-dance.mp4`,
+    poster: `${base}/royal-dance.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [],
+    shipped: true,
+  },
+  fire_dragon: {
+    key: "fire_dragon",
+    src: `${base}/fire-dragon.mp4`,
+    poster: `${base}/fire-dragon.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [3200, 6000],
+    shipped: true,
+  },
+  dark_dragon: {
+    key: "dark_dragon",
+    src: `${base}/dark-dragon.mp4`,
+    poster: `${base}/dark-dragon.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [1700, 6000],
+    shipped: true,
+  },
+  roaring_lion: {
+    key: "roaring_lion",
+    src: `${base}/roaring-lion.mp4`,
+    poster: `${base}/roaring-lion.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [1800, 5250],
+    shipped: true,
+  },
 };
 
 /** Art keys whose clips have shipped; until then the gift uses the regular art and scene. */

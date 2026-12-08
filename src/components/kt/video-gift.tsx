@@ -1,25 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Avatar } from "./avatar";
 import { giftSoundEnabled } from "@/lib/gift-sound";
-import { useI18n } from "@/lib/i18n";
 import { type VideoGift, videoGiftSource } from "@/lib/video-gifts";
-import type { SceneGift } from "./gift-scene";
 
 /**
  * A big video gift over the whole LIVE: the clip plays once with its own sound (muted when
  * gift sounds are off or the browser refuses sound), the stage shakes as the roar lands,
- * and the sender's name rides on top. `onDone` lets the next queued gift start.
+ * and the sender's name shows above the chat like an entrance (VideoGiftSender in the room).
+ * `onDone` lets the next queued gift start.
  */
-export function VideoGiftScene({
-  gift,
-  video,
-  onDone,
-}: {
-  gift: SceneGift;
-  video: VideoGift;
-  onDone: () => void;
-}) {
-  const { t } = useI18n();
+export function VideoGiftScene({ video, onDone }: { video: VideoGift; onDone: () => void }) {
   const el = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -103,16 +92,6 @@ export function VideoGiftScene({
       </div>
       <div className="kt-vgift-shine" aria-hidden="true" />
       <div ref={flash} className="kt-vgift-flash" aria-hidden="true" />
-      <div className="kt-vgift-caption">
-        <Avatar src={gift.avatar ?? null} name={gift.sender} size={38} />
-        <span>
-          <strong>{gift.sender}</strong>
-          <small>
-            {t("sent")} {gift.name}
-          </small>
-        </span>
-        {gift.quantity > 1 && <b>×{gift.quantity}</b>}
-      </div>
     </div>
   );
 }

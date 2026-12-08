@@ -4,13 +4,14 @@ import { liveEventNames } from "@/lib/phase3-schemas";
 import { supabase } from "@/integrations/supabase/client";
 
 /**
- * Listens to a private data-free channel and refreshes the matching queries. `onEvent` runs at
- * once for every signal (no debounce), so a page can take its own fast path, such as PK scores.
+ * Listens to a private channel and refreshes the matching queries. `onEvent` runs at once for
+ * every signal (no debounce) with its payload, so a page can take its own fast path: PK
+ * `score_updated` carries the battle scores and `gift_sent` the gift's presentation.
  */
 export function useLiveUpdates(
   topic: string,
   scope: "admin" | "room" | "community" = "admin",
-  onEvent?: (event: string) => void,
+  onEvent?: (event: string, payload?: unknown) => void,
 ) {
   const queryClient = useQueryClient();
   const eventRef = useRef(onEvent);
@@ -48,8 +49,8 @@ export function useLiveUpdates(
       if (timer) return;
       timer = setTimeout(run, 150);
     };
-    const signal = (event: string) => () => {
-      if (!disposed) eventRef.current?.(event);
+    const signal = (event: string) => (message?: { payload?: unknown }) => {
+      if (!disposed) eventRef.current?.(event, message?.payload);
       refresh();
     };
     const channel = supabase

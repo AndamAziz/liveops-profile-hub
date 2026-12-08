@@ -1,5 +1,13 @@
 import { canShareNatively, copyText, shareLink } from "@/lib/share";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEvent,
+  type TouchEvent,
+} from "react";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
@@ -25,8 +33,6 @@ import {
   ChevronDown,
   Volume2,
   VolumeX,
-  Expand,
-  Shrink,
   ChevronRight,
   Users,
   Pin,
@@ -206,6 +212,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const [liveMode] = useState<LiveMode>(() => readLiveMode(roomId));
   const hostCamera = liveMode === "camera";
   const [clean, setClean] = useState(false);
+  const swipe = useRef<{ x: number; y: number; at: number } | null>(null);
   const [sound, setSound] = useState(true);
   const messageKey = useRef<string | null>(null);
   /** The comment whose TikTok-style menu is open (reply, translate, +1, report). */
@@ -840,11 +847,33 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const showFollow = !p.is_host && extras.data && !extras.data.following;
   const canRequest = mySeat?.status !== "active" && activeSeats.length < capacity;
 
+  /** Like TikTok: swipe right to clear the comments and buttons, swipe left to bring them back. */
+  function onSwipeStart(e: TouchEvent) {
+    const touch = e.touches[0];
+    const target = e.target instanceof Element ? e.target : null;
+    swipe.current =
+      touch && e.touches.length === 1 && !target?.closest("input, textarea, [data-no-swipe]")
+        ? { x: touch.clientX, y: touch.clientY, at: Date.now() }
+        : null;
+  }
+  function onSwipeEnd(e: TouchEvent) {
+    const start = swipe.current;
+    swipe.current = null;
+    const touch = e.changedTouches[0];
+    if (!start || !touch || typing) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Date.now() - start.at > 800 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6)
+      return;
+    setClean(dx > 0);
+  }
   return (
     <UserShell immersive>
       {p.is_host && <HostChannel selfId={selfId} />}
       <div
         className={`kt-room ${battle ? "has-battle" : ""} ${clean ? "is-clean" : ""} ${typing ? "is-typing" : ""}`}
+        onTouchStart={onSwipeStart}
+        onTouchEnd={onSwipeEnd}
       >
         <div className="kt-room-stage" ref={stageRef}>
           <div
@@ -1217,17 +1246,6 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               onProfile={setProfile}
             />
           )}
-
-          <button
-            type="button"
-            className="kt-room-clean"
-            aria-pressed={clean}
-            title={t(clean ? "Show everything" : "Clear screen")}
-            aria-label={t(clean ? "Show everything" : "Clear screen")}
-            onClick={() => setClean((c) => !c)}
-          >
-            {clean ? <Shrink size={17} /> : <Expand size={17} />}
-          </button>
 
           <footer className={`kt-room-bar ${typing ? "is-typing" : ""}`}>
             <form onSubmit={send} className="kt-room-input">

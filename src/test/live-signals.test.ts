@@ -93,5 +93,9 @@ describe("PK snapshot mic guests", () => {
     };
     expect(participant.parse(base({ guests: [guest] })).guests).toEqual([guest]);
     expect(participant.parse(base({})).guests).toEqual([]);
+    // Each side's LIVE background picture (older servers send none).
+    const bg = "https://example.test/live-bg-1.webp";
+    expect(participant.parse(base({ background_url: bg })).background_url).toBe(bg);
+    expect(participant.parse(base({})).background_url).toBeNull();
   });
 });

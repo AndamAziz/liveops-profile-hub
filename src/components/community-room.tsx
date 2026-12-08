@@ -1151,6 +1151,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 now={now}
                 offset={offset}
                 hostAvatar={p.host_avatar}
+                hostBackground={p.background_url}
                 opponentMuted={p.opponent_muted}
                 mutedByOpponent={p.muted_by_opponent}
                 canManage={p.can_moderate}
@@ -1161,6 +1162,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                   hostMuted: !p.is_host && Boolean(mySeat?.host_muted),
                 }}
                 onProfile={setProfile}
+                onSelectOwn={selectOnStage}
               />
             ) : (
               <LiveStage
@@ -2259,11 +2261,13 @@ function BattleView({
   now,
   offset,
   hostAvatar,
+  hostBackground,
   opponentMuted,
   mutedByOpponent,
   canManage,
   own,
   onProfile,
+  onSelectOwn,
 }: {
   battle: BattleSnapshot;
   roomId: string;
@@ -2271,6 +2275,8 @@ function BattleView({
   now: number;
   offset: number;
   hostAvatar: string | null;
+  /** This room's LIVE background picture (the other side's comes with the snapshot). */
+  hostBackground: string | null;
   /** This room's switch: the other host is muted here (and this host there). */
   opponentMuted: boolean;
   /** The other host flipped their switch: the two rooms do not hear each other either way. */
@@ -2279,6 +2285,8 @@ function BattleView({
   canManage: boolean;
   own: OwnStage;
   onProfile: (id: string) => void;
+  /** A tap on someone on this room's side: their profile, or "My seat" for your own tile. */
+  onSelectOwn: (id: string) => void;
 }) {
   const { t } = useI18n();
   const cache = useQueryClient();
@@ -2411,6 +2419,7 @@ function BattleView({
                   id: side.user_id,
                   name: side.name,
                   avatar: mine ? hostAvatar : side.avatar_url,
+                  background: mine ? hostBackground : side.background_url,
                 }}
                 guests={
                   mine
@@ -2428,7 +2437,7 @@ function BattleView({
                 hostMuted={mine ? own.hostMuted : false}
                 silent={!mine && silenced}
                 compact
-                onSelect={onProfile}
+                onSelect={mine ? onSelectOwn : onProfile}
                 onGuestMic={mine && canManage ? (id, mute) => void guestMic(id, mute) : undefined}
               />
               {/* Your side is a like area; the other host's side opens their profile (onStageTap). */}

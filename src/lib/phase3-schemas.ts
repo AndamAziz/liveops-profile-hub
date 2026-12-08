@@ -83,6 +83,8 @@ const participant = z.object({
   /** This host has already had a gift in this match (the first one may count ×3). */
   first_gift: z.boolean().default(false),
   avatar_url: z.string().nullable().default(null),
+  /** That host's LIVE background picture (shown on their side while the camera is off). */
+  background_url: z.string().nullable().default(null),
   top_supporters: z.array(supporter).max(3),
   /** This host's mic guests, so the other room shows who is on the mic (additive). */
   guests: z

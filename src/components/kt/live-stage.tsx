@@ -105,7 +105,7 @@ export function LiveStage({
   const [failures, setFailures] = useState(0);
   const [wasConnected, setWasConnected] = useState(false);
   const [blocked, setBlocked] = useState(false);
-  // Why the microphone could not start; until it does, the LIVE is not listed anywhere.
+  // Why the microphone could not start (the LIVE stays listed; viewers just cannot hear).
   const [micError, setMicError] = useState<string | null>(null);
   async function enableMic(r: Room | null) {
     if (!r) return;
@@ -392,7 +392,7 @@ export function LiveStage({
   }, [roomId, publishing]);
 
   // A permission prompt that is never answered leaves nothing published (and no error): after
-  // 10s on stage with no track, the host is told why viewers cannot find the LIVE.
+  // 10s on stage with no track, the publisher is told why nobody can hear them.
   useEffect(() => {
     if (!publishing || state !== "connected" || hostMuted) return;
     const timer = setTimeout(() => {
@@ -702,7 +702,7 @@ export function LiveStage({
           <span>
             <strong>{t("Your microphone is off")}</strong>
             <small>
-              {t(host.id === selfId ? "Viewers cannot find your LIVE until it is on." : micError)}
+              {t(host.id === selfId ? "Your LIVE is on, but viewers cannot hear you." : micError)}
             </small>
             {host.id === selfId && <small>{t(micError)}</small>}
           </span>

@@ -552,9 +552,9 @@ const words: Record<string, [string, string]> = {
   "Not following anyone yet": ["هێشتا فۆڵۆی کەس نەکردووە", "لا يتابع أحدًا بعد"],
   "No followers yet": ["هێشتا فۆڵۆوەری نییە", "لا يوجد متابعون بعد"],
   "Your microphone is off": ["مایکەکەت کوژاوەیە", "الميكروفون مطفأ"],
-  "Viewers cannot find your LIVE until it is on.": [
-    "تا مایکەکە هەڵنەکرێت، بینەران لایڤەکەت نابینن.",
-    "لن يجد المشاهدون بثك حتى يعمل الميكروفون.",
+  "Your LIVE is on, but viewers cannot hear you.": [
+    "لایڤەکەت کراوەیە، بەڵام بینەران دەنگت نابیستن.",
+    "بثك يعمل، لكن المشاهدين لا يسمعونك.",
   ],
   "Microphone is blocked. Allow it from the icon in the address bar, then tap Try again.": [
     "مایکەکە بلۆک کراوە. لە ئایکۆنی سەر شریتی ناونیشان ڕێگەی پێبدە، پاشان «دووبارە هەوڵبدەوە» دابگرە.",

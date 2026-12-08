@@ -2579,3 +2579,20 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-tile-mute.is-toggle.is-live { background: oklch(0 0 0 / .38); color: #fff; }
 .kt-tile-mute.is-toggle:not(.is-live) { background: oklch(0.6 0.22 25 / .9); }
 .kt-tool.is-accent > i { color: #fff; background: linear-gradient(135deg, #fe2c55, #ff6a88); }
+
+/* Gift sheet on a computer: centred over the LIVE (right of the sidebar), no scrollbar, a Send bar */
+@media (min-width: 900px) { body:has(.kt-room) .kt-sheet { inset-inline-start: var(--kt-side-w); } }
+.kt-gift-grid, .kt-gift-who { scrollbar-width: none; overscroll-behavior: contain; }
+.kt-gift-grid::-webkit-scrollbar, .kt-gift-who::-webkit-scrollbar { display: none; }
+.kt-gift-grid { scroll-padding-block: 6px; }
+.kt-gift-sendbar { display: flex; align-items: center; gap: 10px; width: 100%; height: 50px; padding: 0 6px 0 8px; border-radius: 14px; text-align: start; background: oklch(1 0 0 / .06); transition: background .15s; animation: kt-pop .22s cubic-bezier(.2,1.5,.4,1); }
+.kt-gift-sendbar:hover { background: oklch(1 0 0 / .09); }
+.kt-gift-sendbar-art { width: 36px; height: 36px; flex-shrink: 0; display: grid; place-items: center; }
+.kt-gift-sendbar-art .gift-art, .kt-gift-sendbar-art .gift-art svg, .kt-gift-sendbar-art img { width: 36px !important; height: 36px !important; }
+.kt-gift-sendbar-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.kt-gift-sendbar-text b { font-size: 13.5px; font-weight: 750; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kt-gift-sendbar-text small { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 700; color: oklch(0.82 0.15 85); }
+.kt-gift-sendbar-go { min-width: 86px; height: 38px; padding: 0 16px; border-radius: 11px; display: grid; place-items: center; font-size: 14px; font-weight: 850; color: #fff; background: #fe2c55; transition: background .15s, transform .1s; }
+.kt-gift-sendbar:active .kt-gift-sendbar-go { transform: scale(.95); }
+.kt-gift-sendbar.is-combo .kt-gift-sendbar-go { background: linear-gradient(135deg, #fe2c55, #ff8a3d); font-size: 15px; }
+@media (prefers-reduced-motion: reduce) { .kt-gift-sendbar { animation: none; } }

@@ -2640,10 +2640,15 @@ export function GiftPanel({
                 className="kt-gift-pick"
                 aria-pressed={active}
                 aria-label={g.name}
-                onClick={() => {
+                onClick={(e) => {
                   if (selected !== g.id) {
                     setSelected(g.id);
                     setError("");
+                    // Keep the chosen gift (and its Send button) fully in view.
+                    const item = e.currentTarget.parentElement;
+                    requestAnimationFrame(() =>
+                      item?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }),
+                    );
                   }
                 }}
               >
@@ -2716,10 +2721,27 @@ export function GiftPanel({
           ))}
         </div>
       </div>
+      {/* Always-visible Send for the chosen gift, so it never hides below the scroll. */}
       {gift && (
-        <p className="kt-gift-total">
-          {gift.name} ×{quantity} · <Coins size={12} /> {cost.toLocaleString()}
-        </p>
+        <button
+          type="button"
+          className={`kt-gift-sendbar ${combo?.gift === gift.id ? "is-combo" : ""}`}
+          aria-label={`${t("Send")} ${gift.name} ×${quantity}`}
+          onClick={() => sendGift(gift)}
+        >
+          <span className="kt-gift-sendbar-art">
+            <GiftArt artKey={gift.art_key} rarity={gift.rarity} />
+          </span>
+          <span className="kt-gift-sendbar-text">
+            <b>{gift.name}</b>
+            <small>
+              <Coins size={11} /> {cost.toLocaleString()}
+            </small>
+          </span>
+          <span className="kt-gift-sendbar-go" dir="ltr">
+            {combo?.gift === gift.id ? `×${combo.count}` : t("Send")}
+          </span>
+        </button>
       )}
       {error && (
         <p className="kt-error" role="alert">

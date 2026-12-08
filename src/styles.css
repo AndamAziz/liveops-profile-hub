@@ -2677,3 +2677,11 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-vgift-sender-art .gift-art, .kt-vgift-sender-art svg { width: 30px; height: 30px; }
 .kt-vgift-sender-qty { flex-shrink: 0; font-size: 18px; font-weight: 900; font-style: italic; color: #fff7d6; text-shadow: 0 2px 6px oklch(0 0 0 / .5); }
 @keyframes kt-vgift-sender { from { transform: translateX(-110%); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Profile card: Watch LIVE + Follow side by side (TikTok), e.g. after tapping the PK opponent. */
+.kt-person-cta { display: grid; gap: 10px; }
+.kt-person-cta.is-pair { grid-template-columns: 1fr 1fr; }
+.kt-person-cta > * { height: 46px; border-radius: 99px; font-size: 15px; font-weight: 750; }
+.kt-person-follow { background: #fe2c55; color: #fff; }
+.kt-person-follow:hover { background: #e8264c; }
+.kt-battle-side[data-opponent] { cursor: pointer; }

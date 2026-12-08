@@ -871,10 +871,13 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     flushTimer.current ??= setTimeout(() => void flushTaps(), 350);
   }
   /** Only the host's picture (and the chat's empty space) is a like surface, TikTok style:
-   *  a tap on a guest's tile opens that guest instead. */
+   *  a tap on a guest's tile opens that guest, and a tap on the PK opponent's side opens
+   *  the other host (with Watch LIVE to go to their room). */
   function onStageTap(e: MouseEvent<HTMLDivElement>) {
     const target = e.target as HTMLElement;
     if (target.closest("button, a, input, video[controls]")) return;
+    const other = target.closest<HTMLElement>(".kt-battle-side[data-opponent]");
+    if (other) return void setProfile(other.dataset["opponent"] ?? null);
     const guest = target.closest<HTMLElement>(".kt-tile[data-member]:not(.is-host)");
     if (guest) return void selectOnStage(guest.dataset["member"] ?? "");
     if (p.is_host || target.closest(".kt-tile-free, .kt-stage-side, .kt-stage-mini")) return;
@@ -2311,7 +2314,11 @@ function BattleView({
           const result = outcome(side.user_id);
           const mine = side.room_id === roomId;
           return (
-            <div key={side.room_id} className={`kt-battle-side ${i ? "is-blue" : "is-pink"}`}>
+            <div
+              key={side.room_id}
+              className={`kt-battle-side ${i ? "is-blue" : "is-pink"}`}
+              data-opponent={mine ? undefined : side.user_id}
+            >
               <span className="kt-battle-wins" title={side.name}>
                 {side.wins.toLocaleString()} {t("Win")}
               </span>
@@ -2332,7 +2339,7 @@ function BattleView({
                 onSelect={onProfile}
                 onGuestMic={mine && canManage ? (id, mute) => void guestMic(id, mute) : undefined}
               />
-              {/* The whole side is a like area; only the host's picture or name opens a profile. */}
+              {/* Your side is a like area; the other host's side opens their profile (onStageTap). */}
               {!mine &&
                 (canManage ? (
                   <button

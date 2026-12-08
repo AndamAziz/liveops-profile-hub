@@ -79,6 +79,8 @@ export function PersonDetails({
   }
   if (query.isPending) return <p role="status">{t("Loading…")}</p>;
   if (!p || query.error) return <p>{t("No results")}</p>;
+  const self = query.data?.self.id === id;
+  const watch = liveRoom && liveRoom !== currentRoom ? liveRoom : null;
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-4">
@@ -94,13 +96,29 @@ export function PersonDetails({
           </p>
         </div>
       </div>
-      {liveRoom && liveRoom !== currentRoom && (
-        <Button asChild className="kt-go-live w-full">
-          <Link to="/room/$roomId" params={{ roomId: liveRoom }}>
-            <Radio />
-            {t("Go to their LIVE")}
-          </Link>
-        </Button>
+      {/* TikTok style: Watch LIVE beside Follow when this person is on another LIVE. */}
+      {(watch || !self) && (
+        <div className={`kt-person-cta ${watch && !self ? "is-pair" : ""}`}>
+          {watch && (
+            <Button asChild variant="secondary" className="kt-person-watch">
+              <Link to="/room/$roomId" params={{ roomId: watch }}>
+                <Radio />
+                {t("Watch LIVE")}
+              </Link>
+            </Button>
+          )}
+          {!self && (
+            <Button
+              disabled={busy}
+              variant={p.following ? "secondary" : "default"}
+              className={p.following ? "kt-person-following" : "kt-person-follow"}
+              onClick={() => action(p.following ? "unfollow" : "follow")}
+            >
+              <UserPlus />
+              {t(p.following ? "Unfollow" : "Follow")}
+            </Button>
+          )}
+        </div>
       )}
       <p className="break-words text-sm">{p.bio}</p>
       <div className="flex gap-6 text-sm">
@@ -113,12 +131,8 @@ export function PersonDetails({
           </Link>
         </Button>
       </div>
-      {query.data?.self.id !== id && (
+      {!self && (
         <div className="flex flex-wrap gap-2">
-          <Button disabled={busy} onClick={() => action(p.following ? "unfollow" : "follow")}>
-            <UserPlus />
-            {t(p.following ? "Unfollow" : "Follow")}
-          </Button>
           <Button variant="outline" disabled={busy} onClick={() => action("block")}>
             <ShieldBan />
             {t("Block")}

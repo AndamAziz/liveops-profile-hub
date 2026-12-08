@@ -2819,3 +2819,6 @@ button, a, [role="button"], label, input, select, textarea, summary { touch-acti
 .kt-layout-pick button.is-active .kt-layout-icon i:first-child { background: #fe2c55; }
 .kt-layout-pick button > span:last-child { min-height: 2.3em; white-space: normal; text-align: center; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: normal; font-size: 9.5px; letter-spacing: -.01em; }
 .kt-seats > .kt-seats-label + .kt-layout-pick { margin-top: -6px; }
+/* The guests sheet hugs its content, so it sits lower on the screen when the lists are short. */
+.kt-seats-list { min-height: 52px; }
+.kt-seats-list > .kt-muted.kt-center { padding: 10px 0 4px; }

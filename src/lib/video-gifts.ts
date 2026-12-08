@@ -28,6 +28,15 @@ export const VIDEO_GIFTS: Record<string, VideoGift> = {
     impacts: [3800, 8700],
     shipped: true,
   },
+  lion_family: {
+    key: "lion_family",
+    src: `${base}/lion-family.mp4`,
+    poster: `${base}/lion-family.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [3500],
+    shipped: true,
+  },
   big_wolf: {
     key: "big_wolf",
     src: `${base}/big-wolf.mp4`,

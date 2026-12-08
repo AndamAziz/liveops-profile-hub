@@ -42,6 +42,7 @@ import {
   Flag,
   Sparkles,
   Languages,
+  ShieldUser,
 } from "lucide-react";
 import {
   authenticatedApi,
@@ -234,7 +235,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const entranceQueue = useRef<Entrance[]>([]);
   const [levelUp, setLevelUp] = useState<LevelUp | null>(null);
   const levelQueue = useRef<LevelUp[]>([]);
-  const [hearts, setHearts] = useState<{ id: number; dx: number; hue: number }[]>([]);
+  const [hearts, setHearts] = useState<{ id: number; dx: number; size: number }[]>([]);
   const [taps, setTaps] = useState<{ id: number; x: number; y: number; r: number }[]>([]);
   const chatBox = useRef<HTMLElement>(null);
   // Gift and entrance banners sit right on top of the chat, however tall it currently is.
@@ -668,7 +669,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     const id = Date.now() + Math.random();
     setHearts((h) => [
       ...h.slice(-18),
-      { id, dx: Math.round(Math.random() * 80 - 40), hue: Math.round(Math.random() * 60) },
+      { id, dx: Math.round(Math.random() * 56 - 28), size: 24 + Math.round(Math.random() * 8) },
     ]);
     setTimeout(() => setHearts((h) => h.filter((x) => x.id !== id)), 1800);
   }
@@ -1085,7 +1086,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               <Heart
                 key={h.id}
                 fill="currentColor"
-                style={{ ["--dx" as string]: `${h.dx}px`, color: `oklch(0.7 0.22 ${10 + h.hue})` }}
+                style={{ ["--dx" as string]: `${h.dx}px`, width: h.size, height: h.size }}
               />
             ))}
           </div>
@@ -1153,17 +1154,16 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                       onClick={() => openMessage(item.m)}
                     >
                       <LevelBadge level={item.m.level} />
-                      {item.m.user_id === data.room.host_id ? (
+                      {item.m.user_id === data.room.host_id && (
                         <span className="kt-room-tag">{t("Host")}</span>
-                      ) : (
-                        admins.has(item.m.user_id) && (
-                          <span className="kt-room-tag is-admin">{t("Admin")}</span>
-                        )
                       )}
                       <span className={nameTier(item.m.level)}>
                         <DisplayName name={item.m.name} />
                       </span>
                       <VerifiedTick id={item.m.user_id} size={13} />
+                      {item.m.user_id !== data.room.host_id && admins.has(item.m.user_id) && (
+                        <ModIcon />
+                      )}
                       {topRank.get(item.m.user_id) ? (
                         <span
                           className={`kt-gifter-rank is-${topRank.get(item.m.user_id)}`}
@@ -1227,7 +1227,12 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                   </div>
                 </div>
               ) : (
-                <FeedRow key={item.key} line={item.l} onProfile={openProfile} />
+                <FeedRow
+                  key={item.key}
+                  line={item.l}
+                  mod={admins.has(item.l.userId)}
+                  onProfile={openProfile}
+                />
               ),
             )}
           </section>
@@ -1721,13 +1726,59 @@ function ChatBody({ body, me }: { body: string; me: string | null }) {
 }
 
 /** Joined / liked / shared / gift / match lines, styled apart from comments. */
-function FeedRow({ line, onProfile }: { line: FeedLine; onProfile: (id: string) => void }) {
+/** TikTok's small moderator mark after a name: quiet, no text pill. */
+function ModIcon() {
+  const { t } = useI18n();
+  return (
+    <span className="kt-mod-icon" title={t("Moderator")} aria-label={t("Moderator")}>
+      <ShieldUser size={13} strokeWidth={2.2} />
+    </span>
+  );
+}
+
+/** Quiet activity lines (joined, liked, shared) behind a round icon, like TikTok. */
+const QUIET_LINES = { join: "joined", like: "liked the LIVE", share: "shared the LIVE" } as const;
+
+function FeedRow({
+  line,
+  mod,
+  onProfile,
+}: {
+  line: FeedLine;
+  mod: boolean;
+  onProfile: (id: string) => void;
+}) {
   const { t } = useI18n();
   if (line.kind === "match")
     return (
       <div className="kt-room-line is-match">
         <Swords size={14} />
         <span>{t("LIVE Match has started!")}</span>
+      </div>
+    );
+  if (line.kind === "join" || line.kind === "like" || line.kind === "share")
+    return (
+      <div className={`kt-room-line is-quiet is-${line.kind}`}>
+        <span className="kt-room-line-ico" aria-hidden="true">
+          {line.kind === "like" ? (
+            <Heart size={15} strokeWidth={2.3} />
+          ) : line.kind === "share" ? (
+            <ShareArrowIcon size={15} />
+          ) : (
+            <WaveIcon size={15} />
+          )}
+        </span>
+        <span className="kt-room-line-text">
+          <button type="button" className="kt-room-line-who" onClick={() => onProfile(line.userId)}>
+            {line.level !== null && <LevelBadge level={line.level} />}
+            <b className={nameTier(line.level)}>
+              <DisplayName name={line.name} />
+            </b>
+            <VerifiedTick id={line.userId} size={12} />
+            {mod && <ModIcon />}
+          </button>{" "}
+          {t(QUIET_LINES[line.kind])}
+        </span>
       </div>
     );
   return (
@@ -1744,24 +1795,6 @@ function FeedRow({ line, onProfile }: { line: FeedLine; onProfile: (id: string) 
           {t("reached")} <LevelBadge level={line.to} />
           <Sparkles size={13} />
         </span>
-      )}
-      {line.kind === "join" && (
-        <>
-          <span>{t("joined")}</span>
-          <WaveIcon size={15} />
-        </>
-      )}
-      {line.kind === "like" && (
-        <>
-          <span>{t("liked the LIVE")}</span>
-          <Heart size={13} fill="currentColor" />
-        </>
-      )}
-      {line.kind === "share" && (
-        <>
-          <span>{t("shared the LIVE")}</span>
-          <ShareArrowIcon size={14} />
-        </>
       )}
       {line.kind === "gift" && line.gift && (
         <>

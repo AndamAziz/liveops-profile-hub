@@ -2367,3 +2367,16 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .has-battle .kt-room-chat > .kt-room-pin, .kt-room.is-typing .kt-room-chat > .kt-room-pin { top: 0; bottom: auto; }
 .kt-room-chat:has(> .kt-room-pin) { -webkit-mask-image: none; mask-image: none; }
 .kt-room-chat > .kt-room-pin p { font-size: 13.5px; }
+/* TikTok-style quiet LIVE chat: activity lines behind a round icon, small moderator mark, red hearts */
+.kt-room-line.is-quiet { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; padding: 0; border-radius: 0; background: none; border: 0; font-size: 12.5px; font-weight: 500; color: oklch(1 0 0 / .62); text-shadow: 0 1px 2px oklch(0 0 0 / .45); }
+.kt-room-line-ico { flex-shrink: 0; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: oklch(1 0 0 / .16); backdrop-filter: blur(6px); }
+.kt-room-line.is-quiet .kt-room-line-ico svg { width: 15px; height: 15px; color: #fff; }
+.kt-room-line-text { min-width: 0; line-height: 1.35; }
+.kt-room-line.is-quiet .kt-room-line-who { display: inline-flex; vertical-align: middle; max-width: 100%; }
+.kt-room-line.is-quiet .kt-room-line-who b { font-weight: 600; color: oklch(1 0 0 / .78); }
+.kt-room-line.is-quiet .kt-room-line-who svg { color: inherit; }
+.kt-mod-icon { display: inline-grid; place-items: center; flex-shrink: 0; color: oklch(1 0 0 / .72); }
+.kt-mod-icon svg { width: 13px; height: 13px; }
+.kt-room-line.is-quiet .kt-mod-icon svg { width: 12px; height: 12px; color: oklch(1 0 0 / .72); }
+.kt-room-msg-name .kt-room-tag, .kt-room-tag { color: #fff; background: oklch(1 0 0 / .2); font-weight: 700; letter-spacing: 0; }
+.kt-hearts svg { left: 6px; color: #fe2c55; filter: drop-shadow(0 2px 5px oklch(0.45 0.2 15 / .45)); animation-duration: 2s; animation-timing-function: cubic-bezier(.25,.8,.35,1); }

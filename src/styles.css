@@ -2342,3 +2342,14 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-bgpick-text strong { font-size: 14px; }
 .kt-bgpick-text small { font-size: 12px; color: var(--muted-foreground); }
 .kt-bgpick-remove { flex-shrink: 0; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 99px; background: oklch(1 0 0 / .08); }
+/* Background picker v2: whole row is a <label> for the file input */
+.kt-bgpick { position: relative; }
+.kt-bgpick-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.kt-bgpick-main:active .kt-bgpick-thumb { transform: scale(.96); }
+.kt-bgpick.is-busy .kt-bgpick-main { cursor: progress; pointer-events: none; }
+.kt-bgpick-thumb { transition: transform .12s; }
+.kt-bgpick.is-busy .kt-bgpick-thumb { opacity: .7; }
+.kt-bgpick-cta { flex-shrink: 0; padding: 7px 14px; border-radius: 99px; font-size: 13px; font-weight: 700; color: #fff; background: #fe2c55; }
+.kt-bgpick.is-busy .kt-bgpick-cta { opacity: .5; }
+.kt-bgpick-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; clip-path: inset(50%); }
+.kt-bgpick-text .kt-error { color: #ff6b81; }

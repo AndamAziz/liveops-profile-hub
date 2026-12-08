@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
 import { Camera, Gamepad2, Mic, Radio } from "lucide-react";
 import { canShareScreen, saveLiveMode, type LiveMode } from "@/lib/live-mode";
 import {
+  backgroundExists,
+  cleanupLiveBackgrounds,
   lastLiveBackground,
   rememberLiveBackground,
   setRoomBackground,
@@ -44,6 +46,21 @@ export function CommunityStudio() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const room = query.data?.rooms[0];
+  // A remembered picture may have been replaced on another device; drop it if it is gone.
+  useEffect(() => {
+    const saved = lastLiveBackground();
+    if (!saved) return;
+    let live = true;
+    void backgroundExists(saved).then((ok) => {
+      if (live && !ok) {
+        rememberLiveBackground(null);
+        setBackground((v) => (v === saved ? null : v));
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   async function act(body: unknown, path = "live/interactions") {
     setBusy(true);
     setError("");
@@ -104,8 +121,12 @@ export function CommunityStudio() {
                       .object({ roomId: z.string() })
                       .parse(await authenticatedApi("rooms", { title }));
                     saveLiveMode(r.roomId, mode);
-                    // Best effort: the LIVE still starts if the picture cannot be set.
-                    if (background) await setRoomBackground(r.roomId, background).catch(() => {});
+                    // Best effort (one retry): the LIVE still starts if the picture cannot be set,
+                    // and the host can set it again from Room controls.
+                    if (background)
+                      await setRoomBackground(r.roomId, background)
+                        .catch(() => setRoomBackground(r.roomId, background))
+                        .catch(() => {});
                     await navigate({ to: "/room/$roomId", params: { roomId: r.roomId } });
                   } catch (e) {
                     setError(e instanceof Error ? e.message : t("Try again"));
@@ -159,6 +180,8 @@ export function CommunityStudio() {
                     onChange={(url) => {
                       setBackground(url);
                       rememberLiveBackground(url);
+                      // Only the chosen picture is kept in storage.
+                      if (query.data) void cleanupLiveBackgrounds(query.data.userId, [url]);
                     }}
                   />
                 )}

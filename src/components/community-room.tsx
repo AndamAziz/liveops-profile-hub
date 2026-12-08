@@ -54,7 +54,11 @@ import { translate } from "@/lib/translate.functions";
 import { deviceLanguage, type TranslateResponse } from "@/lib/translate-schemas";
 import { CommentMenu } from "./kt/comment-menu";
 import { BackgroundPicker } from "./kt/background-picker";
-import { rememberLiveBackground, setRoomBackground } from "@/lib/live-background";
+import {
+  cleanupLiveBackgrounds,
+  rememberLiveBackground,
+  setRoomBackground,
+} from "@/lib/live-background";
 import {
   ACTIVE_BATTLE_PHASES,
   pkInboxQuery,
@@ -2916,6 +2920,8 @@ function RoomSettings({
             await setRoomBackground(roomId, url);
             rememberLiveBackground(url);
             onDone();
+            // Keep only the picture now on air, however often the host changes it.
+            void cleanupLiveBackgrounds(selfId, [url]);
           }}
         />
       )}

@@ -209,7 +209,7 @@ public class MainActivity extends Activity {
             if (pendingFiles != null) pendingFiles.onReceiveValue(null);
             pendingFiles = callback;
             try {
-                Intent picker = params.createIntent();
+                Intent picker = pickerFor(params);
                 if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) {
                     picker.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 }
@@ -219,6 +219,37 @@ public class MainActivity extends Activity {
                 pendingFiles = null;
                 return false;
             }
+        }
+
+        /**
+         * params.createIntent() only honours the first accept type (e.g. PNG only for
+         * "image/png,image/jpeg"), so the picker is built with every accepted MIME type.
+         */
+        private Intent pickerFor(FileChooserParams params) {
+            List<String> types = new ArrayList<>();
+            String[] accept = params.getAcceptTypes();
+            if (accept != null) {
+                for (String group : accept) {
+                    if (group == null) continue;
+                    for (String type : group.split(",")) {
+                        String t = type.trim().toLowerCase(java.util.Locale.ROOT);
+                        if (t.contains("/") && !types.contains(t)) types.add(t);
+                    }
+                }
+            }
+            Intent picker = new Intent(Intent.ACTION_GET_CONTENT);
+            picker.addCategory(Intent.CATEGORY_OPENABLE);
+            if (types.isEmpty()) {
+                picker.setType("*/*");
+            } else if (types.size() == 1) {
+                picker.setType(types.get(0));
+            } else {
+                String major = types.get(0).split("/")[0];
+                for (String t : types) if (!t.startsWith(major + "/")) { major = "*"; break; }
+                picker.setType(major + "/*");
+                picker.putExtra(Intent.EXTRA_MIME_TYPES, types.toArray(new String[0]));
+            }
+            return picker;
         }
 
         @Override

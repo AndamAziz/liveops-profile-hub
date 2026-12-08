@@ -547,6 +547,31 @@ const words: Record<string, [string, string]> = {
   ],
   "Choose a background picture": ["وێنەیەک بۆ باکگراوند هەڵبژێرە", "اختر صورة للخلفية"],
   "Remove background": ["لابردنی باکگراوند", "إزالة الخلفية"],
+  "Uploading…": ["بارکردن…", "جارٍ الرفع…"],
+  Change: ["گۆڕین", "تغيير"],
+  Choose: ["هەڵبژاردن", "اختيار"],
+  "Choose a picture": ["وێنەیەک هەڵبژێرە", "اختر صورة"],
+  "Picture is too large": ["وێنەکە زۆر گەورەیە", "الصورة كبيرة جدًا"],
+  "Tap to change it. Viewers see it while your camera is off.": [
+    "دەست لێبدە بۆ گۆڕینی. کاتێک کامێرا کوژاوەیە بینەران دەیبینن.",
+    "اضغط لتغييرها. يراها المشاهدون عندما تكون الكاميرا مطفأة.",
+  ],
+  "Optional. Viewers see it behind you while your camera is off.": [
+    "ئارەزوومەندانە. کاتێک کامێرا کوژاوەیە بینەران لە پشتتەوە دەیبینن.",
+    "اختياري. يراها المشاهدون خلفك عندما تكون الكاميرا مطفأة.",
+  ],
+  "This picture type is not supported. Choose a JPG or PNG photo.": [
+    "ئەم جۆرە وێنەیە پشتگیری ناکرێت. وێنەیەکی JPG یان PNG هەڵبژێرە.",
+    "نوع الصورة غير مدعوم. اختر صورة JPG أو PNG.",
+  ],
+  "Upload failed. Check your connection and try again.": [
+    "بارکردن سەرنەکەوت. هێڵی ئینتەرنێتەکەت بپشکنە و دووبارە هەوڵبدەوە.",
+    "فشل الرفع. تحقق من الاتصال وحاول مجددًا.",
+  ],
+  "Could not set the picture on your LIVE. Try again.": [
+    "نەتوانرا وێنەکە لە لایڤەکەت دابنرێت. دووبارە هەوڵبدەوە.",
+    "تعذر وضع الصورة في البث. حاول مجددًا.",
+  ],
   "Gifter level": ["ئاستی دیاریبەخشین", "مستوى الإهداء"],
   "Gifts sent to you while you are a guest count for the host.": [
     "ئەو دیارییانەی کاتێ میوانیت بۆت دێن بۆ خانەخوێ هەژمار دەکرێن.",

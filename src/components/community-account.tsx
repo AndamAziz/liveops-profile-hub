@@ -442,7 +442,7 @@ function ProfileEditor({ onDone }: { onDone: () => void }) {
         </span>
         <Input
           type="file"
-          accept="image/png,image/jpeg,image/webp"
+          accept="image/*"
           disabled={busy}
           onChange={async (e) => {
             const file = e.target.files?.[0];

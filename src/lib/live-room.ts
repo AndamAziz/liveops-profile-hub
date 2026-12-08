@@ -22,6 +22,14 @@ export const seatSchema = z.object({
 });
 export type Seat = z.infer<typeof seatSchema>;
 
+const gifterSchema = z.object({
+  user_id: z.uuid(),
+  name: z.string(),
+  avatar_url: z.string().nullable(),
+  level: z.number().nullable(),
+  coins: z.number(),
+});
+
 export const roomExtrasSchema = z.object({
   capacity: z.number(),
   following: z.boolean(),
@@ -32,15 +40,9 @@ export const roomExtrasSchema = z.object({
   followed: z.array(z.string()).default([]),
   /** Coins each person (host or mic guest) has received in this LIVE, keyed by user id. */
   received: z.record(z.string(), z.number()).default({}),
-  gifters: z.array(
-    z.object({
-      user_id: z.uuid(),
-      name: z.string(),
-      avatar_url: z.string().nullable(),
-      level: z.number().nullable(),
-      coins: z.number(),
-    }),
-  ),
+  gifters: z.array(gifterSchema),
+  /** The top gifters still watching (header circles leave with the viewer). */
+  gifters_here: z.array(gifterSchema).default([]),
 });
 export type RoomExtras = z.infer<typeof roomExtrasSchema>;
 

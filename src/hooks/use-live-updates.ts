@@ -1,31 +1,61 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { liveEventNames } from "@/lib/phase3-schemas";
 import { supabase } from "@/integrations/supabase/client";
 
-export function useLiveUpdates(topic: string, scope: "admin" | "room" | "community" = "admin") {
+/**
+ * Listens to a private data-free channel and refreshes the matching queries. `onEvent` runs at
+ * once for every signal (no debounce), so a page can take its own fast path, such as PK scores.
+ */
+export function useLiveUpdates(
+  topic: string,
+  scope: "admin" | "room" | "community" = "admin",
+  onEvent?: (event: string) => void,
+) {
   const queryClient = useQueryClient();
+  const eventRef = useRef(onEvent);
+  eventRef.current = onEvent;
   const [status, setStatus] = useState("Connecting");
   useEffect(() => {
     let disposed = false;
     let subscribed = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const keys =
-      scope === "community" ? ["community-directory", "community-notifications", "community-room", "community-inbox", "community-viewers"] : scope === "admin"
-        ? ["admin-live-rooms", "admin-pk-battles", "admin-battle-options"]
-        : ["admin-live-room", "admin-pk-battles"];
+      scope === "community"
+        ? [
+            "community-directory",
+            "community-notifications",
+            "community-room",
+            "community-inbox",
+            "community-viewers",
+          ]
+        : scope === "admin"
+          ? ["admin-live-rooms", "admin-pk-battles", "admin-battle-options"]
+          : ["admin-live-room", "admin-pk-battles"];
+    // A burst of signals (a gift combo) must not keep cancelling the refetch that is already
+    // running, or nothing would arrive until the burst ends: wait for it, then fetch once more.
+    const run = () => {
+      timer = undefined;
+      if (disposed) return;
+      if (keys.some((key) => queryClient.isFetching({ queryKey: [key] }) > 0)) {
+        timer = setTimeout(run, 120);
+        return;
+      }
+      for (const key of keys)
+        void queryClient.invalidateQueries({ queryKey: [key] }, { cancelRefetch: false });
+    };
     const refresh = () => {
       if (timer) return;
-      timer = setTimeout(() => {
-        timer = undefined;
-        if (!disposed)
-          for (const key of keys) void queryClient.invalidateQueries({ queryKey: [key] });
-      }, 150);
+      timer = setTimeout(run, 150);
+    };
+    const signal = (event: string) => () => {
+      if (!disposed) eventRef.current?.(event);
+      refresh();
     };
     const channel = supabase
       .channel(topic, { config: { private: true } })
-      .on("broadcast", { event: "changed" }, refresh);
-    for (const event of liveEventNames) channel.on("broadcast", { event }, refresh);
+      .on("broadcast", { event: "changed" }, signal("changed"));
+    for (const event of liveEventNames) channel.on("broadcast", { event }, signal(event));
     void supabase.auth.getSession().then(({ data }) => {
       if (disposed || !data.session) return;
       void supabase.realtime.setAuth(data.session.access_token).then(() => {

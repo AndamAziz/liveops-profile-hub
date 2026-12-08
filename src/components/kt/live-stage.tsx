@@ -931,12 +931,20 @@ function StageTile({
           {/* Voice LIVE: the host's picture, blurred, fills the stage behind the avatar. */}
           {index === 0 &&
             (member.background ? (
-              // The host's own background picture, shown sharp like a room backdrop.
-              <span
-                className="kt-tile-voicebg is-custom"
-                style={{ backgroundImage: `url(${JSON.stringify(member.background)})` }}
-                aria-hidden="true"
-              />
+              // The host's own background picture, shown whole (never cropped) over a blurred
+              // copy that fills the rest of the tile, with no avatar on top (TikTok style).
+              <>
+                <span
+                  className="kt-tile-voicebg is-custom is-fill"
+                  style={{ backgroundImage: `url(${JSON.stringify(member.background)})` }}
+                  aria-hidden="true"
+                />
+                <span
+                  className="kt-tile-bgfit"
+                  style={{ backgroundImage: `url(${JSON.stringify(member.background)})` }}
+                  aria-hidden="true"
+                />
+              </>
             ) : (
               <span
                 className="kt-tile-voicebg"
@@ -956,7 +964,7 @@ function StageTile({
               aria-hidden="true"
             />
           )}
-          {bare ? null : index === 0 ? (
+          {bare || (index === 0 && member.background) ? null : index === 0 ? (
             // The host's big picture sits where viewers tap to like, so it is not a button:
             // their profile opens from the header or their name label instead.
             <span className="kt-tile-avatar">

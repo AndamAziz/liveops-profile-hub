@@ -71,6 +71,8 @@ export const presentationSchema = z.object({
   liked: z.boolean(),
   shares: z.number().default(0),
   stage_layout: z.enum(["panel", "grid"]).default("panel"),
+  /** Host's picture shown behind them while the camera is off. */
+  background_url: z.string().nullable().default(null),
   pinned: z
     .object({
       id: z.string(),

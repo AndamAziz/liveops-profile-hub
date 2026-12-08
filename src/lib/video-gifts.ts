@@ -1,0 +1,76 @@
+/**
+ * Big video gifts: a few seconds of real footage with its own sound, shown over the LIVE.
+ * Files live in /public/gifts/video. `alpha` clips are packed side by side (colour left,
+ * alpha mask right, H.264) and drawn on a WebGL canvas so the animal stands on the LIVE
+ * itself; plain clips are shown full screen with feathered edges.
+ */
+export type VideoGift = {
+  key: string;
+  src: string;
+  poster: string;
+  /** Seconds; the scene ends on `ended`, or this plus a margin if the clip stalls. */
+  duration: number;
+  alpha: boolean;
+  /** Milliseconds into the clip where the roar/howl lands (the stage shakes). */
+  impactAt: number;
+  /** True once the licensed clip is in /public/gifts/video (made with scripts/gift-video.sh). */
+  shipped: boolean;
+};
+
+const base = "/gifts/video";
+export const VIDEO_GIFTS: Record<string, VideoGift> = {
+  big_lion: {
+    key: "big_lion",
+    src: `${base}/big-lion.mp4`,
+    poster: `${base}/big-lion.jpg`,
+    duration: 7,
+    alpha: false,
+    impactAt: 2600,
+    shipped: false,
+  },
+  big_wolf: {
+    key: "big_wolf",
+    src: `${base}/big-wolf.mp4`,
+    poster: `${base}/big-wolf.jpg`,
+    duration: 7,
+    alpha: false,
+    impactAt: 1800,
+    shipped: false,
+  },
+};
+
+/** Art keys whose clips have shipped; until then the gift uses the regular art and scene. */
+export const VIDEO_GIFT_KEYS = Object.values(VIDEO_GIFTS)
+  .filter((g) => g.shipped)
+  .map((g) => g.key);
+
+export function videoGift(artKey: string): VideoGift | null {
+  const gift = VIDEO_GIFTS[artKey];
+  return gift?.shipped ? gift : null;
+}
+
+/** Ready-to-play copies, so a gift starts at once instead of buffering mid-LIVE. */
+const ready = new Map<string, string>();
+const loading = new Map<string, Promise<void>>();
+
+export function videoGiftSource(gift: VideoGift) {
+  return ready.get(gift.key) ?? gift.src;
+}
+
+/** Downloads the clips of the given art keys in the background (skipped on Save-Data). */
+export function preloadVideoGifts(artKeys: string[]) {
+  if (typeof window === "undefined") return;
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  if (conn?.saveData) return;
+  for (const key of artKeys) {
+    const gift = VIDEO_GIFTS[key];
+    if (!gift || ready.has(key) || loading.has(key)) continue;
+    loading.set(
+      key,
+      fetch(gift.src, { cache: "force-cache" })
+        .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+        .then((blob) => void ready.set(key, URL.createObjectURL(blob)))
+        .catch(() => void loading.delete(key)),
+    );
+  }
+}

@@ -59,7 +59,7 @@ import { LevelBadge } from "./level-badge";
 import { LanguagePicker } from "./language-picker";
 import { useLiveHosts } from "@/lib/live-hosts";
 import { Avatar } from "./kt/avatar";
-import { Sheet } from "./kt/sheet";
+import { FollowListSheet } from "./kt/follow-list";
 import { VideoGrid } from "./kt/video-grid";
 import { StoriesBar, StoryRingAvatar } from "./kt/stories";
 import { LevelProgram } from "./kt/level-program";
@@ -89,10 +89,6 @@ export function ProfilePage({ id }: { id: string }) {
   const [following, setFollowing] = useState<boolean | null>(null);
   const isFollowing = following ?? p?.following ?? false;
   const live = data.rooms.find((r) => r.host_id === id);
-  const followList = useQuery({
-    ...directoryQuery("", list ?? "followers", 0, id),
-    enabled: Boolean(list),
-  });
   const grid = useInfiniteQuery(
     videoFeedQuery({
       mode: tab === "videos" ? "user" : tab,
@@ -322,49 +318,17 @@ export function ProfilePage({ id }: { id: string }) {
           </button>
         )}
       </div>
-      <Sheet
-        open={Boolean(list)}
-        onOpenChange={(o) => !o && setList(null)}
-        title={t(list === "followed" ? "Following" : "Followers")}
-      >
-        <div className="kt-user-list">
-          {followList.isPending && <p className="kt-muted kt-center">{t("Loading…")}</p>}
-          {followList.data?.profiles.map((f) => (
-            <Link
-              key={f.id}
-              to="/profile/$userId"
-              params={{ userId: f.id }}
-              className="kt-user-row"
-              onClick={() => setList(null)}
-            >
-              <Avatar
-                src={f.avatar_url}
-                name={f.display_name}
-                size={48}
-                live={liveHosts.has(f.id)}
-              />
-              <span>
-                <strong>
-                  {f.display_name || f.username} <VerifiedTick id={f.id} />{" "}
-                  <LevelBadge level={f.level} />
-                </strong>
-                <small dir="ltr">@{f.username}</small>
-              </span>
-            </Link>
-          ))}
-          {followList.data?.profiles.length === 0 && (
-            <p className="kt-muted kt-center">
-              {followList.data.listHidden ? (
-                <>
-                  <Lock size={16} className="inline -mt-0.5" /> {t("This list is private")}
-                </>
-              ) : (
-                t("No results")
-              )}
-            </p>
-          )}
-        </div>
-      </Sheet>
+      <FollowListSheet
+        userId={id}
+        selfId={data.self.id}
+        tab={list}
+        onTab={setList}
+        onClose={() => setList(null)}
+        counts={{
+          following: stats.data?.following ?? 0,
+          followers: stats.data?.followers ?? p?.followers_count ?? 0,
+        }}
+      />
       <ProfilePreview id={more} onClose={() => setMore(null)} />
       <Dialog open={edit} onOpenChange={setEdit}>
         <DialogContent className="kt-dialog">
@@ -442,7 +406,7 @@ function ProfileEditor({ onDone }: { onDone: () => void }) {
         </span>
         <Input
           type="file"
-          accept="image/png,image/jpeg,image/webp"
+          accept="image/*"
           disabled={busy}
           onChange={async (e) => {
             const file = e.target.files?.[0];

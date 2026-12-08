@@ -22,6 +22,8 @@ export const artworkKeys = [
   "klaw",
   "tembur",
   "newroz",
+  "big_lion",
+  "big_wolf",
 ] as const;
 export const giftEditSchema = z
   .object({

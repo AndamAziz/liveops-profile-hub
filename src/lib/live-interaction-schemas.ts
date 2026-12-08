@@ -5,9 +5,11 @@ export const interactionSchema = z.discriminatedUnion("op", [
     .object({
       op: z.literal("engage"),
       roomId: id,
-      kind: z.enum(["tap", "share", "layout"]),
+      kind: z.enum(["tap", "share", "layout", "background"]),
       count: z.number().int().min(1).max(30).default(1),
       layout: z.enum(["panel", "grid"]).optional(),
+      /** kind "background": the host's own uploaded picture URL, or null to remove it. */
+      background: z.url().max(500).nullable().optional(),
     })
     .strict(),
   z

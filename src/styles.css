@@ -2331,3 +2331,111 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-room-line .level-badge svg { width: 11px; height: 11px; }
 .kt-room-line-art .gift-art, .kt-room-line-art .gift-art svg { width: 20px; height: 20px; }
 .kt-room-tr { font-size: 10px; }
+/* LIVE background picture: shown sharp behind the host while the camera is off */
+.kt-tile-voicebg.is-custom { inset: 0; background-size: cover; background-position: center; filter: brightness(.82); }
+.kt-tile-voicebg.is-custom::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, oklch(0 0 0 / .28), transparent 22%, transparent 60%, oklch(0 0 0 / .45)); }
+.kt-stage.is-tiktok .kt-tile.is-host .kt-tile-voicebg.is-custom { display: block; }
+.kt-bgpick { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: oklch(1 0 0 / .04); border: 1px solid oklch(1 0 0 / .07); }
+.kt-bgpick-thumb { flex-shrink: 0; width: 54px; height: 72px; display: grid; place-items: center; border-radius: 10px; color: oklch(1 0 0 / .75); background: oklch(1 0 0 / .07) center / cover no-repeat; border: 1px dashed oklch(1 0 0 / .25); }
+.kt-bgpick-thumb[style] { border: 2px solid #fe2c55; }
+.kt-bgpick-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.kt-bgpick-text strong { font-size: 14px; }
+.kt-bgpick-text small { font-size: 12px; color: var(--muted-foreground); }
+.kt-bgpick-remove { flex-shrink: 0; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 99px; background: oklch(1 0 0 / .08); }
+/* Background picker v2: whole row is a <label> for the file input */
+.kt-bgpick { position: relative; }
+.kt-bgpick-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.kt-bgpick-main:active .kt-bgpick-thumb { transform: scale(.96); }
+.kt-bgpick.is-busy .kt-bgpick-main { cursor: progress; pointer-events: none; }
+.kt-bgpick-thumb { transition: transform .12s; }
+.kt-bgpick.is-busy .kt-bgpick-thumb { opacity: .7; }
+.kt-bgpick-cta { flex-shrink: 0; padding: 7px 14px; border-radius: 99px; font-size: 13px; font-weight: 700; color: #fff; background: #fe2c55; }
+.kt-bgpick.is-busy .kt-bgpick-cta { opacity: .5; }
+.kt-bgpick-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; clip-path: inset(50%); }
+.kt-bgpick-text .kt-error { color: #ff6b81; }
+/* Background picker v3: compact row, no CTA pill */
+.kt-bgpick { padding: 8px 10px; gap: 10px; }
+.kt-bgpick-main { gap: 10px; }
+.kt-bgpick-thumb { width: 40px; height: 52px; border-radius: 8px; }
+.kt-bgpick-thumb[style] { border-width: 1.5px; }
+.kt-bgpick-text strong { font-size: 14px; line-height: 1.2; }
+.kt-bgpick-text small { font-size: 12px; line-height: 1.3; }
+.kt-bgpick-remove { width: 28px; height: 28px; }
+.kt-bgpick-cta { display: none; }
+/* Pinned comment lives at the top of the chat (above the welcome line), sticky while it scrolls */
+.kt-room .kt-room-chat > .kt-room-pin { position: sticky; top: 0; bottom: auto; inset-inline: auto; flex-shrink: 0; z-index: 2; margin-bottom: 2px; }
+.has-battle .kt-room-chat > .kt-room-pin, .kt-room.is-typing .kt-room-chat > .kt-room-pin { top: 0; bottom: auto; }
+.kt-room-chat:has(> .kt-room-pin) { -webkit-mask-image: none; mask-image: none; }
+.kt-room-chat > .kt-room-pin p { font-size: 13.5px; }
+/* TikTok-style quiet LIVE chat: activity lines behind a round icon, small moderator mark, red hearts */
+.kt-room-line.is-quiet { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; padding: 0; border-radius: 0; background: none; border: 0; font-size: 12.5px; font-weight: 500; color: oklch(1 0 0 / .62); text-shadow: 0 1px 2px oklch(0 0 0 / .45); }
+.kt-room-line-ico { flex-shrink: 0; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: oklch(1 0 0 / .16); backdrop-filter: blur(6px); }
+.kt-room-line.is-quiet .kt-room-line-ico svg { width: 15px; height: 15px; color: #fff; }
+.kt-room-line-text { min-width: 0; line-height: 1.35; }
+.kt-room-line.is-quiet .kt-room-line-who { display: inline-flex; vertical-align: middle; max-width: 100%; }
+.kt-room-line.is-quiet .kt-room-line-who b { font-weight: 600; color: oklch(1 0 0 / .78); }
+.kt-room-line.is-quiet .kt-room-line-who svg { color: inherit; }
+.kt-mod-icon { display: inline-grid; place-items: center; flex-shrink: 0; color: oklch(1 0 0 / .72); }
+.kt-mod-icon svg { width: 13px; height: 13px; }
+.kt-room-line.is-quiet .kt-mod-icon svg { width: 12px; height: 12px; color: oklch(1 0 0 / .72); }
+.kt-room-msg-name .kt-room-tag, .kt-room-tag { color: #fff; background: oklch(1 0 0 / .2); font-weight: 700; letter-spacing: 0; }
+.kt-hearts svg { left: 6px; color: #fe2c55; filter: drop-shadow(0 2px 5px oklch(0.45 0.2 15 / .45)); animation-duration: 2s; animation-timing-function: cubic-bezier(.25,.8,.35,1); }
+/* Following / Followers sheet (TikTok style) */
+.kt-follow-tabs { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: 1fr 1fr; margin: -4px -4px 8px; background: inherit; border-bottom: 1px solid oklch(1 0 0 / .08); }
+.kt-follow-tabs button { position: relative; padding: 10px 4px 11px; font-size: 14px; font-weight: 600; color: oklch(1 0 0 / .55); transition: color .15s; }
+.kt-follow-tabs button b { font-weight: 700; margin-inline-start: 3px; }
+.kt-follow-tabs button.is-active { color: #fff; }
+.kt-follow-tabs button.is-active::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: -1px; height: 2px; border-radius: 2px; background: #fff; }
+.kt-follow-list { gap: 2px; min-height: 40vh; }
+.kt-follow-row { padding: 8px 4px; gap: 12px; }
+.kt-follow-avatar { position: relative; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; }
+.kt-follow-live { position: absolute; bottom: -5px; left: 50%; translate: -50% 0; padding: 1px 5px; border-radius: 4px; font-size: 9px; font-weight: 800; letter-spacing: .04em; color: #fff; background: linear-gradient(90deg, #fe2c55, #ff4f87); border: 1.5px solid oklch(0.17 0.008 285); line-height: 1.2; }
+.kt-follow-who { flex: 1; min-width: 0; display: grid; gap: 2px; text-align: start; }
+.kt-follow-who strong { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 15px; font-weight: 650; }
+.kt-follow-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kt-follow-who strong .level-badge { flex-shrink: 0; height: 16px; min-width: 28px; font-size: 9.5px; }
+.kt-follow-who small { display: flex; gap: 4px; min-width: 0; font-size: 12.5px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; }
+.kt-follow-who small em { font-style: normal; }
+.kt-follow-who small em.is-live { color: #fe2c55; font-weight: 700; }
+.kt-follow-btn { flex-shrink: 0; min-width: 96px; height: 34px; padding: 0 14px; border-radius: 6px; font-size: 13.5px; font-weight: 700; color: #fff; background: #fe2c55; transition: background .15s, transform .1s; }
+.kt-follow-btn:active { transform: scale(.96); }
+.kt-follow-btn.is-on { color: oklch(1 0 0 / .9); background: oklch(1 0 0 / .1); }
+.kt-follow-btn:disabled { opacity: .7; }
+.kt-follow-more { display: grid; place-items: center; padding: 14px; color: var(--muted-foreground); }
+.kt-follow-empty { padding: 40px 0; }
+.kt-follow-tabs { top: -14px; margin: -14px -16px 8px; padding-top: 4px; background: oklch(0.17 0.008 285); }
+.kt-follow-sheet { height: 80svh; }
+.kt-follow-live { z-index: 1; bottom: -7px; }
+/* Host/guest warning when the microphone could not start (the LIVE stays unlisted until it does) */
+.kt-stage-micerror { position: absolute; z-index: 12; left: 50%; top: 132px; translate: -50% 0; width: min(92%, 380px); display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; color: #fff; background: oklch(0.2 0.02 20 / .88); border: 1px solid oklch(0.65 0.2 20 / .45); backdrop-filter: blur(12px); box-shadow: 0 10px 28px oklch(0 0 0 / .35); animation: kt-pop .25s ease-out; }
+.kt-stage-micerror > svg { flex-shrink: 0; color: #ff6b81; }
+.kt-stage-micerror > span { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.kt-stage-micerror strong { font-size: 13.5px; }
+.kt-stage-micerror small { font-size: 12px; line-height: 1.35; color: oklch(1 0 0 / .75); }
+.kt-stage-micerror button { flex-shrink: 0; padding: 7px 12px; border-radius: 99px; font-size: 12.5px; font-weight: 700; background: #fe2c55; }
+/* A guest's own background picture on their mic tile (camera off) */
+.kt-stage .kt-tile .kt-tile-voicebg.is-custom.is-guest { display: block; inset: 0; border-radius: inherit; }
+.kt-tile:has(.kt-tile-voicebg.is-guest) .kt-tile-avatar { position: relative; z-index: 1; }
+/* Big video gifts (real footage + sound) over the whole LIVE */
+.kt-vgift { position: absolute; inset: 0; z-index: 16; overflow: hidden; pointer-events: none; animation: kt-vgift-in .45s ease both; transition: opacity .45s ease; }
+.kt-vgift.is-out { opacity: 0; }
+.kt-vgift-dim { position: absolute; inset: 0; background: radial-gradient(130% 75% at 50% 42%, oklch(0 0 0 / .3), oklch(0 0 0 / .82)); }
+.kt-vgift-stage { position: absolute; inset: 0; transform-origin: 50% 45%; animation: kt-vgift-push 8s ease-out both; }
+.kt-vgift-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 13%, #000 70%, transparent 94%); mask-image: linear-gradient(to bottom, transparent 0, #000 13%, #000 70%, transparent 94%); }
+.kt-vgift.is-alpha .kt-vgift-video { opacity: 0; }
+.kt-vgift-canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.kt-vgift.is-impact .kt-vgift-stage { animation: kt-vgift-push 8s ease-out both, kt-vgift-shake .6s ease-out; }
+.kt-vgift-shine { position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, oklch(0.95 0.12 85 / .32) 50%, transparent 65%); background-size: 250% 100%; animation: kt-vgift-shine 1.6s .2s ease-out both; mix-blend-mode: screen; }
+.kt-vgift.is-impact .kt-vgift-shine { animation: kt-vgift-flash .7s ease-out both; background: radial-gradient(60% 40% at 50% 45%, oklch(0.95 0.12 85 / .35), transparent 70%); }
+.kt-vgift-caption { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 92px); translate: -50% 0; display: flex; align-items: center; gap: 9px; max-width: calc(100% - 32px); padding: 5px 16px 5px 5px; border-radius: 99px; color: #fff; background: linear-gradient(90deg, oklch(0.55 0.13 70 / .92), oklch(0.72 0.15 82 / .92)); box-shadow: 0 0 0 1.5px oklch(0.92 0.12 88 / .9), 0 8px 26px oklch(0 0 0 / .45), 0 0 34px oklch(0.85 0.15 85 / .45); animation: kt-vgift-cap .55s .15s cubic-bezier(.2,1.4,.4,1) both; }
+.kt-vgift-caption span { display: grid; min-width: 0; line-height: 1.15; }
+.kt-vgift-caption strong { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px oklch(0 0 0 / .4); }
+.kt-vgift-caption small { font-size: 12px; font-weight: 600; color: oklch(1 0 0 / .92); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kt-vgift-caption b { margin-inline-start: 4px; font-size: 22px; font-weight: 900; font-style: italic; color: #fff7d6; text-shadow: 0 2px 6px oklch(0 0 0 / .5); }
+@keyframes kt-vgift-in { from { opacity: 0; } }
+@keyframes kt-vgift-push { from { transform: scale(1.06); } to { transform: scale(1.14); } }
+@keyframes kt-vgift-shake { 0%,100% { translate: 0 0; } 15% { translate: -7px 4px; } 30% { translate: 6px -5px; } 45% { translate: -5px -3px; } 60% { translate: 4px 4px; } 80% { translate: -2px 1px; } }
+@keyframes kt-vgift-shine { from { background-position: 120% 0; opacity: 1; } to { background-position: -40% 0; opacity: 0; } }
+@keyframes kt-vgift-flash { from { opacity: 1; } to { opacity: 0; } }
+@keyframes kt-vgift-cap { from { opacity: 0; translate: -50% -14px; scale: .8; } }
+@media (prefers-reduced-motion: reduce) { .kt-vgift-stage, .kt-vgift.is-impact .kt-vgift-stage { animation: none; } }

@@ -94,12 +94,29 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
               _kind: d.kind,
               _count: d.count,
               ...(d.layout ? { _layout: d.layout } : {}),
+              ...(d.kind === "background" ? { _background: d.background ?? null } : {}),
             });
             if (r.error)
               return apiResponse(
                 { error: "engage_rejected" },
                 r.error.code === "42501" ? 403 : r.error.code === "22023" ? 409 : 503,
               );
+            if (d.kind === "background") {
+              // Keep only the picture now on air in the host's folder (best effort).
+              try {
+                const keep = d.background?.split(`/${auth.userId}/`)[1];
+                const list = await db.storage
+                  .from("profile-avatars")
+                  .list(auth.userId, { search: "live-bg-", limit: 100 });
+                const old = (list.data ?? [])
+                  .map((f) => f.name)
+                  .filter((n) => n.startsWith("live-bg-") && n !== keep)
+                  .map((n) => `${auth.userId}/${n}`);
+                if (old.length) await db.storage.from("profile-avatars").remove(old);
+              } catch {
+                /* the next change cleans up */
+              }
+            }
             return apiResponse(r.data);
           }
           if (d.op === "extras" || d.op === "seat") {

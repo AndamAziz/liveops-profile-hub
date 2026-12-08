@@ -8,6 +8,7 @@ export type SceneGift = {
   name: string;
   art: string;
   sender: string;
+  avatar?: string | null;
   type: string;
   quantity: number;
 };
@@ -78,7 +79,7 @@ export function GiftScene({ gift }: { gift: SceneGift }) {
         <GiftArt artKey={gift.art} rarity="legendary" animate />
       </div>
       <div className="kt-scene-caption">
-        <Avatar src={null} name={gift.sender} size={34} />
+        <Avatar src={gift.avatar ?? null} name={gift.sender} size={34} />
         <span>
           <strong>{gift.sender}</strong>
           <small>

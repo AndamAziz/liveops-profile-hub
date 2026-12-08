@@ -77,6 +77,10 @@ export const personSchema = z.object({
   following: z.boolean(),
   followers_count: z.number(),
   private_account: z.boolean().default(false),
+  /** This person follows the viewer (Friends / Follow back). */
+  follows_you: z.boolean().default(false),
+  /** Their LIVE room while they are LIVE. */
+  live_room_id: z.string().nullable().default(null),
 });
 export const directorySchema = z.object({
   self: z.object({

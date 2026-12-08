@@ -2919,6 +2919,8 @@ function RoomSettings({
           onChange={async (url) => {
             await setRoomBackground(roomId, url);
             rememberLiveBackground(url);
+            // The picture shows while the camera is off, so choosing one turns the camera off.
+            if (url && media.camera) await setStageCamera(roomId, false).catch(() => {});
             onDone();
             // Keep only the picture now on air, however often the host changes it.
             void cleanupLiveBackgrounds(selfId, [url]);

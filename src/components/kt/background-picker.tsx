@@ -57,8 +57,8 @@ export function BackgroundPicker({
               ? t("Uploading…")
               : t(
                   value
-                    ? "Tap to change it. Viewers see it while your camera is off."
-                    : "Optional. Viewers see it behind you while your camera is off.",
+                    ? "Tap to change · shown while your camera is off"
+                    : "Optional · shown while your camera is off",
                 )}
           </small>
           {error && (
@@ -67,7 +67,6 @@ export function BackgroundPicker({
             </small>
           )}
         </span>
-        <span className="kt-bgpick-cta">{t(value ? "Change" : "Choose")}</span>
       </label>
       {value && !busy ? (
         <button

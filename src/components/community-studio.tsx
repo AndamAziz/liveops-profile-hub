@@ -179,6 +179,8 @@ export function CommunityStudio() {
                     value={background}
                     onChange={(url) => {
                       setBackground(url);
+                      // The picture is seen while the camera is off: start without the camera.
+                      if (url && mode === "camera") setMode("voice");
                       rememberLiveBackground(url);
                       // Only the chosen picture is kept in storage.
                       if (query.data) void cleanupLiveBackgrounds(query.data.userId, [url]);

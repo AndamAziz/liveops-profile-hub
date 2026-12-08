@@ -2664,3 +2664,9 @@ button.kt-mini-mic:active { transform: scale(.9); }
   .kt-room.is-typing .kt-battle-mute { display: grid; }
   body:has(.kt-room) .kt-sheet { inset-inline-end: calc(var(--panel-w, 340px) + 16px); }
 }
+
+/* PK supporters: rank 1 (MVP after the match) sits next to the middle on both sides */
+.kt-battle-supporters .is-pink { flex-direction: row-reverse; }
+.kt-battle-supporters .is-blue { flex-direction: row; }
+/* A PK side that is reconnecting shows only a small spinner low in the middle (no text over the Win badge) */
+.kt-stage.is-compact .kt-stage-reconnect { top: auto !important; bottom: 46px !important; left: 50% !important; right: auto !important; transform: translateX(-50%) !important; translate: none !important; width: auto; gap: 0; padding: 0 7px; font-size: 0; }

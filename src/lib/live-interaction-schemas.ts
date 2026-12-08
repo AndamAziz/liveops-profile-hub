@@ -98,3 +98,8 @@ export const interactionSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("end_room"), roomId: id }).strict(),
   z.object({ op: z.literal("preferences"), live: z.boolean(), social: z.boolean() }).strict(),
 ]);
+
+/** Media token request. `lastError` (additive) carries why the previous connect failed, for the server log. */
+export const mediaTokenSchema = z
+  .object({ roomId: id, lastError: z.string().max(300).optional() })
+  .strict();

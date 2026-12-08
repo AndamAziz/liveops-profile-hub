@@ -1,6 +1,5 @@
 import type { PublishSource } from "@/lib/media.server";
 import { createFileRoute } from "@tanstack/react-router";
-import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 export const Route = createFileRoute("/api/public/v1/media/token")({
   server: {
@@ -11,16 +10,15 @@ export const Route = createFileRoute("/api/public/v1/media/token")({
         try {
           const auth = await authenticateAndroid(request);
           if (!auth) return apiResponse({ error: "unauthorized" }, 401);
-          const parsed = z
-            .object({ roomId: z.uuid() })
-            .strict()
-            .safeParse(await boundedJson(request));
+          const { mediaTokenSchema } = await import("@/lib/live-interaction-schemas");
+          const parsed = mediaTokenSchema.safeParse(await boundedJson(request));
           if (!parsed.success) return apiResponse({ error: "invalid_input" }, 400);
-          const access = await auth.client.rpc("can_access_live_room", {
-            _user_id: auth.userId,
-            _room_id: parsed.data.roomId,
-          });
-          if (access.error || !access.data) return apiResponse({ error: "access_denied" }, 403);
+          const roomId = parsed.data.roomId;
+          // Why this device's previous connect failed: kept in the server log for diagnosis.
+          if (parsed.data.lastError)
+            console.warn(
+              `[media] reconnect user=${auth.userId} room=${roomId} after: ${parsed.data.lastError.replace(/\s+/g, " ")}`,
+            );
           const config = {
             url: process.env["LIVEKIT_URL"],
             key: process.env["LIVEKIT_API_KEY"],
@@ -29,29 +27,34 @@ export const Route = createFileRoute("/api/public/v1/media/token")({
           const { signMediaToken, requireMediaConfig } = await import("@/lib/media.server");
           requireMediaConfig(config);
           const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-          const room = await db
-            .from("live_rooms")
-            .select("host_id,status,media_room,media_state,test_only")
-            .eq("id", parsed.data.roomId)
-            .single();
+          // The checks are independent: run them together so joining a LIVE (or a PK side) is fast.
+          const [access, room, guest, seat] = await Promise.all([
+            auth.client.rpc("can_access_live_room", { _user_id: auth.userId, _room_id: roomId }),
+            db
+              .from("live_rooms")
+              .select("host_id,status,media_room,media_state,test_only")
+              .eq("id", roomId)
+              .single(),
+            db
+              .from("live_invitations")
+              .select("id")
+              .eq("room_id", roomId)
+              .eq("receiver_id", auth.userId)
+              .eq("status", "accepted")
+              .limit(1),
+            // live_seats is newer than the generated types.
+            (db as unknown as SupabaseClient)
+              .from("live_seats")
+              .select("host_muted")
+              .eq("room_id", roomId)
+              .eq("user_id", auth.userId)
+              .eq("status", "active")
+              .limit(1),
+          ]);
+          if (access.error || !access.data) return apiResponse({ error: "access_denied" }, 403);
           if (room.error || room.data.status !== "live" || room.data.test_only)
             return apiResponse({ error: "media_room_unavailable" }, 409);
-          const guest = await db
-            .from("live_invitations")
-            .select("id")
-            .eq("room_id", parsed.data.roomId)
-            .eq("receiver_id", auth.userId)
-            .eq("status", "accepted")
-            .limit(1);
           if (guest.error) return apiResponse({ error: "access_check_failed" }, 503);
-          // live_seats is newer than the generated types.
-          const seat = await (db as unknown as SupabaseClient)
-            .from("live_seats")
-            .select("host_muted")
-            .eq("room_id", parsed.data.roomId)
-            .eq("user_id", auth.userId)
-            .eq("status", "active")
-            .limit(1);
           if (seat.error) return apiResponse({ error: "access_check_failed" }, 503);
           const onSeat = (seat.data ?? []).length > 0;
           const hostMuted = Boolean(seat.data?.[0]?.host_muted);
@@ -63,12 +66,12 @@ export const Route = createFileRoute("/api/public/v1/media/token")({
               : onSeat && hostMuted
                 ? ["camera"]
                 : ["camera", "microphone"];
-          const name = room.data.media_room ?? `kurd-tik-${parsed.data.roomId}`;
+          const name = room.data.media_room ?? `kurd-tik-${roomId}`;
           if (!room.data.media_room) {
             const r = await db
               .from("live_rooms")
               .update({ media_room: name, media_state: "provisioning" })
-              .eq("id", parsed.data.roomId);
+              .eq("id", roomId);
             if (r.error) return apiResponse({ error: "provisioning_failed" }, 503);
           }
           return apiResponse({

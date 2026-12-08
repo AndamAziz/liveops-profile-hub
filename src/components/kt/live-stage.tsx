@@ -47,6 +47,12 @@ type Sdk = typeof import("livekit-client");
 const parked = new Map<string, { room: Room; sdk: Sdk; timer: ReturnType<typeof setTimeout> }>();
 
 const MAX_SILENT_RETRIES = 4;
+/** Why the last connect to a room failed on this device, sent with the next token request. */
+const lastErrors = new Map<string, string>();
+function describeError(e: unknown): string {
+  if (e instanceof Error) return `${e.name}: ${e.message}`.slice(0, 280);
+  return String(e).slice(0, 280);
+}
 
 export function LiveStage({
   roomId,
@@ -188,6 +194,7 @@ export function LiveStage({
             setState("closed");
             onClosedRef.current?.();
           } else if (reason !== R.CLIENT_INITIATED) {
+            lastErrors.set(key, `disconnected: ${R[reason ?? R.UNKNOWN_REASON] ?? reason}`);
             setQuiet(false);
             setState("unavailable");
           }
@@ -243,16 +250,26 @@ export function LiveStage({
       }
       if (disposed) return;
       try {
+        // The token and the media library load together: joining a LIVE or a PK side is quicker.
+        const lastError = lastErrors.get(key);
+        const [raw, lk] = await Promise.all([
+          authenticatedApi("media/token", { roomId, ...(lastError ? { lastError } : {}) }),
+          import("livekit-client"),
+        ]);
         const token = z
           .object({ token: z.string(), url: z.string(), canPublish: z.boolean() })
-          .parse(await authenticatedApi("media/token", { roomId }));
-        const lk = await import("livekit-client");
+          .parse(raw);
         if (disposed) return;
         sdk.current = lk;
         current = new lk.Room({ adaptiveStream: true, dynacast: true });
         room.current = current;
         wire(current, lk);
-        await current.connect(token.url, token.token);
+        // A stuck network attempt gives up sooner (LiveKit waits 15s) so the retry comes quicker.
+        await current.connect(token.url, token.token, {
+          peerConnectionTimeout: 10000,
+          websocketTimeout: 10000,
+        });
+        lastErrors.delete(key);
         if (disposed) {
           await current.disconnect();
           return;
@@ -270,6 +287,7 @@ export function LiveStage({
           setState("closed");
           onClosedRef.current?.();
         } else {
+          lastErrors.set(key, describeError(e));
           setQuiet(false);
           setState("unavailable");
         }
@@ -369,15 +387,16 @@ export function LiveStage({
     return () => document.removeEventListener("visibilitychange", handler);
   }, []);
 
-  // Retry a dropped or failed connection on its own (1.5s, 3s, 6s… up to 15s) a few times.
+  // Retry a dropped or failed connection on its own, quickly at first (0.5s, 1s, 2s, 4s), then
+  // every 8s for as long as the stage is open: the Reconnect button only makes it immediate.
   useEffect(() => {
-    if (state !== "unavailable" || failures >= MAX_SILENT_RETRIES) return;
+    if (state !== "unavailable") return;
     const timer = setTimeout(
       () => {
         setFailures((f) => f + 1);
         setRetry((r) => r + 1);
       },
-      Math.min(1500 * 2 ** failures, 15000),
+      failures < MAX_SILENT_RETRIES ? 500 * 2 ** failures : 8000,
     );
     return () => clearTimeout(timer);
   }, [state, failures]);

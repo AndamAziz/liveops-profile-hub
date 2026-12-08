@@ -69,7 +69,14 @@ describe("Gift panel: TikTok-style select, Send, Combo", () => {
     const { onTap, onSent, release } = setup(100);
     fireEvent.click(await screen.findByRole("button", { name: "Rose" }));
     fireEvent.click(screen.getByRole("button", { name: "Send Rose" }));
-    expect(onTap).toHaveBeenCalledWith({ name: "Rose", art: "rose", type: "small", quantity: 1 });
+    expect(onTap).toHaveBeenCalledWith({
+      name: "Rose",
+      art: "rose",
+      type: "small",
+      quantity: 1,
+      coins: 1,
+      recipient: "h1",
+    });
     const sends = api.mock.calls.filter(([p]) => p === "gifts/send");
     expect(sends).toHaveLength(1);
     expect(sends[0]?.[1]).toMatchObject({
@@ -169,7 +176,14 @@ describe("Gift panel: TikTok-style select, Send, Combo", () => {
     const { onTap } = setup(100);
     fireEvent.click(await screen.findByRole("button", { name: "Rose" }));
     fireEvent.click(screen.getByRole("button", { name: "Send Rose ×1" }));
-    expect(onTap).toHaveBeenCalledWith({ name: "Rose", art: "rose", type: "small", quantity: 1 });
+    expect(onTap).toHaveBeenCalledWith({
+      name: "Rose",
+      art: "rose",
+      type: "small",
+      quantity: 1,
+      coins: 1,
+      recipient: "h1",
+    });
     // While the combo runs, the bar shows the running count.
     expect(screen.getByRole("button", { name: "Send Rose ×1" })).toHaveTextContent("×1");
   });

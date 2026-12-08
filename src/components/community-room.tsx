@@ -101,7 +101,8 @@ import { readLiveMode, type LiveMode } from "@/lib/live-mode";
 import { mergeFeed, type FeedLine } from "@/lib/chat-feed";
 import { GiftBoxIcon, GuestsIcon, MatchIcon, ShareArrowIcon, WaveIcon } from "./kt/room-icons";
 import { compactNumber } from "@/lib/video-queries";
-import type { LiveSnapshot } from "@/lib/phase3-schemas";
+import { battleSnapshotSchema, type LiveSnapshot } from "@/lib/phase3-schemas";
+import { OWN_POINTS_MS, withOwnGifts, type OwnPoints } from "@/lib/pk-own-points";
 
 const catalogSchema = z.object({
   gifts: z.array(
@@ -191,7 +192,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const { t, locale } = useI18n();
   const cache = useQueryClient();
   const navigate = useNavigate();
-  useLiveUpdates(`room:${roomId}`, "community");
+  /** Runs at once for each room signal (PK scores and gifts take a quick path, see below). */
+  const onSignal = useRef<(event: string) => void>(() => {});
+  useLiveUpdates(`room:${roomId}`, "community", (event) => onSignal.current(event));
   const extras = useQuery(roomExtrasQuery(roomId));
   const inbox = useQuery(pkInboxQuery(p.is_host));
   const search = usePkSearch(roomId, inbox.data, selfId);
@@ -361,6 +364,11 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const seenLikes = useRef(p.likes);
   const [serverShares, setServerShares] = useState(0);
   const announcedBattles = useRef(new Set<string>());
+  /** The latest score-only PK snapshot, fetched the moment a score signal arrives. */
+  const [fastBattle, setFastBattle] = useState<BattleSnapshot | null>(null);
+  /** Points of the viewer's own gifts, shown at once (see withOwnGifts). */
+  const [ownPoints, setOwnPoints] = useState<OwnPoints[]>([]);
+  const battleFetch = useRef<"idle" | "busy" | "again">("idle");
 
   const seats = extras.data?.seats ?? [];
   const capacity = extras.data?.capacity ?? 10;
@@ -382,10 +390,69 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     enableBeforeUnload: () => onAir && !ending.current,
     withResolver: true,
   });
-  const battle =
-    data.battle && (ACTIVE_BATTLE_PHASES as readonly string[]).includes(data.battle.phase)
-      ? data.battle
+  // PK scores: the room snapshot or the quick score-only snapshot, whichever the server made
+  // last (a slower room refresh never takes a score back), plus the sender's own gifts shown
+  // the moment they are tapped until the server count includes them.
+  const roomBattle = data.battle;
+  const freshest =
+    fastBattle &&
+    roomBattle &&
+    fastBattle.id === roomBattle.id &&
+    Date.parse(fastBattle.serverTime) > Date.parse(roomBattle.serverTime)
+      ? fastBattle
+      : roomBattle;
+  const liveBattle =
+    freshest && (ACTIVE_BATTLE_PHASES as readonly string[]).includes(freshest.phase)
+      ? freshest
       : null;
+  const battle = withOwnGifts(liveBattle, ownPoints, now);
+  const battleRef = useRef<string | null>(null);
+  battleRef.current = liveBattle?.id ?? null;
+  /** One score-only request at a time; a signal meanwhile asks for one more right after. */
+  const pullBattle = useRef<() => void>(() => {});
+  pullBattle.current = () => {
+    const id = battleRef.current;
+    if (!id) return;
+    if (battleFetch.current !== "idle") {
+      battleFetch.current = "again";
+      return;
+    }
+    battleFetch.current = "busy";
+    void authenticatedApi(`pk-battles?battleId=${id}`)
+      .then((raw) => {
+        const snap = battleSnapshotSchema.parse(raw);
+        if (alive.current && snap.id === battleRef.current)
+          setFastBattle((cur) =>
+            cur && cur.id === snap.id && Date.parse(cur.serverTime) >= Date.parse(snap.serverTime)
+              ? cur
+              : snap,
+          );
+      })
+      .catch(() => {})
+      .finally(() => {
+        const again = battleFetch.current === "again";
+        battleFetch.current = "idle";
+        if (again && alive.current) pullBattle.current();
+      });
+  };
+  /** A gift tapped for a PK host counts on their side at once (the server confirms it). */
+  function addOwnPoints(user: string, coins: number) {
+    const b = battle;
+    if (!b || b.phase !== "active" || coins <= 0) return;
+    const side = b.participants.find((x) => x.user_id === user);
+    if (!side) return;
+    const at = Date.now();
+    setOwnPoints((list) => {
+      const kept = list.filter((o) => o.until > at && o.battle === b.id);
+      // Quick taps build on each other, even before the screen has caught up.
+      const base = kept.reduce((m, o) => (o.user === user ? Math.max(m, o.target) : m), side.score);
+      return [...kept, { battle: b.id, user, target: base + coins, until: at + OWN_POINTS_MS }];
+    });
+  }
+  onSignal.current = (event) => {
+    if (event === "score_updated" || event === "supporters_updated") pullBattle.current();
+    if (event === "gift_sent") pullEvents.current();
+  };
   const { incoming, skew } = pkInvites(inbox.data, selfId, now || Date.now());
   const offset = Date.parse(data.serverTime) - query.dataUpdatedAt;
   const likes = Math.max(p.likes, serverLikes) + pendingShown;
@@ -436,17 +503,30 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     setFeed((list) => mergeFeed(list, lines));
   }
 
-  // Room events become chat lines, entrance banners, gift banners and gift scenes.
+  // Room events become chat lines, entrance banners, gift banners and gift scenes. They are
+  // pulled the moment a gift signal arrives (not after a whole room refresh), one request at a
+  // time: a signal during a request asks for one more pull right after it, so a combo never
+  // starves the feed and no event is taken twice.
+  const pulling = useRef<"idle" | "busy" | "again">("idle");
+  const alive = useRef(true);
   useEffect(() => {
-    if (eventCursor.current === null) {
-      eventCursor.current = data.eventCursor;
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  const pullEvents = useRef<() => void>(() => {});
+  pullEvents.current = () => {
+    if (eventCursor.current === null) return;
+    if (pulling.current !== "idle") {
+      pulling.current = "again";
       return;
     }
-    let gone = false;
+    pulling.current = "busy";
     void authenticatedApi(`rooms/events?roomId=${roomId}&after=${eventCursor.current}`)
       .then((raw) => {
         const parsed = eventsSchema.parse(raw);
-        if (gone) return;
+        if (!alive.current) return;
         eventCursor.current = parsed.nextCursor;
         const lines: FeedLine[] = [];
         const arrivals: Entrance[] = [];
@@ -583,10 +663,19 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
         if (!sceneQueue.current.length) playGiftSound(gifts[0]!.gift!.art, "common");
         setScene((current) => current ?? sceneQueue.current.shift() ?? null);
       })
-      .catch(() => {});
-    return () => {
-      gone = true;
-    };
+      .catch(() => {})
+      .finally(() => {
+        const again = pulling.current === "again";
+        pulling.current = "idle";
+        if (again && alive.current) pullEvents.current();
+      });
+  };
+  useEffect(() => {
+    if (eventCursor.current === null) {
+      eventCursor.current = data.eventCursor;
+      return;
+    }
+    pullEvents.current();
   }, [data.eventCursor, roomId]);
   useEffect(() => {
     if (!banners.length) return;
@@ -935,6 +1024,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const pinnedLeft = p.pinned ? Date.parse(p.pinned.until) - (now + offset) : 0;
   const pinned = p.pinned && pinnedLeft > 0 ? p.pinned : null;
   const gifters = extras.data?.gifters ?? [];
+  // The header shows only top gifters who are still in the LIVE (chat ranks stay LIVE-wide).
+  const giftersHere = extras.data?.gifters_here ?? [];
   /** Coins the host has received in this LIVE: updates as soon as a gift lands. */
   const hostCoins = extras.data?.received[data.room.host_id] ?? 0;
   const giftCounts = extras.data?.gift_counts ?? {};
@@ -1087,9 +1178,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               )}
             </div>
             <div className="kt-room-top-end">
-              {gifters.length > 0 && (
+              {giftersHere.length > 0 && (
                 <div className="kt-room-gifters">
-                  {gifters.slice(0, 3).map((g, i) => (
+                  {giftersHere.slice(0, 3).map((g, i) => (
                     <button
                       key={g.user_id}
                       type="button"
@@ -1513,9 +1604,18 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                     : []))
             }
             initialRecipient={giftTo ?? undefined}
-            onSent={() => void query.refetch()}
-            onTap={showOwnGift}
-            onFail={forgetOwnGift}
+            onSent={() => {
+              pullBattle.current();
+              void query.refetch({ cancelRefetch: false });
+            }}
+            onTap={(g) => {
+              showOwnGift(g);
+              addOwnPoints(g.recipient, g.coins);
+            }}
+            onFail={(art) => {
+              forgetOwnGift(art);
+              setOwnPoints([]);
+            }}
             onClose={() => {
               setSheet("");
               setGiftTo(null);
@@ -2466,7 +2566,15 @@ export function GiftPanel({
   initialRecipient?: string | undefined;
   onSent: () => void;
   /** Shows the gift in the room at once, before the server has answered. */
-  onTap?: (g: { name: string; art: string; type: string; quantity: number }) => void;
+  onTap?: (g: {
+    name: string;
+    art: string;
+    type: string;
+    quantity: number;
+    /** Coins of this tap and who gets them (PK points show at once). */
+    coins: number;
+    recipient: string;
+  }) => void;
   /** A tap the server refused (its room copy will never arrive). */
   onFail?: (art: string) => void;
   /** Called a moment after the last gift of a combo, so the panel gets out of the way. */
@@ -2550,7 +2658,14 @@ export function GiftPanel({
     }
     setError("");
     const sent = { id: gift.id, quantity, price };
-    onTap?.({ name: gift.name, art: gift.art_key, type: gift.animation_type, quantity });
+    onTap?.({
+      name: gift.name,
+      art: gift.art_key,
+      type: gift.animation_type,
+      quantity,
+      coins: price,
+      recipient,
+    });
     setCombo((c) =>
       c && c.gift === sent.id
         ? { gift: sent.id, count: c.count + sent.quantity, at: Date.now() }

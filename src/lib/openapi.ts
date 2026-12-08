@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { giftSchema, profileSchema } from "./validation";
 import { communityRequestSchema } from "./community-schemas";
-import { interactionSchema } from "./live-interaction-schemas";
+import { interactionSchema, mediaTokenSchema } from "./live-interaction-schemas";
 import { hostBattleActionSchema, roomActionSchema, roomCreateSchema } from "./phase3-schemas";
 const request = (schema: z.ZodType) => ({
   required: true,
@@ -122,7 +122,7 @@ export function androidOpenApi() {
       },
       "/media/token": {
         post: post(
-          z.object({ roomId: z.uuid() }).strict(),
+          mediaTokenSchema,
           "Five-minute room-scoped token; only host or accepted guest may publish",
         ),
       },

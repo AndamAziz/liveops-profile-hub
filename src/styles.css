@@ -2730,3 +2730,8 @@ button.kt-mini-mic:active { transform: scale(.9); }
   .kt-chip { background: oklch(0 0 0 / .3); }
 }
 button, a, [role="button"], label, input, select, textarea, summary { touch-action: manipulation; }
+/* The leave question always takes taps, even while a closing sheet still holds the page. */
+.kt-leave { pointer-events: auto; z-index: 120; }
+.kt-leave-card button:disabled { opacity: .7; }
+.kt-leave-spin { display: inline-block; width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; vertical-align: middle; animation: kt-spin .7s linear infinite; }
+.kt-pk-incoming, .kt-room-ended, .kt-live-elsewhere { pointer-events: auto; }

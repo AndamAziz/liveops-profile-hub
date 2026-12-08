@@ -391,12 +391,37 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   // Hosts and on-mic guests are asked before a stray tap takes them out of the LIVE.
   const onAir = p.is_host || mySeat?.status === "active";
   const ending = useRef(false);
+  // A sheet, card or menu is open: the phone's Back closes it (TikTok style) instead of leaving.
+  const overlayOpen = Boolean(sheet || profile || actionsFor || menuFor);
+  const dismissOnly = useRef(false);
+  function closeOverlays() {
+    setSheet("");
+    setProfile(null);
+    setActionsFor(null);
+    setMenuFor(null);
+  }
   const leave = useBlocker({
-    shouldBlockFn: ({ next }) =>
-      onAir && !ending.current && !next.pathname.startsWith(`/room/${roomId}`),
+    shouldBlockFn: ({ next, action }) => {
+      if (ending.current || next.pathname.startsWith(`/room/${roomId}`)) return false;
+      dismissOnly.current = action === "BACK" && overlayOpen;
+      return dismissOnly.current || onAir;
+    },
     enableBeforeUnload: () => onAir && !ending.current,
     withResolver: true,
   });
+  // The leave question sits above everything: an open sheet (a modal that takes every tap on
+  // the page) closes first, so Stay / Leave answer at once.
+  const blocked = leave.status === "blocked";
+  useEffect(() => {
+    if (!blocked) return;
+    closeOverlays();
+    if (dismissOnly.current) {
+      dismissOnly.current = false;
+      leave.reset?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blocked]);
+  const [leaving, setLeaving] = useState(false);
   // PK scores: the room snapshot or the quick score-only snapshot, whichever the server made
   // last (a slower room refresh never takes a score back), plus the sender's own gifts shown
   // the moment they are tapped until the server count includes them.
@@ -1981,7 +2006,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           )}
         </Sheet>
       )}
-      {leave.status === "blocked" && (
+      {blocked && !dismissOnly.current && (
         <div
           className="kt-leave"
           role="alertdialog"
@@ -1997,30 +2022,49 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                   : "You are on the mic. If you leave, you also leave your seat.",
               )}
             </p>
-            <button type="button" className="is-stay" autoFocus onClick={() => leave.reset()}>
+            <button
+              type="button"
+              className="is-stay"
+              autoFocus
+              disabled={leaving}
+              onClick={() => leave.reset()}
+            >
               {t("Stay in LIVE")}
             </button>
             <button
               type="button"
               className="is-leave"
+              disabled={leaving}
+              aria-busy={leaving}
               onClick={() => {
-                const done = () => leave.proceed();
-                if (p.is_host)
-                  // The host lands on this LIVE's report: coins, likes and viewers.
-                  void authenticatedApi("live/interactions", { op: "end_room", roomId })
-                    .catch(() => {})
-                    .finally(() => {
+                if (p.is_host) {
+                  // The host lands on this LIVE's report once the LIVE has ended (at most 4s:
+                  // the server ends it anyway when the host is gone).
+                  setLeaving(true);
+                  const ended = authenticatedApi("live/interactions", {
+                    op: "end_room",
+                    roomId,
+                  }).catch(() => {});
+                  void Promise.race([ended, new Promise((r) => setTimeout(r, 4000))]).finally(
+                    () => {
                       ending.current = true;
                       leave.reset();
                       void navigate({ to: "/live-report/$roomId", params: { roomId } });
-                    });
-                else
-                  void seatAction(roomId, "leave")
-                    .catch(() => {})
-                    .finally(done);
+                    },
+                  );
+                } else {
+                  // A guest leaves at once; the seat is given back in the background.
+                  ending.current = true;
+                  void seatAction(roomId, "leave").catch(() => {});
+                  leave.proceed();
+                }
               }}
             >
-              {t(p.is_host ? "End LIVE and leave" : "Leave")}
+              {leaving ? (
+                <span className="kt-leave-spin" aria-hidden="true" />
+              ) : (
+                t(p.is_host ? "End LIVE and leave" : "Leave")
+              )}
             </button>
           </div>
         </div>

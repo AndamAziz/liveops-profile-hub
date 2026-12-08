@@ -191,34 +191,36 @@ export async function communityOperation(
     return { blocked: r.data };
   }
   if (data.op === "room") {
-    const r = await db.rpc("room_presentation", { _actor: actor, _room: data.room });
+    // The three reads run together: opening a LIVE waits for the slowest, not for all three.
+    const [r, blocks, media] = await Promise.all([
+      db.rpc("room_presentation", { _actor: actor, _room: data.room }),
+      db
+        .from("user_blocks")
+        .select("blocker_id,blocked_id")
+        .or(`blocker_id.eq.${actor},blocked_id.eq.${actor}`),
+      db
+        .from("live_rooms")
+        .select("media_state,test_only,status")
+        .eq("id", data.room)
+        .maybeSingle(),
+    ]);
     if (r.error) {
       // Tell an ended LIVE apart from a refused one, so viewers still inside can leave cleanly.
-      const room = await db.from("live_rooms").select("status").eq("id", data.room).maybeSingle();
-      throw new Error(room.data?.status === "ended" ? "LIVE ended" : "Room access denied");
+      throw new Error(media.data?.status === "ended" ? "LIVE ended" : "Room access denied");
     }
     const snapshot = liveSnapshotSchema.parse(r.data);
-    const blocks = await db
-      .from("user_blocks")
-      .select("blocker_id,blocked_id")
-      .or(`blocker_id.eq.${actor},blocked_id.eq.${actor}`);
     if (blocks.error) throw new Error("Unable to verify room access");
     const hidden = new Set(
       (blocks.data ?? []).map((b) => (b.blocker_id === actor ? b.blocked_id : b.blocker_id)),
     );
-    const media = await db
-      .from("live_rooms")
-      .select("media_state,test_only")
-      .eq("id", data.room)
-      .single();
-    if (media.error) throw new Error("Unable to load media state");
+    if (media.error || !media.data) throw new Error("Unable to load media state");
     const presentation =
       r.data && typeof r.data === "object" && !Array.isArray(r.data)
         ? r.data["presentation"]
         : null;
     return {
       ...snapshot,
-      media: media.data,
+      media: { media_state: media.data.media_state, test_only: media.data.test_only },
       presentation,
       messages: snapshot.messages.filter((m) => !hidden.has(m.user_id)),
     };

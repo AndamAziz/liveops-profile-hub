@@ -234,6 +234,58 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const [scene, setScene] = useState<SceneGift | null>(null);
   const sceneQueue = useRef<SceneGift[]>([]);
   const nextScene = useCallback(() => setScene(sceneQueue.current.shift() ?? null), []);
+  /** Own gifts shown the moment they are tapped, by art key; the server's copies are skipped. */
+  const ownShown = useRef(new Map<string, number>());
+  const selfRef = useRef(selfId);
+  selfRef.current = selfId;
+  const showOwnGift = useCallback(
+    (g: { name: string; art: string; type: string; quantity: number }) => {
+      ownShown.current.set(g.art, (ownShown.current.get(g.art) ?? 0) + 1);
+      const me = directory.self;
+      const sender = me.display_name || me.username || "";
+      const now = Date.now();
+      const key = `${me.id}:${g.name}`;
+      setBanners((list) => {
+        const found = list.find((b) => b.key === key);
+        const rest = list.filter((b) => b.key !== key);
+        return [
+          ...rest,
+          found
+            ? { ...found, count: found.count + g.quantity, at: now }
+            : {
+                key,
+                senderId: me.id,
+                name: g.name,
+                sender,
+                avatar: me.avatar_url,
+                level: me.level,
+                art: g.art,
+                count: g.quantity,
+                at: now,
+              },
+        ].slice(-2);
+      });
+      const type = videoGift(g.art) ? "video" : g.type;
+      if (type === "fullscreen" || type === "medium" || type === "video") {
+        sceneQueue.current.push({
+          id: `own-${now}-${Math.random()}`,
+          type,
+          name: g.name,
+          art: g.art,
+          sender,
+          avatar: me.avatar_url,
+          quantity: g.quantity,
+        });
+        setScene((current) => current ?? sceneQueue.current.shift() ?? null);
+      } else playGiftSound(g.art, "common");
+    },
+    [directory.self],
+  );
+  /** A tap that failed: its server copy will never come, so stop waiting to skip it. */
+  const forgetOwnGift = useCallback((art: string) => {
+    const n = ownShown.current.get(art) ?? 0;
+    if (n > 0) ownShown.current.set(art, n - 1);
+  }, []);
   // Big video gifts download quietly a moment after joining, so they start at once.
   useEffect(() => {
     const timer = window.setTimeout(() => preloadVideoGifts(VIDEO_GIFT_KEYS), 3000);
@@ -420,8 +472,14 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 quantity: num(pl["quantity"]) ?? 1,
               },
             };
-            gifts.push(line);
             lines.push(line);
+            // Already shown on this phone the moment it was tapped: only the chat line is new.
+            const shown = ownShown.current.get(line.gift!.art) ?? 0;
+            if (line.userId === selfRef.current && shown > 0) {
+              ownShown.current.set(line.gift!.art, shown - 1);
+              continue;
+            }
+            gifts.push(line);
             const type = videoGift(line.gift!.art) ? "video" : str(pl["animationType"], "small");
             if (type === "fullscreen" || type === "medium" || type === "video")
               sceneQueue.current.push({
@@ -1420,6 +1478,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             }
             initialRecipient={giftTo ?? undefined}
             onSent={() => void query.refetch()}
+            onTap={showOwnGift}
+            onFail={forgetOwnGift}
             onClose={() => {
               setSheet("");
               setGiftTo(null);
@@ -2345,6 +2405,8 @@ function GiftPanel({
   hosts,
   initialRecipient,
   onSent,
+  onTap,
+  onFail,
   onClose,
 }: {
   roomId: string;
@@ -2354,6 +2416,10 @@ function GiftPanel({
   /** Preselected person (tapping a guest's tile opens the panel for them). */
   initialRecipient?: string | undefined;
   onSent: () => void;
+  /** Shows the gift in the room at once, before the server has answered. */
+  onTap?: (g: { name: string; art: string; type: string; quantity: number }) => void;
+  /** A tap the server refused (its room copy will never arrive). */
+  onFail?: (art: string) => void;
   /** Called a moment after the last gift of a combo, so the panel gets out of the way. */
   onClose?: () => void;
 }) {
@@ -2392,6 +2458,7 @@ function GiftPanel({
   const balance = wallet?.wallet.balance ?? 0;
   const unlimited = wallet?.wallet.unlimited ?? false;
   const cost = (gift?.coin_cost ?? 0) * quantity;
+  type CatalogGift = NonNullable<typeof data>["gifts"][number];
   const recipients: { user_id: string; room_id: string; name: string; avatar?: string | null }[] =
     hosts.length ? hosts : [{ user_id: host, room_id: roomId, name: hostName }];
   // When you stop tapping Send for a moment (and every tap has gone through), the combo ends and
@@ -2413,15 +2480,19 @@ function GiftPanel({
     return () => clearTimeout(timer);
   }, [combo]);
 
-  /** Counts the tap at once and sends it in the background: no waiting between taps. */
-  function sendGift() {
-    if (!gift) return;
-    if (!unlimited && balance - spent < cost) {
+  /**
+   * One tap on a gift sends it: the tap is counted and shown in the room at once and sent in
+   * the background, so there is no waiting between taps.
+   */
+  function sendGift(gift: CatalogGift) {
+    const price = gift.coin_cost * quantity;
+    if (!unlimited && balance - spent < price) {
       setError("Not enough coins");
       return;
     }
     setError("");
-    const sent = { id: gift.id, quantity, price: cost };
+    const sent = { id: gift.id, quantity, price };
+    onTap?.({ name: gift.name, art: gift.art_key, type: gift.animation_type, quantity });
     setCombo((c) =>
       c && c.gift === sent.id
         ? { gift: sent.id, count: c.count + sent.quantity, at: Date.now() }
@@ -2439,6 +2510,7 @@ function GiftPanel({
       .then(() => onSent())
       .catch((e: unknown) => {
         // Keep the panel open and say why; this tap is taken off the combo.
+        onFail?.(gift.art_key);
         setError(e instanceof Error ? e.message : "Try again");
         setCombo(null);
       })
@@ -2483,22 +2555,18 @@ function GiftPanel({
                 type="button"
                 className="kt-gift-pick"
                 aria-pressed={active}
+                aria-label={`${t("Send")} ${g.name}`}
                 onClick={() => {
                   setSelected(g.id);
-                  setError("");
+                  sendGift(g);
                 }}
               >
                 <GiftArt artKey={g.art_key} rarity={g.rarity} animate={active} />
-                {!active && <span>{g.name}</span>}
+                <span>{g.name}</span>
                 <small>
                   <Coins size={11} /> {g.coin_cost.toLocaleString()}
                 </small>
               </button>
-              {active && (
-                <button type="button" className="kt-gift-send" onClick={sendGift}>
-                  {t("Send")}
-                </button>
-              )}
               {active && combo?.gift === g.id && (
                 <b key={combo.at} className="kt-gift-combo-tag">
                   ×{combo.count}

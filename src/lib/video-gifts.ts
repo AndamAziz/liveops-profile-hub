@@ -118,6 +118,15 @@ export const VIDEO_GIFTS: Record<string, VideoGift> = {
     impacts: [1800, 5250],
     shipped: true,
   },
+  fox_lion: {
+    key: "fox_lion",
+    src: `${base}/fox-lion.mp4`,
+    poster: `${base}/fox-lion.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [2100, 4800],
+    shipped: true,
+  },
 };
 
 /** Art keys whose clips have shipped; until then the gift uses the regular art and scene. */

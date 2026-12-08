@@ -12,6 +12,8 @@ import {
   setRoomBackground,
 } from "@/lib/live-background";
 import { BackgroundPicker } from "./kt/background-picker";
+import { LiveElsewhere } from "./kt/live-elsewhere";
+import { isLiveHere, markCountdown, markLiveHere } from "@/lib/live-device";
 import { authenticatedApi } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
 import { UserShell } from "./user-shell";
@@ -88,7 +90,14 @@ export function CommunityStudio() {
           <p>{t("Loading…")}</p>
         ) : query.data?.isHost ? (
           <section className="kt-card kt-golive">
-            {room ? (
+            {room && !isLiveHere(room.id) ? (
+              // Started on another phone or browser: ask before ending it there.
+              <LiveElsewhere
+                roomId={room.id}
+                title={room.title}
+                onEnded={() => void query.refetch()}
+              />
+            ) : room ? (
               <div className="kt-golive-active">
                 <span className="kt-live-badge">LIVE</span>
                 <h2>{room.title}</h2>
@@ -120,6 +129,8 @@ export function CommunityStudio() {
                     const r = z
                       .object({ roomId: z.string() })
                       .parse(await authenticatedApi("rooms", { title }));
+                    markLiveHere(r.roomId);
+                    markCountdown(r.roomId);
                     saveLiveMode(r.roomId, mode);
                     // Best effort (one retry): the LIVE still starts if the picture cannot be set,
                     // and the host can set it again from Room controls.
@@ -130,6 +141,8 @@ export function CommunityStudio() {
                     await navigate({ to: "/room/$roomId", params: { roomId: r.roomId } });
                   } catch (e) {
                     setError(e instanceof Error ? e.message : t("Try again"));
+                    // Refused because this account went LIVE elsewhere meanwhile: show that LIVE.
+                    void query.refetch();
                   } finally {
                     setBusy(false);
                   }

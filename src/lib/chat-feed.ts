@@ -1,0 +1,40 @@
+/** A system line in the chat: someone joined, liked, shared, sent a gift, or a match began. */
+export type FeedLine = {
+  id: string;
+  kind: "join" | "like" | "share" | "gift" | "match" | "level";
+  at: number;
+  userId: string;
+  name: string;
+  avatar: string | null;
+  level: number | null;
+  gift?: { name: string; art: string; quantity: number };
+  /** Level-up lines: the level reached (level holds the one before the gift). */
+  to?: number;
+};
+/**
+ * Adds chat lines, keeping one gift line per person and gift: a repeat raises that line's
+ * count and moves it to the bottom, instead of a new "sent Rose ×1" line for every tap.
+ */
+export function mergeFeed(list: FeedLine[], lines: FeedLine[]) {
+  const out = [...list];
+  for (const l of lines) {
+    const g = l.gift;
+    if (l.kind === "gift" && g) {
+      const i = out.findIndex(
+        (o) =>
+          o.kind === "gift" &&
+          o.userId === l.userId &&
+          o.gift?.art === g.art &&
+          o.gift.name === g.name,
+      );
+      const prev = i >= 0 ? out[i] : undefined;
+      if (prev?.gift) {
+        out.splice(i, 1);
+        out.push({ ...l, id: prev.id, gift: { ...g, quantity: prev.gift.quantity + g.quantity } });
+        continue;
+      }
+    }
+    out.push(l);
+  }
+  return out.slice(-60);
+}

@@ -11,8 +11,8 @@ export type VideoGift = {
   /** Seconds; the scene ends on `ended`, or this plus a margin if the clip stalls. */
   duration: number;
   alpha: boolean;
-  /** Milliseconds into the clip where the roar/howl lands (the stage shakes). */
-  impactAt: number;
+  /** Milliseconds into the clip where a roar/howl lands (the stage shakes and flashes). */
+  impacts: number[];
   /** True once the licensed clip is in /public/gifts/video (made with scripts/gift-video.sh). */
   shipped: boolean;
 };
@@ -23,19 +23,64 @@ export const VIDEO_GIFTS: Record<string, VideoGift> = {
     key: "big_lion",
     src: `${base}/big-lion.mp4`,
     poster: `${base}/big-lion.jpg`,
-    duration: 7,
+    duration: 10,
     alpha: false,
-    impactAt: 2600,
-    shipped: false,
+    impacts: [3800, 8700],
+    shipped: true,
+  },
+  lion_family: {
+    key: "lion_family",
+    src: `${base}/lion-family.mp4`,
+    poster: `${base}/lion-family.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [3500],
+    shipped: true,
+  },
+  romantic_dance: {
+    key: "romantic_dance",
+    src: `${base}/romantic-dance.mp4`,
+    poster: `${base}/romantic-dance.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [],
+    shipped: true,
   },
   big_wolf: {
     key: "big_wolf",
     src: `${base}/big-wolf.mp4`,
     poster: `${base}/big-wolf.jpg`,
-    duration: 7,
+    duration: 10,
     alpha: false,
-    impactAt: 1800,
-    shipped: false,
+    impacts: [6000, 7800],
+    shipped: true,
+  },
+  red_dino: {
+    key: "red_dino",
+    src: `${base}/red-dino.mp4`,
+    poster: `${base}/red-dino.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [1000, 3500, 8000],
+    shipped: true,
+  },
+  dragon: {
+    key: "dragon",
+    src: `${base}/dragon.mp4`,
+    poster: `${base}/dragon.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [2000, 5000, 9000],
+    shipped: true,
+  },
+  boss: {
+    key: "boss",
+    src: `${base}/boss.mp4`,
+    poster: `${base}/boss.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [],
+    shipped: true,
   },
 };
 
@@ -57,6 +102,9 @@ export function videoGiftSource(gift: VideoGift) {
   return ready.get(gift.key) ?? gift.src;
 }
 
+/** Queue of downloads: one clip at a time, so the LIVE's own video keeps its bandwidth. */
+let chain: Promise<void> = Promise.resolve();
+
 /** Downloads the clips of the given art keys in the background (skipped on Save-Data). */
 export function preloadVideoGifts(artKeys: string[]) {
   if (typeof window === "undefined") return;
@@ -65,12 +113,13 @@ export function preloadVideoGifts(artKeys: string[]) {
   for (const key of artKeys) {
     const gift = VIDEO_GIFTS[key];
     if (!gift || ready.has(key) || loading.has(key)) continue;
-    loading.set(
-      key,
-      fetch(gift.src, { cache: "force-cache" })
+    const job = chain.then(() =>
+      fetch(gift.src, { cache: "force-cache", priority: "low" } as RequestInit)
         .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
         .then((blob) => void ready.set(key, URL.createObjectURL(blob)))
         .catch(() => void loading.delete(key)),
     );
+    loading.set(key, job);
+    chain = job;
   }
 }

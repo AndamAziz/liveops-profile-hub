@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { STAGE_LAYOUTS, STAGE_LAYOUT_LABELS, type StageLayout } from "@/lib/stage-layout";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import {
@@ -60,7 +61,18 @@ function useSeatRunner(roomId: string) {
   return { run, busy, error };
 }
 
+/** How many small blocks draw each layout's picture in the picker. */
+const LAYOUT_ICON_PARTS: Record<StageLayout, number> = {
+  full: 1,
+  panel: 4,
+  fixed: 6,
+  grid: 6,
+  spotlight: 5,
+  roundtable: 5,
+};
+
 /** Viewer side: TikTok-style sheet to request a guest seat (mic only or with camera). */
+
 export function ViewerSeatPanel({
   roomId,
   mine,
@@ -183,8 +195,8 @@ export function HostSeatPanel({
 }: {
   roomId: string;
   seats: Seat[];
-  layout?: "panel" | "grid";
-  onLayout?: ((layout: "panel" | "grid") => void) | undefined;
+  layout?: StageLayout;
+  onLayout?: ((layout: StageLayout) => void) | undefined;
   onProfile: (id: string) => void;
   /** Called once the last request is answered or an invite is sent: the sheet closes. */
   onDone?: () => void;
@@ -230,22 +242,21 @@ export function HostSeatPanel({
     <div className="kt-seats">
       {onLayout && (
         <div className="kt-layout-pick" role="radiogroup" aria-label={t("Room style")}>
-          {(["panel", "grid"] as const).map((l) => (
+          {STAGE_LAYOUTS.map((l) => (
             <button
               key={l}
               type="button"
               role="radio"
               aria-checked={layout === l}
               className={layout === l ? "is-active" : ""}
-              onClick={() => onLayout(l)}
+              onClick={() => layout !== l && onLayout(l)}
             >
               <span className={`kt-layout-icon is-${l}`} aria-hidden="true">
-                <i />
-                <i />
-                <i />
-                <i />
+                {Array.from({ length: LAYOUT_ICON_PARTS[l] }, (_, i) => (
+                  <i key={i} />
+                ))}
               </span>
-              {t(l === "panel" ? "Side panel" : "Grid")}
+              <span>{t(STAGE_LAYOUT_LABELS[l])}</span>
             </button>
           ))}
         </div>

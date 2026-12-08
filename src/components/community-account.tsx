@@ -487,9 +487,13 @@ export function WalletPage() {
               ? "Coins from Kurd Tik"
               : r === "owner_mint"
                 ? "Owner top-up"
-                : r === "purchase"
-                  ? "Recharge"
-                  : r,
+                : r === "host_share_received"
+                  ? "15% from your mic guests"
+                  : r === "host_share_paid"
+                    ? "LIVE host share (15%)"
+                    : r === "purchase"
+                      ? "Recharge"
+                      : r,
     );
   return (
     <UserShell>
@@ -616,10 +620,18 @@ const NOTIFICATION_ICONS: Record<string, ReactNode> = {
   live_started: <Radio size={18} />,
   guest_invitation: <Users size={18} />,
   coins_received: <Coins size={18} />,
+  host_share: <Coins size={18} />,
 };
 /** "+1,000 coins · balance 5,000" (written by the server) → amount and new balance. */
 function topUp(body: string) {
   const m = /^\+([\d,]+)\D+([\d,]+)/.exec(body);
+  return m
+    ? { amount: Number(m[1]!.replace(/,/g, "")), balance: Number(m[2]!.replace(/,/g, "")) }
+    : null;
+}
+/** "-150 coins · 15% of 1,000 gift coins went to the LIVE host · balance 756,521" (server). */
+function hostShare(body: string) {
+  const m = /^-([\d,]+)\D.*balance ([\d,]+)$/.exec(body);
   return m
     ? { amount: Number(m[1]!.replace(/,/g, "")), balance: Number(m[2]!.replace(/,/g, "")) }
     : null;
@@ -750,6 +762,16 @@ export function NotificationsPage() {
                     <span>
                       {t(n.title)} · {t("Balance")}:{" "}
                       {topUp(n.body ?? "")!.balance.toLocaleString("en")}
+                    </span>
+                  </span>
+                ) : n.kind === "host_share" && hostShare(n.body ?? "") ? (
+                  <span className="kt-note-main">
+                    <strong className="kt-note-coins is-minus">
+                      −{hostShare(n.body ?? "")!.amount.toLocaleString("en")} {t("Coins")}
+                    </strong>
+                    <span>
+                      {t("15% of your LIVE gifts went to the host")} · {t("Balance")}:{" "}
+                      {hostShare(n.body ?? "")!.balance.toLocaleString("en")}
                     </span>
                   </span>
                 ) : (

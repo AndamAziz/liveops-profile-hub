@@ -1,4 +1,7 @@
 import { canShareNatively, copyText, shareLink } from "@/lib/share";
+import { LiveCountdown } from "@/components/kt/live-countdown";
+import { beautySupported, setBeauty, useBeauty } from "@/lib/beauty";
+import { isTiledLayout, type StageLayout } from "@/lib/stage-layout";
 import {
   useCallback,
   useEffect,
@@ -22,6 +25,7 @@ import {
   Gift,
   Crown,
   Coins,
+  ArrowLeftRight,
   LoaderCircle,
   Plus,
   Check,
@@ -44,6 +48,10 @@ import {
   Sparkles,
   Languages,
   ShieldUser,
+  MessageSquare,
+  MessageSquareOff,
+  Video,
+  VideoOff,
 } from "lucide-react";
 import {
   authenticatedApi,
@@ -90,6 +98,7 @@ import { GiftScene, type SceneGift } from "./kt/gift-scene";
 import { VideoGiftScene } from "./kt/video-gift";
 import { preloadVideoGifts, VIDEO_GIFT_KEYS, videoGift } from "@/lib/video-gifts";
 import { readLiveMode, type LiveMode } from "@/lib/live-mode";
+import { mergeFeed, type FeedLine } from "@/lib/chat-feed";
 import { GiftBoxIcon, GuestsIcon, MatchIcon, ShareArrowIcon, WaveIcon } from "./kt/room-icons";
 import { compactNumber } from "@/lib/video-queries";
 import type { LiveSnapshot } from "@/lib/phase3-schemas";
@@ -133,19 +142,6 @@ type GiftBanner = {
   art: string;
   count: number;
   at: number;
-};
-/** A system line in the chat: someone joined, liked, shared, sent a gift, or a match began. */
-type FeedLine = {
-  id: string;
-  kind: "join" | "like" | "share" | "gift" | "match" | "level";
-  at: number;
-  userId: string;
-  name: string;
-  avatar: string | null;
-  level: number | null;
-  gift?: { name: string; art: string; quantity: number };
-  /** Level-up lines: the level reached (level holds the one before the gift). */
-  to?: number;
 };
 /** A viewer's gift lifted their level: the whole LIVE sees it. */
 type LevelUp = {
@@ -216,6 +212,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const [typing, setTyping] = useState(false);
   const [now, setNow] = useState(0);
   const [followBusy, setFollowBusy] = useState(false);
+  /** Guests followed from their tile's "+" (hidden at once, before the server confirms). */
+  const [justFollowed, setJustFollowed] = useState<string[]>([]);
   // Chosen on the Go LIVE screen: camera, voice only, or gaming (screen share).
   const [liveMode] = useState<LiveMode>(() => readLiveMode(roomId));
   const hostCamera = liveMode === "camera";
@@ -234,6 +232,58 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const [scene, setScene] = useState<SceneGift | null>(null);
   const sceneQueue = useRef<SceneGift[]>([]);
   const nextScene = useCallback(() => setScene(sceneQueue.current.shift() ?? null), []);
+  /** Own gifts shown the moment they are tapped, by art key; the server's copies are skipped. */
+  const ownShown = useRef(new Map<string, number>());
+  const selfRef = useRef(selfId);
+  selfRef.current = selfId;
+  const showOwnGift = useCallback(
+    (g: { name: string; art: string; type: string; quantity: number }) => {
+      ownShown.current.set(g.art, (ownShown.current.get(g.art) ?? 0) + 1);
+      const me = directory.self;
+      const sender = me.display_name || me.username || "";
+      const now = Date.now();
+      const key = `${me.id}:${g.name}`;
+      setBanners((list) => {
+        const found = list.find((b) => b.key === key);
+        const rest = list.filter((b) => b.key !== key);
+        return [
+          ...rest,
+          found
+            ? { ...found, count: found.count + g.quantity, at: now }
+            : {
+                key,
+                senderId: me.id,
+                name: g.name,
+                sender,
+                avatar: me.avatar_url,
+                level: me.level,
+                art: g.art,
+                count: g.quantity,
+                at: now,
+              },
+        ].slice(-2);
+      });
+      const type = videoGift(g.art) ? "video" : g.type;
+      if (type === "fullscreen" || type === "medium" || type === "video") {
+        sceneQueue.current.push({
+          id: `own-${now}-${Math.random()}`,
+          type,
+          name: g.name,
+          art: g.art,
+          sender,
+          avatar: me.avatar_url,
+          quantity: g.quantity,
+        });
+        setScene((current) => current ?? sceneQueue.current.shift() ?? null);
+      } else playGiftSound(g.art, "common");
+    },
+    [directory.self],
+  );
+  /** A tap that failed: its server copy will never come, so stop waiting to skip it. */
+  const forgetOwnGift = useCallback((art: string) => {
+    const n = ownShown.current.get(art) ?? 0;
+    if (n > 0) ownShown.current.set(art, n - 1);
+  }, []);
   // Big video gifts download quietly a moment after joining, so they start at once.
   useEffect(() => {
     const timer = window.setTimeout(() => preloadVideoGifts(VIDEO_GIFT_KEYS), 3000);
@@ -383,7 +433,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
 
   function pushFeed(lines: FeedLine[]) {
     if (!lines.length) return;
-    setFeed((list) => [...list, ...lines].slice(-60));
+    setFeed((list) => mergeFeed(list, lines));
   }
 
   // Room events become chat lines, entrance banners, gift banners and gift scenes.
@@ -420,8 +470,14 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 quantity: num(pl["quantity"]) ?? 1,
               },
             };
-            gifts.push(line);
             lines.push(line);
+            // Already shown on this phone the moment it was tapped: only the chat line is new.
+            const shown = ownShown.current.get(line.gift!.art) ?? 0;
+            if (line.userId === selfRef.current && shown > 0) {
+              ownShown.current.set(line.gift!.art, shown - 1);
+              continue;
+            }
+            gifts.push(line);
             const type = videoGift(line.gift!.art) ? "video" : str(pl["animationType"], "small");
             if (type === "fullscreen" || type === "medium" || type === "video")
               sceneQueue.current.push({
@@ -723,17 +779,30 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     // Sent quickly so PK scores move with the taps (the server accepts a batch every 400ms).
     flushTimer.current ??= setTimeout(() => void flushTaps(), 350);
   }
+  /** Only the host's picture (and the chat's empty space) is a like surface, TikTok style:
+   *  a tap on a guest's tile opens that guest instead. */
   function onStageTap(e: MouseEvent<HTMLDivElement>) {
-    if (p.is_host || (e.target as HTMLElement).closest("button, a, input, video[controls]")) return;
+    const target = e.target as HTMLElement;
+    if (target.closest("button, a, input, video[controls]")) return;
+    const guest = target.closest<HTMLElement>(".kt-tile[data-member]:not(.is-host)");
+    if (guest) return void selectOnStage(guest.dataset["member"] ?? "");
+    if (p.is_host || target.closest(".kt-tile-free, .kt-stage-side, .kt-stage-mini")) return;
     tapLike(e.clientX, e.clientY);
   }
-  async function follow() {
-    setFollowBusy(true);
+  function onChatTap(e: MouseEvent<HTMLElement>) {
+    if (p.is_host || typing) return;
+    if ((e.target as HTMLElement).closest(".kt-room-msg, .kt-room-pin, button, a, input")) return;
+    tapLike(e.clientX, e.clientY);
+  }
+  async function follow(target = data.room.host_id) {
+    if (target === data.room.host_id) setFollowBusy(true);
+    else setJustFollowed((list) => [...list, target]);
     try {
-      await community({ data: { op: "social", action: "follow", target: data.room.host_id } });
+      await community({ data: { op: "social", action: "follow", target } });
       await cache.invalidateQueries({ queryKey: ["community-room", roomId, "extras"] });
     } catch {
       setError(t("Try again"));
+      setJustFollowed((list) => list.filter((id) => id !== target));
     } finally {
       setFollowBusy(false);
     }
@@ -759,7 +828,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       /* dismissed */
     }
   }
-  async function setLayout(layout: "panel" | "grid") {
+  async function setLayout(layout: StageLayout) {
     try {
       await authenticatedApi("live/interactions", { op: "engage", roomId, kind: "layout", layout });
       await query.refetch();
@@ -791,6 +860,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     muted: s.host_muted,
     coins: extras.data?.received[s.user_id] ?? 0,
     background: s.background,
+    followed: extras.data
+      ? extras.data.followed.includes(s.user_id) || justFollowed.includes(s.user_id)
+      : undefined,
   }));
   const publishing = p.is_host || mySeat?.status === "active";
   const openProfile = (id: string) => {
@@ -798,11 +870,17 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     if (p.can_moderate && id !== selfId && id !== data.room.host_id) setActionsFor({ userId: id });
     else setProfile(id);
   };
-  /** Tapping someone on the stage: managers get member actions; viewers gift that guest. */
+  /** Tapping someone's picture on the stage: their profile (member actions for managers);
+   *  your own guest tile opens "My seat". */
   const selectOnStage = (id: string) => {
     if (id && id === selfId && !p.is_host && mySeat?.status === "active") return setSheet("seat");
     if (!id || id === selfId) return;
-    if (id === data.room.host_id || p.can_moderate) return openProfile(id);
+    openProfile(id);
+  };
+  /** Tapping someone's name on the stage: the gift panel with them chosen (TikTok style). */
+  const giftOnStage = (id: string) => {
+    if (id && id === selfId && !p.is_host && mySeat?.status === "active") return setSheet("seat");
+    if (!id || id === selfId) return;
     setGiftTo(id);
     setSheet("gift");
   };
@@ -895,7 +973,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       >
         <div className="kt-room-stage" ref={stageRef}>
           <div
-            className={`kt-room-media ${battle ? "is-battle" : ""} ${!battle && guestMembers.length && p.stage_layout === "grid" ? "has-guests" : ""}`}
+            className={`kt-room-media ${battle ? "is-battle" : ""} ${!battle && guestMembers.length && isTiledLayout(p.stage_layout) ? "has-guests" : ""}`}
             onClick={onStageTap}
           >
             {battle ? (
@@ -949,8 +1027,21 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                     : undefined
                 }
                 onSelect={selectOnStage}
+                onGift={giftOnStage}
+                onFollow={(id) => void follow(id)}
+                onGuestMic={
+                  manager
+                    ? (id, mute) =>
+                        void seatAction(roomId, mute ? "mute" : "unmute", { targetId: id })
+                          .then(() =>
+                            cache.invalidateQueries({ queryKey: ["community-room", roomId] }),
+                          )
+                          .catch(() => setError(t("Try again")))
+                    : undefined
+                }
               />
             )}
+            {p.is_host && <LiveCountdown roomId={roomId} />}
           </div>
           <div className="kt-room-shade" />
 
@@ -1128,6 +1219,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             className={`kt-room-chat ${typing ? "is-open" : ""}`}
             aria-label={t("Comments")}
             onScroll={onChatScroll}
+            onClick={onChatTap}
           >
             {/* A pinned comment sits right above the chat and stays there while it scrolls. */}
             {pinned && (
@@ -1405,6 +1497,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                       room_id: roomId,
                       name: m.name,
                       avatar: m.avatar,
+                      coins: extras.data?.received[m.id] ?? 0,
                     }))
                 : (battle?.participants ??
                   (guestMembers.length
@@ -1415,11 +1508,14 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                           room_id: roomId,
                           name: m.name,
                           avatar: m.avatar,
+                          coins: extras.data?.received[m.id] ?? 0,
                         }))
                     : []))
             }
             initialRecipient={giftTo ?? undefined}
             onSent={() => void query.refetch()}
+            onTap={showOwnGift}
+            onFail={forgetOwnGift}
             onClose={() => {
               setSheet("");
               setGiftTo(null);
@@ -2333,27 +2429,46 @@ function BattleView({
 }
 
 const QUANTITIES = [1, 10, 99];
+/** How long the Combo button waits for the next tap (its ring counts this down). */
+export const COMBO_MS = 3000;
+/** Gifts from this price up (and video gifts) are sent once per Send, with no Combo button. */
+export const COMBO_MAX_COINS = 1000;
 
 /**
- * Gift drawer: a 4-column grid where the selected gift carries its own Send button. Tapping Send
- * again within a few seconds builds a combo, and the drawer stays open like TikTok's.
+ * Gift drawer, as on TikTok: tapping a gift selects it and gives it a Send button; Send sends
+ * it at once (shown in the room before the server answers). Cheaper gifts then turn Send into
+ * a round Combo button whose ring counts down: each tap sends one more and restarts the ring.
+ * When the ring runs out (or after an expensive gift) the drawer closes.
  */
-function GiftPanel({
+export function GiftPanel({
   roomId,
   host,
   hostName,
   hosts,
   initialRecipient,
   onSent,
+  onTap,
+  onFail,
   onClose,
 }: {
   roomId: string;
   host: string;
   hostName: string;
-  hosts: { user_id: string; room_id: string; name: string; avatar?: string | null }[];
+  hosts: {
+    user_id: string;
+    room_id: string;
+    name: string;
+    avatar?: string | null;
+    /** Coins they have received in this LIVE (shown in the "send to" grid). */
+    coins?: number;
+  }[];
   /** Preselected person (tapping a guest's tile opens the panel for them). */
   initialRecipient?: string | undefined;
   onSent: () => void;
+  /** Shows the gift in the room at once, before the server has answered. */
+  onTap?: (g: { name: string; art: string; type: string; quantity: number }) => void;
+  /** A tap the server refused (its room copy will never arrive). */
+  onFail?: (art: string) => void;
   /** Called a moment after the last gift of a combo, so the panel gets out of the way. */
   onClose?: () => void;
 }) {
@@ -2381,6 +2496,7 @@ function GiftPanel({
         ? (hosts[0]?.user_id ?? host)
         : host,
   );
+  const [picking, setPicking] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [error, setError] = useState("");
   const [combo, setCombo] = useState<{ gift: string; count: number; at: number } | null>(null);
@@ -2392,12 +2508,19 @@ function GiftPanel({
   const balance = wallet?.wallet.balance ?? 0;
   const unlimited = wallet?.wallet.unlimited ?? false;
   const cost = (gift?.coin_cost ?? 0) * quantity;
-  const recipients: { user_id: string; room_id: string; name: string; avatar?: string | null }[] =
-    hosts.length ? hosts : [{ user_id: host, room_id: roomId, name: hostName }];
+  type CatalogGift = NonNullable<typeof data>["gifts"][number];
+  const recipients: typeof hosts = hosts.length
+    ? hosts
+    : [{ user_id: host, room_id: roomId, name: hostName }];
+  const chosen = recipients.find((h) => h.user_id === recipient);
   // When you stop tapping Send for a moment (and every tap has gone through), the combo ends and
   // the panel closes itself.
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const comboable = (g: { coin_cost: number; art_key: string }) =>
+    g.coin_cost < COMBO_MAX_COINS && !videoGift(g.art_key);
+  const comboGift = data?.gifts.find((g) => g.id === combo?.gift);
+  const comboOn = Boolean(comboGift && comboable(comboGift));
   useEffect(() => {
     if (!combo) return;
     let timer: ReturnType<typeof setTimeout>;
@@ -2409,19 +2532,25 @@ function GiftPanel({
       setCombo(null);
       closeRef.current?.();
     };
-    timer = setTimeout(tick, 1000);
+    // The Combo button waits for another tap; an expensive gift closes the drawer at once.
+    timer = setTimeout(tick, comboOn ? COMBO_MS : 700);
     return () => clearTimeout(timer);
-  }, [combo]);
+  }, [combo, comboOn]);
 
-  /** Counts the tap at once and sends it in the background: no waiting between taps. */
-  function sendGift() {
-    if (!gift) return;
-    if (!unlimited && balance - spent < cost) {
+  /**
+   * One tap on a gift sends it: the tap is counted and shown in the room at once and sent in
+   * the background, so there is no waiting between taps.
+   */
+  function sendGift(gift: CatalogGift) {
+    const price = gift.coin_cost * quantity;
+    // Before the balance has loaded the server decides, so the first tap is never refused here.
+    if (wallet && !unlimited && balance - spent < price) {
       setError("Not enough coins");
       return;
     }
     setError("");
-    const sent = { id: gift.id, quantity, price: cost };
+    const sent = { id: gift.id, quantity, price };
+    onTap?.({ name: gift.name, art: gift.art_key, type: gift.animation_type, quantity });
     setCombo((c) =>
       c && c.gift === sent.id
         ? { gift: sent.id, count: c.count + sent.quantity, at: Date.now() }
@@ -2439,6 +2568,7 @@ function GiftPanel({
       .then(() => onSent())
       .catch((e: unknown) => {
         // Keep the panel open and say why; this tap is taken off the combo.
+        onFail?.(gift.art_key);
         setError(e instanceof Error ? e.message : "Try again");
         setCombo(null);
       })
@@ -2454,22 +2584,48 @@ function GiftPanel({
 
   return (
     <div className="kt-gift-panel">
-      <div className="kt-gift-to" role="radiogroup" aria-label={t("Send to")}>
-        <span className="kt-gift-to-label">{t("Send to")}</span>
-        {recipients.map((h) => (
-          <button
-            key={h.user_id}
-            type="button"
-            role="radio"
-            aria-checked={recipient === h.user_id}
-            className={recipient === h.user_id ? "is-active" : ""}
-            onClick={() => setRecipient(h.user_id)}
-          >
-            <Avatar src={h.avatar ?? null} name={h.name} size={20} />
-            <span>{h.name}</span>
-          </button>
-        ))}
+      {/* TikTok style: one chip with the person the gift goes to (the host unless you
+          picked someone); ⇄ opens everyone on the stage to choose from. */}
+      <div className="kt-gift-to">
+        <button
+          type="button"
+          className="kt-gift-to-chip"
+          aria-label={`${t("Send to")} ${chosen?.name ?? hostName}`}
+          aria-expanded={recipients.length > 1 ? picking : undefined}
+          disabled={recipients.length < 2}
+          onClick={() => setPicking((v) => !v)}
+        >
+          <Avatar src={chosen?.avatar ?? null} name={chosen?.name ?? hostName} size={24} />
+          <span>{chosen?.name ?? hostName}</span>
+          {recipients.length > 1 && <ArrowLeftRight size={15} strokeWidth={2.4} />}
+        </button>
       </div>
+      {picking && (
+        <div className="kt-gift-who" role="radiogroup" aria-label={t("Send to")}>
+          {recipients.map((h) => (
+            <button
+              key={h.user_id}
+              type="button"
+              role="radio"
+              aria-checked={recipient === h.user_id}
+              className={recipient === h.user_id ? "is-active" : ""}
+              onClick={() => {
+                setRecipient(h.user_id);
+                setPicking(false);
+              }}
+            >
+              <Avatar src={h.avatar ?? null} name={h.name} size={46} />
+              <span>{h.name}</span>
+              {h.coins !== undefined && (
+                <small>
+                  <Coins size={11} strokeWidth={2.6} />
+                  {compactNumber(h.coins, locale)}
+                </small>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="kt-gift-grid">
         {!data && <p className="kt-muted kt-center">{t("Loading…")}</p>}
         {data?.gifts.map((g) => {
@@ -2483,27 +2639,61 @@ function GiftPanel({
                 type="button"
                 className="kt-gift-pick"
                 aria-pressed={active}
-                onClick={() => {
-                  setSelected(g.id);
-                  setError("");
+                aria-label={g.name}
+                onClick={(e) => {
+                  if (selected !== g.id) {
+                    setSelected(g.id);
+                    setError("");
+                    // Keep the chosen gift (and its Send button) fully in view.
+                    const item = e.currentTarget.parentElement;
+                    requestAnimationFrame(() =>
+                      item?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }),
+                    );
+                  }
                 }}
               >
                 <GiftArt artKey={g.art_key} rarity={g.rarity} animate={active} />
-                {!active && <span>{g.name}</span>}
-                <small>
-                  <Coins size={11} /> {g.coin_cost.toLocaleString()}
-                </small>
+                <span>{g.name}</span>
+                {!active && (
+                  <small>
+                    <Coins size={11} /> {g.coin_cost.toLocaleString()}
+                  </small>
+                )}
               </button>
-              {active && (
-                <button type="button" className="kt-gift-send" onClick={sendGift}>
-                  {t("Send")}
-                </button>
-              )}
-              {active && combo?.gift === g.id && (
-                <b key={combo.at} className="kt-gift-combo-tag">
-                  ×{combo.count}
-                </b>
-              )}
+              {active &&
+                (combo?.gift === g.id && comboable(g) ? (
+                  <button
+                    type="button"
+                    className="kt-gift-combo-btn"
+                    aria-label={`${t("Combo")} ${g.name} ×${combo.count}`}
+                    onClick={() => sendGift(g)}
+                  >
+                    <svg key={combo.at} viewBox="0 0 64 64" aria-hidden="true">
+                      <circle cx="32" cy="32" r="29" />
+                      <circle
+                        className="kt-gift-combo-ring"
+                        cx="32"
+                        cy="32"
+                        r="29"
+                        pathLength="100"
+                        style={{ animationDuration: `${COMBO_MS}ms` }}
+                      />
+                    </svg>
+                    <small>{t("Combo")}</small>
+                    <b key={`n${combo.at}`} dir="ltr">
+                      ×{combo.count}
+                    </b>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="kt-gift-send"
+                    aria-label={`${t("Send")} ${g.name}`}
+                    onClick={() => sendGift(g)}
+                  >
+                    {t("Send")}
+                  </button>
+                ))}
             </div>
           );
         })}
@@ -2531,14 +2721,37 @@ function GiftPanel({
           ))}
         </div>
       </div>
+      {/* Always-visible Send for the chosen gift, so it never hides below the scroll. */}
       {gift && (
-        <p className="kt-gift-total">
-          {gift.name} ×{quantity} · <Coins size={12} /> {cost.toLocaleString()}
-        </p>
+        <button
+          type="button"
+          className={`kt-gift-sendbar ${combo?.gift === gift.id ? "is-combo" : ""}`}
+          aria-label={`${t("Send")} ${gift.name} ×${quantity}`}
+          onClick={() => sendGift(gift)}
+        >
+          <span className="kt-gift-sendbar-art">
+            <GiftArt artKey={gift.art_key} rarity={gift.rarity} />
+          </span>
+          <span className="kt-gift-sendbar-text">
+            <b>{gift.name}</b>
+            <small>
+              <Coins size={11} /> {cost.toLocaleString()}
+            </small>
+          </span>
+          <span className="kt-gift-sendbar-go" dir="ltr">
+            {combo?.gift === gift.id ? `×${combo.count}` : t("Send")}
+          </span>
+        </button>
       )}
       {error && (
         <p className="kt-error" role="alert">
           {t(error)}
+          {error === "Not enough coins" && (
+            <>
+              {" · "}
+              <Link to="/wallet">{t("Recharge")}</Link>
+            </>
+          )}
         </p>
       )}
     </div>
@@ -2675,13 +2888,14 @@ function UserActions({
     label: string;
     run: () => void;
     danger?: boolean;
+    active?: boolean;
   }[] = [];
   if (message)
     items.push(
       {
         key: "pin",
         icon: <Pin size={19} />,
-        label: t("Pin comment for 25 seconds"),
+        label: t("Pin"),
         run: () =>
           void run(
             "pin",
@@ -2698,7 +2912,7 @@ function UserActions({
       {
         key: "hide",
         icon: <Trash2 size={19} />,
-        label: t("Delete comment"),
+        label: t("Delete"),
         danger: true,
         run: () =>
           void run(
@@ -2717,7 +2931,7 @@ function UserActions({
   items.push({
     key: "profile",
     icon: <UserRound size={19} />,
-    label: t("View profile"),
+    label: t("Profile"),
     run: onProfile,
   });
   if (limited) {
@@ -2726,7 +2940,7 @@ function UserActions({
     items.push({
       key: "approve",
       icon: <Mic size={19} />,
-      label: t("Accept mic request"),
+      label: t("Accept"),
       run: () =>
         void run("approve", () => seatAction(roomId, "approve", { targetId: userId }), "Done"),
     });
@@ -2734,7 +2948,7 @@ function UserActions({
     items.push({
       key: "invite",
       icon: <UserPlus size={19} />,
-      label: t("Invite to the stage"),
+      label: t("Invite"),
       run: () =>
         void run(
           "invite",
@@ -2743,30 +2957,45 @@ function UserActions({
         ),
     });
   if (!limited && seat?.status === "active")
-    items.push({
-      key: "kick",
-      icon: <ChevronDown size={19} />,
-      label: t("Remove from stage"),
-      run: () => void run("kick", () => seatAction(roomId, "kick", { targetId: userId }), "Done"),
-    });
+    items.push(
+      {
+        // Takes the guest's microphone away (or gives it back); they cannot turn it on meanwhile.
+        key: "mic",
+        icon: seat.host_muted ? <MicOff size={19} /> : <Mic size={19} />,
+        label: t(seat.host_muted ? "Unmute mic" : "Mute mic"),
+        active: seat.host_muted,
+        run: () =>
+          void run(
+            "mic",
+            () => seatAction(roomId, seat.host_muted ? "unmute" : "mute", { targetId: userId }),
+            "Done",
+          ),
+      },
+      {
+        key: "kick",
+        icon: <ChevronDown size={19} />,
+        label: t("Remove"),
+        run: () => void run("kick", () => seatAction(roomId, "kick", { targetId: userId }), "Done"),
+      },
+    );
   if (!limited && (!isAdmin || isHost))
     items.push(
       {
         key: "mute",
-        icon: <MicOff size={19} />,
-        label: t("Mute comments for 10 minutes"),
+        icon: <MessageSquareOff size={19} />,
+        label: t("Mute chat"),
         run: () => void run("mute", control("mute", { minutes: 10 }), "Muted"),
       },
       {
         key: "unmute",
-        icon: <Mic size={19} />,
-        label: t("Unmute"),
+        icon: <MessageSquare size={19} />,
+        label: t("Unmute chat"),
         run: () => void run("unmute", control("unmute"), "Done"),
       },
       {
         key: "block",
         icon: <Ban size={19} />,
-        label: t("Ban from this LIVE"),
+        label: t("Ban"),
         danger: true,
         run: () => {
           if (window.confirm(t("Ban this person from your LIVE?")))
@@ -2780,13 +3009,13 @@ function UserActions({
         ? {
             key: "unmod",
             icon: <ShieldOff size={19} />,
-            label: t("Remove as LIVE admin"),
+            label: t("Remove admin"),
             run: () => void run("unmod", control("moderator_remove"), "Done"),
           }
         : {
             key: "mod",
             icon: <ShieldCheck size={19} />,
-            label: t("Make LIVE admin"),
+            label: t("Make admin"),
             run: () => void run("mod", control("moderator_add"), "Now a LIVE admin"),
           },
     );
@@ -2803,18 +3032,21 @@ function UserActions({
           </div>
         </div>
       )}
-      {items.map((item) => (
-        <button
-          key={item.key}
-          type="button"
-          className={item.danger ? "is-danger" : ""}
-          disabled={Boolean(busy)}
-          onClick={item.run}
-        >
-          {busy === item.key ? <LoaderCircle className="spinner" size={19} /> : item.icon}
-          <span>{item.label}</span>
-        </button>
-      ))}
+      <div className="kt-action-grid">
+        {items.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            className={`${item.danger ? "is-danger" : ""} ${item.active ? "is-active" : ""}`}
+            aria-pressed={item.active === undefined ? undefined : item.active}
+            disabled={Boolean(busy)}
+            onClick={item.run}
+          >
+            <i>{busy === item.key ? <LoaderCircle className="spinner" size={19} /> : item.icon}</i>
+            <span>{item.label}</span>
+          </button>
+        ))}
+      </div>
       {error && (
         <p className="kt-error" role="alert">
           {error}
@@ -3011,68 +3243,35 @@ function RoomSettings({
         />
       )}
       {onAir && media.ready && (
-        <>
-          <label className="kt-settings-row" htmlFor="room-camera">
-            <span>
-              <strong>{t("Camera")}</strong>
-              <small>{t(media.camera ? "Viewers can see you" : "Your camera is off")}</small>
-            </span>
-            <Switch
-              id="room-camera"
-              checked={media.camera}
-              onCheckedChange={(on) => void setStageCamera(roomId, on)}
-            />
-          </label>
-          {media.camera && (
-            <div className="kt-settings-row">
-              <span>
-                <strong>{t("Switch camera")}</strong>
-                <small>{t("Front or back camera")}</small>
-              </span>
-              <button
-                type="button"
-                className="kt-settings-flip"
-                aria-label={t("Switch camera")}
-                onClick={() => void flipStageCamera(roomId)}
-              >
-                <SwitchCamera size={18} />
-              </button>
-            </div>
-          )}
-          <label className="kt-settings-row" htmlFor="room-mic">
-            <span>
-              <strong>{t("Microphone")}</strong>
-              <small>
-                {t(
-                  media.micLocked
-                    ? "Muted by host"
-                    : media.mic
-                      ? "Viewers can hear you"
-                      : "You are muted — viewers cannot hear you",
-                )}
-              </small>
-            </span>
-            <Switch
-              id="room-mic"
-              checked={media.mic}
-              disabled={media.micLocked}
-              onCheckedChange={(on) => void setStageMic(roomId, on)}
-            />
-          </label>
-        </>
+        // Icon tools, TikTok style: the icon says what it does, a tiny caption underneath.
+        <div className="kt-tools">
+          <ToolButton
+            on={media.camera}
+            label={t("Camera")}
+            icon={media.camera ? <Video size={20} /> : <VideoOff size={20} />}
+            onClick={() => void setStageCamera(roomId, !media.camera)}
+          />
+          <ToolButton
+            label={t("Flip")}
+            icon={<SwitchCamera size={20} />}
+            disabled={!media.camera}
+            onClick={() => void flipStageCamera(roomId)}
+          />
+          <ToolButton
+            on={media.mic}
+            label={t(media.micLocked ? "Muted by host" : "Mic")}
+            icon={media.mic ? <Mic size={20} /> : <MicOff size={20} />}
+            disabled={media.micLocked}
+            onClick={() => void setStageMic(roomId, !media.mic)}
+          />
+          {beautySupported() && <BeautyTool disabled={!media.camera} />}
+        </div>
       )}
       {!seatOnly && (
         <>
           <label className="kt-settings-row" htmlFor="room-comments">
             <span>
               <strong>{t("Comments")}</strong>
-              <small>
-                {t(
-                  comments
-                    ? "Viewers can write in the chat"
-                    : "Chat is off — viewers can still tap to like",
-                )}
-              </small>
             </span>
             <Switch
               id="room-comments"
@@ -3089,7 +3288,6 @@ function RoomSettings({
                 <strong>
                   {t("Mute")} {opponent}
                 </strong>
-                <small>{t("Your viewers will not hear the other host")}</small>
               </span>
               <Switch
                 id="room-opponent"
@@ -3131,7 +3329,6 @@ function RoomSettings({
           <button type="button" className="kt-settings-row" onClick={onViewers}>
             <span>
               <strong>{t("Viewers")}</strong>
-              <small>{t("Tap a viewer to mute, block or invite them")}</small>
             </span>
             <Users size={18} />
           </button>
@@ -3166,5 +3363,53 @@ function RoomSettings({
         </>
       )}
     </div>
+  );
+}
+
+/** A round icon tool with a tiny caption (room Settings: camera, flip, mic, beauty). */
+function ToolButton({
+  icon,
+  label,
+  on,
+  extra = false,
+  disabled = false,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  /** Switches show their state; plain actions (flip) leave it out. */
+  on?: boolean;
+  /** An extra (beauty): off is plain and on is pink, instead of off showing as a warning. */
+  extra?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={`kt-tool ${on === false && !extra ? "is-off" : ""} ${on ? (extra ? "is-accent" : "is-on") : ""}`}
+      aria-pressed={on}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <i>{icon}</i>
+      <span>{label}</span>
+    </button>
+  );
+}
+
+/** The soft "beauty" look on your camera, remembered on this device. */
+function BeautyTool({ disabled }: { disabled: boolean }) {
+  const { t } = useI18n();
+  const on = useBeauty();
+  return (
+    <ToolButton
+      on={on}
+      label={t("Beauty")}
+      extra
+      icon={<Sparkles size={20} />}
+      disabled={disabled}
+      onClick={() => setBeauty(!on)}
+    />
   );
 }

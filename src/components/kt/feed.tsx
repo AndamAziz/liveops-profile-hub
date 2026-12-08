@@ -260,7 +260,8 @@ export function LiveSlide({
         <div className="kt-live-center" aria-hidden={active}>
           <Avatar src={room.avatar_url} name={name} size={104} live />
         </div>
-        {active && selfId && (
+        {/* Never for one's own LIVE: the same account joining would take the broadcast. */}
+        {active && selfId && selfId !== room.host_id && (
           <div className="kt-live-video">
             <LiveStage
               roomId={room.id}

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { STAGE_LAYOUTS } from "./stage-layout";
 const id = z.uuid();
 export const interactionSchema = z.discriminatedUnion("op", [
   z
@@ -7,7 +8,7 @@ export const interactionSchema = z.discriminatedUnion("op", [
       roomId: id,
       kind: z.enum(["tap", "share", "layout", "background"]),
       count: z.number().int().min(1).max(30).default(1),
-      layout: z.enum(["panel", "grid"]).optional(),
+      layout: z.enum(STAGE_LAYOUTS).optional(),
       /** kind "background": the host's own uploaded picture URL, or null to remove it. */
       background: z.url().max(500).nullable().optional(),
     })

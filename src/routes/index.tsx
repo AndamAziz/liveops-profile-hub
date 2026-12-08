@@ -4,5 +4,5 @@ import { pageHead } from "@/lib/validation";
 export const Route = createFileRoute("/")({
   head: () =>
     pageHead("Join Kurd Tik", "Create your Kurd Tik account or sign in with email or Google."),
-  component: Login,
+  component: () => <Login autoEnter />,
 });

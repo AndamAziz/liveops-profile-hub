@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { community } from "./community.functions";
 import { directorySchema } from "./community-schemas";
 import { z } from "zod";
+import { STAGE_LAYOUTS } from "./stage-layout";
 export const directoryQuery = (
   q = "",
   feed: "recommended" | "popular" | "following" | "pk" | "followers" | "followed" = "recommended",
@@ -70,7 +71,7 @@ export const presentationSchema = z.object({
   likes: z.number(),
   liked: z.boolean(),
   shares: z.number().default(0),
-  stage_layout: z.enum(["panel", "grid"]).default("panel"),
+  stage_layout: z.enum(STAGE_LAYOUTS).catch("panel"),
   /** Host's picture shown behind them while the camera is off. */
   background_url: z.string().nullable().default(null),
   pinned: z

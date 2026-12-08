@@ -12,8 +12,11 @@ import {
   LogOut,
   Users,
   Clapperboard,
+  Search,
+  SquarePlus,
+  Ellipsis,
 } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { directoryQuery, notificationsQuery } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
@@ -78,20 +81,55 @@ export function UserShell({
       label: t("Inbox"),
       active: path === "/notifications",
     },
-    { to: "/wallet", icon: <Wallet />, label: t("Wallet"), active: path === "/wallet" },
-    { to: "/studio", icon: <Clapperboard />, label: t("Studio"), active: path === "/studio" },
-    { to: selfPath, icon: <UserRound />, label: t("Profile"), active: path === selfPath },
-    { to: "/account", icon: <Settings />, label: t("Settings"), active: path === "/account" },
+    { to: "/create", icon: <SquarePlus />, label: t("Upload"), active: path === "/create" },
   ];
+  // Less used pages sit under "More", TikTok style.
+  const more: { to: string; icon: ReactNode; label: string }[] = [
+    { to: "/wallet", icon: <Wallet />, label: t("Wallet") },
+    { to: "/studio", icon: <Clapperboard />, label: t("Studio") },
+    { to: "/account", icon: <Settings />, label: t("Settings") },
+  ];
+  const moreActive = more.some((m) => m.to === path);
+  const [moreOpen, setMoreOpen] = useState(moreActive);
+  const [query, setQuery] = useState("");
+  // People you follow, the ones LIVE right now first (they open their LIVE).
+  const following = data.profiles
+    .filter((u) => u.following && u.id !== data.self.id)
+    .sort((a, b) => Number(Boolean(b.live_room_id)) - Number(Boolean(a.live_room_id)))
+    .slice(0, 8);
+  const signOut = async () => {
+    await cache.cancelQueries();
+    cache.clear();
+    await supabase.auth.signOut({ scope: "local" });
+    await navigate({ to: "/auth" });
+  };
   return (
     <div className={`kt-app ${immersive ? "kt-immersive" : ""}`}>
       <aside className="kt-side" aria-label={t("Community")}>
         <Link to="/home" className="kt-side-brand">
-          <BrandMark size={36} />
+          <BrandMark size={34} />
           <span className="kt-wordmark">
             Kurd<span>Tik</span>
           </span>
         </Link>
+        <form
+          className="kt-side-search"
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const q = query.trim();
+            void navigate({ to: "/discover", search: (q ? { q } : {}) as never });
+          }}
+        >
+          <Search size={18} aria-hidden="true" />
+          <input
+            value={query}
+            placeholder={t("Search")}
+            aria-label={t("Search")}
+            maxLength={80}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </form>
         <nav className="kt-side-nav">
           {side.map((item) => (
             <Link
@@ -100,44 +138,97 @@ export function UserShell({
               search={item.search as never}
               className={`kt-side-link ${item.active ? "is-active" : ""}`}
             >
-              {item.icon}
+              <span className="kt-side-icon">
+                {item.icon}
+                {item.to === "/notifications" && unread > 0 && (
+                  <em className="kt-side-badge">{unread > 99 ? "99+" : unread}</em>
+                )}
+              </span>
               <span>{item.label}</span>
-              {item.to === "/notifications" && unread > 0 && (
-                <em className="kt-count">{unread > 99 ? "99+" : unread}</em>
-              )}
             </Link>
           ))}
-        </nav>
-        <Link to="/create" className="kt-upload-btn">
-          <Plus />
-          <span>{t("Upload")}</span>
-        </Link>
-        <div className="kt-side-foot">
-          <Link to="/profile/$userId" params={{ userId: data.self.id }} className="kt-side-me">
-            <Avatar src={data.self.avatar_url} name={data.self.display_name} size={36} />
-            <span>
-              <strong>{data.self.display_name || data.self.username}</strong>
-              <small dir="ltr">@{data.self.username}</small>
+          <Link
+            to="/profile/$userId"
+            params={{ userId: data.self.id }}
+            className={`kt-side-link ${path === selfPath ? "is-active" : ""}`}
+          >
+            <span className="kt-side-icon">
+              <Avatar src={data.self.avatar_url} name={data.self.display_name} size={26} />
             </span>
+            <span>{t("Profile")}</span>
           </Link>
-          <div className="kt-side-tools">
-            <LanguagePicker />
-            <button
-              type="button"
-              className="kt-icon-btn"
-              title={t("Sign out")}
-              aria-label={t("Sign out")}
-              onClick={async () => {
-                await cache.cancelQueries();
-                cache.clear();
-                await supabase.auth.signOut({ scope: "local" });
-                await navigate({ to: "/auth" });
-              }}
-            >
-              <LogOut size={18} />
-            </button>
-          </div>
-        </div>
+          <button
+            type="button"
+            className={`kt-side-link ${moreActive && !moreOpen ? "is-active" : ""}`}
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen((o) => !o)}
+          >
+            <span className="kt-side-icon">
+              <Ellipsis />
+            </span>
+            <span>{t("More")}</span>
+          </button>
+          {moreOpen && (
+            <div className="kt-side-more">
+              {more.map((m) => (
+                <Link
+                  key={m.to}
+                  to={m.to}
+                  className={`kt-side-sublink ${path === m.to ? "is-active" : ""}`}
+                >
+                  {m.icon}
+                  <span>{m.label}</span>
+                </Link>
+              ))}
+              <div className="kt-side-sublink is-static">
+                <LanguagePicker />
+              </div>
+              <button type="button" className="kt-side-sublink" onClick={() => void signOut()}>
+                <LogOut />
+                <span>{t("Sign out")}</span>
+              </button>
+            </div>
+          )}
+        </nav>
+        {following.length > 0 && (
+          <section className="kt-side-following" aria-label={t("Following accounts")}>
+            <h2>{t("Following accounts")}</h2>
+            {following.map((u) =>
+              u.live_room_id ? (
+                <Link
+                  key={u.id}
+                  to="/room/$roomId"
+                  params={{ roomId: u.live_room_id }}
+                  className="kt-side-person is-live"
+                >
+                  <span className="kt-side-person-pic">
+                    <Avatar src={u.avatar_url} name={u.display_name} size={32} />
+                    <i>LIVE</i>
+                  </span>
+                  <span>
+                    <strong>{u.display_name || u.username}</strong>
+                    {u.username && <small dir="ltr">@{u.username}</small>}
+                  </span>
+                </Link>
+              ) : (
+                <Link
+                  key={u.id}
+                  to="/profile/$userId"
+                  params={{ userId: u.id }}
+                  className="kt-side-person"
+                >
+                  <span className="kt-side-person-pic">
+                    <Avatar src={u.avatar_url} name={u.display_name} size={32} />
+                  </span>
+                  <span>
+                    <strong>{u.display_name || u.username}</strong>
+                    {u.username && <small dir="ltr">@{u.username}</small>}
+                  </span>
+                </Link>
+              ),
+            )}
+          </section>
+        )}
       </aside>
       <main className="kt-main">{children}</main>
       <nav className="kt-tabbar" aria-label={t("Community")}>

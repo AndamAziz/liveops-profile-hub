@@ -38,7 +38,9 @@ export function ProfilePreview({
           <DialogTitle>Profile · Kurd Tik</DialogTitle>
           <DialogDescription>{id?.slice(0, 8)}</DialogDescription>
         </DialogHeader>
-        {id && <PersonDetails id={id} room={room ?? null} currentRoom={currentRoom} />}
+        {id && (
+          <PersonDetails id={id} room={room ?? null} currentRoom={currentRoom} onLeave={onClose} />
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -47,10 +49,13 @@ export function PersonDetails({
   id,
   room = null,
   currentRoom,
+  onLeave,
 }: {
   id: string;
   room?: string | null;
   currentRoom?: string | undefined;
+  /** Called when a link leaves this card (Watch LIVE, Profile), so its dialog closes. */
+  onLeave?: (() => void) | undefined;
 }) {
   const query = useQuery(profileQuery(id));
   const liveRoom = useLiveHosts().get(id) ?? room;
@@ -101,7 +106,7 @@ export function PersonDetails({
         <div className={`kt-person-cta ${watch && !self ? "is-pair" : ""}`}>
           {watch && (
             <Button asChild variant="secondary" className="kt-person-watch">
-              <Link to="/room/$roomId" params={{ roomId: watch }}>
+              <Link to="/room/$roomId" params={{ roomId: watch }} onClick={onLeave}>
                 <Radio />
                 {t("Watch LIVE")}
               </Link>
@@ -126,7 +131,7 @@ export function PersonDetails({
           {p.followers_count} {t("Followers")}
         </span>
         <Button asChild variant="ghost" size="sm">
-          <Link to="/profile/$userId" params={{ userId: id }}>
+          <Link to="/profile/$userId" params={{ userId: id }} onClick={onLeave}>
             {t("Profile")}
           </Link>
         </Button>

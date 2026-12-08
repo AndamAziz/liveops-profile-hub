@@ -146,6 +146,9 @@ describe("Community and media boundaries", () => {
       canPublishData: false,
     });
     expect(Number(claims.exp) - Number(claims.iat)).toBe(300);
+    // A fresh token is never older than an earlier revocation (LiveKit compares nbf).
+    expect(Number(claims.nbf)).toBe(Number(claims.iat));
+    expect(Math.abs(Number(claims.nbf) - Date.now() / 1000)).toBeLessThan(5);
   });
   it("rejects signed webhooks whose body was modified", async () => {
     const secret = "test-only-webhook-secret-not-a-provider-key";

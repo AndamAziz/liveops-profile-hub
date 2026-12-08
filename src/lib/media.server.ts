@@ -31,6 +31,10 @@ export async function signMediaToken(
   sources: PublishSource[] = ["camera", "microphone"],
 ) {
   const config = requireMediaConfig(c);
+  // nbf is the signing time, never 0: LiveKit Cloud rejects ("invalid token: revoked") every
+  // token whose nbf is before a participant's revocation time, so with nbf=0 a person once
+  // disconnected that way could never rejoin the room, however many new tokens they got.
+  const now = Math.floor(Date.now() / 1000);
   // LiveKit's documented HS256 grants; jose uses WebCrypto rather than a Node-only SDK.
   return new SignJWT({
     video: {
@@ -45,9 +49,9 @@ export async function signMediaToken(
     .setProtectedHeader({ alg: "HS256" })
     .setIssuer(config.key)
     .setSubject(identity)
-    .setIssuedAt()
-    .setNotBefore(0)
-    .setExpirationTime("5m")
+    .setIssuedAt(now)
+    .setNotBefore(now)
+    .setExpirationTime(now + 300)
     .sign(config.secret);
 }
 export async function terminateMediaRoom(room: string, c: MediaConfig) {

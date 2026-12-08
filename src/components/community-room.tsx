@@ -1052,33 +1052,6 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           {!battle && p.team && (
             <TeamMatchBar team={p.team} now={now + offset} onProfile={openProfile} />
           )}
-          {pinned && (
-            <div key={pinned.id + pinned.until} className="kt-room-pin" role="status">
-              <Avatar src={pinned.avatar} name={pinned.name} size={30} />
-              <div>
-                <span className="kt-room-pin-head">
-                  <Pin size={12} /> {t("Pinned")} · <LevelBadge level={pinned.level} />
-                  {pinned.name}
-                </span>
-                <p>{pinned.body}</p>
-              </div>
-              {p.can_moderate && (
-                <button
-                  type="button"
-                  aria-label={t("Unpin")}
-                  title={t("Unpin")}
-                  onClick={() => void control("unpin")}
-                >
-                  <X size={14} />
-                </button>
-              )}
-              <i
-                className="kt-room-pin-time"
-                style={{ animationDuration: `${Math.max(0, pinnedLeft)}ms` }}
-              />
-            </div>
-          )}
-
           <div className="kt-gift-banners" aria-live="polite">
             {banners.map((b) => (
               <div key={`${b.key}:${b.at}`} className="kt-gift-banner">
@@ -1132,6 +1105,33 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             aria-label={t("Comments")}
             onScroll={onChatScroll}
           >
+            {/* A pinned comment sits right above the chat and stays there while it scrolls. */}
+            {pinned && (
+              <div key={pinned.id + pinned.until} className="kt-room-pin" role="status">
+                <Avatar src={pinned.avatar} name={pinned.name} size={30} />
+                <div>
+                  <span className="kt-room-pin-head">
+                    <Pin size={12} /> {t("Pinned")} · <LevelBadge level={pinned.level} />
+                    {pinned.name}
+                  </span>
+                  <p>{pinned.body}</p>
+                </div>
+                {p.can_moderate && (
+                  <button
+                    type="button"
+                    aria-label={t("Unpin")}
+                    title={t("Unpin")}
+                    onClick={() => void control("unpin")}
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+                <i
+                  className="kt-room-pin-time"
+                  style={{ animationDuration: `${Math.max(0, pinnedLeft)}ms` }}
+                />
+              </div>
+            )}
             <div className="kt-room-chat-welcome">
               {t("Welcome to Kurd Tik LIVE! Be kind and respect the community guidelines.")}
             </div>
@@ -2601,7 +2601,7 @@ function UserActions({
       {
         key: "pin",
         icon: <Pin size={19} />,
-        label: t("Pin comment for 10 seconds"),
+        label: t("Pin comment for 25 seconds"),
         run: () =>
           void run(
             "pin",

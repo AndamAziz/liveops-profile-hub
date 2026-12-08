@@ -2362,3 +2362,8 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-bgpick-text small { font-size: 12px; line-height: 1.3; }
 .kt-bgpick-remove { width: 28px; height: 28px; }
 .kt-bgpick-cta { display: none; }
+/* Pinned comment lives at the top of the chat (above the welcome line), sticky while it scrolls */
+.kt-room .kt-room-chat > .kt-room-pin { position: sticky; top: 0; bottom: auto; inset-inline: auto; flex-shrink: 0; z-index: 2; margin-bottom: 2px; }
+.has-battle .kt-room-chat > .kt-room-pin, .kt-room.is-typing .kt-room-chat > .kt-room-pin { top: 0; bottom: auto; }
+.kt-room-chat:has(> .kt-room-pin) { -webkit-mask-image: none; mask-image: none; }
+.kt-room-chat > .kt-room-pin p { font-size: 13.5px; }

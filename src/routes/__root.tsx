@@ -17,6 +17,9 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { APP_LOGIN_INTERCEPT } from "@/lib/app-login";
 
+const NATIVE_SHELL_CLASS =
+  "if(window.KurdTikNative||/KurdTikAndroid\\//.test(navigator.userAgent))document.documentElement.classList.add('kt-native')";
+
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -170,8 +173,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" dir="ltr">
+    <html lang="en" dir="ltr" suppressHydrationWarning>
       <head>
+        {/* The Android app already keeps the page clear of the system bars; without this the
+            WebView's own safe-area insets would add that space a second time. */}
+        <script dangerouslySetInnerHTML={{ __html: NATIVE_SHELL_CLASS }} />
         {/* Must run before any app code: a Google sign-in started by the Android app returns
             here with the session in the URL, which belongs to the app, not this browser. */}
         <script dangerouslySetInnerHTML={{ __html: APP_LOGIN_INTERCEPT }} />

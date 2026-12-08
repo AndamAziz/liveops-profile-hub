@@ -2468,3 +2468,5 @@ button.kt-mini-mic:active { transform: scale(.9); }
 @media (prefers-reduced-motion: reduce) { .kt-gift-combo-btn, .kt-gift-combo-btn b, .kt-gift-item .kt-gift-send { animation: none; } }
 .kt-gift-item:has(.kt-gift-combo-btn) .kt-gift-pick { padding-bottom: 34px; }
 .kt-gift-item:has(.kt-gift-combo-btn) .kt-gift-pick > span:not(.gift-art) { visibility: hidden; }
+.kt-note-coins.is-minus { color: var(--muted-foreground); }
+.kt-report-share { display: block; margin-top: 2px; color: oklch(0.85 0.16 85); font-style: normal; font-weight: 700; }

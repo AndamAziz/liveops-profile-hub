@@ -90,6 +90,7 @@ import { GiftScene, type SceneGift } from "./kt/gift-scene";
 import { VideoGiftScene } from "./kt/video-gift";
 import { preloadVideoGifts, VIDEO_GIFT_KEYS, videoGift } from "@/lib/video-gifts";
 import { readLiveMode, type LiveMode } from "@/lib/live-mode";
+import { mergeFeed, type FeedLine } from "@/lib/chat-feed";
 import { GiftBoxIcon, GuestsIcon, MatchIcon, ShareArrowIcon, WaveIcon } from "./kt/room-icons";
 import { compactNumber } from "@/lib/video-queries";
 import type { LiveSnapshot } from "@/lib/phase3-schemas";
@@ -133,19 +134,6 @@ type GiftBanner = {
   art: string;
   count: number;
   at: number;
-};
-/** A system line in the chat: someone joined, liked, shared, sent a gift, or a match began. */
-type FeedLine = {
-  id: string;
-  kind: "join" | "like" | "share" | "gift" | "match" | "level";
-  at: number;
-  userId: string;
-  name: string;
-  avatar: string | null;
-  level: number | null;
-  gift?: { name: string; art: string; quantity: number };
-  /** Level-up lines: the level reached (level holds the one before the gift). */
-  to?: number;
 };
 /** A viewer's gift lifted their level: the whole LIVE sees it. */
 type LevelUp = {
@@ -435,7 +423,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
 
   function pushFeed(lines: FeedLine[]) {
     if (!lines.length) return;
-    setFeed((list) => [...list, ...lines].slice(-60));
+    setFeed((list) => mergeFeed(list, lines));
   }
 
   // Room events become chat lines, entrance banners, gift banners and gift scenes.

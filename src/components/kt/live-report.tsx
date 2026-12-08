@@ -95,6 +95,11 @@ export function LiveReportPage({ roomId }: { roomId: string }) {
                     .replace("{n}", n(r.gifts))
                     .replace("{m}", n(r.gifters))}
                 </em>
+                {r.guest_share > 0 && (
+                  <em className="kt-report-share">
+                    +{n(r.guest_share)} · {t("15% from your mic guests")}
+                  </em>
+                )}
               </span>
             </section>
             <section className="kt-report-grid">

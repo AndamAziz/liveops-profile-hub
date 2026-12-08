@@ -184,6 +184,8 @@ export const liveReportSchema = liveReportRowSchema.extend({
   comments: reportCount,
   shares: reportCount,
   new_followers: reportCount,
+  /** Coins moved to the host from mic guests' gifts (15%) when the LIVE ended. */
+  guest_share: reportCount.default(0),
   top_gifters: z.array(
     z.object({
       id: z.string(),

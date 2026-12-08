@@ -2744,3 +2744,6 @@ button, a, [role="button"], label, input, select, textarea, summary { touch-acti
 .kt-gifters-count { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; font-size: 11.5px; font-weight: 700; color: oklch(0.8 0.1 350); }
 /* Grid layouts: a short fade at the top of the chat, so the first line under the tiles reads whole. */
 .kt-room:not(.has-battle):has(.kt-stage.is-tiktok) .kt-room-chat { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22px); mask-image: linear-gradient(to bottom, transparent, #000 22px); padding-top: 14px; }
+/* Typing: the chat rises above the keyboard but keeps to a third of what is left, so the LIVE
+   stays visible; it returns under the tiles the moment the keyboard closes. */
+.kt-room.is-typing .kt-room-chat { max-height: 34% !important; }

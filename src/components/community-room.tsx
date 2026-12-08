@@ -217,8 +217,36 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     "" | "gift" | "seats" | "team" | "pk" | "viewers" | "settings" | "admins" | "seat"
   >("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
   const [typing, setTyping] = useState(false);
+  // Android closes the keyboard with Back (or its hide key) without leaving the input, which
+  // kept the chat in its typing layout over the stage until the next tap. When the screen
+  // grows back after the keyboard was up, leave the input too.
+  useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!vv) return;
+    let full = vv.height;
+    let opened = false;
+    const onResize = () => {
+      const focused = document.activeElement === input.current;
+      if (!focused) {
+        full = vv.height;
+        opened = false;
+        return;
+      }
+      if (vv.height < full * 0.8) opened = true;
+      else if (opened && vv.height > full * 0.9) {
+        opened = false;
+        input.current?.blur();
+      }
+    };
+    vv.addEventListener("resize", onResize);
+    return () => vv.removeEventListener("resize", onResize);
+  }, []);
+  /**
+   * Own comments shown the moment Send is tapped, until the server's copy (same id) arrives;
+   * a failed one is taken back and its text returns to the input.
+   */
+  const [ownPending, setOwnPending] = useState<(RoomMessage & { serverId?: string })[]>([]);
   const [now, setNow] = useState(0);
   const [followBusy, setFollowBusy] = useState(false);
   /** Guests followed from their tile's "+" (hidden at once, before the server confirms). */
@@ -887,11 +915,14 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           at: Date.parse(m.created_at),
           m,
         })),
+        ...ownPending
+          .filter((m) => !m.serverId || !data.messages.some((x) => x.id === m.serverId))
+          .map((m): ChatItem => ({ type: "msg", key: m.id, at: Date.parse(m.created_at), m })),
         ...feed.map((l): ChatItem => ({ type: "line", key: l.id, at: l.at, l })),
       ]
         .sort((a, b) => a.at - b.at)
         .slice(-90),
-    [data.messages, feed],
+    [data.messages, feed, ownPending],
   );
   const lastKey = chatItems.at(-1)?.key;
   // Stay pinned to the newest line unless the viewer scrolled up to read; then count what's new.
@@ -914,28 +945,55 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     setUnread(0);
   }
 
-  async function send(e?: FormEvent) {
+  // TikTok style: the comment shows at once, the box empties and the keyboard closes; the
+  // server copy replaces it quietly, and a refused one comes back to the input to try again.
+  function send(e?: FormEvent) {
     e?.preventDefault();
-    if (!message.trim() || busy) return;
-    setBusy(true);
+    const body = message.trim();
+    if (!body || !p.comments_enabled) return;
     setError("");
-    messageKey.current ??= crypto.randomUUID();
-    try {
-      await authenticatedApi("live/interactions", {
-        op: "chat",
-        roomId,
-        body: message,
-        idempotencyKey: messageKey.current,
+    const key = messageKey.current ?? crypto.randomUUID();
+    messageKey.current = null;
+    const me = directory.self;
+    const local = {
+      id: `local-${key}`,
+      user_id: selfId,
+      name: me.display_name || me.username || "",
+      username: me.username,
+      avatar_url: me.avatar_url,
+      level: me.level,
+      badge_tier: "",
+      body,
+      created_at: new Date().toISOString(),
+    };
+    setOwnPending((list) => [...list.slice(-9), local]);
+    setMessage("");
+    stuck.current = true;
+    input.current?.blur();
+    void authenticatedApi("live/interactions", {
+      op: "chat",
+      roomId,
+      body,
+      idempotencyKey: key,
+    })
+      .then((raw) => {
+        const id = z.object({ id: z.string().nullish() }).safeParse(raw);
+        const serverId = id.success ? (id.data.id ?? undefined) : undefined;
+        setOwnPending((list) =>
+          serverId
+            ? list.map((m) => (m.id === local.id ? { ...m, serverId } : m))
+            : list.filter((m) => m.id !== local.id),
+        );
+        void query.refetch({ cancelRefetch: false });
+        // Drop it after a while either way: the server copy is in the room by then.
+        setTimeout(() => setOwnPending((list) => list.filter((m) => m.id !== local.id)), 20000);
+      })
+      .catch((err: unknown) => {
+        setOwnPending((list) => list.filter((m) => m.id !== local.id));
+        setMessage((cur) => cur || body);
+        messageKey.current = key;
+        setError(err instanceof Error ? t(err.message) : t("Try again"));
       });
-      setMessage("");
-      messageKey.current = null;
-      stuck.current = true;
-      await query.refetch();
-    } catch (e) {
-      setError(e instanceof Error ? t(e.message) : t("Try again"));
-    } finally {
-      setBusy(false);
-    }
   }
   async function control(action: string, extra: Record<string, unknown> = {}) {
     try {
@@ -1532,7 +1590,12 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                         )
                       )}
                     </button>
-                    <p onClick={() => setMenuFor(item.m)}>
+                    <p
+                      onClick={() => {
+                        // A comment still on its way has no server id to reply to or report.
+                        if (!item.m.id.startsWith("local-")) setMenuFor(item.m);
+                      }}
+                    >
                       <ChatBody
                         body={(() => {
                           const tr = translations[item.m.id];
@@ -1625,12 +1688,12 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               {message.trim() && (
                 <button
                   type="submit"
-                  disabled={busy || !p.comments_enabled}
+                  disabled={!p.comments_enabled}
                   title={t("Send")}
                   aria-label={t("Send")}
                   onMouseDown={(ev) => ev.preventDefault()}
                 >
-                  {busy ? <LoaderCircle className="spinner" size={16} /> : <Send size={16} />}
+                  <Send size={16} />
                 </button>
               )}
             </form>

@@ -55,14 +55,34 @@ function reloadForNewBuild() {
   return true;
 }
 
+const RETRIED_AT = "kurd-tik-error-retry-at";
+/** True when the page already retried itself in the last 20 seconds (then the error shows). */
+function retriedRecently() {
+  if (typeof window === "undefined") return true;
+  const last = Number(sessionStorage.getItem(RETRIED_AT) ?? 0);
+  if (Date.now() - last < 20_000) return true;
+  sessionStorage.setItem(RETRIED_AT, String(Date.now()));
+  return false;
+}
+
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
   const stale = STALE_BUILD.test(error instanceof Error ? error.message : String(error));
   useEffect(() => {
-    if (stale && reloadForNewBuild()) return;
+    if (stale && reloadForNewBuild()) return undefined;
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error, stale]);
+    // A passing failure (the phone just woke up, the server was busy for a moment): try the
+    // page again by itself once, a second later, before asking the person to.
+    if (!retriedRecently()) {
+      const timer = setTimeout(() => {
+        void router.invalidate();
+        reset();
+      }, 1200);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [error, stale, router, reset]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">

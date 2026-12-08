@@ -55,7 +55,13 @@ function RoomPage({ roomId }: { roomId: string }) {
   // The host's own LIVE, broadcast from another device: joining it here would take the stream
   // from that device, so ask first.
   const p = presentationSchema.safeParse(data.presentation);
-  if (p.success && p.data.is_host && !here)
+  // A room the server no longer presents (closing, or not open to this account): its end
+  // screen, never a crash of the whole page.
+  if (!p.success)
+    return (
+      <RoomEnded roomId={roomId} hostName={data.room.title} hostAvatar={null} isHost={false} />
+    );
+  if (p.data.is_host && !here)
     return (
       <div className="kt-live-elsewhere-page">
         <LiveElsewhere roomId={roomId} title={data.room.title} className="kt-card" />

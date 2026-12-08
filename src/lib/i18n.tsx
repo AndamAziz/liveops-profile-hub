@@ -627,7 +627,17 @@ const words: Record<string, [string, string]> = {
   ],
   Grid: ["تۆڕ", "شبكة"],
   "Highest level reached": ["گەیشتیتە بەرزترین ئاست", "وصلت إلى أعلى مستوى"],
-  "LIVE Match has started!": ["مەچی لایڤ دەستی پێکرد!", "بدأت مباراة البث المباشر!"],
+  "LIVE Match has started! Like the match and send gifts.": [
+    "مەچی لایڤ دەستی پێکرد! لایکی مەچەکە بکە و گیفت بنێرە.",
+    "بدأت مباراة البث المباشر! أعجب بالمباراة وأرسل الهدايا.",
+  ],
+  "{name} won the match": ["{name} مەچەکەی بردەوە", "{name} فاز بالمباراة"],
+  "The match ended in a draw": ["مەچەکە یەکسان کۆتایی هات", "انتهت المباراة بالتعادل"],
+  "Send the first gift within 30s · the host unlocks ×3 points": [
+    "یەکەم گیفت لە ٣٠ چرکەدا بنێرە · خاڵەکانی ×3 دەبن",
+    "أرسل أول هدية خلال 30 ث · يحصل المضيف على نقاط ×3",
+  ],
+  "First gift ×3 points": ["یەکەم گیفت ×3 خاڵ", "أول هدية ×3 نقاط"],
   Level: ["ئاست", "المستوى"],
   "Level badge in chat and profile": [
     "نیشانەی ئاست لە چات و پرۆفایل",

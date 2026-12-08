@@ -65,6 +65,7 @@ const supporter = z.object({
   name: z.string(),
   level: z.number().nullable(),
   badge_tier: z.string(),
+  avatar_url: z.string().nullable().default(null),
   points: z.number(),
 });
 const participant = z.object({
@@ -77,6 +78,11 @@ const participant = z.object({
   badge_tier: z.string(),
   /** Lifetime match wins (on points, or because the other host gave up). */
   wins: z.number().default(0),
+  /** Matches won in a row (a loss or draw starts again from 0), shown as WIN ×N. */
+  streak: z.number().default(0),
+  /** This host has already had a gift in this match (the first one may count ×3). */
+  first_gift: z.boolean().default(false),
+  avatar_url: z.string().nullable().default(null),
   top_supporters: z.array(supporter).max(3),
   /** This host's mic guests, so the other room shows who is on the mic (additive). */
   guests: z
@@ -115,6 +121,8 @@ export const battleSnapshotSchema = z.object({
   battle_seconds: z.number(),
   victory_seconds: z.number(),
   booster_enabled: z.boolean(),
+  /** Until when a host's first gift counts ×3 (30s into the match; null without the booster). */
+  boost_ends_at: z.string().nullable().default(null),
   link_mode: z.enum(["match", "connect"]).default("match"),
   match_requested_by: z.string().nullable().default(null),
   match_requested_at: z.string().nullable().default(null),

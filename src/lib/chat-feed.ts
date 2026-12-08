@@ -1,7 +1,7 @@
 /** A system line in the chat: someone joined, liked, shared, sent a gift, or a match began. */
 export type FeedLine = {
   id: string;
-  kind: "join" | "like" | "share" | "gift" | "match" | "level";
+  kind: "join" | "like" | "share" | "gift" | "match" | "result" | "level";
   at: number;
   userId: string;
   name: string;
@@ -10,6 +10,8 @@ export type FeedLine = {
   gift?: { name: string; art: string; quantity: number };
   /** Level-up lines: the level reached (level holds the one before the gift). */
   to?: number;
+  /** Match result lines: the winning side's top supporter (name is the winner, "" on a draw). */
+  mvp?: string;
 };
 /**
  * Adds chat lines, keeping one gift line per person and gift: a repeat raises that line's

@@ -104,6 +104,7 @@ import { compactNumber } from "@/lib/video-queries";
 import { battleSnapshotSchema, type LiveSnapshot } from "@/lib/phase3-schemas";
 import { OWN_POINTS_MS, withOwnGifts, type OwnPoints } from "@/lib/pk-own-points";
 import { applyScoreSignal, giftSignal, newerOrSame, scoreSignal } from "@/lib/live-signals";
+import { pkNotice } from "@/lib/pk-notice";
 
 const catalogSchema = z.object({
   gifts: z.array(
@@ -768,6 +769,30 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
         name: "",
         avatar: null,
         level: null,
+      },
+    ]);
+  }, [battle?.id, battle?.phase]);
+  // "<winner> won the match · MVP <name>" once per battle, when the victory lap starts.
+  const announcedResults = useRef(new Set<string>());
+  useEffect(() => {
+    if (!battle || battle.phase !== "victory_lap" || announcedResults.current.has(battle.id))
+      return;
+    announcedResults.current.add(battle.id);
+    const winner =
+      battle.result !== "draw" && battle.winner_id
+        ? battle.participants.find((x) => x.user_id === battle.winner_id)
+        : undefined;
+    const mvp = winner?.top_supporters[0]?.name;
+    pushFeed([
+      {
+        id: `result-${battle.id}`,
+        kind: "result",
+        at: Date.now() + offset,
+        userId: winner?.user_id ?? "",
+        name: winner?.name ?? "",
+        avatar: winner?.avatar_url ?? null,
+        level: null,
+        ...(mvp ? { mvp } : {}),
       },
     ]);
   }, [battle?.id, battle?.phase]);
@@ -2047,7 +2072,19 @@ function FeedRow({
     return (
       <div className="kt-room-line is-match">
         <Swords size={14} />
-        <span>{t("LIVE Match has started!")}</span>
+        <span>{t("LIVE Match has started! Like the match and send gifts.")}</span>
+      </div>
+    );
+  if (line.kind === "result")
+    return (
+      <div className="kt-room-line is-match is-result">
+        <Crown size={14} />
+        <span>
+          {line.name
+            ? t("{name} won the match").replace("{name}", line.name)
+            : t("The match ended in a draw")}
+          {line.mvp && <b className="kt-room-line-mvp"> · MVP {line.mvp}</b>}
+        </span>
       </div>
     );
   if (line.kind === "join" || line.kind === "like" || line.kind === "share")
@@ -2289,6 +2326,7 @@ function BattleView({
           ? "win"
           : "lose";
 
+  const notice = pkNotice(battle, now + offset);
   const silenced = opponentMuted || mutedByOpponent;
   async function guestMic(id: string, mute: boolean) {
     try {
@@ -2361,15 +2399,18 @@ function BattleView({
               className={`kt-battle-side ${i ? "is-blue" : "is-pink"}`}
               data-opponent={mine ? undefined : side.user_id}
             >
-              <span className="kt-battle-wins" title={side.name}>
-                {side.wins.toLocaleString()} {t("Win")}
+              <span
+                className="kt-battle-wins"
+                title={`${side.name} · ${side.wins.toLocaleString()} ${t("Win")}`}
+              >
+                WIN ×{side.streak.toLocaleString()}
               </span>
               <LiveStage
                 roomId={side.room_id}
                 host={{
                   id: side.user_id,
                   name: side.name,
-                  avatar: mine ? hostAvatar : null,
+                  avatar: mine ? hostAvatar : side.avatar_url,
                 }}
                 guests={
                   mine
@@ -2578,6 +2619,33 @@ function BattleView({
             {failed && <span className="kt-battle-failed">{failed}</span>}
           </div>
         )
+      ) : notice?.kind === "boost-intro" ? (
+        <div className="kt-pk-strip is-boost" role="status">
+          <span className="kt-pk-strip-run">
+            {t("Send the first gift within 30s · the host unlocks ×3 points")}
+          </span>
+        </div>
+      ) : notice?.kind === "result" ? (
+        <button
+          type="button"
+          className="kt-pk-strip is-result"
+          disabled={!notice.mvp}
+          onClick={() => notice.mvp && onProfile(notice.mvp.user_id)}
+        >
+          {notice.mvp && (
+            <span className="kt-pk-strip-mvp">
+              <Avatar src={notice.mvp.avatar_url} name={notice.mvp.name} size={30} />
+              <b>MVP</b>
+            </span>
+          )}
+          <span className="kt-pk-strip-text">
+            {notice.winner
+              ? t("{name} won the match").replace("{name}", notice.winner.name)
+              : t("The match ended in a draw")}
+            {notice.mvp && <em> · MVP {notice.mvp.name}</em>}
+          </span>
+          {notice.mvp && <ChevronRight size={16} />}
+        </button>
       ) : (
         <div className="kt-battle-supporters">
           {[left, right].map((side, i) => {
@@ -2596,7 +2664,7 @@ function BattleView({
                       title={`${s.name} · ${s.points.toLocaleString()}`}
                       onClick={() => onProfile(s.user_id)}
                     >
-                      <Avatar src={null} name={s.name} size={26} />
+                      <Avatar src={s.avatar_url} name={s.name} size={26} />
                       {rank === 0 && mvp ? (
                         <b className="kt-battle-mvp">MVP</b>
                       ) : (
@@ -2612,6 +2680,13 @@ function BattleView({
               </div>
             );
           })}
+          {notice?.kind === "boost" && (
+            <span className="kt-pk-boost" role="status">
+              <b>{t("First gift ×3 points")}</b>
+              <i aria-hidden="true" />
+              <span>{notice.seconds}s</span>
+            </span>
+          )}
         </div>
       )}
     </div>

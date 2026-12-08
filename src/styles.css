@@ -2687,3 +2687,28 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-battle-side[data-opponent] { cursor: pointer; }
 /* PK: the other host's mic guests sit on the outer edge of their side. */
 .kt-battle-side.is-blue .kt-stage-mini{left:auto;right:8px}
+/* PK notices under the videos (TikTok style): the first-gift ×3 strip and pill, the result strip. */
+.kt-battle-supporters{position:relative}
+.kt-pk-strip{position:relative;display:flex;align-items:center;gap:8px;width:calc(100% - 12px);margin:6px 6px 0;min-height:32px;padding:0 10px;border-radius:8px;overflow:hidden;color:#fff;font-size:12.5px;font-weight:800;text-align:start;border:0;animation:kt-pk-strip-in .35s ease-out}
+.kt-pk-strip.is-boost{background:linear-gradient(90deg,oklch(0.5 0.2 22),oklch(0.58 0.23 15) 50%,oklch(0.5 0.2 22))}
+.kt-pk-strip-run{display:inline-block;white-space:nowrap;padding-inline-start:100%;animation:kt-pk-run 6s linear forwards}
+.kt-pk-strip.is-result{min-height:42px;background:oklch(0.16 0.01 285 / .92);border:1px solid oklch(1 0 0 / .08);cursor:pointer}
+.kt-pk-strip.is-result:disabled{cursor:default}
+.kt-pk-strip.is-result svg{margin-inline-start:auto;flex:none;opacity:.8}
+.kt-pk-strip-mvp{position:relative;flex:none;display:grid;place-items:center}
+.kt-pk-strip-mvp .kt-avatar{border:2px solid oklch(0.85 0.16 85)}
+.kt-pk-strip-mvp b{position:absolute;bottom:-3px;padding:0 4px;border-radius:4px;font-size:8px;font-weight:900;font-style:italic;color:#4a2a00;background:linear-gradient(180deg,#ffe27a,#f5b318)}
+.kt-pk-strip-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kt-pk-strip-text em{font-style:normal;color:oklch(0.88 0.15 85)}
+.kt-pk-boost{position:absolute;z-index:2;left:50%;top:6px;translate:-50% 0;display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 12px;border-radius:99px;white-space:nowrap;font-size:11.5px;font-weight:800;font-style:italic;color:#fff;background:linear-gradient(90deg,oklch(0.55 0.22 15),oklch(0.5 0.2 22));box-shadow:0 4px 14px -6px oklch(0.5 0.22 15 / .9);animation:kt-pk-strip-in .35s ease-out}
+.kt-pk-boost i{width:1px;height:12px;background:oklch(1 0 0 / .55)}
+.kt-pk-boost span{font-style:normal;font-variant-numeric:tabular-nums}
+.kt-battle-wins{font-style:italic;font-weight:900;letter-spacing:.02em}
+.kt-room-line.is-result svg{color:oklch(0.88 0.15 85)}
+.kt-room-line-mvp{font-weight:800;color:oklch(0.88 0.15 85)}
+.kt-room.is-typing .kt-pk-strip,.kt-room.is-typing .kt-pk-boost{display:none}
+@keyframes kt-pk-strip-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes kt-pk-run{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+[dir="rtl"] .kt-pk-strip-run{animation-name:kt-pk-run-rtl}
+@keyframes kt-pk-run-rtl{from{transform:translateX(0)}to{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.kt-pk-strip-run{animation:none;padding:0}}

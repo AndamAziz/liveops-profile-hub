@@ -2439,3 +2439,5 @@ button.kt-mini-mic:active { transform: scale(.9); }
 /* Story bar: someone you follow on the mic in another person's LIVE */
 .kt-story-ring > .kt-live-badge.is-guest { gap: 2px; padding: 1px 5px 1px 4px; }
 .kt-story-ring > .kt-live-badge.is-guest svg { flex-shrink: 0; }
+/* Start page while a stored session is checked (no flash of the sign-in form) */
+.kt-auth-entering { min-height: 100dvh; display: grid; place-items: center; color: oklch(1 0 0 / .7); background: var(--background, #0d131c); }

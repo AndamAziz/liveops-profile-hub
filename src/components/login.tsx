@@ -13,9 +13,12 @@ import { LanguagePicker } from "./language-picker";
 export function Login({
   denied = false,
   adminOnly = false,
+  autoEnter = false,
 }: {
   denied?: boolean;
   adminOnly?: boolean;
+  /** Go straight into the app when a session is stored on this device (the app's start page). */
+  autoEnter?: boolean;
 }) {
   const navigate = useNavigate();
   const { t } = useI18n();
@@ -31,15 +34,30 @@ export function Login({
   const [account, setAccount] = useState<string | null>(null);
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [notice, setNotice] = useState("");
+  // The start page (and the Android app, which always opens it) skips sign-in when this
+  // device already holds a session: the stored one is read locally, with no network wait.
+  const [entering, setEntering] = useState(autoEnter);
   useEffect(() => {
     let active = true;
-    void supabase.auth.getUser().then(({ data }) => {
-      if (active) setAccount(data.user?.email ?? null);
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      if (autoEnter && data.session) {
+        void navigate({ to: "/home", replace: true });
+        return;
+      }
+      setEntering(false);
+      setAccount(data.session?.user.email ?? null);
+      // Then confirm with the server; a dropped connection keeps the stored account shown.
+      void supabase.auth.getUser().then(({ data: fresh, error }) => {
+        if (!active) return;
+        if (fresh.user) setAccount(fresh.user.email ?? null);
+        else if (error?.status === 401 || error?.status === 403) setAccount(null);
+      });
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [autoEnter, navigate]);
   async function enter() {
     if (!adminOnly) {
       await navigate({ to: "/home" });
@@ -127,6 +145,12 @@ export function Login({
     setError("");
     setBusy(false);
   }
+  if (entering)
+    return (
+      <div className="kt-auth-entering" role="status" aria-label={t("Loading…")}>
+        <LoaderCircle className="spinner" size={28} />
+      </div>
+    );
   return (
     <div className="kt-auth">
       <div className="kt-auth-glow" aria-hidden="true" />

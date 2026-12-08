@@ -2398,7 +2398,7 @@ const QUANTITIES = [1, 10, 99];
  * Gift drawer: a 4-column grid where the selected gift carries its own Send button. Tapping Send
  * again within a few seconds builds a combo, and the drawer stays open like TikTok's.
  */
-function GiftPanel({
+export function GiftPanel({
   roomId,
   host,
   hostName,
@@ -2486,7 +2486,8 @@ function GiftPanel({
    */
   function sendGift(gift: CatalogGift) {
     const price = gift.coin_cost * quantity;
-    if (!unlimited && balance - spent < price) {
+    // Before the balance has loaded the server decides, so the first tap is never refused here.
+    if (wallet && !unlimited && balance - spent < price) {
       setError("Not enough coins");
       return;
     }

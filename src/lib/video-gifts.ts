@@ -37,6 +37,15 @@ export const VIDEO_GIFTS: Record<string, VideoGift> = {
     impacts: [3500],
     shipped: true,
   },
+  romantic_dance: {
+    key: "romantic_dance",
+    src: `${base}/romantic-dance.mp4`,
+    poster: `${base}/romantic-dance.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [],
+    shipped: true,
+  },
   big_wolf: {
     key: "big_wolf",
     src: `${base}/big-wolf.mp4`,
@@ -66,6 +75,9 @@ export function videoGiftSource(gift: VideoGift) {
   return ready.get(gift.key) ?? gift.src;
 }
 
+/** Queue of downloads: one clip at a time, so the LIVE's own video keeps its bandwidth. */
+let chain: Promise<void> = Promise.resolve();
+
 /** Downloads the clips of the given art keys in the background (skipped on Save-Data). */
 export function preloadVideoGifts(artKeys: string[]) {
   if (typeof window === "undefined") return;
@@ -74,12 +86,13 @@ export function preloadVideoGifts(artKeys: string[]) {
   for (const key of artKeys) {
     const gift = VIDEO_GIFTS[key];
     if (!gift || ready.has(key) || loading.has(key)) continue;
-    loading.set(
-      key,
-      fetch(gift.src, { cache: "force-cache" })
+    const job = chain.then(() =>
+      fetch(gift.src, { cache: "force-cache", priority: "low" } as RequestInit)
         .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
         .then((blob) => void ready.set(key, URL.createObjectURL(blob)))
         .catch(() => void loading.delete(key)),
     );
+    loading.set(key, job);
+    chain = job;
   }
 }

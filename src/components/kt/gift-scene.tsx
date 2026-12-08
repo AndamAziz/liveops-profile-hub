@@ -9,6 +9,8 @@ export type SceneGift = {
   art: string;
   sender: string;
   avatar?: string | null;
+  /** Sender level, for the badge on the video gift's name pill. */
+  level?: number | null;
   type: string;
   quantity: number;
 };

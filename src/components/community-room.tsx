@@ -275,6 +275,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           art: g.art,
           sender,
           avatar: me.avatar_url,
+          level: me.level,
           quantity: g.quantity,
         });
         setScene((current) => current ?? sceneQueue.current.shift() ?? null);
@@ -567,6 +568,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 art: line.gift!.art,
                 sender: line.name,
                 avatar: line.avatar,
+                level: line.level,
                 quantity: line.gift!.quantity,
               });
             continue;
@@ -1054,6 +1056,10 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       return;
     setClean(dx > 0);
   }
+  // While a video gift plays, its sender pill stands in for that person's banner of the gift.
+  const videoScene = scene?.type === "video" && videoGift(scene.art) ? scene : null;
+  const sameAsVideo = (b: GiftBanner) =>
+    !!videoScene && b.art === videoScene.art && b.sender === videoScene.sender;
   return (
     <UserShell immersive>
       {p.is_host && <HostChannel selfId={selfId} />}
@@ -1249,38 +1255,37 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             <TeamMatchBar team={p.team} now={now + offset} onProfile={openProfile} />
           )}
           <div className="kt-gift-banners" aria-live="polite">
-            {banners.map((b) => (
-              <div key={`${b.key}:${b.at}`} className="kt-gift-banner">
-                <button type="button" onClick={() => setProfile(b.senderId)}>
-                  <Avatar src={b.avatar} name={b.sender} size={26} />
-                </button>
-                <span className="kt-gift-banner-text">
-                  <strong>{b.sender}</strong>
-                  <small>
-                    {t("sent")} {b.name}
-                  </small>
-                </span>
-                <span className="kt-gift-banner-art">
-                  <GiftArt artKey={b.art} rarity="legendary" animate />
-                </span>
-                <b key={b.count} className="kt-gift-combo">
-                  <i>x</i>
-                  {b.count}
-                </b>
-              </div>
-            ))}
+            {banners
+              .filter((b) => !sameAsVideo(b))
+              .map((b) => (
+                <div key={`${b.key}:${b.at}`} className="kt-gift-banner">
+                  <button type="button" onClick={() => setProfile(b.senderId)}>
+                    <Avatar src={b.avatar} name={b.sender} size={26} />
+                  </button>
+                  <span className="kt-gift-banner-text">
+                    <strong>{b.sender}</strong>
+                    <small>
+                      {t("sent")} {b.name}
+                    </small>
+                  </span>
+                  <span className="kt-gift-banner-art">
+                    <GiftArt artKey={b.art} rarity="legendary" animate />
+                  </span>
+                  <b key={b.count} className="kt-gift-combo">
+                    <i>x</i>
+                    {b.count}
+                  </b>
+                </div>
+              ))}
+            {/* A playing video gift names its sender here, where entrances appear. */}
+            {videoScene && <VideoGiftSender key={videoScene.id} gift={videoScene} />}
             {/* High-level entrances sit right above the chat, like the newest line of it. */}
             {entrance && <EntranceBanner key={entrance.id} entrance={entrance} />}
           </div>
 
           {scene &&
             (scene.type === "video" && videoGift(scene.art) ? (
-              <VideoGiftScene
-                key={scene.id}
-                gift={scene}
-                video={videoGift(scene.art)!}
-                onDone={nextScene}
-              />
+              <VideoGiftScene key={scene.id} video={videoGift(scene.art)!} onDone={nextScene} />
             ) : (
               <GiftScene key={scene.id} gift={scene} />
             ))}
@@ -2089,6 +2094,33 @@ function EntranceBanner({ entrance }: { entrance: Entrance }) {
         </span>
       </span>
       <ChevronRight size={16} className="kt-entrance-trail" aria-hidden="true" />
+    </div>
+  );
+}
+
+/** Who sent the playing video gift: an entrance-style pill above the chat for the whole clip. */
+function VideoGiftSender({ gift }: { gift: SceneGift }) {
+  const { t } = useI18n();
+  return (
+    <div className="kt-entrance is-gift" role="status">
+      <span className="kt-entrance-avatar">
+        <Avatar src={gift.avatar ?? null} name={gift.sender} size={30} />
+      </span>
+      <span className="kt-entrance-text">
+        <span className="kt-entrance-who">
+          {gift.level != null && <LevelBadge level={gift.level} />}
+          <strong>
+            <DisplayName name={gift.sender} />
+          </strong>
+        </span>
+        <small>
+          {t("sent")} {gift.name}
+        </small>
+      </span>
+      <span className="kt-vgift-sender-art">
+        <GiftArt artKey={gift.art} rarity="legendary" />
+      </span>
+      {gift.quantity > 1 && <b className="kt-vgift-sender-qty">×{gift.quantity}</b>}
     </div>
   );
 }

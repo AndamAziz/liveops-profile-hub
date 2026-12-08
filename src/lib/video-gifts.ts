@@ -55,6 +55,33 @@ export const VIDEO_GIFTS: Record<string, VideoGift> = {
     impacts: [6000, 7800],
     shipped: true,
   },
+  red_dino: {
+    key: "red_dino",
+    src: `${base}/red-dino.mp4`,
+    poster: `${base}/red-dino.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [1000, 3500, 8000],
+    shipped: true,
+  },
+  dragon: {
+    key: "dragon",
+    src: `${base}/dragon.mp4`,
+    poster: `${base}/dragon.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [2000, 5000, 9000],
+    shipped: true,
+  },
+  boss: {
+    key: "boss",
+    src: `${base}/boss.mp4`,
+    poster: `${base}/boss.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [],
+    shipped: true,
+  },
 };
 
 /** Art keys whose clips have shipped; until then the gift uses the regular art and scene. */

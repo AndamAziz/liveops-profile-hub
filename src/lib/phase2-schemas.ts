@@ -26,6 +26,9 @@ export const artworkKeys = [
   "big_wolf",
   "lion_family",
   "romantic_dance",
+  "red_dino",
+  "dragon",
+  "boss",
 ] as const;
 export const giftEditSchema = z
   .object({

@@ -10,9 +10,10 @@ vi.mock("@/lib/community-queries", async (orig) => ({
 vi.mock("@tanstack/react-router", async (orig) => ({
   ...(await orig<typeof import("@tanstack/react-router")>()),
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
+  useNavigate: () => () => Promise.resolve(),
 }));
 
-import { GiftPanel } from "@/components/community-room";
+import { COMBO_MS, GiftPanel } from "@/components/community-room";
 
 const gifts = [
   {
@@ -51,14 +52,23 @@ function setup(balance: number) {
   return { onTap, onSent, release: () => release?.() };
 }
 
-describe("Gift panel: one tap sends", () => {
+describe("Gift panel: TikTok-style select, Send, Combo", () => {
   beforeEach(() => {
     api.mockReset();
   });
 
-  it("shows and sends the gift on the first tap, without waiting for the server", async () => {
+  it("selects a gift on the first tap without sending it", async () => {
+    const { onTap } = setup(100);
+    fireEvent.click(await screen.findByRole("button", { name: "Rose" }));
+    expect(onTap).not.toHaveBeenCalled();
+    expect(api.mock.calls.some(([p]) => p === "gifts/send")).toBe(false);
+    expect(screen.getByRole("button", { name: "Send Rose" })).toBeInTheDocument();
+  });
+
+  it("sends at once on Send, without waiting for the server", async () => {
     const { onTap, onSent, release } = setup(100);
-    fireEvent.click(await screen.findByRole("button", { name: /Rose/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Rose" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send Rose" }));
     expect(onTap).toHaveBeenCalledWith({ name: "Rose", art: "rose", type: "small", quantity: 1 });
     const sends = api.mock.calls.filter(([p]) => p === "gifts/send");
     expect(sends).toHaveLength(1);
@@ -73,13 +83,14 @@ describe("Gift panel: one tap sends", () => {
     await waitFor(() => expect(onSent).toHaveBeenCalled());
   });
 
-  it("sends every fast tap at once, each with its own idempotency key", async () => {
+  it("turns Send into a Combo button that sends one more per tap", async () => {
     const { onTap } = setup(100);
-    const rose = await screen.findByRole("button", { name: /Rose/ });
     await waitFor(() => expect(api).toHaveBeenCalledWith("wallet"));
-    fireEvent.click(rose);
-    fireEvent.click(rose);
-    fireEvent.click(rose);
+    fireEvent.click(await screen.findByRole("button", { name: "Rose" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send Rose" }));
+    fireEvent.click(screen.getByRole("button", { name: /Combo Rose ×1/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Combo Rose ×2/ }));
+    expect(screen.getByRole("button", { name: /Combo Rose ×3/ })).toBeInTheDocument();
     expect(onTap).toHaveBeenCalledTimes(3);
     const keys = api.mock.calls
       .filter(([p]) => p === "gifts/send")
@@ -87,12 +98,42 @@ describe("Gift panel: one tap sends", () => {
     expect(new Set(keys).size).toBe(3);
   });
 
-  it("refuses a gift the balance cannot cover, without sending it", async () => {
+  it("closes the drawer when the combo ring runs out", async () => {
+    const onClose = vi.fn();
+    api.mockImplementation((path: string) =>
+      path === "gifts"
+        ? Promise.resolve({ gifts })
+        : path === "wallet"
+          ? Promise.resolve({ wallet: { balance: 100, unlimited: false } })
+          : Promise.resolve({}),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <GiftPanel
+          roomId="r1"
+          host="h1"
+          hostName="Host"
+          hosts={[]}
+          onSent={() => {}}
+          onClose={onClose}
+        />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Rose" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send Rose" }));
+    expect(onClose).not.toHaveBeenCalled();
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), { timeout: COMBO_MS + 1500 });
+  });
+
+  it("refuses a gift the balance cannot cover and offers Recharge", async () => {
     const { onTap } = setup(100);
     await screen.findByText("100");
-    fireEvent.click(screen.getByRole("button", { name: /Big Lion/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Big Lion" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send Big Lion" }));
     expect(onTap).not.toHaveBeenCalled();
     expect(api.mock.calls.some(([p]) => p === "gifts/send")).toBe(false);
-    expect(await screen.findByRole("alert")).toHaveTextContent(/Not enough coins/);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/Not enough coins/);
+    expect(alert).toHaveTextContent(/Recharge/);
   });
 });

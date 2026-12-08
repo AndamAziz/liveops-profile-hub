@@ -2451,3 +2451,20 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-live-elsewhere > button { width: 100%; border-radius: 99px; }
 .kt-live-elsewhere-page { min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
 .kt-live-elsewhere-page > .kt-live-elsewhere { width: min(420px, 100%); padding: 28px 22px; }
+
+/* Gift drawer, TikTok style: tap selects, Send sends, then a round Combo button counts down */
+.kt-gift-item.is-active .kt-gift-pick { padding-bottom: 4px; }
+.kt-gift-item .kt-gift-send { animation: kt-pop .22s cubic-bezier(.2,1.5,.4,1); }
+.kt-gift-combo-btn { position: absolute; z-index: 3; left: 50%; bottom: 2px; translate: -50% 0; width: 66px; height: 66px; border-radius: 50%; display: grid; place-content: center; justify-items: center; gap: 0; color: #fff; background: radial-gradient(circle at 50% 35%, #ff5a7a, #fe2c55 60%, #d9123c); box-shadow: 0 6px 18px oklch(0.6 0.24 20 / .55); touch-action: manipulation; -webkit-tap-highlight-color: transparent; animation: kt-pop .25s cubic-bezier(.2,1.6,.4,1); }
+.kt-gift-combo-btn:active { scale: .92; }
+.kt-gift-combo-btn svg { position: absolute; inset: -3px; width: calc(100% + 6px); height: calc(100% + 6px); rotate: -90deg; pointer-events: none; }
+.kt-gift-combo-btn circle { fill: none; stroke: oklch(1 0 0 / .25); stroke-width: 4; }
+.kt-gift-combo-btn .kt-gift-combo-ring { stroke: #fff; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 0; animation: kt-combo-ring linear forwards; }
+.kt-gift-combo-btn small { position: relative; font-size: 10.5px; font-weight: 800; letter-spacing: .02em; line-height: 1; opacity: .92; }
+.kt-gift-combo-btn b { position: relative; font-size: 19px; font-weight: 900; font-style: italic; line-height: 1.05; animation: kt-pop .25s cubic-bezier(.2,1.8,.4,1); }
+.kt-gift-item:has(.kt-gift-combo-btn) { z-index: 2; }
+@keyframes kt-combo-ring { to { stroke-dashoffset: 100; } }
+.kt-gift-panel .kt-error a { color: #fe2c55; font-weight: 800; text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) { .kt-gift-combo-btn, .kt-gift-combo-btn b, .kt-gift-item .kt-gift-send { animation: none; } }
+.kt-gift-item:has(.kt-gift-combo-btn) .kt-gift-pick { padding-bottom: 34px; }
+.kt-gift-item:has(.kt-gift-combo-btn) .kt-gift-pick > span:not(.gift-art) { visibility: hidden; }

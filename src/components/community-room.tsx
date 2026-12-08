@@ -2393,10 +2393,16 @@ function BattleView({
 }
 
 const QUANTITIES = [1, 10, 99];
+/** How long the Combo button waits for the next tap (its ring counts this down). */
+export const COMBO_MS = 3000;
+/** Gifts from this price up (and video gifts) are sent once per Send, with no Combo button. */
+export const COMBO_MAX_COINS = 1000;
 
 /**
- * Gift drawer: a 4-column grid where the selected gift carries its own Send button. Tapping Send
- * again within a few seconds builds a combo, and the drawer stays open like TikTok's.
+ * Gift drawer, as on TikTok: tapping a gift selects it and gives it a Send button; Send sends
+ * it at once (shown in the room before the server answers). Cheaper gifts then turn Send into
+ * a round Combo button whose ring counts down: each tap sends one more and restarts the ring.
+ * When the ring runs out (or after an expensive gift) the drawer closes.
  */
 export function GiftPanel({
   roomId,
@@ -2465,6 +2471,10 @@ export function GiftPanel({
   // the panel closes itself.
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const comboable = (g: { coin_cost: number; art_key: string }) =>
+    g.coin_cost < COMBO_MAX_COINS && !videoGift(g.art_key);
+  const comboGift = data?.gifts.find((g) => g.id === combo?.gift);
+  const comboOn = Boolean(comboGift && comboable(comboGift));
   useEffect(() => {
     if (!combo) return;
     let timer: ReturnType<typeof setTimeout>;
@@ -2476,9 +2486,10 @@ export function GiftPanel({
       setCombo(null);
       closeRef.current?.();
     };
-    timer = setTimeout(tick, 1000);
+    // The Combo button waits for another tap; an expensive gift closes the drawer at once.
+    timer = setTimeout(tick, comboOn ? COMBO_MS : 700);
     return () => clearTimeout(timer);
-  }, [combo]);
+  }, [combo, comboOn]);
 
   /**
    * One tap on a gift sends it: the tap is counted and shown in the room at once and sent in
@@ -2556,23 +2567,56 @@ export function GiftPanel({
                 type="button"
                 className="kt-gift-pick"
                 aria-pressed={active}
-                aria-label={`${t("Send")} ${g.name}`}
+                aria-label={g.name}
                 onClick={() => {
-                  setSelected(g.id);
-                  sendGift(g);
+                  if (selected !== g.id) {
+                    setSelected(g.id);
+                    setError("");
+                  }
                 }}
               >
                 <GiftArt artKey={g.art_key} rarity={g.rarity} animate={active} />
                 <span>{g.name}</span>
-                <small>
-                  <Coins size={11} /> {g.coin_cost.toLocaleString()}
-                </small>
+                {!active && (
+                  <small>
+                    <Coins size={11} /> {g.coin_cost.toLocaleString()}
+                  </small>
+                )}
               </button>
-              {active && combo?.gift === g.id && (
-                <b key={combo.at} className="kt-gift-combo-tag">
-                  ×{combo.count}
-                </b>
-              )}
+              {active &&
+                (combo?.gift === g.id && comboable(g) ? (
+                  <button
+                    type="button"
+                    className="kt-gift-combo-btn"
+                    aria-label={`${t("Combo")} ${g.name} ×${combo.count}`}
+                    onClick={() => sendGift(g)}
+                  >
+                    <svg key={combo.at} viewBox="0 0 64 64" aria-hidden="true">
+                      <circle cx="32" cy="32" r="29" />
+                      <circle
+                        className="kt-gift-combo-ring"
+                        cx="32"
+                        cy="32"
+                        r="29"
+                        pathLength="100"
+                        style={{ animationDuration: `${COMBO_MS}ms` }}
+                      />
+                    </svg>
+                    <small>{t("Combo")}</small>
+                    <b key={`n${combo.at}`} dir="ltr">
+                      ×{combo.count}
+                    </b>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="kt-gift-send"
+                    aria-label={`${t("Send")} ${g.name}`}
+                    onClick={() => sendGift(g)}
+                  >
+                    {t("Send")}
+                  </button>
+                ))}
             </div>
           );
         })}
@@ -2608,6 +2652,12 @@ export function GiftPanel({
       {error && (
         <p className="kt-error" role="alert">
           {t(error)}
+          {error === "Not enough coins" && (
+            <>
+              {" · "}
+              <Link to="/wallet">{t("Recharge")}</Link>
+            </>
+          )}
         </p>
       )}
     </div>

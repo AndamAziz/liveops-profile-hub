@@ -2436,3 +2436,6 @@ button.kt-mini-mic:active { transform: scale(.9); }
 @keyframes kt-vgift-shine { from { background-position: 120% 0; opacity: 1; } to { background-position: -40% 0; opacity: 0; } }
 @keyframes kt-vgift-cap { from { opacity: 0; translate: -50% -14px; scale: .8; } }
 @media (prefers-reduced-motion: reduce) { .kt-vgift-stage { animation: none; } }
+/* Story bar: someone you follow on the mic in another person's LIVE */
+.kt-story-ring > .kt-live-badge.is-guest { gap: 2px; padding: 1px 5px 1px 4px; }
+.kt-story-ring > .kt-live-badge.is-guest svg { flex-shrink: 0; }

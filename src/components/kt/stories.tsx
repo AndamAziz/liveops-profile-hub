@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Eye, ImagePlus, LoaderCircle, Plus, Trash2, X, Clock } from "lucide-react";
+import { Eye, ImagePlus, LoaderCircle, Mic, Plus, Trash2, X, Clock } from "lucide-react";
 import { stories } from "@/lib/stories.functions";
-import type { StoryGroup } from "@/lib/stories-schemas";
+import type { FollowingLive, StoryGroup } from "@/lib/stories-schemas";
 import { storyViewersSchema } from "@/lib/stories-schemas";
 import { compactNumber, timeAgo, uploadToVideos } from "@/lib/video-queries";
 import { useI18n } from "@/lib/i18n";
@@ -35,6 +35,18 @@ export const storiesQuery = (target?: string) =>
     staleTime: 15000,
   });
 
+/** People you follow who are on a LIVE now (hosting, or on someone else's mic). */
+export const followingLiveQuery = () =>
+  queryOptions({
+    queryKey: ["following-live"],
+    queryFn: async (): Promise<FollowingLive[]> => {
+      const r = await stories({ data: { op: "live" } });
+      return "live" in r ? r.live : [];
+    },
+    refetchInterval: 20000,
+    staleTime: 10000,
+  });
+
 export function storyUrl(path: string) {
   const base = String(import.meta.env["VITE_SUPABASE_URL"] ?? "").replace(/\/$/, "");
   return `${base}/storage/v1/object/public/videos/${path.split("/").map(encodeURIComponent).join("/")}`;
@@ -53,15 +65,25 @@ export function StoriesBar({
   const own = groups.findIndex((g) => g.user_id === self.id);
   const navigate = useNavigate();
   // People LIVE right now come first (red ring + LIVE badge); tapping them opens the LIVE.
+  // People you follow come first, also when they are on the mic in someone else's LIVE.
   const { data: directory } = useQuery(directoryQuery());
+  const { data: following = [] } = useQuery(followingLiveQuery());
+  const onLive = new Map(following.map((f) => [f.user_id, f] as const));
   const liveRooms = new Map((directory?.rooms ?? []).map((r) => [r.host_id, r] as const));
   const others = groups
     .filter((g) => g.user_id !== self.id)
-    .map((g) => ({ ...g, live_room: g.live_room ?? liveRooms.get(g.user_id)?.id ?? null }))
+    .map((g) => ({
+      ...g,
+      live_room:
+        onLive.get(g.user_id)?.room_id ?? g.live_room ?? liveRooms.get(g.user_id)?.id ?? null,
+      guest: onLive.get(g.user_id)?.role === "guest" ? onLive.get(g.user_id)! : null,
+    }))
     .sort((a, b) => Number(Boolean(b.live_room)) - Number(Boolean(a.live_room)));
   const withStories = new Set(groups.map((g) => g.user_id));
+  const liveFollowing = following.filter((f) => !withStories.has(f.user_id));
+  const shown = new Set([...withStories, ...following.map((f) => f.user_id)]);
   const liveOnly = [...liveRooms.values()]
-    .filter((r) => r.host_id !== self.id && !withStories.has(r.host_id))
+    .filter((r) => r.host_id !== self.id && !shown.has(r.host_id))
     .slice(0, 12);
   const watch = (roomId: string) => void navigate({ to: "/room/$roomId", params: { roomId } });
   return (
@@ -87,6 +109,25 @@ export function StoriesBar({
           </button>
           <span>{t("Your story")}</span>
         </div>
+        {liveFollowing.map((f) => (
+          <div key={f.user_id} className="kt-story-item" role="listitem">
+            <button
+              type="button"
+              className={`kt-story-ring is-live${f.role === "guest" ? " is-guest" : ""}`}
+              onClick={() => watch(f.room_id)}
+              aria-label={
+                f.role === "guest"
+                  ? `${f.name} · ${t("On the mic")} · ${f.host_name}`
+                  : `${f.name} · LIVE`
+              }
+              title={f.role === "guest" ? `${t("On the mic")} · ${f.host_name}` : undefined}
+            >
+              <Avatar src={f.avatar_url} name={f.name} size={58} />
+              <LiveTag guest={f.role === "guest"} />
+            </button>
+            <span>{f.name}</span>
+          </div>
+        ))}
         {liveOnly.map((r) => (
           <div key={r.host_id} className="kt-story-item" role="listitem">
             <button
@@ -105,21 +146,25 @@ export function StoriesBar({
           <div key={g.user_id} className="kt-story-item" role="listitem">
             <button
               type="button"
-              className={`kt-story-ring ${g.seen ? "is-seen" : ""} ${g.live_room ? "is-live" : ""}`}
+              className={`kt-story-ring ${g.seen ? "is-seen" : ""} ${g.live_room ? "is-live" : ""} ${g.guest ? "is-guest" : ""}`}
               onClick={() =>
                 g.live_room
                   ? watch(g.live_room)
                   : setOpen(groups.findIndex((x) => x.user_id === g.user_id))
               }
-              aria-label={`${g.name} · ${t(g.live_room ? "LIVE" : "Stories")}`}
+              aria-label={
+                g.guest
+                  ? `${g.name} · ${t("On the mic")} · ${g.guest.host_name}`
+                  : `${g.name} · ${t(g.live_room ? "LIVE" : "Stories")}`
+              }
             >
               <Avatar src={g.avatar_url} name={g.name} size={58} />
-              {g.live_room && <em className="kt-live-badge">LIVE</em>}
+              {g.live_room && <LiveTag guest={Boolean(g.guest)} />}
             </button>
             <span>{g.name}</span>
           </div>
         ))}
-        {others.length === 0 && liveOnly.length === 0 && (
+        {others.length === 0 && liveOnly.length === 0 && liveFollowing.length === 0 && (
           <p className="kt-stories-hint">{t("Disappears after 24 hours")}</p>
         )}
       </div>
@@ -128,6 +173,16 @@ export function StoriesBar({
       )}
       <StoryComposer selfId={self.id} open={composing} onOpenChange={setComposing} />
     </>
+  );
+}
+
+/** LIVE badge under a ring; a mic marks someone on the mic in another person's LIVE. */
+function LiveTag({ guest }: { guest: boolean }) {
+  return (
+    <em className={`kt-live-badge${guest ? " is-guest" : ""}`}>
+      {guest && <Mic size={9} strokeWidth={3} aria-hidden="true" />}
+      LIVE
+    </em>
   );
 }
 

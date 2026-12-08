@@ -4,6 +4,7 @@ const id = z.uuid();
 
 export const storyRequestSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("feed"), target: id.optional() }).strict(),
+  z.object({ op: z.literal("live") }).strict(),
   z
     .object({
       op: z.literal("create"),
@@ -42,6 +43,18 @@ export const storyGroupSchema = z.object({
   stories: z.array(storyItemSchema),
 });
 export type StoryGroup = z.infer<typeof storyGroupSchema>;
+
+/** Someone you follow who is on a LIVE now: hosting it, or on the mic in someone else's. */
+export const followingLiveSchema = z.object({
+  user_id: id,
+  name: z.string(),
+  username: z.string().nullable(),
+  avatar_url: z.string().nullable(),
+  room_id: id,
+  role: z.enum(["host", "guest"]),
+  host_name: z.string(),
+});
+export type FollowingLive = z.infer<typeof followingLiveSchema>;
 
 export const storyViewersSchema = z.object({
   viewers: z.array(

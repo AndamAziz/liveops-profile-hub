@@ -1,6 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { storyGroupSchema, storyViewersSchema, type StoryRequest } from "./stories-schemas";
+import {
+  followingLiveSchema,
+  storyGroupSchema,
+  storyViewersSchema,
+  type StoryRequest,
+} from "./stories-schemas";
 
 let lastSweep = 0;
 
@@ -26,6 +31,12 @@ export async function storyOperation(actor: string, data: StoryRequest) {
     });
     if (r.error) throw new Error("Unable to load stories");
     return { groups: z.array(storyGroupSchema).parse(r.data) };
+  }
+  if (data.op === "live") {
+    // following_live is newer than the generated types.
+    const r = await db.rpc("following_live", { _actor: actor });
+    if (r.error) throw new Error("Unable to load LIVEs");
+    return { live: z.array(followingLiveSchema).parse(r.data) };
   }
   if (data.op === "create") {
     if (!data.path.startsWith(`${actor}/stories/`)) throw new Error("Invalid story");

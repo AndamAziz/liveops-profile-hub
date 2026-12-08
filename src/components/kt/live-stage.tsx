@@ -564,6 +564,11 @@ export function LiveStage({
         bare={i === 0 && !compact && !tiktokGrid}
         onSelect={onSelect}
         onName={onGift ?? onSelect}
+        onMic={
+          onGuestMic && !compact && i > 0 && m.id !== selfId
+            ? () => onGuestMic(m.id, !m.muted)
+            : undefined
+        }
         onFollow={
           onFollow && i > 0 && m.id !== selfId && m.followed === false
             ? () => onFollow(m.id)
@@ -722,7 +727,7 @@ export function LiveStage({
           }}
         >
           <RefreshCw size={14} />
-          {t("Open in another tab · Watch here")}
+          {t("Watch here")}
         </button>
       )}
       {state === "unavailable" && failures >= MAX_SILENT_RETRIES && (
@@ -735,7 +740,7 @@ export function LiveStage({
           }}
         >
           <RefreshCw size={14} />
-          {t("Video is not connected")}
+          {t("Reconnect")}
         </button>
       )}
       {blocked && state === "connected" && (
@@ -753,7 +758,7 @@ export function LiveStage({
           {canShareScreen ? (
             <button type="button" onClick={() => void toggleScreen()}>
               <ScreenShareIcon size={22} />
-              {t("Share your game screen")}
+              {t("Share screen")}
             </button>
           ) : (
             <p>
@@ -837,6 +842,7 @@ function StageTile({
   onSelect,
   onName,
   onFollow,
+  onMic,
 }: {
   member: StageMember;
   index: number;
@@ -866,6 +872,8 @@ function StageTile({
   onSelect: ((id: string) => void) | undefined;
   onName?: ((id: string) => void) | undefined;
   onFollow?: (() => void) | undefined;
+  /** Host / LIVE admin: take this guest's mic away or give it back. */
+  onMic?: (() => void) | undefined;
 }) {
   const { t } = useI18n();
   const ref = useRef<HTMLVideoElement>(null);
@@ -1037,7 +1045,22 @@ function StageTile({
           )}
         </span>
       )}
-      {index > 0 &&
+      {index > 0 && !own && onMic ? (
+        <button
+          type="button"
+          className={`kt-tile-mute is-toggle ${micOff ? "" : "is-live"}`}
+          aria-pressed={Boolean(member.muted)}
+          title={t(member.muted ? "Unmute mic" : "Mute mic")}
+          aria-label={`${t(member.muted ? "Unmute mic" : "Mute mic")} · ${member.name}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onMic();
+          }}
+        >
+          {micOff ? <MicOff size={12} strokeWidth={2.6} /> : <Mic size={12} strokeWidth={2.6} />}
+        </button>
+      ) : (
+        index > 0 &&
         !own &&
         micOff &&
         (onUnmute ? (
@@ -1057,7 +1080,8 @@ function StageTile({
           <span className="kt-tile-mute" aria-label={t("Muted")}>
             <MicOff size={12} strokeWidth={2.6} />
           </span>
-        ))}
+        ))
+      )}
     </div>
   );
 }

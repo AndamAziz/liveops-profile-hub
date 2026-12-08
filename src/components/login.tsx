@@ -202,7 +202,7 @@ export function Login({
                 <ArrowRight size={18} className="rtl:rotate-180" />
               </button>
               <button type="button" className="kt-auth-switch" disabled={busy} onClick={signOut}>
-                {t("Sign out and use another account")}
+                {t("Use another account")}
               </button>
             </div>
           ) : (

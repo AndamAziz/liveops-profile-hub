@@ -48,6 +48,10 @@ import {
   Sparkles,
   Languages,
   ShieldUser,
+  MessageSquare,
+  MessageSquareOff,
+  Video,
+  VideoOff,
 } from "lucide-react";
 import {
   authenticatedApi,
@@ -1025,6 +1029,16 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 onSelect={selectOnStage}
                 onGift={giftOnStage}
                 onFollow={(id) => void follow(id)}
+                onGuestMic={
+                  manager
+                    ? (id, mute) =>
+                        void seatAction(roomId, mute ? "mute" : "unmute", { targetId: id })
+                          .then(() =>
+                            cache.invalidateQueries({ queryKey: ["community-room", roomId] }),
+                          )
+                          .catch(() => setError(t("Try again")))
+                    : undefined
+                }
               />
             )}
             {p.is_host && <LiveCountdown roomId={roomId} />}
@@ -2852,13 +2866,14 @@ function UserActions({
     label: string;
     run: () => void;
     danger?: boolean;
+    active?: boolean;
   }[] = [];
   if (message)
     items.push(
       {
         key: "pin",
         icon: <Pin size={19} />,
-        label: t("Pin comment for 25 seconds"),
+        label: t("Pin"),
         run: () =>
           void run(
             "pin",
@@ -2875,7 +2890,7 @@ function UserActions({
       {
         key: "hide",
         icon: <Trash2 size={19} />,
-        label: t("Delete comment"),
+        label: t("Delete"),
         danger: true,
         run: () =>
           void run(
@@ -2894,7 +2909,7 @@ function UserActions({
   items.push({
     key: "profile",
     icon: <UserRound size={19} />,
-    label: t("View profile"),
+    label: t("Profile"),
     run: onProfile,
   });
   if (limited) {
@@ -2903,7 +2918,7 @@ function UserActions({
     items.push({
       key: "approve",
       icon: <Mic size={19} />,
-      label: t("Accept mic request"),
+      label: t("Accept"),
       run: () =>
         void run("approve", () => seatAction(roomId, "approve", { targetId: userId }), "Done"),
     });
@@ -2911,7 +2926,7 @@ function UserActions({
     items.push({
       key: "invite",
       icon: <UserPlus size={19} />,
-      label: t("Invite to the stage"),
+      label: t("Invite"),
       run: () =>
         void run(
           "invite",
@@ -2920,30 +2935,45 @@ function UserActions({
         ),
     });
   if (!limited && seat?.status === "active")
-    items.push({
-      key: "kick",
-      icon: <ChevronDown size={19} />,
-      label: t("Remove from stage"),
-      run: () => void run("kick", () => seatAction(roomId, "kick", { targetId: userId }), "Done"),
-    });
+    items.push(
+      {
+        // Takes the guest's microphone away (or gives it back); they cannot turn it on meanwhile.
+        key: "mic",
+        icon: seat.host_muted ? <MicOff size={19} /> : <Mic size={19} />,
+        label: t(seat.host_muted ? "Unmute mic" : "Mute mic"),
+        active: seat.host_muted,
+        run: () =>
+          void run(
+            "mic",
+            () => seatAction(roomId, seat.host_muted ? "unmute" : "mute", { targetId: userId }),
+            "Done",
+          ),
+      },
+      {
+        key: "kick",
+        icon: <ChevronDown size={19} />,
+        label: t("Remove"),
+        run: () => void run("kick", () => seatAction(roomId, "kick", { targetId: userId }), "Done"),
+      },
+    );
   if (!limited && (!isAdmin || isHost))
     items.push(
       {
         key: "mute",
-        icon: <MicOff size={19} />,
-        label: t("Mute comments for 10 minutes"),
+        icon: <MessageSquareOff size={19} />,
+        label: t("Mute chat"),
         run: () => void run("mute", control("mute", { minutes: 10 }), "Muted"),
       },
       {
         key: "unmute",
-        icon: <Mic size={19} />,
-        label: t("Unmute"),
+        icon: <MessageSquare size={19} />,
+        label: t("Unmute chat"),
         run: () => void run("unmute", control("unmute"), "Done"),
       },
       {
         key: "block",
         icon: <Ban size={19} />,
-        label: t("Ban from this LIVE"),
+        label: t("Ban"),
         danger: true,
         run: () => {
           if (window.confirm(t("Ban this person from your LIVE?")))
@@ -2957,13 +2987,13 @@ function UserActions({
         ? {
             key: "unmod",
             icon: <ShieldOff size={19} />,
-            label: t("Remove as LIVE admin"),
+            label: t("Remove admin"),
             run: () => void run("unmod", control("moderator_remove"), "Done"),
           }
         : {
             key: "mod",
             icon: <ShieldCheck size={19} />,
-            label: t("Make LIVE admin"),
+            label: t("Make admin"),
             run: () => void run("mod", control("moderator_add"), "Now a LIVE admin"),
           },
     );
@@ -2980,18 +3010,21 @@ function UserActions({
           </div>
         </div>
       )}
-      {items.map((item) => (
-        <button
-          key={item.key}
-          type="button"
-          className={item.danger ? "is-danger" : ""}
-          disabled={Boolean(busy)}
-          onClick={item.run}
-        >
-          {busy === item.key ? <LoaderCircle className="spinner" size={19} /> : item.icon}
-          <span>{item.label}</span>
-        </button>
-      ))}
+      <div className="kt-action-grid">
+        {items.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            className={`${item.danger ? "is-danger" : ""} ${item.active ? "is-active" : ""}`}
+            aria-pressed={item.active === undefined ? undefined : item.active}
+            disabled={Boolean(busy)}
+            onClick={item.run}
+          >
+            <i>{busy === item.key ? <LoaderCircle className="spinner" size={19} /> : item.icon}</i>
+            <span>{item.label}</span>
+          </button>
+        ))}
+      </div>
       {error && (
         <p className="kt-error" role="alert">
           {error}
@@ -3188,69 +3221,35 @@ function RoomSettings({
         />
       )}
       {onAir && media.ready && (
-        <>
-          <label className="kt-settings-row" htmlFor="room-camera">
-            <span>
-              <strong>{t("Camera")}</strong>
-              <small>{t(media.camera ? "Viewers can see you" : "Your camera is off")}</small>
-            </span>
-            <Switch
-              id="room-camera"
-              checked={media.camera}
-              onCheckedChange={(on) => void setStageCamera(roomId, on)}
-            />
-          </label>
-          {media.camera && (
-            <div className="kt-settings-row">
-              <span>
-                <strong>{t("Switch camera")}</strong>
-                <small>{t("Front or back camera")}</small>
-              </span>
-              <button
-                type="button"
-                className="kt-settings-flip"
-                aria-label={t("Switch camera")}
-                onClick={() => void flipStageCamera(roomId)}
-              >
-                <SwitchCamera size={18} />
-              </button>
-            </div>
-          )}
-          {media.camera && beautySupported() && <BeautyRow />}
-          <label className="kt-settings-row" htmlFor="room-mic">
-            <span>
-              <strong>{t("Microphone")}</strong>
-              <small>
-                {t(
-                  media.micLocked
-                    ? "Muted by host"
-                    : media.mic
-                      ? "Viewers can hear you"
-                      : "You are muted — viewers cannot hear you",
-                )}
-              </small>
-            </span>
-            <Switch
-              id="room-mic"
-              checked={media.mic}
-              disabled={media.micLocked}
-              onCheckedChange={(on) => void setStageMic(roomId, on)}
-            />
-          </label>
-        </>
+        // Icon tools, TikTok style: the icon says what it does, a tiny caption underneath.
+        <div className="kt-tools">
+          <ToolButton
+            on={media.camera}
+            label={t("Camera")}
+            icon={media.camera ? <Video size={20} /> : <VideoOff size={20} />}
+            onClick={() => void setStageCamera(roomId, !media.camera)}
+          />
+          <ToolButton
+            label={t("Flip")}
+            icon={<SwitchCamera size={20} />}
+            disabled={!media.camera}
+            onClick={() => void flipStageCamera(roomId)}
+          />
+          <ToolButton
+            on={media.mic}
+            label={t(media.micLocked ? "Muted by host" : "Mic")}
+            icon={media.mic ? <Mic size={20} /> : <MicOff size={20} />}
+            disabled={media.micLocked}
+            onClick={() => void setStageMic(roomId, !media.mic)}
+          />
+          {beautySupported() && <BeautyTool disabled={!media.camera} />}
+        </div>
       )}
       {!seatOnly && (
         <>
           <label className="kt-settings-row" htmlFor="room-comments">
             <span>
               <strong>{t("Comments")}</strong>
-              <small>
-                {t(
-                  comments
-                    ? "Viewers can write in the chat"
-                    : "Chat is off — viewers can still tap to like",
-                )}
-              </small>
             </span>
             <Switch
               id="room-comments"
@@ -3267,7 +3266,6 @@ function RoomSettings({
                 <strong>
                   {t("Mute")} {opponent}
                 </strong>
-                <small>{t("Your viewers will not hear the other host")}</small>
               </span>
               <Switch
                 id="room-opponent"
@@ -3309,7 +3307,6 @@ function RoomSettings({
           <button type="button" className="kt-settings-row" onClick={onViewers}>
             <span>
               <strong>{t("Viewers")}</strong>
-              <small>{t("Tap a viewer to mute, block or invite them")}</small>
             </span>
             <Users size={18} />
           </button>
@@ -3347,17 +3344,50 @@ function RoomSettings({
   );
 }
 
-/** Settings switch for the soft "beauty" look on your camera, remembered on this device. */
-function BeautyRow() {
+/** A round icon tool with a tiny caption (room Settings: camera, flip, mic, beauty). */
+function ToolButton({
+  icon,
+  label,
+  on,
+  extra = false,
+  disabled = false,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  /** Switches show their state; plain actions (flip) leave it out. */
+  on?: boolean;
+  /** An extra (beauty): off is plain and on is pink, instead of off showing as a warning. */
+  extra?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={`kt-tool ${on === false && !extra ? "is-off" : ""} ${on ? (extra ? "is-accent" : "is-on") : ""}`}
+      aria-pressed={on}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <i>{icon}</i>
+      <span>{label}</span>
+    </button>
+  );
+}
+
+/** The soft "beauty" look on your camera, remembered on this device. */
+function BeautyTool({ disabled }: { disabled: boolean }) {
   const { t } = useI18n();
   const on = useBeauty();
   return (
-    <label className="kt-settings-row" htmlFor="room-beauty">
-      <span>
-        <strong>{t("Beauty")}</strong>
-        <small>{t("Smoother, brighter face on camera")}</small>
-      </span>
-      <Switch id="room-beauty" checked={on} onCheckedChange={setBeauty} />
-    </label>
+    <ToolButton
+      on={on}
+      label={t("Beauty")}
+      extra
+      icon={<Sparkles size={20} />}
+      disabled={disabled}
+      onClick={() => setBeauty(!on)}
+    />
   );
 }

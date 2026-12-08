@@ -149,3 +149,28 @@ describe("Stage names, TikTok style", () => {
     expect(onGift).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Host mic control on guest tiles", () => {
+  it("mutes an open mic and gives a muted one back", () => {
+    const onGuestMic = vi.fn();
+    render(
+      <LiveStage
+        roomId={room}
+        host={host}
+        guests={[
+          { id: "g1", name: "Shara", avatar: null },
+          { id: "g2", name: "Dilan", avatar: null, muted: true },
+        ]}
+        selfId="host"
+        publishing={false}
+        startCamera={false}
+        layout="panel"
+        onGuestMic={onGuestMic}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Mute mic · Shara" }));
+    expect(onGuestMic).toHaveBeenLastCalledWith("g1", true);
+    fireEvent.click(screen.getByRole("button", { name: "Unmute mic · Dilan" }));
+    expect(onGuestMic).toHaveBeenLastCalledWith("g2", false);
+  });
+});

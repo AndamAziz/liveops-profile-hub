@@ -2550,3 +2550,32 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-gift-who button small { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: oklch(0.82 0.15 85); }
 .kt-gift-who button.is-active { border-color: #fe2c55; background: oklch(0.65 0.235 12 / .12); }
 .kt-gift-panel:has(.kt-gift-who) .kt-gift-grid { display: none; }
+
+/* Manage sheet: icon grid with tiny captions instead of long rows */
+.kt-action-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 6px; padding: 4px 0 2px; }
+.kt-action-grid > button { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 2px 0; font-size: 11.5px; font-weight: 600; line-height: 1.25; color: oklch(1 0 0 / .82); text-align: center; background: none; }
+.kt-action-grid > button > i { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: oklch(1 0 0 / .07); transition: background .15s, transform .1s; }
+.kt-action-grid > button:hover:not(:disabled) > i { background: oklch(1 0 0 / .12); }
+.kt-action-grid > button:active:not(:disabled) > i { transform: scale(.94); }
+.kt-action-grid > button:disabled { opacity: .55; }
+.kt-action-grid > button.is-active > i { color: #fff; background: oklch(0.6 0.22 25 / .9); }
+.kt-action-grid > button.is-danger { color: oklch(0.72 0.19 25); }
+.kt-action-grid > button.is-danger > i { background: oklch(0.6 0.22 25 / .14); }
+.kt-action-grid > button > span { max-width: 100%; overflow-wrap: anywhere; }
+
+/* Room Settings: camera, flip, mic, beauty as round icon tools */
+.kt-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 6px 0 4px; }
+.kt-tool { display: grid; justify-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; line-height: 1.25; color: oklch(1 0 0 / .82); text-align: center; }
+.kt-tool > i { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; background: oklch(1 0 0 / .08); transition: background .15s, transform .1s; }
+.kt-tool.is-on > i { background: oklch(1 0 0 / .16); }
+.kt-tool.is-off > i { color: oklch(0.72 0.19 25); background: oklch(0.6 0.22 25 / .14); }
+.kt-tool:active:not(:disabled) > i { transform: scale(.94); }
+.kt-tool:disabled { opacity: .45; }
+.kt-settings-row { padding: 12px 14px; }
+.kt-settings-row strong { font-size: 14px; font-weight: 650; }
+
+/* Host / LIVE admin: the mic switch on each guest's tile */
+.kt-tile-mute.is-toggle { cursor: pointer; }
+.kt-tile-mute.is-toggle.is-live { background: oklch(0 0 0 / .38); color: #fff; }
+.kt-tile-mute.is-toggle:not(.is-live) { background: oklch(0.6 0.22 25 / .9); }
+.kt-tool.is-accent > i { color: #fff; background: linear-gradient(135deg, #fe2c55, #ff6a88); }

@@ -2,6 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CommunityRoom } from "@/components/community-room";
 import { RoomEnded } from "@/components/kt/room-ended";
+import { LiveElsewhere } from "@/components/kt/live-elsewhere";
+import { isLiveHere } from "@/lib/live-device";
+import { useState } from "react";
 import { directoryQuery, presentationSchema, roomQuery } from "@/lib/community-queries";
 import { pageHead } from "@/lib/validation";
 export const Route = createFileRoute("/_authenticated/room/$roomId")({
@@ -23,6 +26,8 @@ function Page() {
   const { roomId } = Route.useParams();
   const query = useQuery(roomQuery(roomId));
   const data = query.data;
+  // Read once: a LIVE started on this device stays here for as long as the page is open.
+  const [here] = useState(() => isLiveHere(roomId));
   // A LIVE that ended closes for everyone at once: the realtime "changed" signal refetches
   // the room, which then reports an ended status (host/admin) or is no longer accessible.
   const lost = query.isError && /access denied|LIVE ended/i.test(query.error.message);
@@ -42,5 +47,14 @@ function Page() {
       />
     );
   }
+  // The host's own LIVE, broadcast from another device: joining it here would take the stream
+  // from that device, so ask first.
+  const p = presentationSchema.safeParse(data.presentation);
+  if (p.success && p.data.is_host && !here)
+    return (
+      <div className="kt-live-elsewhere-page">
+        <LiveElsewhere roomId={roomId} title={data.room.title} className="kt-card" />
+      </div>
+    );
   return <CommunityRoom roomId={roomId} />;
 }

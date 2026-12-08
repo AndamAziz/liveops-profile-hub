@@ -2441,3 +2441,13 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-story-ring > .kt-live-badge.is-guest svg { flex-shrink: 0; }
 /* Start page while a stored session is checked (no flash of the sign-in form) */
 .kt-auth-entering { min-height: 100dvh; display: grid; place-items: center; color: oklch(1 0 0 / .7); background: var(--background, #0d131c); }
+
+/* Host LIVE on another device: ask before ending it there and going LIVE here */
+.kt-live-elsewhere { display: grid; justify-items: center; gap: 10px; text-align: center; }
+.kt-live-elsewhere h2 { font-size: 19px; font-weight: 800; }
+.kt-live-elsewhere p { max-width: 34ch; }
+.kt-live-elsewhere-icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: oklch(0.62 0.24 15 / .14); color: oklch(0.62 0.24 15); }
+.kt-live-elsewhere-title { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.kt-live-elsewhere > button { width: 100%; border-radius: 99px; }
+.kt-live-elsewhere-page { min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
+.kt-live-elsewhere-page > .kt-live-elsewhere { width: min(420px, 100%); padding: 28px 22px; }

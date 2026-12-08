@@ -103,6 +103,7 @@ import { GiftBoxIcon, GuestsIcon, MatchIcon, ShareArrowIcon, WaveIcon } from "./
 import { compactNumber } from "@/lib/video-queries";
 import { battleSnapshotSchema, type LiveSnapshot } from "@/lib/phase3-schemas";
 import { OWN_POINTS_MS, withOwnGifts, type OwnPoints } from "@/lib/pk-own-points";
+import { applyScoreSignal, giftSignal, newerOrSame, scoreSignal } from "@/lib/live-signals";
 
 const catalogSchema = z.object({
   gifts: z.array(
@@ -127,6 +128,7 @@ const eventsSchema = z.object({
     }),
   ),
 });
+type RoomEvent = z.infer<typeof eventsSchema>["events"][number];
 const engageSchema = z.object({
   likes: z.number().optional(),
   accepted: z.number().optional(),
@@ -193,8 +195,10 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const cache = useQueryClient();
   const navigate = useNavigate();
   /** Runs at once for each room signal (PK scores and gifts take a quick path, see below). */
-  const onSignal = useRef<(event: string) => void>(() => {});
-  useLiveUpdates(`room:${roomId}`, "community", (event) => onSignal.current(event));
+  const onSignal = useRef<(event: string, payload?: unknown) => void>(() => {});
+  useLiveUpdates(`room:${roomId}`, "community", (event, payload) =>
+    onSignal.current(event, payload),
+  );
   const extras = useQuery(roomExtrasQuery(roomId));
   const inbox = useQuery(pkInboxQuery(p.is_host));
   const search = usePkSearch(roomId, inbox.data, selfId);
@@ -436,6 +440,14 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
         if (again && alive.current) pullBattle.current();
       });
   };
+  // Guests joining or leaving the other host's mic send no signal here: refresh the PK
+  // snapshot every few seconds while two LIVEs are connected.
+  const battleOn = liveBattle?.id ?? null;
+  useEffect(() => {
+    if (!battleOn) return;
+    const timer = setInterval(() => pullBattle.current(), 5000);
+    return () => clearInterval(timer);
+  }, [battleOn]);
   /** A gift tapped for a PK host counts on their side at once (the server confirms it). */
   function addOwnPoints(user: string, coins: number) {
     const b = battle;
@@ -450,9 +462,26 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       return [...kept, { battle: b.id, user, target: base + coins, until: at + OWN_POINTS_MS }];
     });
   }
-  onSignal.current = (event) => {
-    if (event === "score_updated" || event === "supporters_updated") pullBattle.current();
-    if (event === "gift_sent") pullEvents.current();
+  onSignal.current = (event, payload) => {
+    if (event === "score_updated") {
+      // The new scores ride on the signal itself: shown at once, no request in between.
+      const signal = scoreSignal(payload);
+      if (!signal) return pullBattle.current();
+      setFastBattle((cur) => {
+        const base =
+          cur && cur.id === signal.battleId && (!roomBattle || newerOrSame(cur, roomBattle))
+            ? cur
+            : roomBattle;
+        return applyScoreSignal(base, signal) ?? cur;
+      });
+    }
+    if (event === "supporters_updated") pullBattle.current();
+    if (event === "gift_sent") {
+      // So does the gift: its banner, scene and chat line show before the event pull returns.
+      const gift = giftSignal(payload);
+      if (gift) showEvents([gift]);
+      pullEvents.current();
+    }
   };
   const { incoming, skew } = pkInvites(inbox.data, selfId, now || Date.now());
   const offset = Date.parse(data.serverTime) - query.dataUpdatedAt;
@@ -529,141 +558,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
         const parsed = eventsSchema.parse(raw);
         if (!alive.current) return;
         eventCursor.current = parsed.nextCursor;
-        const lines: FeedLine[] = [];
-        const arrivals: Entrance[] = [];
-        const gifts: FeedLine[] = [];
-        const ups: LevelUp[] = [];
-        for (const e of parsed.events) {
-          const at = Date.parse(e.created_at) || Date.now();
-          const pl = e.payload;
-          if (e.event_type === "gift_sent") {
-            const line: FeedLine = {
-              id: `e${e.id}`,
-              kind: "gift",
-              at,
-              userId: str(pl["senderId"]),
-              name: str(pl["senderName"]),
-              avatar: typeof pl["senderAvatar"] === "string" ? pl["senderAvatar"] : null,
-              level: num(pl["level"]),
-              gift: {
-                name: str(pl["giftName"]),
-                art: str(pl["artKey"], "gift"),
-                quantity: num(pl["quantity"]) ?? 1,
-              },
-            };
-            lines.push(line);
-            // Already shown on this phone the moment it was tapped: only the chat line is new.
-            const shown = ownShown.current.get(line.gift!.art) ?? 0;
-            if (line.userId === selfRef.current && shown > 0) {
-              ownShown.current.set(line.gift!.art, shown - 1);
-              continue;
-            }
-            gifts.push(line);
-            const type = videoGift(line.gift!.art) ? "video" : str(pl["animationType"], "small");
-            if (type === "fullscreen" || type === "medium" || type === "video")
-              sceneQueue.current.push({
-                id: str(pl["eventId"], `e${e.id}`),
-                type,
-                name: line.gift!.name,
-                art: line.gift!.art,
-                sender: line.name,
-                avatar: line.avatar,
-                level: line.level,
-                quantity: line.gift!.quantity,
-              });
-            continue;
-          }
-          if (e.event_type === "level_up") {
-            const to = num(pl["to"]);
-            const from = num(pl["from"]);
-            if (to === null || from === null || to <= from) continue;
-            const up: LevelUp = {
-              id: `e${e.id}`,
-              userId: str(pl["userId"]),
-              name: str(pl["name"]),
-              avatar: typeof pl["avatar"] === "string" ? pl["avatar"] : null,
-              from,
-              to,
-            };
-            ups.push(up);
-            lines.push({
-              id: up.id,
-              kind: "level",
-              at,
-              userId: up.userId,
-              name: up.name,
-              avatar: up.avatar,
-              level: from,
-              to,
-            });
-            continue;
-          }
-          const kind =
-            e.event_type === "user_joined"
-              ? "join"
-              : e.event_type === "room_liked"
-                ? "like"
-                : e.event_type === "room_shared"
-                  ? "share"
-                  : null;
-          if (!kind) continue;
-          const line: FeedLine = {
-            id: `e${e.id}`,
-            kind,
-            at,
-            userId: str(pl["userId"]),
-            name: str(pl["name"]),
-            avatar: typeof pl["avatar"] === "string" ? pl["avatar"] : null,
-            level: num(pl["level"]),
-          };
-          lines.push(line);
-          if (kind === "join" && (line.level ?? 1) >= ENTRANCE_LEVEL)
-            arrivals.push({
-              id: line.id,
-              userId: line.userId,
-              name: line.name,
-              avatar: line.avatar,
-              level: line.level ?? ENTRANCE_LEVEL,
-            });
-        }
-        pushFeed(lines);
-        if (ups.length) {
-          levelQueue.current.push(...ups);
-          setLevelUp((current) => current ?? levelQueue.current.shift() ?? null);
-        }
-        if (arrivals.length) {
-          entranceQueue.current.push(...arrivals);
-          setEntrance((current) => current ?? entranceQueue.current.shift() ?? null);
-        }
-        if (!gifts.length) return;
-        const now = Date.now();
-        setBanners((list) => {
-          let next = [...list];
-          for (const g of gifts) {
-            const key = `${g.userId}:${g.gift!.name}`;
-            const found = next.find((b) => b.key === key);
-            if (found)
-              next = [
-                ...next.filter((b) => b.key !== key),
-                { ...found, count: found.count + g.gift!.quantity, at: now },
-              ];
-            else
-              next.push({
-                key,
-                senderId: g.userId,
-                name: g.gift!.name,
-                sender: g.name,
-                avatar: g.avatar ?? null,
-                level: g.level,
-                art: g.gift!.art,
-                count: g.gift!.quantity,
-                at: now,
-              });
-          }
-          return next.slice(-2);
-        });
-        if (!sceneQueue.current.length) playGiftSound(gifts[0]!.gift!.art, "common");
-        setScene((current) => current ?? sceneQueue.current.shift() ?? null);
+        showEvents(parsed.events);
       })
       .catch(() => {})
       .finally(() => {
@@ -672,6 +567,149 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
         if (again && alive.current) pullEvents.current();
       });
   };
+  /** Events already shown (a gift arrives in its signal first, then again in the pull). */
+  const seenEvents = useRef(new Set<number>());
+  function showEvents(events: RoomEvent[]) {
+    const lines: FeedLine[] = [];
+    const arrivals: Entrance[] = [];
+    const gifts: FeedLine[] = [];
+    const ups: LevelUp[] = [];
+    for (const e of events) {
+      if (seenEvents.current.has(e.id)) continue;
+      seenEvents.current.add(e.id);
+      if (seenEvents.current.size > 600)
+        for (const old of [...seenEvents.current].slice(0, 200)) seenEvents.current.delete(old);
+      const at = Date.parse(e.created_at) || Date.now();
+      const pl = e.payload;
+      if (e.event_type === "gift_sent") {
+        const line: FeedLine = {
+          id: `e${e.id}`,
+          kind: "gift",
+          at,
+          userId: str(pl["senderId"]),
+          name: str(pl["senderName"]),
+          avatar: typeof pl["senderAvatar"] === "string" ? pl["senderAvatar"] : null,
+          level: num(pl["level"]),
+          gift: {
+            name: str(pl["giftName"]),
+            art: str(pl["artKey"], "gift"),
+            quantity: num(pl["quantity"]) ?? 1,
+          },
+        };
+        lines.push(line);
+        // Already shown on this phone the moment it was tapped: only the chat line is new.
+        const shown = ownShown.current.get(line.gift!.art) ?? 0;
+        if (line.userId === selfRef.current && shown > 0) {
+          ownShown.current.set(line.gift!.art, shown - 1);
+          continue;
+        }
+        gifts.push(line);
+        const type = videoGift(line.gift!.art) ? "video" : str(pl["animationType"], "small");
+        if (type === "fullscreen" || type === "medium" || type === "video")
+          sceneQueue.current.push({
+            id: str(pl["eventId"], `e${e.id}`),
+            type,
+            name: line.gift!.name,
+            art: line.gift!.art,
+            sender: line.name,
+            avatar: line.avatar,
+            level: line.level,
+            quantity: line.gift!.quantity,
+          });
+        continue;
+      }
+      if (e.event_type === "level_up") {
+        const to = num(pl["to"]);
+        const from = num(pl["from"]);
+        if (to === null || from === null || to <= from) continue;
+        const up: LevelUp = {
+          id: `e${e.id}`,
+          userId: str(pl["userId"]),
+          name: str(pl["name"]),
+          avatar: typeof pl["avatar"] === "string" ? pl["avatar"] : null,
+          from,
+          to,
+        };
+        ups.push(up);
+        lines.push({
+          id: up.id,
+          kind: "level",
+          at,
+          userId: up.userId,
+          name: up.name,
+          avatar: up.avatar,
+          level: from,
+          to,
+        });
+        continue;
+      }
+      const kind =
+        e.event_type === "user_joined"
+          ? "join"
+          : e.event_type === "room_liked"
+            ? "like"
+            : e.event_type === "room_shared"
+              ? "share"
+              : null;
+      if (!kind) continue;
+      const line: FeedLine = {
+        id: `e${e.id}`,
+        kind,
+        at,
+        userId: str(pl["userId"]),
+        name: str(pl["name"]),
+        avatar: typeof pl["avatar"] === "string" ? pl["avatar"] : null,
+        level: num(pl["level"]),
+      };
+      lines.push(line);
+      if (kind === "join" && (line.level ?? 1) >= ENTRANCE_LEVEL)
+        arrivals.push({
+          id: line.id,
+          userId: line.userId,
+          name: line.name,
+          avatar: line.avatar,
+          level: line.level ?? ENTRANCE_LEVEL,
+        });
+    }
+    pushFeed(lines);
+    if (ups.length) {
+      levelQueue.current.push(...ups);
+      setLevelUp((current) => current ?? levelQueue.current.shift() ?? null);
+    }
+    if (arrivals.length) {
+      entranceQueue.current.push(...arrivals);
+      setEntrance((current) => current ?? entranceQueue.current.shift() ?? null);
+    }
+    if (!gifts.length) return;
+    const now = Date.now();
+    setBanners((list) => {
+      let next = [...list];
+      for (const g of gifts) {
+        const key = `${g.userId}:${g.gift!.name}`;
+        const found = next.find((b) => b.key === key);
+        if (found)
+          next = [
+            ...next.filter((b) => b.key !== key),
+            { ...found, count: found.count + g.gift!.quantity, at: now },
+          ];
+        else
+          next.push({
+            key,
+            senderId: g.userId,
+            name: g.gift!.name,
+            sender: g.name,
+            avatar: g.avatar ?? null,
+            level: g.level,
+            art: g.gift!.art,
+            count: g.gift!.quantity,
+            at: now,
+          });
+      }
+      return next.slice(-2);
+    });
+    if (!sceneQueue.current.length) playGiftSound(gifts[0]!.gift!.art, "common");
+    setScene((current) => current ?? sceneQueue.current.shift() ?? null);
+  }
   useEffect(() => {
     if (eventCursor.current === null) {
       eventCursor.current = data.eventCursor;
@@ -877,7 +915,11 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     const target = e.target as HTMLElement;
     if (target.closest("button, a, input, video[controls]")) return;
     const other = target.closest<HTMLElement>(".kt-battle-side[data-opponent]");
-    if (other) return void setProfile(other.dataset["opponent"] ?? null);
+    if (other) {
+      // A guest on the other host's mic opens that guest; anywhere else the other host.
+      const guest = target.closest<HTMLElement>(".kt-tile[data-member]:not(.is-host)");
+      return void setProfile(guest?.dataset["member"] || other.dataset["opponent"] || null);
+    }
     const guest = target.closest<HTMLElement>(".kt-tile[data-member]:not(.is-host)");
     if (guest) return void selectOnStage(guest.dataset["member"] ?? "");
     if (p.is_host || target.closest(".kt-tile-free, .kt-stage-side, .kt-stage-mini")) return;
@@ -2329,7 +2371,16 @@ function BattleView({
                   name: side.name,
                   avatar: mine ? hostAvatar : null,
                 }}
-                guests={mine ? own.guests : []}
+                guests={
+                  mine
+                    ? own.guests
+                    : side.guests.map((g) => ({
+                        id: g.user_id,
+                        name: g.name,
+                        avatar: g.avatar_url,
+                        muted: g.host_muted,
+                      }))
+                }
                 selfId={selfId}
                 publishing={mine ? own.publishing : side.user_id === selfId}
                 startCamera={mine ? own.startCamera : false}

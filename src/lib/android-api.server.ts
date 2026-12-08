@@ -20,11 +20,42 @@ export async function authenticateAndroid(request: Request) {
       },
     },
   });
+  // A LIVE makes many quick calls (gift taps, PK score pulls, events): a session verified a
+  // moment ago is trusted for a few seconds instead of asking the auth server twice each time.
+  const known = verified.get(token);
+  if (known && known.until > Date.now()) return { client, userId: known.userId };
   const { data, error } = await client.auth.getUser(token);
   if (error || !data.user) return null;
   const active = await client.from("profiles").select("closed_at").eq("id", data.user.id).single();
   if (active.error || active.data.closed_at) return null;
+  remember(token, data.user.id);
   return { client, userId: data.user.id };
+}
+
+/** Sessions checked with the auth server (and not closed) in the last VERIFIED_MS. */
+const verified = new Map<string, { userId: string; until: number }>();
+const VERIFIED_MS = 30_000;
+const VERIFIED_MAX = 5000;
+function remember(token: string, userId: string) {
+  // Never past the token's own expiry.
+  let until = Date.now() + VERIFIED_MS;
+  try {
+    const exp = (
+      JSON.parse(atob(token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/"))) as {
+        exp?: number;
+      }
+    ).exp;
+    if (typeof exp === "number") until = Math.min(until, exp * 1000);
+  } catch {
+    return;
+  }
+  if (until <= Date.now()) return;
+  if (verified.size >= VERIFIED_MAX) {
+    const now = Date.now();
+    for (const [key, value] of verified) if (value.until <= now) verified.delete(key);
+    while (verified.size >= VERIFIED_MAX) verified.delete(verified.keys().next().value!);
+  }
+  verified.set(token, { userId, until });
 }
 export function apiResponse(body: unknown, status = 200) {
   return Response.json(body, {

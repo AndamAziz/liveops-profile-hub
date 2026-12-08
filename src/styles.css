@@ -2685,3 +2685,5 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-person-follow { background: #fe2c55; color: #fff; }
 .kt-person-follow:hover { background: #e8264c; }
 .kt-battle-side[data-opponent] { cursor: pointer; }
+/* PK: the other host's mic guests sit on the outer edge of their side. */
+.kt-battle-side.is-blue .kt-stage-mini{left:auto;right:8px}

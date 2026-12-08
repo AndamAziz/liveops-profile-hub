@@ -78,6 +78,17 @@ const participant = z.object({
   /** Lifetime match wins (on points, or because the other host gave up). */
   wins: z.number().default(0),
   top_supporters: z.array(supporter).max(3),
+  /** This host's mic guests, so the other room shows who is on the mic (additive). */
+  guests: z
+    .array(
+      z.object({
+        user_id: z.uuid(),
+        name: z.string(),
+        avatar_url: z.string().nullable(),
+        host_muted: z.boolean(),
+      }),
+    )
+    .default([]),
 });
 export const battleSnapshotSchema = z.object({
   id: z.uuid(),

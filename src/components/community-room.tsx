@@ -47,6 +47,8 @@ import { community } from "@/lib/community.functions";
 import { translate } from "@/lib/translate.functions";
 import { deviceLanguage, type TranslateResponse } from "@/lib/translate-schemas";
 import { CommentMenu } from "./kt/comment-menu";
+import { BackgroundPicker } from "./kt/background-picker";
+import { rememberLiveBackground, setRoomBackground } from "@/lib/live-background";
 import {
   ACTIVE_BATTLE_PHASES,
   pkInboxQuery,
@@ -757,6 +759,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     id: data.room.host_id,
     name: p.host_name || p.host_username || "",
     avatar: p.host_avatar,
+    background: p.background_url,
   };
   const guestMembers: StageMember[] = activeSeats.map((s) => ({
     id: s.user_id,
@@ -1502,6 +1505,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             opponentMuted={p.opponent_muted}
             keywords={p.keyword_filters}
             enabled={p.comments_enabled}
+            selfId={selfId}
+            background={p.background_url}
             onDone={() => void query.refetch()}
             onViewers={() => setSheet("viewers")}
           />
@@ -2844,11 +2849,16 @@ function RoomSettings({
   opponentMuted,
   keywords,
   enabled,
+  selfId,
+  background,
   onDone,
   onViewers,
 }: {
   roomId: string;
   isHost: boolean;
+  selfId: string;
+  /** Host: the picture behind them while the camera is off. */
+  background: string | null;
   /** The current user is publishing (host or a guest on the mic). */
   onAir: boolean;
   /** Name of the other host while a PK connection is on. */
@@ -2880,6 +2890,17 @@ function RoomSettings({
   }
   return (
     <div className="kt-settings-list">
+      {isHost && (
+        <BackgroundPicker
+          userId={selfId}
+          value={background}
+          onChange={async (url) => {
+            await setRoomBackground(roomId, url);
+            rememberLiveBackground(url);
+            onDone();
+          }}
+        />
+      )}
       {onAir && media.ready && (
         <>
           <label className="kt-settings-row" htmlFor="room-camera">

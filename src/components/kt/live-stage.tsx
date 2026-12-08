@@ -28,6 +28,8 @@ export type StageMember = {
   muted?: boolean;
   /** Coins this person has received in the LIVE (shown next to their name). */
   coins?: number;
+  /** Host only: their chosen picture, shown behind them while the camera is off. */
+  background?: string | null;
 };
 
 type Sdk = typeof import("livekit-client");
@@ -762,17 +764,25 @@ function StageTile({
       ) : (
         <>
           {/* Voice LIVE: the host's picture, blurred, fills the stage behind the avatar. */}
-          {index === 0 && (
-            <span
-              className="kt-tile-voicebg"
-              style={
-                member.avatar
-                  ? { backgroundImage: `url(${JSON.stringify(member.avatar)})` }
-                  : undefined
-              }
-              aria-hidden="true"
-            />
-          )}
+          {index === 0 &&
+            (member.background ? (
+              // The host's own background picture, shown sharp like a room backdrop.
+              <span
+                className="kt-tile-voicebg is-custom"
+                style={{ backgroundImage: `url(${JSON.stringify(member.background)})` }}
+                aria-hidden="true"
+              />
+            ) : (
+              <span
+                className="kt-tile-voicebg"
+                style={
+                  member.avatar
+                    ? { backgroundImage: `url(${JSON.stringify(member.avatar)})` }
+                    : undefined
+                }
+                aria-hidden="true"
+              />
+            ))}
           {index === 0 ? (
             // The host's big picture sits where viewers tap to like, so it is not a button:
             // their profile opens from the header or their name label instead.

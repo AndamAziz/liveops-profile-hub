@@ -4,6 +4,12 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
 import { Camera, Gamepad2, Mic, Radio } from "lucide-react";
 import { canShareScreen, saveLiveMode, type LiveMode } from "@/lib/live-mode";
+import {
+  lastLiveBackground,
+  rememberLiveBackground,
+  setRoomBackground,
+} from "@/lib/live-background";
+import { BackgroundPicker } from "./kt/background-picker";
 import { authenticatedApi } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
 import { UserShell } from "./user-shell";
@@ -33,6 +39,8 @@ export function CommunityStudio() {
   });
   const [title, setTitle] = useState("");
   const [mode, setMode] = useState<LiveMode>("camera");
+  // The picture behind the host while the camera is off; the last one is offered again.
+  const [background, setBackground] = useState<string | null>(() => lastLiveBackground());
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const room = query.data?.rooms[0];
@@ -96,6 +104,8 @@ export function CommunityStudio() {
                       .object({ roomId: z.string() })
                       .parse(await authenticatedApi("rooms", { title }));
                     saveLiveMode(r.roomId, mode);
+                    // Best effort: the LIVE still starts if the picture cannot be set.
+                    if (background) await setRoomBackground(r.roomId, background).catch(() => {});
                     await navigate({ to: "/room/$roomId", params: { roomId: r.roomId } });
                   } catch (e) {
                     setError(e instanceof Error ? e.message : t("Try again"));
@@ -141,6 +151,16 @@ export function CommunityStudio() {
                           "This browser cannot share the screen. Use a computer browser (Chrome, Edge or Firefox) to stream PC games. Phone games such as PUBG MOBILE need the Kurd Tik app.",
                         )}
                   </p>
+                )}
+                {query.data && (
+                  <BackgroundPicker
+                    userId={query.data.userId}
+                    value={background}
+                    onChange={(url) => {
+                      setBackground(url);
+                      rememberLiveBackground(url);
+                    }}
+                  />
                 )}
                 <label className="kt-golive-title">
                   <span>{t("Title")}</span>

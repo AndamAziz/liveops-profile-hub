@@ -2331,3 +2331,14 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-room-line .level-badge svg { width: 11px; height: 11px; }
 .kt-room-line-art .gift-art, .kt-room-line-art .gift-art svg { width: 20px; height: 20px; }
 .kt-room-tr { font-size: 10px; }
+/* LIVE background picture: shown sharp behind the host while the camera is off */
+.kt-tile-voicebg.is-custom { inset: 0; background-size: cover; background-position: center; filter: brightness(.82); }
+.kt-tile-voicebg.is-custom::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, oklch(0 0 0 / .28), transparent 22%, transparent 60%, oklch(0 0 0 / .45)); }
+.kt-stage.is-tiktok .kt-tile.is-host .kt-tile-voicebg.is-custom { display: block; }
+.kt-bgpick { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: oklch(1 0 0 / .04); border: 1px solid oklch(1 0 0 / .07); }
+.kt-bgpick-thumb { flex-shrink: 0; width: 54px; height: 72px; display: grid; place-items: center; border-radius: 10px; color: oklch(1 0 0 / .75); background: oklch(1 0 0 / .07) center / cover no-repeat; border: 1px dashed oklch(1 0 0 / .25); }
+.kt-bgpick-thumb[style] { border: 2px solid #fe2c55; }
+.kt-bgpick-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.kt-bgpick-text strong { font-size: 14px; }
+.kt-bgpick-text small { font-size: 12px; color: var(--muted-foreground); }
+.kt-bgpick-remove { flex-shrink: 0; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 99px; background: oklch(1 0 0 / .08); }

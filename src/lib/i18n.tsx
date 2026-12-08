@@ -540,6 +540,13 @@ const words: Record<string, [string, string]> = {
     "وەرگێڕانی زۆر. دوای خولەکێک هەوڵبدەوە.",
     "ترجمات كثيرة. حاول بعد دقيقة.",
   ],
+  "Background picture": ["وێنەی باکگراوند", "صورة الخلفية"],
+  "Viewers see it behind you while your camera is off.": [
+    "کاتێک کامێراکەت کوژاوەیە، بینەران لە پشتتەوە دەیبینن.",
+    "يراها المشاهدون خلفك عندما تكون الكاميرا مطفأة.",
+  ],
+  "Choose a background picture": ["وێنەیەک بۆ باکگراوند هەڵبژێرە", "اختر صورة للخلفية"],
+  "Remove background": ["لابردنی باکگراوند", "إزالة الخلفية"],
   "Gifter level": ["ئاستی دیاریبەخشین", "مستوى الإهداء"],
   "Gifts sent to you while you are a guest count for the host.": [
     "ئەو دیارییانەی کاتێ میوانیت بۆت دێن بۆ خانەخوێ هەژمار دەکرێن.",

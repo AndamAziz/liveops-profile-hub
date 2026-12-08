@@ -2380,3 +2380,29 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-room-line.is-quiet .kt-mod-icon svg { width: 12px; height: 12px; color: oklch(1 0 0 / .72); }
 .kt-room-msg-name .kt-room-tag, .kt-room-tag { color: #fff; background: oklch(1 0 0 / .2); font-weight: 700; letter-spacing: 0; }
 .kt-hearts svg { left: 6px; color: #fe2c55; filter: drop-shadow(0 2px 5px oklch(0.45 0.2 15 / .45)); animation-duration: 2s; animation-timing-function: cubic-bezier(.25,.8,.35,1); }
+/* Following / Followers sheet (TikTok style) */
+.kt-follow-tabs { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: 1fr 1fr; margin: -4px -4px 8px; background: inherit; border-bottom: 1px solid oklch(1 0 0 / .08); }
+.kt-follow-tabs button { position: relative; padding: 10px 4px 11px; font-size: 14px; font-weight: 600; color: oklch(1 0 0 / .55); transition: color .15s; }
+.kt-follow-tabs button b { font-weight: 700; margin-inline-start: 3px; }
+.kt-follow-tabs button.is-active { color: #fff; }
+.kt-follow-tabs button.is-active::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: -1px; height: 2px; border-radius: 2px; background: #fff; }
+.kt-follow-list { gap: 2px; min-height: 40vh; }
+.kt-follow-row { padding: 8px 4px; gap: 12px; }
+.kt-follow-avatar { position: relative; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; }
+.kt-follow-live { position: absolute; bottom: -5px; left: 50%; translate: -50% 0; padding: 1px 5px; border-radius: 4px; font-size: 9px; font-weight: 800; letter-spacing: .04em; color: #fff; background: linear-gradient(90deg, #fe2c55, #ff4f87); border: 1.5px solid oklch(0.17 0.008 285); line-height: 1.2; }
+.kt-follow-who { flex: 1; min-width: 0; display: grid; gap: 2px; text-align: start; }
+.kt-follow-who strong { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 15px; font-weight: 650; }
+.kt-follow-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kt-follow-who strong .level-badge { flex-shrink: 0; height: 16px; min-width: 28px; font-size: 9.5px; }
+.kt-follow-who small { display: flex; gap: 4px; min-width: 0; font-size: 12.5px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; }
+.kt-follow-who small em { font-style: normal; }
+.kt-follow-who small em.is-live { color: #fe2c55; font-weight: 700; }
+.kt-follow-btn { flex-shrink: 0; min-width: 96px; height: 34px; padding: 0 14px; border-radius: 6px; font-size: 13.5px; font-weight: 700; color: #fff; background: #fe2c55; transition: background .15s, transform .1s; }
+.kt-follow-btn:active { transform: scale(.96); }
+.kt-follow-btn.is-on { color: oklch(1 0 0 / .9); background: oklch(1 0 0 / .1); }
+.kt-follow-btn:disabled { opacity: .7; }
+.kt-follow-more { display: grid; place-items: center; padding: 14px; color: var(--muted-foreground); }
+.kt-follow-empty { padding: 40px 0; }
+.kt-follow-tabs { top: -14px; margin: -14px -16px 8px; padding-top: 4px; background: oklch(0.17 0.008 285); }
+.kt-follow-sheet { height: 80svh; }
+.kt-follow-live { z-index: 1; bottom: -7px; }

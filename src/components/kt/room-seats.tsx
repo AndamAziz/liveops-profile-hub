@@ -240,6 +240,7 @@ export function HostSeatPanel({
   const full = active.length >= SEAT_CAPACITY;
   return (
     <div className="kt-seats">
+      {onLayout && <p className="kt-seats-label">{t("Room style")}</p>}
       {onLayout && (
         <div className="kt-layout-pick" role="radiogroup" aria-label={t("Room style")}>
           {STAGE_LAYOUTS.map((l) => (

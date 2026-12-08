@@ -1881,6 +1881,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                     )}
                   </small>
                 </span>
+                <ChevronRight size={16} className="kt-team-entry-go" />
               </button>
               <HostSeatPanel
                 roomId={roomId}

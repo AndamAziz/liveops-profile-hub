@@ -75,6 +75,7 @@ export function LiveStage({
   capacity = 10,
   onGuestMic,
   onClosed,
+  onPoints,
   away = false,
 }: {
   roomId: string;
@@ -108,6 +109,8 @@ export function LiveStage({
   onClosed?: (() => void) | undefined;
   /** Host / LIVE admin: take a guest's mic away or give it back (compact PK view). */
   onGuestMic?: ((id: string, mute: boolean) => void) | undefined;
+  /** Tapping a guest's coin count: who sent them those coins in this LIVE. */
+  onPoints?: ((id: string) => void) | undefined;
   /** The app has been in the background past its grace: drop the media connection until back. */
   away?: boolean;
 }) {
@@ -599,6 +602,7 @@ export function LiveStage({
         bare={i === 0 && !compact && !tiktokGrid}
         onSelect={onSelect}
         onName={onGift ?? onSelect}
+        onPoints={onPoints}
         onMic={
           onGuestMic && !compact && i > 0 && m.id !== selfId
             ? () => onGuestMic(m.id, !m.muted)
@@ -875,6 +879,7 @@ function StageTile({
   showLabel,
   bare = false,
   onSelect,
+  onPoints,
   onName,
   onFollow,
   onMic,
@@ -909,6 +914,7 @@ function StageTile({
   onFollow?: (() => void) | undefined;
   /** Host / LIVE admin: take this guest's mic away or give it back. */
   onMic?: (() => void) | undefined;
+  onPoints?: ((id: string) => void) | undefined;
 }) {
   const { t } = useI18n();
   const ref = useRef<HTMLVideoElement>(null);
@@ -1039,12 +1045,28 @@ function StageTile({
           )}
         </span>
       )}
-      {index > 0 && member.coins !== undefined && (
-        <span className="kt-tile-points" title={t("Coins received")}>
-          <Coins size={10} strokeWidth={2.6} />
-          {compactNumber(member.coins)}
-        </span>
-      )}
+      {index > 0 &&
+        member.coins !== undefined &&
+        (onPoints ? (
+          <button
+            type="button"
+            className="kt-tile-points is-button"
+            title={t("Who sent gifts")}
+            aria-label={`${t("Who sent gifts")} · ${member.name}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onPoints(member.id);
+            }}
+          >
+            <Coins size={10} strokeWidth={2.6} />
+            {compactNumber(member.coins)}
+          </button>
+        ) : (
+          <span className="kt-tile-points" title={t("Coins received")}>
+            <Coins size={10} strokeWidth={2.6} />
+            {compactNumber(member.coins)}
+          </span>
+        ))}
       {own && (
         <span className="kt-tile-own">
           <button

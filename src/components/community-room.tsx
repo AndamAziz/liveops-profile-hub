@@ -232,6 +232,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const messageKey = useRef<string | null>(null);
   /** The comment whose TikTok-style menu is open (reply, translate, +1, report). */
   const [menuFor, setMenuFor] = useState<RoomMessage | null>(null);
+  /** Someone on the stage whose coin count was tapped: who sent them those coins. */
+  const [pointsFor, setPointsFor] = useState<string | null>(null);
   /** Comments translated into the device language, by message id. */
   const [translations, setTranslations] = useState<
     Record<string, (TranslateResponse & { same: boolean }) | "loading" | "error">
@@ -329,8 +331,16 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
         root.style.removeProperty("--grid-bottom");
         return;
       }
-      const bottom = grid.getBoundingClientRect().bottom - root.getBoundingClientRect().top;
-      root.style.setProperty("--grid-bottom", `${Math.round(bottom)}px`);
+      // The lowest tile, not the grid box: a screen share or a fixed-height grid can let the
+      // guest tiles hang below the box, and the chat must start under every one of them.
+      let lowest = grid.getBoundingClientRect().bottom;
+      for (const tile of root.querySelectorAll(".kt-stage.is-tiktok .kt-stage-grid .kt-tile")) {
+        const box = tile.getBoundingClientRect();
+        if (box.height > 0) lowest = Math.max(lowest, box.bottom);
+      }
+      const bottom = Math.round(lowest - root.getBoundingClientRect().top);
+      if (root.style.getPropertyValue("--grid-bottom") !== `${bottom}px`)
+        root.style.setProperty("--grid-bottom", `${bottom}px`);
     };
     const ro = new ResizeObserver(measure);
     const find = () => {
@@ -353,8 +363,14 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       attributeFilter: ["class"],
     });
     find();
+    // The grid can move without changing size (the header or a banner above it): check again
+    // now and then, and whenever the window changes.
+    const tick = setInterval(measure, 1000);
+    window.addEventListener("resize", measure);
     return () => {
       cancelAnimationFrame(frame);
+      clearInterval(tick);
+      window.removeEventListener("resize", measure);
       mo.disconnect();
       ro.disconnect();
     };
@@ -392,13 +408,14 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const onAir = p.is_host || mySeat?.status === "active";
   const ending = useRef(false);
   // A sheet, card or menu is open: the phone's Back closes it (TikTok style) instead of leaving.
-  const overlayOpen = Boolean(sheet || profile || actionsFor || menuFor);
+  const overlayOpen = Boolean(sheet || profile || actionsFor || menuFor || pointsFor);
   const dismissOnly = useRef(false);
   function closeOverlays() {
     setSheet("");
     setProfile(null);
     setActionsFor(null);
     setMenuFor(null);
+    setPointsFor(null);
   }
   const leave = useBlocker({
     shouldBlockFn: ({ next, action }) => {
@@ -1208,6 +1225,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 }}
                 onProfile={setProfile}
                 onSelectOwn={selectOnStage}
+                onPoints={setPointsFor}
               />
             ) : (
               <LiveStage
@@ -1220,6 +1238,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 startScreen={p.is_host && liveMode === "screen"}
                 hostMuted={!p.is_host && Boolean(mySeat?.host_muted)}
                 away={away}
+                onPoints={setPointsFor}
                 layout={p.stage_layout}
                 onRequest={
                   !p.is_host && canRequest && guestMembers.length > 0
@@ -1923,6 +1942,26 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
         )}
       </Sheet>
       <Sheet
+        open={Boolean(pointsFor)}
+        onOpenChange={(o) => !o && setPointsFor(null)}
+        title={t("Gifts to {name}").replace(
+          "{name}",
+          guestMembers.find((g) => g.id === pointsFor)?.name ?? hostMember.name,
+        )}
+      >
+        {pointsFor && (
+          <GifterList
+            roomId={roomId}
+            userId={pointsFor}
+            selfId={selfId}
+            onSelect={(id) => {
+              setPointsFor(null);
+              openProfile(id);
+            }}
+          />
+        )}
+      </Sheet>
+      <Sheet
         open={Boolean(menuFor)}
         onOpenChange={(o) => !o && setMenuFor(null)}
         title={t("Comment")}
@@ -2335,6 +2374,7 @@ function BattleView({
   own,
   onProfile,
   onSelectOwn,
+  onPoints,
 }: {
   battle: BattleSnapshot;
   roomId: string;
@@ -2354,6 +2394,8 @@ function BattleView({
   onProfile: (id: string) => void;
   /** A tap on someone on this room's side: their profile, or "My seat" for your own tile. */
   onSelectOwn: (id: string) => void;
+  /** Tapping a guest's coin count on your own side: who sent them those coins. */
+  onPoints: (id: string) => void;
 }) {
   const { t } = useI18n();
   const cache = useQueryClient();
@@ -2506,6 +2548,7 @@ function BattleView({
                 away={own.away}
                 compact
                 onSelect={mine ? onSelectOwn : onProfile}
+                onPoints={mine ? onPoints : undefined}
                 onGuestMic={mine && canManage ? (id, mute) => void guestMic(id, mute) : undefined}
               />
               {/* Your side is a like area; the other host's side opens their profile (onStageTap). */}
@@ -3185,6 +3228,91 @@ function ViewerList({
       {data?.viewers.length === 0 && <p className="kt-muted kt-center">{t("No results")}</p>}
       {data && me < 0 && (
         <p className="kt-rank-hint">{t("Send a gift to appear in the ranking.")}</p>
+      )}
+    </div>
+  );
+}
+
+const giftersSchema = z.object({
+  gifters: z.array(
+    z.object({
+      user_id: z.string(),
+      name: z.string().nullable(),
+      username: z.string().nullable(),
+      avatar_url: z.string().nullable(),
+      level: z.number().nullable(),
+      coins: z.coerce.number(),
+      gifts: z.coerce.number(),
+    }),
+  ),
+});
+/** Everyone who sent coins to one person on the stage in this LIVE, most first, with totals. */
+function GifterList({
+  roomId,
+  userId,
+  selfId,
+  onSelect,
+}: {
+  roomId: string;
+  userId: string;
+  selfId: string;
+  onSelect: (id: string) => void;
+}) {
+  const { t, locale } = useI18n();
+  const { data, isPending, isError } = useQuery({
+    queryKey: ["community-room", roomId, "gifters", userId],
+    queryFn: async () =>
+      giftersSchema.parse(
+        await authenticatedApi("live/interactions", {
+          op: "recipient_gifters",
+          roomId,
+          userId,
+        }),
+      ),
+    refetchInterval: 10000,
+  });
+  const total = data?.gifters.reduce((sum, g) => sum + g.coins, 0) ?? 0;
+  return (
+    <div className="kt-rank-list">
+      {isPending && <p className="kt-muted kt-center">{t("Loading…")}</p>}
+      {isError && <p className="kt-muted kt-center">{t("Try again")}</p>}
+      {data && data.gifters.length > 0 && (
+        <p className="kt-gifters-total">
+          <Coins size={14} /> {compactNumber(total, locale)} · {data.gifters.length} {t("gifters")}
+        </p>
+      )}
+      {data?.gifters.map((g, i) => {
+        const top = i < 3 ? i + 1 : 0;
+        return (
+          <button
+            key={g.user_id}
+            type="button"
+            className={`kt-rank-row ${g.user_id === selfId ? "is-me" : ""}`}
+            onClick={() => onSelect(g.user_id)}
+          >
+            <span className={`kt-rank-no ${top ? `is-${top}` : ""}`}>{i + 1}</span>
+            <Avatar src={g.avatar_url} name={g.name || g.username} size={40} />
+            <span className="kt-rank-who">
+              <strong>
+                <DisplayName name={g.name || g.username || ""} />
+                <VerifiedTick id={g.user_id} size={13} />
+              </strong>
+              <span className="kt-rank-tags">
+                <LevelBadge level={g.level} />
+                {g.username && <span className="kt-gifters-handle">@{g.username}</span>}
+                <span className="kt-gifters-count">
+                  <Gift size={11} /> {compactNumber(g.gifts, locale)}
+                </span>
+              </span>
+            </span>
+            <span className="kt-rank-coins">
+              <Coins size={13} /> {compactNumber(g.coins, locale)}
+            </span>
+          </button>
+        );
+      })}
+      {data?.gifters.length === 0 && (
+        <p className="kt-muted kt-center">{t("No gifts yet in this LIVE")}</p>
       )}
     </div>
   );

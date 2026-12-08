@@ -2735,3 +2735,12 @@ button, a, [role="button"], label, input, select, textarea, summary { touch-acti
 .kt-leave-card button:disabled { opacity: .7; }
 .kt-leave-spin { display: inline-block; width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; vertical-align: middle; animation: kt-spin .7s linear infinite; }
 .kt-pk-incoming, .kt-room-ended, .kt-live-elsewhere { pointer-events: auto; }
+/* A guest's coin count opens who sent them gifts: a bigger tap target that looks the same. */
+.kt-tile-points.is-button { z-index: 4; cursor: pointer; border: 0; -webkit-tap-highlight-color: transparent; }
+.kt-tile-points.is-button::after { content: ""; position: absolute; inset: -8px -6px; }
+.kt-tile-points.is-button:active { background: oklch(0 0 0 / .65); }
+.kt-gifters-total { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 2px 0 10px; font-size: 13px; font-weight: 700; color: oklch(0.86 0.16 85); }
+.kt-gifters-handle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--muted-foreground); }
+.kt-gifters-count { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; font-size: 11.5px; font-weight: 700; color: oklch(0.8 0.1 350); }
+/* Grid layouts: a short fade at the top of the chat, so the first line under the tiles reads whole. */
+.kt-room:not(.has-battle):has(.kt-stage.is-tiktok) .kt-room-chat { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22px); mask-image: linear-gradient(to bottom, transparent, #000 22px); padding-top: 14px; }

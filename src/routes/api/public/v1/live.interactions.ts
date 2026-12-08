@@ -191,6 +191,16 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
             if (r.error) return apiResponse({ error: "viewers_unavailable" }, 403);
             return apiResponse({ viewers: r.data ?? [] });
           }
+          if (d.op === "recipient_gifters") {
+            // Senders to one person on the stage, most coins first (the RPC checks room access).
+            const r = await (db as unknown as SupabaseClient).rpc("room_recipient_gifters", {
+              _actor: auth.userId,
+              _room: d.roomId,
+              _recipient: d.userId,
+            });
+            if (r.error) return apiResponse({ error: "gifters_unavailable" }, 403);
+            return apiResponse({ gifters: r.data ?? [] });
+          }
           if (d.op === "viewers") {
             const access = await auth.client.rpc("can_access_live_room", {
               _user_id: auth.userId,

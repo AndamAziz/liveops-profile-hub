@@ -50,10 +50,10 @@ export const VIDEO_GIFTS: Record<string, VideoGift> = {
     key: "big_wolf",
     src: `${base}/big-wolf.mp4`,
     poster: `${base}/big-wolf.jpg`,
-    duration: 7,
+    duration: 10,
     alpha: false,
-    impacts: [1800],
-    shipped: false,
+    impacts: [6000, 7800],
+    shipped: true,
   },
 };
 

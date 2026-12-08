@@ -60,10 +60,52 @@ type VideoWithFrames = HTMLVideoElement & {
   cancelVideoFrameCallback?: (id: number) => void;
 };
 
-/** Soft copy size compared with the picture: 1/6 is a gentle smoothing, not a blur. */
-const SOFT_SCALE = 6;
-/** How much of the soft copy is mixed in. */
-const STRENGTH = 0.5;
+/**
+ * Soft copy size compared with the picture. Smoothing a small copy and stretching it back up
+ * is the usual real-time trick (filtering at 1/2-1/4 size, then blending with the original).
+ */
+const SOFT_SCALE = 4;
+/** Extra softening of the small copy, in its own pixels (about 6px on a 720p frame). */
+const SOFT_BLUR = 1.5;
+/** How much of the soft copy is mixed in through `lighten` (smooths dark spots and lines). */
+const SMOOTH = 0.62;
+/** A warm white laid over with `soft-light`: brighter, fresher skin without washing out. */
+const GLOW = 0.16;
+const GLOW_COLOR = "rgb(255, 238, 228)";
+
+type Ctx2D = CanvasRenderingContext2D;
+
+/**
+ * Paints one beautified frame: the picture, its soft copy through `lighten` (only lifts
+ * pixels darker than their surroundings, so edges and highlights stay sharp) and a mild warm
+ * glow. Kept separate so it can be tried on a still picture.
+ */
+export function paintBeauty(
+  ctx: Ctx2D,
+  softCtx: Ctx2D,
+  source: CanvasImageSource,
+  w: number,
+  h: number,
+) {
+  const soft = softCtx.canvas;
+  softCtx.filter = `blur(${SOFT_BLUR}px)`;
+  softCtx.drawImage(source, 0, 0, soft.width, soft.height);
+  softCtx.filter = "none";
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+  ctx.drawImage(source, 0, 0, w, h);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.globalAlpha = SMOOTH;
+  ctx.globalCompositeOperation = "lighten";
+  ctx.drawImage(soft, 0, 0, w, h);
+  ctx.globalAlpha = GLOW;
+  ctx.globalCompositeOperation = "soft-light";
+  ctx.fillStyle = GLOW_COLOR;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+}
 
 export function createBeautyProcessor(): TrackProcessor<Track.Kind.Video> {
   let video: VideoWithFrames | null = null;
@@ -90,15 +132,7 @@ export function createBeautyProcessor(): TrackProcessor<Track.Kind.Video> {
     const w = v.videoWidth;
     const h = v.videoHeight;
     size(w, h);
-    softCtx.drawImage(v, 0, 0, soft.width, soft.height);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "source-over";
-    ctx.drawImage(v, 0, 0, w, h);
-    ctx.globalAlpha = STRENGTH;
-    ctx.globalCompositeOperation = "lighten";
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(soft, 0, 0, w, h);
+    paintBeauty(ctx, softCtx, v, w, h);
   }
 
   function loop() {

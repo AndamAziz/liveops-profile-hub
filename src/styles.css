@@ -2525,3 +2525,28 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-countdown span { width: 118px; height: 118px; border-radius: 50%; display: grid; place-items: center; font-size: 62px; font-weight: 800; line-height: 1; color: #fff; background: oklch(0 0 0 / .42); backdrop-filter: blur(4px); font-variant-numeric: tabular-nums; animation: kt-count 1s ease-out both; }
 @keyframes kt-count { from { scale: 1.4; opacity: 0; } 22% { scale: 1; opacity: 1; } 80% { opacity: 1; } to { scale: .92; opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .kt-countdown span { animation: none; } }
+
+/* Stage name labels, TikTok style: tap the name to gift, a small "+" to follow, a quiet mic-off icon */
+.kt-tile-label { gap: 3px; padding: 0 3px 0 7px; }
+.kt-tile-name { display: inline-flex; align-items: center; gap: 4px; min-width: 0; height: 100%; font: inherit; color: inherit; }
+.kt-tile-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kt-tile-name > svg { flex-shrink: 0; color: var(--kt-sun); }
+.kt-tile-label:not(:has(.kt-tile-follow)) { padding-inline-end: 8px; }
+.kt-tile-follow { flex-shrink: 0; width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: oklch(1 0 0 / .28); transition: background .15s; }
+.kt-tile-follow:hover { background: #fe2c55; }
+.kt-stage-side .kt-tile-follow, .kt-stage.is-tiktok .kt-tile-follow { width: 13px; height: 13px; }
+.kt-tile-mute:not(.is-self) { background: oklch(0 0 0 / .38); box-shadow: none; }
+.kt-tile-mute svg { filter: drop-shadow(0 1px 1px oklch(0 0 0 / .5)); }
+
+/* Gift panel: who the gift goes to (chip with ⇄, then a grid of everyone on the stage) */
+.kt-gift-to { overflow: visible; }
+.kt-gift-to .kt-gift-to-chip { max-width: 70%; height: 34px; gap: 7px; padding: 0 12px 0 5px; border: 0; background: oklch(1 0 0 / .08); font-size: 13px; }
+.kt-gift-to .kt-gift-to-chip svg { flex-shrink: 0; opacity: .85; }
+.kt-gift-to .kt-gift-to-chip:disabled { opacity: 1; cursor: default; }
+.kt-gift-to .kt-gift-to-chip[aria-expanded="true"] { background: oklch(0.65 0.235 12 / .16); }
+.kt-gift-who { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0 4px; max-height: 300px; overflow-y: auto; scrollbar-width: none; }
+.kt-gift-who button { display: grid; justify-items: center; gap: 4px; padding: 10px 6px 8px; border-radius: 12px; background: oklch(1 0 0 / .05); border: 1.5px solid transparent; font-size: 12px; font-weight: 700; min-width: 0; }
+.kt-gift-who button > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kt-gift-who button small { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: oklch(0.82 0.15 85); }
+.kt-gift-who button.is-active { border-color: #fe2c55; background: oklch(0.65 0.235 12 / .12); }
+.kt-gift-panel:has(.kt-gift-who) .kt-gift-grid { display: none; }

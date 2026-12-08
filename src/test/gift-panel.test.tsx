@@ -136,4 +136,32 @@ describe("Gift panel: TikTok-style select, Send, Combo", () => {
     expect(alert).toHaveTextContent(/Not enough coins/);
     expect(alert).toHaveTextContent(/Recharge/);
   });
+
+  it("sends to the host by default; ⇄ picks someone on the stage instead", async () => {
+    api.mockImplementation((path: string) => {
+      if (path === "gifts") return Promise.resolve({ gifts });
+      if (path === "wallet") return Promise.resolve({ wallet: { balance: 100, unlimited: false } });
+      return new Promise(() => {});
+    });
+    const hosts = [
+      { user_id: "h1", room_id: "r1", name: "Host", avatar: null, coins: 40 },
+      { user_id: "u2", room_id: "r1", name: "Shara", avatar: null, coins: 1200 },
+    ];
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <GiftPanel roomId="r1" host="h1" hostName="Host" hosts={hosts} onSent={() => {}} />
+      </QueryClientProvider>,
+    );
+    const chip = screen.getByRole("button", { name: "Send to Host" });
+    fireEvent.click(chip);
+    const shara = screen.getByRole("radio", { name: /Shara/ });
+    expect(shara).toHaveTextContent("1.2K");
+    fireEvent.click(shara);
+    expect(screen.queryByRole("radiogroup", { name: "Send to" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Send to Shara" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Rose" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send Rose" }));
+    const sends = api.mock.calls.filter(([p]) => p === "gifts/send");
+    expect(sends[0]?.[1]).toMatchObject({ recipientId: "u2" });
+  });
 });

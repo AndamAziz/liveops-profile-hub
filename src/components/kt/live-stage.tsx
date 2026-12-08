@@ -32,6 +32,8 @@ export type StageMember = {
   coins?: number;
   /** Host only: their chosen picture, shown behind them while the camera is off. */
   background?: string | null;
+  /** The viewer already follows this guest (false shows a small "+" by their name). */
+  followed?: boolean | undefined;
 };
 
 type Sdk = typeof import("livekit-client");
@@ -59,6 +61,8 @@ export function LiveStage({
   silent = false,
   onLeaveSeat,
   onSelect,
+  onGift,
+  onFollow,
   layout = "panel",
   onRequest,
   onInvite,
@@ -79,7 +83,12 @@ export function LiveStage({
   /** Mutes this stage's audio for the local viewer (a host muting the PK opponent). */
   silent?: boolean;
   onLeaveSeat?: (() => void) | undefined;
+  /** Tapping someone's picture (or video): their profile. */
   onSelect?: ((id: string) => void) | undefined;
+  /** Tapping someone's name: the gift panel for them (TikTok style). Falls back to onSelect. */
+  onGift?: ((id: string) => void) | undefined;
+  /** The small "+" next to a guest's name follows them. */
+  onFollow?: ((id: string) => void) | undefined;
   /** How the host and mic guests are arranged (see src/lib/stage-layout.ts). */
   layout?: StageLayout;
   /** Shows a "+ Request" tile that opens the join sheet (viewers with a free seat). */
@@ -554,6 +563,12 @@ export function LiveStage({
         showLabel={panel ? i > 0 : members.length > 1}
         bare={i === 0 && !compact && !tiktokGrid}
         onSelect={onSelect}
+        onName={onGift ?? onSelect}
+        onFollow={
+          onFollow && i > 0 && m.id !== selfId && m.followed === false
+            ? () => onFollow(m.id)
+            : undefined
+        }
       />
     );
   };
@@ -820,6 +835,8 @@ function StageTile({
   showLabel,
   bare = false,
   onSelect,
+  onName,
+  onFollow,
 }: {
   member: StageMember;
   index: number;
@@ -847,6 +864,8 @@ function StageTile({
   /** The host filling the whole stage: only the soft backdrop, no picture in the middle. */
   bare?: boolean;
   onSelect: ((id: string) => void) | undefined;
+  onName?: ((id: string) => void) | undefined;
+  onFollow?: (() => void) | undefined;
 }) {
   const { t } = useI18n();
   const ref = useRef<HTMLVideoElement>(null);
@@ -869,6 +888,7 @@ function StageTile({
   }, [pip]);
   return (
     <div
+      data-member={member.id}
       className={`kt-tile ${index === 0 ? "is-host" : ""} ${speaking ? "is-speaking" : ""} ${video ? "has-video" : ""} ${screen ? "is-screen" : ""}`}
     >
       {video ? (
@@ -919,7 +939,10 @@ function StageTile({
             <button
               type="button"
               className="kt-tile-avatar"
-              onClick={() => onSelect?.(member.id)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelect?.(member.id);
+              }}
               aria-label={member.name}
             >
               <Avatar src={member.avatar} name={member.name} size={60} />
@@ -937,10 +960,33 @@ function StageTile({
         />
       )}
       {showLabel && (
-        <button type="button" className="kt-tile-label" onClick={() => onSelect?.(member.id)}>
-          {index === 0 ? <Crown size={11} /> : <em>{index}</em>}
-          <span>{member.name}</span>
-        </button>
+        <span className="kt-tile-label">
+          <button
+            type="button"
+            className="kt-tile-name"
+            onClick={(e) => {
+              e.stopPropagation();
+              (onName ?? onSelect)?.(member.id);
+            }}
+          >
+            {index === 0 && <Crown size={11} />}
+            <span>{member.name}</span>
+          </button>
+          {onFollow && (
+            <button
+              type="button"
+              className="kt-tile-follow"
+              aria-label={`${t("Follow")} ${member.name}`}
+              title={t("Follow")}
+              onClick={(e) => {
+                e.stopPropagation();
+                onFollow();
+              }}
+            >
+              <Plus size={10} strokeWidth={3} />
+            </button>
+          )}
+        </span>
       )}
       {index > 0 && member.coins !== undefined && (
         <span className="kt-tile-points" title={t("Coins received")}>

@@ -25,6 +25,7 @@ import {
   Gift,
   Crown,
   Coins,
+  ArrowLeftRight,
   LoaderCircle,
   Plus,
   Check,
@@ -207,6 +208,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const [typing, setTyping] = useState(false);
   const [now, setNow] = useState(0);
   const [followBusy, setFollowBusy] = useState(false);
+  /** Guests followed from their tile's "+" (hidden at once, before the server confirms). */
+  const [justFollowed, setJustFollowed] = useState<string[]>([]);
   // Chosen on the Go LIVE screen: camera, voice only, or gaming (screen share).
   const [liveMode] = useState<LiveMode>(() => readLiveMode(roomId));
   const hostCamera = liveMode === "camera";
@@ -772,17 +775,30 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     // Sent quickly so PK scores move with the taps (the server accepts a batch every 400ms).
     flushTimer.current ??= setTimeout(() => void flushTaps(), 350);
   }
+  /** Only the host's picture (and the chat's empty space) is a like surface, TikTok style:
+   *  a tap on a guest's tile opens that guest instead. */
   function onStageTap(e: MouseEvent<HTMLDivElement>) {
-    if (p.is_host || (e.target as HTMLElement).closest("button, a, input, video[controls]")) return;
+    const target = e.target as HTMLElement;
+    if (target.closest("button, a, input, video[controls]")) return;
+    const guest = target.closest<HTMLElement>(".kt-tile[data-member]:not(.is-host)");
+    if (guest) return void selectOnStage(guest.dataset["member"] ?? "");
+    if (p.is_host || target.closest(".kt-tile-free, .kt-stage-side, .kt-stage-mini")) return;
     tapLike(e.clientX, e.clientY);
   }
-  async function follow() {
-    setFollowBusy(true);
+  function onChatTap(e: MouseEvent<HTMLElement>) {
+    if (p.is_host || typing) return;
+    if ((e.target as HTMLElement).closest(".kt-room-msg, .kt-room-pin, button, a, input")) return;
+    tapLike(e.clientX, e.clientY);
+  }
+  async function follow(target = data.room.host_id) {
+    if (target === data.room.host_id) setFollowBusy(true);
+    else setJustFollowed((list) => [...list, target]);
     try {
-      await community({ data: { op: "social", action: "follow", target: data.room.host_id } });
+      await community({ data: { op: "social", action: "follow", target } });
       await cache.invalidateQueries({ queryKey: ["community-room", roomId, "extras"] });
     } catch {
       setError(t("Try again"));
+      setJustFollowed((list) => list.filter((id) => id !== target));
     } finally {
       setFollowBusy(false);
     }
@@ -840,6 +856,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     muted: s.host_muted,
     coins: extras.data?.received[s.user_id] ?? 0,
     background: s.background,
+    followed: extras.data
+      ? extras.data.followed.includes(s.user_id) || justFollowed.includes(s.user_id)
+      : undefined,
   }));
   const publishing = p.is_host || mySeat?.status === "active";
   const openProfile = (id: string) => {
@@ -847,11 +866,17 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     if (p.can_moderate && id !== selfId && id !== data.room.host_id) setActionsFor({ userId: id });
     else setProfile(id);
   };
-  /** Tapping someone on the stage: managers get member actions; viewers gift that guest. */
+  /** Tapping someone's picture on the stage: their profile (member actions for managers);
+   *  your own guest tile opens "My seat". */
   const selectOnStage = (id: string) => {
     if (id && id === selfId && !p.is_host && mySeat?.status === "active") return setSheet("seat");
     if (!id || id === selfId) return;
-    if (id === data.room.host_id || p.can_moderate) return openProfile(id);
+    openProfile(id);
+  };
+  /** Tapping someone's name on the stage: the gift panel with them chosen (TikTok style). */
+  const giftOnStage = (id: string) => {
+    if (id && id === selfId && !p.is_host && mySeat?.status === "active") return setSheet("seat");
+    if (!id || id === selfId) return;
     setGiftTo(id);
     setSheet("gift");
   };
@@ -998,6 +1023,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                     : undefined
                 }
                 onSelect={selectOnStage}
+                onGift={giftOnStage}
+                onFollow={(id) => void follow(id)}
               />
             )}
             {p.is_host && <LiveCountdown roomId={roomId} />}
@@ -1178,6 +1205,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             className={`kt-room-chat ${typing ? "is-open" : ""}`}
             aria-label={t("Comments")}
             onScroll={onChatScroll}
+            onClick={onChatTap}
           >
             {/* A pinned comment sits right above the chat and stays there while it scrolls. */}
             {pinned && (
@@ -1455,6 +1483,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                       room_id: roomId,
                       name: m.name,
                       avatar: m.avatar,
+                      coins: extras.data?.received[m.id] ?? 0,
                     }))
                 : (battle?.participants ??
                   (guestMembers.length
@@ -1465,6 +1494,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                           room_id: roomId,
                           name: m.name,
                           avatar: m.avatar,
+                          coins: extras.data?.received[m.id] ?? 0,
                         }))
                     : []))
             }
@@ -2410,7 +2440,14 @@ export function GiftPanel({
   roomId: string;
   host: string;
   hostName: string;
-  hosts: { user_id: string; room_id: string; name: string; avatar?: string | null }[];
+  hosts: {
+    user_id: string;
+    room_id: string;
+    name: string;
+    avatar?: string | null;
+    /** Coins they have received in this LIVE (shown in the "send to" grid). */
+    coins?: number;
+  }[];
   /** Preselected person (tapping a guest's tile opens the panel for them). */
   initialRecipient?: string | undefined;
   onSent: () => void;
@@ -2445,6 +2482,7 @@ export function GiftPanel({
         ? (hosts[0]?.user_id ?? host)
         : host,
   );
+  const [picking, setPicking] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [error, setError] = useState("");
   const [combo, setCombo] = useState<{ gift: string; count: number; at: number } | null>(null);
@@ -2457,8 +2495,10 @@ export function GiftPanel({
   const unlimited = wallet?.wallet.unlimited ?? false;
   const cost = (gift?.coin_cost ?? 0) * quantity;
   type CatalogGift = NonNullable<typeof data>["gifts"][number];
-  const recipients: { user_id: string; room_id: string; name: string; avatar?: string | null }[] =
-    hosts.length ? hosts : [{ user_id: host, room_id: roomId, name: hostName }];
+  const recipients: typeof hosts = hosts.length
+    ? hosts
+    : [{ user_id: host, room_id: roomId, name: hostName }];
+  const chosen = recipients.find((h) => h.user_id === recipient);
   // When you stop tapping Send for a moment (and every tap has gone through), the combo ends and
   // the panel closes itself.
   const closeRef = useRef(onClose);
@@ -2530,22 +2570,48 @@ export function GiftPanel({
 
   return (
     <div className="kt-gift-panel">
-      <div className="kt-gift-to" role="radiogroup" aria-label={t("Send to")}>
-        <span className="kt-gift-to-label">{t("Send to")}</span>
-        {recipients.map((h) => (
-          <button
-            key={h.user_id}
-            type="button"
-            role="radio"
-            aria-checked={recipient === h.user_id}
-            className={recipient === h.user_id ? "is-active" : ""}
-            onClick={() => setRecipient(h.user_id)}
-          >
-            <Avatar src={h.avatar ?? null} name={h.name} size={20} />
-            <span>{h.name}</span>
-          </button>
-        ))}
+      {/* TikTok style: one chip with the person the gift goes to (the host unless you
+          picked someone); ⇄ opens everyone on the stage to choose from. */}
+      <div className="kt-gift-to">
+        <button
+          type="button"
+          className="kt-gift-to-chip"
+          aria-label={`${t("Send to")} ${chosen?.name ?? hostName}`}
+          aria-expanded={recipients.length > 1 ? picking : undefined}
+          disabled={recipients.length < 2}
+          onClick={() => setPicking((v) => !v)}
+        >
+          <Avatar src={chosen?.avatar ?? null} name={chosen?.name ?? hostName} size={24} />
+          <span>{chosen?.name ?? hostName}</span>
+          {recipients.length > 1 && <ArrowLeftRight size={15} strokeWidth={2.4} />}
+        </button>
       </div>
+      {picking && (
+        <div className="kt-gift-who" role="radiogroup" aria-label={t("Send to")}>
+          {recipients.map((h) => (
+            <button
+              key={h.user_id}
+              type="button"
+              role="radio"
+              aria-checked={recipient === h.user_id}
+              className={recipient === h.user_id ? "is-active" : ""}
+              onClick={() => {
+                setRecipient(h.user_id);
+                setPicking(false);
+              }}
+            >
+              <Avatar src={h.avatar ?? null} name={h.name} size={46} />
+              <span>{h.name}</span>
+              {h.coins !== undefined && (
+                <small>
+                  <Coins size={11} strokeWidth={2.6} />
+                  {compactNumber(h.coins, locale)}
+                </small>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="kt-gift-grid">
         {!data && <p className="kt-muted kt-center">{t("Loading…")}</p>}
         {data?.gifts.map((g) => {

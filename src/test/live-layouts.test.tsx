@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The media token never arrives: the stage stays "connecting" and renders its tiles only.
@@ -113,5 +113,39 @@ describe("Go LIVE countdown", () => {
     // Coming back to the room later shows no countdown.
     render(<LiveCountdown roomId={room} />);
     expect(screen.queryByRole("status")).toBeNull();
+  });
+});
+
+describe("Stage names, TikTok style", () => {
+  it("name opens gifts, picture opens the profile, + follows until followed", () => {
+    const onSelect = vi.fn();
+    const onGift = vi.fn();
+    const onFollow = vi.fn();
+    const { container } = render(
+      <LiveStage
+        roomId={room}
+        host={host}
+        guests={[
+          { id: "g1", name: "Shara", avatar: null, followed: false },
+          { id: "g2", name: "Dilan", avatar: null, followed: true },
+        ]}
+        selfId="viewer"
+        publishing={false}
+        startCamera={false}
+        layout="fixed"
+        onSelect={onSelect}
+        onGift={onGift}
+        onFollow={onFollow}
+      />,
+    );
+    const g1 = container.querySelector('[data-member="g1"]')!;
+    fireEvent.click(g1.querySelector(".kt-tile-name")!);
+    expect(onGift).toHaveBeenCalledWith("g1");
+    fireEvent.click(g1.querySelector(".kt-tile-avatar")!);
+    expect(onSelect).toHaveBeenCalledWith("g1");
+    expect(screen.getAllByRole("button", { name: /^Follow / })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Follow Shara" }));
+    expect(onFollow).toHaveBeenCalledWith("g1");
+    expect(onGift).toHaveBeenCalledTimes(1);
   });
 });

@@ -2406,3 +2406,10 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-follow-tabs { top: -14px; margin: -14px -16px 8px; padding-top: 4px; background: oklch(0.17 0.008 285); }
 .kt-follow-sheet { height: 80svh; }
 .kt-follow-live { z-index: 1; bottom: -7px; }
+/* Host/guest warning when the microphone could not start (the LIVE stays unlisted until it does) */
+.kt-stage-micerror { position: absolute; z-index: 12; left: 50%; top: 132px; translate: -50% 0; width: min(92%, 380px); display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; color: #fff; background: oklch(0.2 0.02 20 / .88); border: 1px solid oklch(0.65 0.2 20 / .45); backdrop-filter: blur(12px); box-shadow: 0 10px 28px oklch(0 0 0 / .35); animation: kt-pop .25s ease-out; }
+.kt-stage-micerror > svg { flex-shrink: 0; color: #ff6b81; }
+.kt-stage-micerror > span { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.kt-stage-micerror strong { font-size: 13.5px; }
+.kt-stage-micerror small { font-size: 12px; line-height: 1.35; color: oklch(1 0 0 / .75); }
+.kt-stage-micerror button { flex-shrink: 0; padding: 7px 12px; border-radius: 99px; font-size: 12.5px; font-weight: 700; background: #fe2c55; }

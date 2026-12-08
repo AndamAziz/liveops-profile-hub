@@ -95,7 +95,7 @@ export function LiveStage({
   const room = useRef<Room | null>(null);
   const sdk = useRef<Sdk | null>(null);
   const audio = useRef<HTMLDivElement>(null);
-  const [, setVersion] = useState(0);
+  const [version, setVersion] = useState(0);
   // "elsewhere": this account took the same stage in another tab or device (LiveKit keeps one).
   const [state, setState] = useState<
     "connecting" | "connected" | "unavailable" | "elsewhere" | "closed"
@@ -105,6 +105,26 @@ export function LiveStage({
   const [failures, setFailures] = useState(0);
   const [wasConnected, setWasConnected] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  // Why the microphone could not start; until it does, the LIVE is not listed anywhere.
+  const [micError, setMicError] = useState<string | null>(null);
+  async function enableMic(r: Room | null) {
+    if (!r) return;
+    try {
+      await r.localParticipant.setMicrophoneEnabled(true);
+      setMicError(null);
+    } catch (e) {
+      const name = e instanceof Error ? e.name : "";
+      setMicError(
+        name === "NotAllowedError" || name === "SecurityError"
+          ? "Microphone is blocked. Allow it from the icon in the address bar, then tap Try again."
+          : name === "NotFoundError" || name === "OverconstrainedError"
+            ? "No microphone was found. Connect one, then tap Try again."
+            : name === "NotReadableError" || name === "AbortError"
+              ? "Another app is using the microphone. Close it, then tap Try again."
+              : "The microphone did not start. Tap Try again.",
+      );
+    }
+  }
   // A reconnect we started on purpose (a new token, back from the background): no pill for it.
   const [quiet, setQuiet] = useState(false);
   // The server changed what this connection may publish (a seat was granted or taken away).
@@ -283,7 +303,7 @@ export function LiveStage({
       }
       published.current.add(r);
       void (async () => {
-        if (!hostMuted) await r.localParticipant.setMicrophoneEnabled(true).catch(() => {});
+        if (!hostMuted) await enableMic(r);
         if (startCamera) await r.localParticipant.setCameraEnabled(true).catch(() => {});
         bump();
       })();
@@ -356,7 +376,11 @@ export function LiveStage({
     if (!publishing) return;
     return registerStage(roomId, {
       mic: async (on) => {
-        await room.current?.localParticipant.setMicrophoneEnabled(on).catch(() => {});
+        if (on) await enableMic(room.current);
+        else {
+          await room.current?.localParticipant.setMicrophoneEnabled(false).catch(() => {});
+          setMicError(null);
+        }
         bump();
       },
       camera: async (on) => {
@@ -366,6 +390,22 @@ export function LiveStage({
       flip: () => flipCamera(),
     });
   }, [roomId, publishing]);
+
+  // A permission prompt that is never answered leaves nothing published (and no error): after
+  // 10s on stage with no track, the host is told why viewers cannot find the LIVE.
+  useEffect(() => {
+    if (!publishing || state !== "connected" || hostMuted) return;
+    const timer = setTimeout(() => {
+      const r = room.current;
+      if (r && r.localParticipant.trackPublications.size === 0)
+        setMicError(
+          (e) =>
+            e ??
+            "Allow the microphone when the browser asks (or from the address bar), then tap Try again.",
+        );
+    }, 10000);
+    return () => clearTimeout(timer);
+  }, [publishing, state, hostMuted, version]);
 
   // A host mute takes the microphone away at once (the server also revokes it in LiveKit).
   useEffect(() => {
@@ -656,6 +696,27 @@ export function LiveStage({
         </div>
       )}
       {screenError && <p className="kt-stage-screen-error">{screenError}</p>}
+      {onStage && micError && !hostMuted && (
+        <div className="kt-stage-micerror" role="alert">
+          <MicOff size={18} />
+          <span>
+            <strong>{t("Your microphone is off")}</strong>
+            <small>
+              {t(host.id === selfId ? "Viewers cannot find your LIVE until it is on." : micError)}
+            </small>
+            {host.id === selfId && <small>{t(micError)}</small>}
+          </span>
+          <button
+            type="button"
+            onClick={async () => {
+              await enableMic(room.current);
+              bump();
+            }}
+          >
+            {t("Try again")}
+          </button>
+        </div>
+      )}
       {!compact && hostMicOff && (
         <div className="kt-stage-hostmute">
           {hostIsSelf && onStage ? (

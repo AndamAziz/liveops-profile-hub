@@ -1,0 +1,117 @@
+import { act, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// The media token never arrives: the stage stays "connecting" and renders its tiles only.
+vi.mock("@/lib/community-queries", async (orig) => ({
+  ...(await orig<typeof import("@/lib/community-queries")>()),
+  authenticatedApi: () => new Promise(() => {}),
+}));
+
+import { LiveStage, type StageMember } from "@/components/kt/live-stage";
+import { LiveCountdown } from "@/components/kt/live-countdown";
+import { markCountdown } from "@/lib/live-device";
+import { interactionSchema } from "@/lib/live-interaction-schemas";
+import { STAGE_LAYOUTS, type StageLayout } from "@/lib/stage-layout";
+
+const room = "7d6f3c2e-1111-4a5b-9c8d-000000000002";
+const host: StageMember = { id: "host", name: "Karwan", avatar: null };
+const guests: StageMember[] = [1, 2, 3].map((i) => ({
+  id: `g${i}`,
+  name: `Guest ${i}`,
+  avatar: null,
+  coins: 0,
+}));
+
+function stage(layout: StageLayout, selfId = "viewer", list = guests) {
+  const { container } = render(
+    <LiveStage
+      roomId={room}
+      host={host}
+      guests={list}
+      selfId={selfId}
+      publishing={false}
+      startCamera={false}
+      layout={layout}
+      onSelect={() => {}}
+    />,
+  );
+  return container.querySelector(".kt-stage") as HTMLElement;
+}
+
+describe("LIVE stage layouts", () => {
+  it("accepts the six layouts and nothing else", () => {
+    for (const layout of STAGE_LAYOUTS)
+      expect(
+        interactionSchema.safeParse({ op: "engage", roomId: room, kind: "layout", layout }).success,
+      ).toBe(true);
+    expect(
+      interactionSchema.safeParse({ op: "engage", roomId: room, kind: "layout", layout: "x" })
+        .success,
+    ).toBe(false);
+  });
+
+  it("shows no picture in the middle when the host fills the stage", () => {
+    const el = stage("panel", "viewer", []);
+    expect(el.querySelector(".kt-tile.is-host .kt-tile-avatar")).toBeNull();
+    expect(el.querySelector(".kt-tile.is-host .kt-tile-voicebg")).not.toBeNull();
+    // Connecting is a quiet spinner, without text.
+    expect(el.querySelector(".kt-stage-status small")).toBeNull();
+  });
+
+  it("panel: host full, guests in the side column", () => {
+    const el = stage("panel");
+    expect(el.classList.contains("is-panel")).toBe(true);
+    expect(el.querySelectorAll(".kt-stage-side .kt-tile")).toHaveLength(3);
+  });
+
+  it("full screen: guests hidden, except your own tile", () => {
+    expect(stage("full").querySelectorAll(".kt-stage-side .kt-tile")).toHaveLength(0);
+    const mine = stage("full", "g2");
+    expect(mine.querySelectorAll(".kt-stage-side .kt-tile")).toHaveLength(1);
+    expect(mine.querySelector(".kt-stage-side")?.textContent).toContain("Guest 2");
+  });
+
+  it("roundtable: guests split down both sides", () => {
+    const el = stage("roundtable");
+    expect(el.querySelectorAll(".kt-stage-side.is-round.is-end .kt-tile")).toHaveLength(2);
+    expect(el.querySelectorAll(".kt-stage-side.is-round.is-start .kt-tile")).toHaveLength(1);
+  });
+
+  it.each([
+    ["grid", 2], // host + first guest large, 2 small guests + 2 free seats fill a row of 4
+    ["fixed", 2], // 4 people + 2 free seats = two rows of 3
+    ["spotlight", 1], // host wide, 3 guests + 1 free seat in a row of 4
+  ] as const)("%s: everyone in tiles with free seats", (layout, free) => {
+    const el = stage(layout);
+    expect(el.classList.contains("is-tiktok")).toBe(true);
+    expect(el.classList.contains(`is-layout-${layout}`)).toBe(true);
+    expect(el.querySelectorAll(".kt-stage-grid > .kt-tile:not(.kt-tile-free)")).toHaveLength(4);
+    expect(el.querySelectorAll(".kt-stage-grid > .kt-tile-free")).toHaveLength(free);
+    // In tiles the host keeps a picture, like the guests.
+    expect(el.querySelector(".kt-tile.is-host .kt-tile-avatar")).not.toBeNull();
+  });
+});
+
+describe("Go LIVE countdown", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.useFakeTimers();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("counts 3, 2, 1 once after Go LIVE", () => {
+    markCountdown(room);
+    const { unmount } = render(<LiveCountdown roomId={room} />);
+    expect(screen.getByRole("status").textContent).toBe("3");
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(screen.getByRole("status").textContent).toBe("2");
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(screen.getByRole("status").textContent).toBe("1");
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(screen.queryByRole("status")).toBeNull();
+    unmount();
+    // Coming back to the room later shows no countdown.
+    render(<LiveCountdown roomId={room} />);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+});

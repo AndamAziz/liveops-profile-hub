@@ -13,7 +13,7 @@ import {
 } from "@/lib/live-background";
 import { BackgroundPicker } from "./kt/background-picker";
 import { LiveElsewhere } from "./kt/live-elsewhere";
-import { isLiveHere, markLiveHere } from "@/lib/live-device";
+import { isLiveHere, markCountdown, markLiveHere } from "@/lib/live-device";
 import { authenticatedApi } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
 import { UserShell } from "./user-shell";
@@ -130,6 +130,7 @@ export function CommunityStudio() {
                       .object({ roomId: z.string() })
                       .parse(await authenticatedApi("rooms", { title }));
                     markLiveHere(r.roomId);
+                    markCountdown(r.roomId);
                     saveLiveMode(r.roomId, mode);
                     // Best effort (one retry): the LIVE still starts if the picture cannot be set,
                     // and the host can set it again from Room controls.

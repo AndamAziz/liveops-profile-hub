@@ -19,6 +19,8 @@ import { authenticatedApi } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
 import { compactNumber } from "@/lib/video-queries";
 import { publishStage, registerStage } from "@/lib/stage-control";
+import { isTiledLayout, type StageLayout } from "@/lib/stage-layout";
+import { BEAUTY_PROCESSOR, beautySupported, createBeautyProcessor, useBeauty } from "@/lib/beauty";
 import { Avatar } from "./avatar";
 
 export type StageMember = {
@@ -78,8 +80,8 @@ export function LiveStage({
   silent?: boolean;
   onLeaveSeat?: (() => void) | undefined;
   onSelect?: ((id: string) => void) | undefined;
-  /** "panel": host full screen, guests in a side column. "grid": everyone in tiles. */
-  layout?: "panel" | "grid";
+  /** How the host and mic guests are arranged (see src/lib/stage-layout.ts). */
+  layout?: StageLayout;
   /** Shows a "+ Request" tile that opens the join sheet (viewers with a free seat). */
   onRequest?: (() => void) | undefined;
   /** Host: empty seats in the grid open the guests sheet to invite someone. */
@@ -436,6 +438,25 @@ export function LiveStage({
   const selfMic = micOn(self);
   const selfScreen = Boolean(screenOf(self));
   const onStage = publishing && state === "connected";
+  // Beauty look (Settings switch, remembered on this device) on the camera you publish.
+  const beauty = useBeauty();
+  const beautyBusy = useRef(false);
+  useEffect(() => {
+    const lkNow = sdk.current;
+    if (!publishing || !selfCamera || !lkNow || beautyBusy.current) return;
+    const track = room.current?.localParticipant.getTrackPublication(lkNow.Track.Source.Camera)
+      ?.track as LocalVideoTrack | undefined;
+    if (!track) return;
+    const on = track.getProcessor()?.name === BEAUTY_PROCESSOR;
+    if (on === (beauty && beautySupported())) return;
+    beautyBusy.current = true;
+    void (on ? track.stopProcessor() : track.setProcessor(createBeautyProcessor()))
+      // A failure is not retried in a loop: only a later change (camera, switch) tries again.
+      .then(bump, () => {})
+      .finally(() => {
+        beautyBusy.current = false;
+      });
+  }, [beauty, publishing, selfCamera, version]);
   useEffect(() => {
     if (publishing)
       publishStage(roomId, {
@@ -488,7 +509,10 @@ export function LiveStage({
   const hostP = participant(host.id);
   const hostMicOff = state === "connected" && Boolean(hostP) && !micOn(hostP);
   const hostIsSelf = host.id === selfId;
-  const panel = layout === "panel" && !compact;
+  // Overlay layouts keep the host full screen with guests floating on top; tiled ones
+  // (grid, fixed, spotlight) put everyone in tiles near the top with the chat below.
+  const tiled = isTiledLayout(layout);
+  const panel = !tiled && !compact;
   // The host's shared screen gets its own 16:9 band at the top with the mic guests in a row below.
   const hostScreen = panel && !compact && Boolean(screenOf(participant(host.id)));
   const tile = (m: StageMember, i: number) => {
@@ -528,6 +552,7 @@ export function LiveStage({
             : undefined
         }
         showLabel={panel ? i > 0 : members.length > 1}
+        bare={i === 0 && !compact && !tiktokGrid}
         onSelect={onSelect}
       />
     );
@@ -535,13 +560,28 @@ export function LiveStage({
   // Grid with guests, TikTok style: host and first guest large, the rest in a 4-column grid,
   // topped up with empty seats ("+ Request" for viewers, "+ Invite" for the host).
   const tiktokGrid = !panel && !compact && guests.length > 0;
-  const smalls = Math.max(0, guests.length - 1);
+  // Fill the last row with free seats: 4 per row below the big tiles, or 3 per row in "fixed".
+  const perRow = layout === "fixed" ? 3 : 4;
+  const smalls =
+    layout === "fixed"
+      ? guests.length + 1
+      : layout === "spotlight"
+        ? guests.length
+        : guests.length - 1;
   const free = tiktokGrid
     ? Math.max(
         0,
-        Math.min(Math.max(4, Math.ceil(smalls / 4) * 4) - smalls, capacity - guests.length),
+        Math.min(
+          Math.max(perRow * (layout === "fixed" ? 2 : 1), Math.ceil(smalls / perRow) * perRow) -
+            smalls,
+          capacity - guests.length,
+        ),
       )
     : 0;
+  // Full screen shows only the host; a guest still sees their own small tile (mic, camera, X).
+  const sideGuests = layout === "full" ? guests.filter((g) => g.id === selfId) : guests;
+  const round = layout === "roundtable" && !hostScreen;
+  const sideTile = (g: StageMember) => tile(g, guests.indexOf(g) + 1);
   const emptySeat = (i: number) =>
     onRequest || onInvite ? (
       <button
@@ -567,7 +607,7 @@ export function LiveStage({
 
   return (
     <section
-      className={`kt-stage ${compact ? "is-compact" : ""} is-${panel ? "panel" : "grid"} ${hostScreen ? "has-screen" : ""} ${tiktokGrid ? "is-tiktok" : ""}`}
+      className={`kt-stage ${compact ? "is-compact" : ""} is-${panel ? "panel" : "grid"} is-layout-${compact ? "compact" : layout} ${hostScreen ? "has-screen" : ""} ${tiktokGrid ? "is-tiktok" : ""}`}
       data-count={panel ? 1 : members.length + (request ? 1 : 0)}
       aria-label={t("LIVE")}
     >
@@ -621,17 +661,31 @@ export function LiveStage({
           })}
         </div>
       )}
-      {panel && (guests.length > 0 || request) && (
-        <div className="kt-stage-side">
-          {request}
-          {guests.map((g, i) => tile(g, i + 1))}
-        </div>
-      )}
+      {panel &&
+        (round ? (
+          // Roundtable: guests as small circles down both sides, alternating end / start.
+          <>
+            <div className="kt-stage-side is-round is-end">
+              {request}
+              {guests.filter((_, i) => i % 2 === 0).map(sideTile)}
+            </div>
+            <div className="kt-stage-side is-round is-start">
+              {guests.filter((_, i) => i % 2 === 1).map(sideTile)}
+            </div>
+          </>
+        ) : (
+          (sideGuests.length > 0 || request) && (
+            <div className="kt-stage-side">
+              {request}
+              {sideGuests.map(sideTile)}
+            </div>
+          )
+        ))}
       <div ref={audio} hidden />
       {state === "connecting" && failures === 0 && !wasConnected && (
-        <div className="kt-stage-status" role="status">
+        // A quiet spinner only (the host sees the 3-2-1 countdown over it after Go LIVE).
+        <div className="kt-stage-status" role="status" aria-label={t("Connecting video…")}>
           <span className="kt-stage-spinner" aria-hidden="true" />
-          <small>{t("Connecting video…")}</small>
         </div>
       )}
       {(state === "connecting" || state === "unavailable") &&
@@ -764,6 +818,7 @@ function StageTile({
   onUnmute,
   own,
   showLabel,
+  bare = false,
   onSelect,
 }: {
   member: StageMember;
@@ -789,6 +844,8 @@ function StageTile({
       }
     | undefined;
   showLabel: boolean;
+  /** The host filling the whole stage: only the soft backdrop, no picture in the middle. */
+  bare?: boolean;
   onSelect: ((id: string) => void) | undefined;
 }) {
   const { t } = useI18n();
@@ -852,7 +909,7 @@ function StageTile({
               aria-hidden="true"
             />
           )}
-          {index === 0 ? (
+          {bare ? null : index === 0 ? (
             // The host's big picture sits where viewers tap to like, so it is not a button:
             // their profile opens from the header or their name label instead.
             <span className="kt-tile-avatar">

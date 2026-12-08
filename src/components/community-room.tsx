@@ -1,4 +1,7 @@
 import { canShareNatively, copyText, shareLink } from "@/lib/share";
+import { LiveCountdown } from "@/components/kt/live-countdown";
+import { beautySupported, setBeauty, useBeauty } from "@/lib/beauty";
+import { isTiledLayout, type StageLayout } from "@/lib/stage-layout";
 import {
   useCallback,
   useEffect,
@@ -805,7 +808,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       /* dismissed */
     }
   }
-  async function setLayout(layout: "panel" | "grid") {
+  async function setLayout(layout: StageLayout) {
     try {
       await authenticatedApi("live/interactions", { op: "engage", roomId, kind: "layout", layout });
       await query.refetch();
@@ -941,7 +944,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       >
         <div className="kt-room-stage" ref={stageRef}>
           <div
-            className={`kt-room-media ${battle ? "is-battle" : ""} ${!battle && guestMembers.length && p.stage_layout === "grid" ? "has-guests" : ""}`}
+            className={`kt-room-media ${battle ? "is-battle" : ""} ${!battle && guestMembers.length && isTiledLayout(p.stage_layout) ? "has-guests" : ""}`}
             onClick={onStageTap}
           >
             {battle ? (
@@ -997,6 +1000,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 onSelect={selectOnStage}
               />
             )}
+            {p.is_host && <LiveCountdown roomId={roomId} />}
           </div>
           <div className="kt-room-shade" />
 
@@ -3146,6 +3150,7 @@ function RoomSettings({
               </button>
             </div>
           )}
+          {media.camera && beautySupported() && <BeautyRow />}
           <label className="kt-settings-row" htmlFor="room-mic">
             <span>
               <strong>{t("Microphone")}</strong>
@@ -3273,5 +3278,20 @@ function RoomSettings({
         </>
       )}
     </div>
+  );
+}
+
+/** Settings switch for the soft "beauty" look on your camera, remembered on this device. */
+function BeautyRow() {
+  const { t } = useI18n();
+  const on = useBeauty();
+  return (
+    <label className="kt-settings-row" htmlFor="room-beauty">
+      <span>
+        <strong>{t("Beauty")}</strong>
+        <small>{t("Smoother, brighter face on camera")}</small>
+      </span>
+      <Switch id="room-beauty" checked={on} onCheckedChange={setBeauty} />
+    </label>
   );
 }

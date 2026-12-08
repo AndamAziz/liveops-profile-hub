@@ -656,7 +656,6 @@ const words: Record<string, [string, string]> = {
   ],
   "Your story": ["ستۆریی تۆ", "قصتك"],
   "coins to level": ["کۆین بۆ ئاستی", "عملة للمستوى"],
-  "has made a grand entrance": ["بە شکۆوە هاتە ژوورەوە", "دخل بطريقة مهيبة"],
   joined: ["هاتە ژوورەوە", "انضم"],
   "joined the LIVE": ["هاتە ناو لایڤەکە", "انضم إلى البث"],
   "liked the LIVE": ["لایکی لایڤەکەی کرد", "أعجبه البث"],

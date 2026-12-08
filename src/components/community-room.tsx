@@ -1843,7 +1843,6 @@ function EntranceBanner({ entrance }: { entrance: Entrance }) {
           </strong>
           <VerifiedTick id={entrance.userId} size={14} />
         </span>
-        <small>{t(royal ? "has made a grand entrance" : "joined the LIVE")}</small>
       </span>
       <ChevronRight size={16} className="kt-entrance-trail" aria-hidden="true" />
     </div>

@@ -11,8 +11,8 @@ export type VideoGift = {
   /** Seconds; the scene ends on `ended`, or this plus a margin if the clip stalls. */
   duration: number;
   alpha: boolean;
-  /** Milliseconds into the clip where the roar/howl lands (the stage shakes). */
-  impactAt: number;
+  /** Milliseconds into the clip where a roar/howl lands (the stage shakes and flashes). */
+  impacts: number[];
   /** True once the licensed clip is in /public/gifts/video (made with scripts/gift-video.sh). */
   shipped: boolean;
 };
@@ -23,10 +23,10 @@ export const VIDEO_GIFTS: Record<string, VideoGift> = {
     key: "big_lion",
     src: `${base}/big-lion.mp4`,
     poster: `${base}/big-lion.jpg`,
-    duration: 7,
+    duration: 10,
     alpha: false,
-    impactAt: 2600,
-    shipped: false,
+    impacts: [3800, 8700],
+    shipped: true,
   },
   big_wolf: {
     key: "big_wolf",
@@ -34,7 +34,7 @@ export const VIDEO_GIFTS: Record<string, VideoGift> = {
     poster: `${base}/big-wolf.jpg`,
     duration: 7,
     alpha: false,
-    impactAt: 1800,
+    impacts: [1800],
     shipped: false,
   },
 };

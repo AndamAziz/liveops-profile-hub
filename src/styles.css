@@ -2420,22 +2420,19 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-vgift { position: absolute; inset: 0; z-index: 16; overflow: hidden; pointer-events: none; animation: kt-vgift-in .45s ease both; transition: opacity .45s ease; }
 .kt-vgift.is-out { opacity: 0; }
 .kt-vgift-dim { position: absolute; inset: 0; background: radial-gradient(130% 75% at 50% 42%, oklch(0 0 0 / .3), oklch(0 0 0 / .82)); }
-.kt-vgift-stage { position: absolute; inset: 0; transform-origin: 50% 45%; animation: kt-vgift-push 8s ease-out both; }
-.kt-vgift-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 13%, #000 70%, transparent 94%); mask-image: linear-gradient(to bottom, transparent 0, #000 13%, #000 70%, transparent 94%); }
+.kt-vgift-stage { position: absolute; inset: 0; transform-origin: 50% 45%; animation: kt-vgift-push 11s ease-out both; }
+.kt-vgift-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 9%, #000 84%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 9%, #000 84%, transparent 100%); }
 .kt-vgift.is-alpha .kt-vgift-video { opacity: 0; }
 .kt-vgift-canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.kt-vgift.is-impact .kt-vgift-stage { animation: kt-vgift-push 8s ease-out both, kt-vgift-shake .6s ease-out; }
 .kt-vgift-shine { position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, oklch(0.95 0.12 85 / .32) 50%, transparent 65%); background-size: 250% 100%; animation: kt-vgift-shine 1.6s .2s ease-out both; mix-blend-mode: screen; }
-.kt-vgift.is-impact .kt-vgift-shine { animation: kt-vgift-flash .7s ease-out both; background: radial-gradient(60% 40% at 50% 45%, oklch(0.95 0.12 85 / .35), transparent 70%); }
+.kt-vgift-flash { position: absolute; inset: 0; opacity: 0; background: radial-gradient(60% 40% at 50% 45%, oklch(0.95 0.12 85 / .35), transparent 70%); mix-blend-mode: screen; }
 .kt-vgift-caption { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 92px); translate: -50% 0; display: flex; align-items: center; gap: 9px; max-width: calc(100% - 32px); padding: 5px 16px 5px 5px; border-radius: 99px; color: #fff; background: linear-gradient(90deg, oklch(0.55 0.13 70 / .92), oklch(0.72 0.15 82 / .92)); box-shadow: 0 0 0 1.5px oklch(0.92 0.12 88 / .9), 0 8px 26px oklch(0 0 0 / .45), 0 0 34px oklch(0.85 0.15 85 / .45); animation: kt-vgift-cap .55s .15s cubic-bezier(.2,1.4,.4,1) both; }
 .kt-vgift-caption span { display: grid; min-width: 0; line-height: 1.15; }
 .kt-vgift-caption strong { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px oklch(0 0 0 / .4); }
 .kt-vgift-caption small { font-size: 12px; font-weight: 600; color: oklch(1 0 0 / .92); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kt-vgift-caption b { margin-inline-start: 4px; font-size: 22px; font-weight: 900; font-style: italic; color: #fff7d6; text-shadow: 0 2px 6px oklch(0 0 0 / .5); }
 @keyframes kt-vgift-in { from { opacity: 0; } }
-@keyframes kt-vgift-push { from { transform: scale(1.06); } to { transform: scale(1.14); } }
-@keyframes kt-vgift-shake { 0%,100% { translate: 0 0; } 15% { translate: -7px 4px; } 30% { translate: 6px -5px; } 45% { translate: -5px -3px; } 60% { translate: 4px 4px; } 80% { translate: -2px 1px; } }
+@keyframes kt-vgift-push { from { transform: scale(1.04); } to { transform: scale(1.1); } }
 @keyframes kt-vgift-shine { from { background-position: 120% 0; opacity: 1; } to { background-position: -40% 0; opacity: 0; } }
-@keyframes kt-vgift-flash { from { opacity: 1; } to { opacity: 0; } }
 @keyframes kt-vgift-cap { from { opacity: 0; translate: -50% -14px; scale: .8; } }
-@media (prefers-reduced-motion: reduce) { .kt-vgift-stage, .kt-vgift.is-impact .kt-vgift-stage { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .kt-vgift-stage { animation: none; } }

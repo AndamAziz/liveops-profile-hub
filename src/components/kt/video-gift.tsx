@@ -22,7 +22,9 @@ export function VideoGiftScene({
   const { t } = useI18n();
   const el = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [phase, setPhase] = useState<"in" | "impact" | "out">("in");
+  const stage = useRef<HTMLDivElement>(null);
+  const flash = useRef<HTMLDivElement>(null);
+  const [phase, setPhase] = useState<"in" | "out">("in");
   const done = useRef(onDone);
   done.current = onDone;
 
@@ -37,7 +39,23 @@ export function VideoGiftScene({
       window.setTimeout(() => done.current(), 450);
     };
     const safety = window.setTimeout(finish, video.duration * 1000 + 3000);
-    const impact = window.setTimeout(() => setPhase("impact"), video.impactAt);
+    // Each roar shakes the stage and flashes, timed to the clip itself (not the wall clock).
+    let next = 0;
+    let raf = 0;
+    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const watch = () => {
+      const at = video.impacts[next];
+      if (at !== undefined && v.currentTime * 1000 >= at) {
+        next++;
+        flash.current?.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: 700,
+          easing: "ease-out",
+        });
+        if (!calm) stage.current?.animate(SHAKE, { duration: 600, easing: "ease-out" });
+      }
+      raf = requestAnimationFrame(watch);
+    };
+    raf = requestAnimationFrame(watch);
     v.muted = !giftSoundEnabled();
     v.src = videoGiftSource(video);
     v.addEventListener("ended", finish);
@@ -49,7 +67,7 @@ export function VideoGiftScene({
     });
     return () => {
       window.clearTimeout(safety);
-      window.clearTimeout(impact);
+      cancelAnimationFrame(raf);
       v.removeEventListener("ended", finish);
       v.removeEventListener("error", finish);
       v.pause();
@@ -72,7 +90,7 @@ export function VideoGiftScene({
       aria-live="polite"
     >
       <div className="kt-vgift-dim" />
-      <div className="kt-vgift-stage">
+      <div ref={stage} className="kt-vgift-stage">
         <video
           ref={el}
           className="kt-vgift-video"
@@ -84,6 +102,7 @@ export function VideoGiftScene({
         {video.alpha && <canvas ref={canvas} className="kt-vgift-canvas" aria-hidden="true" />}
       </div>
       <div className="kt-vgift-shine" aria-hidden="true" />
+      <div ref={flash} className="kt-vgift-flash" aria-hidden="true" />
       <div className="kt-vgift-caption">
         <Avatar src={gift.avatar ?? null} name={gift.sender} size={38} />
         <span>
@@ -97,6 +116,16 @@ export function VideoGiftScene({
     </div>
   );
 }
+
+const SHAKE: Keyframe[] = [
+  { translate: "0 0" },
+  { translate: "-8px 5px", offset: 0.15 },
+  { translate: "7px -5px", offset: 0.3 },
+  { translate: "-5px -3px", offset: 0.45 },
+  { translate: "4px 4px", offset: 0.6 },
+  { translate: "-2px 1px", offset: 0.8 },
+  { translate: "0 0" },
+];
 
 const VERT = `attribute vec2 p;varying vec2 uv;void main(){uv=vec2((p.x+1.)/2.,(1.-p.y)/2.);gl_Position=vec4(p,0.,1.);}`;
 const FRAG = `precision mediump float;varying vec2 uv;uniform sampler2D t;void main(){vec3 c=texture2D(t,vec2(uv.x*.5,uv.y)).rgb;float a=texture2D(t,vec2(.5+uv.x*.5,uv.y)).r;gl_FragColor=vec4(c*a,a);}`;

@@ -105,6 +105,7 @@ import { battleSnapshotSchema, type LiveSnapshot } from "@/lib/phase3-schemas";
 import { OWN_POINTS_MS, withOwnGifts, type OwnPoints } from "@/lib/pk-own-points";
 import { applyScoreSignal, giftSignal, newerOrSame, scoreSignal } from "@/lib/live-signals";
 import { pkNotice } from "@/lib/pk-notice";
+import { useAway } from "@/hooks/use-away";
 
 const catalogSchema = z.object({
   gifts: z.array(
@@ -494,7 +495,12 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     if (battleId) setSheet((s) => (s === "pk" ? "" : s));
   }, [battleId]);
 
+  // Closing the app (or leaving it in the background) takes you out of the LIVE after a grace —
+  // a minute on the stage, so a picture picker or a quick app switch never ends it — and opening
+  // it again joins and reconnects. A host away that long ends their LIVE on the server.
+  const away = useAway(onAir ? 60000 : 15000);
   useEffect(() => {
+    if (away) return undefined;
     let gone = false;
     void authenticatedApi("rooms/action", { action: "join", roomId }).catch(() => {});
     const timer = setInterval(() => {
@@ -506,13 +512,26 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       clearInterval(timer);
       void authenticatedApi("rooms/action", { action: "leave", roomId }).catch(() => {});
     };
-  }, [roomId]);
+  }, [roomId, away]);
+  // The clock re-renders the whole room, so it ticks every second only while something on
+  // screen counts down (a PK, a pinned comment, a team match, a PK invite) and only while the
+  // page can be seen; otherwise every 10s, which keeps taps on a phone quick.
+  const ticking =
+    Boolean(liveBattle) || Boolean(p.pinned) || p.team?.phase === "active" || incoming.length > 0;
   useEffect(() => {
     setNow(Date.now());
     setSound(giftSoundEnabled());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
   }, []);
+  useEffect(() => {
+    setNow(Date.now());
+    const timer = setInterval(
+      () => {
+        if (document.visibilityState === "visible") setNow(Date.now());
+      },
+      ticking ? 1000 : 10000,
+    );
+    return () => clearInterval(timer);
+  }, [ticking]);
   // The team match finishes lazily on read: refetch once its clock runs out.
   const teamEnds = p.team?.phase === "active" ? p.team.ends_at : null;
   useEffect(() => {
@@ -1160,6 +1179,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                   publishing,
                   startCamera: p.is_host ? hostCamera : mySeat?.media === "video",
                   hostMuted: !p.is_host && Boolean(mySeat?.host_muted),
+                  away,
                 }}
                 onProfile={setProfile}
                 onSelectOwn={selectOnStage}
@@ -1174,6 +1194,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 startCamera={p.is_host ? hostCamera : mySeat?.media === "video"}
                 startScreen={p.is_host && liveMode === "screen"}
                 hostMuted={!p.is_host && Boolean(mySeat?.host_muted)}
+                away={away}
                 layout={p.stage_layout}
                 onRequest={
                   !p.is_host && canRequest && guestMembers.length > 0
@@ -2247,6 +2268,8 @@ type OwnStage = {
   publishing: boolean;
   startCamera: boolean;
   hostMuted: boolean;
+  /** The app is away (background past its grace): both sides drop their media connections. */
+  away: boolean;
 };
 
 /**
@@ -2436,6 +2459,7 @@ function BattleView({
                 startCamera={mine ? own.startCamera : false}
                 hostMuted={mine ? own.hostMuted : false}
                 silent={!mine && silenced}
+                away={own.away}
                 compact
                 onSelect={mine ? onSelectOwn : onProfile}
                 onGuestMic={mine && canManage ? (id, mute) => void guestMic(id, mute) : undefined}

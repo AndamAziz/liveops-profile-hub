@@ -75,6 +75,7 @@ export function LiveStage({
   capacity = 10,
   onGuestMic,
   onClosed,
+  away = false,
 }: {
   roomId: string;
   host: StageMember;
@@ -107,6 +108,8 @@ export function LiveStage({
   onClosed?: (() => void) | undefined;
   /** Host / LIVE admin: take a guest's mic away or give it back (compact PK view). */
   onGuestMic?: ((id: string, mute: boolean) => void) | undefined;
+  /** The app has been in the background past its grace: drop the media connection until back. */
+  away?: boolean;
 }) {
   const { t } = useI18n();
   const room = useRef<Room | null>(null);
@@ -153,6 +156,8 @@ export function LiveStage({
   onClosedRef.current = onClosed;
   const silentRef = useRef(silent);
   silentRef.current = silent;
+  const awayRef = useRef(away);
+  awayRef.current = away;
   useEffect(() => {
     audio.current?.querySelectorAll("audio").forEach((el) => {
       el.muted = silent;
@@ -167,6 +172,17 @@ export function LiveStage({
     // connection itself, so nobody drops off the stage while moving on or off the mic.
     const key = roomId;
     setState("connecting");
+    // Away (the app closed or in the background): no connection until the page is visible again.
+    if (away) {
+      const kept = parked.get(key);
+      if (kept) {
+        parked.delete(key);
+        clearTimeout(kept.timer);
+        kept.room.removeAllListeners();
+        void kept.room.disconnect();
+      }
+      return undefined;
+    }
     function wire(r: Room, lk: Sdk) {
       const E = lk.RoomEvent;
       r.on(E.TrackSubscribed, (track) => {
@@ -302,7 +318,7 @@ export function LiveStage({
       const lk = sdk.current;
       if (!r) return;
       r.removeAllListeners();
-      if (lk && r.state === lk.ConnectionState.Connected && !parked.has(key)) {
+      if (!awayRef.current && lk && r.state === lk.ConnectionState.Connected && !parked.has(key)) {
         parked.set(key, {
           room: r,
           sdk: lk,
@@ -313,7 +329,7 @@ export function LiveStage({
         });
       } else void r.disconnect();
     };
-  }, [roomId, retry]);
+  }, [roomId, retry, away]);
 
   // Taking a seat switches the mic (and camera) on over the same connection once the server
   // allows it; leaving switches them off. Only if the permission never arrives (an old

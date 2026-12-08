@@ -108,7 +108,13 @@ public class MainActivity extends Activity {
         // Back from a Google sign-in after Android closed the app meanwhile: load the session,
         // not the page that was open before.
         boolean login = isLogin(getIntent() != null ? getIntent().getData() : null);
-        if (!login && savedInstanceState != null && web.restoreState(savedInstanceState) != null) return;
+        // Android closed the app while a LIVE was open: start fresh instead of dropping the person
+        // back into that LIVE (being away already took them out of it).
+        String last = savedInstanceState != null ? savedInstanceState.getString("kt_url") : null;
+        boolean wasLive = last != null && Uri.parse(last).getPath() != null
+                && Uri.parse(last).getPath().startsWith("/room/");
+        if (!login && !wasLive && savedInstanceState != null
+                && web.restoreState(savedInstanceState) != null) return;
         web.loadUrl(startUrl(getIntent()));
     }
 
@@ -431,6 +437,7 @@ public class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         web.saveState(outState);
+        if (web.getUrl() != null) outState.putString("kt_url", web.getUrl());
     }
 
     @Override

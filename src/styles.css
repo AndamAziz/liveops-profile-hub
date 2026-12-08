@@ -2721,3 +2721,12 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-tile-voicebg.is-custom.is-fill::after{display:none}
 .kt-tile-bgfit{position:absolute;inset:0;background-size:contain;background-position:center;background-repeat:no-repeat;pointer-events:none}
 .kt-stage.is-tiktok .kt-tile.is-host .kt-tile-voicebg.is-custom.is-fill{display:block}
+/* Phones: blur behind see-through controls repaints the LIVE video every frame and makes taps
+   slow in the Android WebView; TikTok-style plain see-through dark reads the same. Taps never
+   wait for a double-tap zoom. */
+@media (pointer: coarse) {
+  *, *::before, *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .kt-btn-glass { background: oklch(0 0 0 / .32); }
+  .kt-chip { background: oklch(0 0 0 / .3); }
+}
+button, a, [role="button"], label, input, select, textarea, summary { touch-action: manipulation; }

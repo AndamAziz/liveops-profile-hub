@@ -38,6 +38,7 @@ use the editor.
 - Admin lists use paginated authenticated server functions with a role-checking middleware and route-fed Query caches; the only admin wallet write is the audited, key-idempotent admin_grant_coins credit (ledger reason admin_grant).
 - Reuse the level badge and chat message components for author presentation; client badge grouping never computes or mutates a user level.
 - Kurdish gift artwork is original local SVG line art selected by a validated art key; gift hiding preserves financial history.
+- Big video gifts (art keys `big_lion`, `big_wolf`) play a licensed clip with its own sound from /public/gifts/video over the whole LIVE (VideoGiftScene, queued with other scenes, preloaded after joining, muted when gift sounds are off); clips are made with scripts/gift-video.sh (plain portrait MP4, or side-by-side colour|alpha MP4 drawn through WebGL), and a key only switches to video once its `shipped` flag is set in src/lib/video-gifts.ts. Never ship stock footage whose licence is personal-only (e.g. Mixkit "Restricted").
 
 - Host invitations/acceptance and random matching serialize with scoring in PostgreSQL; self-removing SQL-only stage jobs own countdown, scoring deadline and victory-lap ending without connected clients.
 - Realtime uses data-free private room/battle/admin broadcasts and debounced authenticated refetches; never broadcast financial rows or client-authored scores.

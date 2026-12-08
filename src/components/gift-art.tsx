@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import { videoGift } from "@/lib/video-gifts";
 
 /**
  * Original Kurdish heritage gift illustrations, drawn for Kurd Tik as inline SVG (no external
@@ -539,7 +540,7 @@ const art: Record<string, Draw> = {
   ),
 };
 
-/** Original Kurdish gift art; `animate` adds a gentle idle motion used in rooms and panels. */
+/** Original Kurdish gift art (video gifts show a still of their clip); `animate` adds a gentle idle motion used in rooms and panels. */
 export function GiftArt({
   artKey,
   rarity,
@@ -550,6 +551,46 @@ export function GiftArt({
   animate?: boolean;
 }) {
   const uid = useId().replace(/:/g, "");
+  const video = videoGift(artKey);
+  if (video)
+    return (
+      <span
+        className={`gift-art rarity-${rarity} is-video ${animate ? "is-animated" : ""}`}
+        data-art={artKey}
+      >
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <defs>
+            <clipPath id={`${uid}-clip`}>
+              <rect x="3" y="3" width="58" height="58" rx="16" />
+            </clipPath>
+            <linearGradient id={`${uid}-ring`} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#ffe9a3" />
+              <stop offset=".5" stopColor="#f5b301" />
+              <stop offset="1" stopColor="#a86a00" />
+            </linearGradient>
+          </defs>
+          <image
+            href={video.poster}
+            x="3"
+            y="3"
+            width="58"
+            height="58"
+            preserveAspectRatio="xMidYMid slice"
+            clipPath={`url(#${uid}-clip)`}
+          />
+          <rect
+            x="3"
+            y="3"
+            width="58"
+            height="58"
+            rx="16"
+            fill="none"
+            stroke={`url(#${uid}-ring)`}
+            strokeWidth="3"
+          />
+        </svg>
+      </span>
+    );
   const draw = art[artKey] ?? art["gift"]!;
   return (
     <span className={`gift-art rarity-${rarity} ${animate ? "is-animated" : ""}`} data-art={artKey}>

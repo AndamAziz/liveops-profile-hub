@@ -1,5 +1,6 @@
 import { canShareNatively, copyText, shareLink } from "@/lib/share";
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -86,6 +87,8 @@ import { DisplayName } from "./kt/display-name";
 import { flipStageCamera, setStageCamera, setStageMic, useStageState } from "@/lib/stage-control";
 import { PkIncoming, PkPanel, pkInvites, usePkSearch } from "./kt/room-pk";
 import { GiftScene, type SceneGift } from "./kt/gift-scene";
+import { VideoGiftScene } from "./kt/video-gift";
+import { preloadVideoGifts, VIDEO_GIFT_KEYS, videoGift } from "@/lib/video-gifts";
 import { readLiveMode, type LiveMode } from "@/lib/live-mode";
 import { GiftBoxIcon, GuestsIcon, MatchIcon, ShareArrowIcon, WaveIcon } from "./kt/room-icons";
 import { compactNumber } from "@/lib/video-queries";
@@ -230,6 +233,12 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const [banners, setBanners] = useState<GiftBanner[]>([]);
   const [scene, setScene] = useState<SceneGift | null>(null);
   const sceneQueue = useRef<SceneGift[]>([]);
+  const nextScene = useCallback(() => setScene(sceneQueue.current.shift() ?? null), []);
+  // Big video gifts download quietly a moment after joining, so they start at once.
+  useEffect(() => {
+    const timer = window.setTimeout(() => preloadVideoGifts(VIDEO_GIFT_KEYS), 3000);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [feed, setFeed] = useState<FeedLine[]>([]);
   const [entrance, setEntrance] = useState<Entrance | null>(null);
   const entranceQueue = useRef<Entrance[]>([]);
@@ -413,14 +422,15 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             };
             gifts.push(line);
             lines.push(line);
-            const type = str(pl["animationType"], "small");
-            if (type === "fullscreen" || type === "medium")
+            const type = videoGift(line.gift!.art) ? "video" : str(pl["animationType"], "small");
+            if (type === "fullscreen" || type === "medium" || type === "video")
               sceneQueue.current.push({
                 id: str(pl["eventId"], `e${e.id}`),
                 type,
                 name: line.gift!.name,
                 art: line.gift!.art,
                 sender: line.name,
+                avatar: line.avatar,
                 quantity: line.gift!.quantity,
               });
             continue;
@@ -531,7 +541,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     return () => clearTimeout(timer);
   }, [banners]);
   useEffect(() => {
-    if (!scene) return;
+    // Video gifts end themselves (VideoGiftScene calls nextScene when the clip ends).
+    if (!scene || scene.type === "video") return;
     const timer = setTimeout(
       () => setScene(sceneQueue.current.shift() ?? null),
       scene.type === "fullscreen" ? 4600 : 3000,
@@ -1080,7 +1091,17 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             {entrance && <EntranceBanner key={entrance.id} entrance={entrance} />}
           </div>
 
-          {scene && <GiftScene key={scene.id} gift={scene} />}
+          {scene &&
+            (scene.type === "video" && videoGift(scene.art) ? (
+              <VideoGiftScene
+                key={scene.id}
+                gift={scene}
+                video={videoGift(scene.art)!}
+                onDone={nextScene}
+              />
+            ) : (
+              <GiftScene key={scene.id} gift={scene} />
+            ))}
           {levelUp && <LevelUpBanner key={levelUp.id} up={levelUp} />}
 
           <div className="kt-hearts" aria-hidden="true">

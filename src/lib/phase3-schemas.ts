@@ -94,6 +94,8 @@ const participant = z.object({
         name: z.string(),
         avatar_url: z.string().nullable(),
         host_muted: z.boolean(),
+        /** Coins this guest has received in their room's LIVE (additive). */
+        coins: z.number().optional(),
       }),
     )
     .default([]),

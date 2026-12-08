@@ -77,6 +77,7 @@ export function LiveStage({
   onClosed,
   onPoints,
   away = false,
+  labelHost = false,
 }: {
   roomId: string;
   host: StageMember;
@@ -113,6 +114,8 @@ export function LiveStage({
   onPoints?: ((id: string) => void) | undefined;
   /** The app has been in the background past its grace: drop the media connection until back. */
   away?: boolean;
+  /** Show the host's name on their tile too (the other side of a PK). */
+  labelHost?: boolean;
 }) {
   const { t } = useI18n();
   const room = useRef<Room | null>(null);
@@ -479,7 +482,10 @@ export function LiveStage({
     const pub = p.getTrackPublication(lk.Track.Source.Microphone);
     return Boolean(pub && !pub.isMuted);
   };
-  const members = compact ? [host] : [host, ...guests];
+  // A PK side with mic guests is a team, TikTok style: the host on top and the guests in equal
+  // tiles below them (up to four), each with their name and coins.
+  const team = compact && guests.length > 0;
+  const members = compact ? [host, ...guests.slice(0, team ? 4 : 0)] : [host, ...guests];
   const self = participant(selfId);
   const selfCamera = Boolean(videoOf(self));
   const selfMic = micOn(self);
@@ -598,15 +604,26 @@ export function LiveStage({
               }
             : undefined
         }
-        showLabel={panel ? i > 0 : members.length > 1}
+        showLabel={compact ? i > 0 || labelHost : panel ? i > 0 : members.length > 1}
         bare={i === 0 && !compact && !tiktokGrid}
         onSelect={onSelect}
         onName={onGift ?? onSelect}
         onPoints={onPoints}
         onMic={
-          onGuestMic && !compact && i > 0 && m.id !== selfId
-            ? () => onGuestMic(m.id, !m.muted)
-            : undefined
+          i === 0
+            ? undefined
+            : team && m.id === selfId
+              ? // Your own team tile: your mic switch (unless the host has taken it away).
+                !m.muted && onStage
+                ? () =>
+                    void room.current?.localParticipant
+                      .setMicrophoneEnabled(!micOn(p))
+                      .then(bump)
+                      .catch(() => {})
+                : undefined
+              : onGuestMic && (team || !compact) && m.id !== selfId
+                ? () => onGuestMic(m.id, !m.muted)
+                : undefined
         }
         onFollow={
           onFollow && i > 0 && m.id !== selfId && m.followed === false
@@ -666,60 +683,15 @@ export function LiveStage({
 
   return (
     <section
-      className={`kt-stage ${compact ? "is-compact" : ""} is-${panel ? "panel" : "grid"} is-layout-${compact ? "compact" : layout} ${hostScreen ? "has-screen" : ""} ${tiktokGrid ? "is-tiktok" : ""}`}
+      className={`kt-stage ${compact ? "is-compact" : ""} is-${panel ? "panel" : "grid"} is-layout-${compact ? "compact" : layout} ${hostScreen ? "has-screen" : ""} ${tiktokGrid ? "is-tiktok" : ""} ${team ? "is-team" : ""}`}
       data-count={panel ? 1 : members.length + (request ? 1 : 0)}
+      data-guests={team ? members.length - 1 : undefined}
       aria-label={t("LIVE")}
     >
       <div className="kt-stage-grid">
         {panel ? tile(host, 0) : members.map(tile)}
         {tiktokGrid ? Array.from({ length: free }, (_, i) => emptySeat(i)) : !panel && request}
       </div>
-      {compact && guests.length > 0 && (
-        <div className="kt-stage-mini">
-          {guests.slice(0, 4).map((g, i) => {
-            const mine = g.id === selfId;
-            const live = micOn(participant(g.id));
-            const off = Boolean(g.muted) || !live;
-            // The guest switches their own mic; the host (or a LIVE admin) can take it away.
-            const canToggle = mine ? !g.muted && onStage : Boolean(onGuestMic);
-            return (
-              <div key={g.id} className={`kt-mini ${off ? "is-off" : ""}`}>
-                {tile(g, i + 1)}
-                {canToggle ? (
-                  <button
-                    type="button"
-                    className="kt-mini-mic"
-                    aria-pressed={off}
-                    aria-label={`${g.name} · ${t(off ? "Unmute" : "Mute")}`}
-                    title={t(off ? "Unmute" : "Mute")}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (mine)
-                        void room.current?.localParticipant
-                          .setMicrophoneEnabled(!live)
-                          .then(bump)
-                          .catch(() => {});
-                      else onGuestMic?.(g.id, !g.muted);
-                    }}
-                  >
-                    {off ? (
-                      <MicOff size={11} strokeWidth={2.6} />
-                    ) : (
-                      <Mic size={11} strokeWidth={2.6} />
-                    )}
-                  </button>
-                ) : (
-                  off && (
-                    <span className="kt-mini-mic is-static" aria-label={t("Muted")}>
-                      <MicOff size={11} strokeWidth={2.6} />
-                    </span>
-                  )
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
       {panel &&
         (round ? (
           // Roundtable: guests as small circles down both sides, alternating end / start.

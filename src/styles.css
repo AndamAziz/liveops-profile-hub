@@ -2747,3 +2747,43 @@ button, a, [role="button"], label, input, select, textarea, summary { touch-acti
 /* Typing: the chat rises above the keyboard but keeps to a third of what is left, so the LIVE
    stays visible; it returns under the tiles the moment the keyboard closes. */
 .kt-room.is-typing .kt-room-chat { max-height: 34% !important; }
+/* PK teams (TikTok's 4-person match): the host on top, mic guests in equal tiles below; coins bottom-start in the team colour, name bottom-end. */
+.kt-stage.is-compact.is-team .kt-stage-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 2px; }
+.kt-stage.is-compact.is-team[data-guests="2"] .kt-stage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kt-stage.is-compact.is-team[data-guests="3"] .kt-stage-grid, .kt-stage.is-compact.is-team[data-guests="4"] .kt-stage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr)); }
+.kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile.is-host { grid-column: 1 / -1; grid-row: auto; }
+.kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile { min-height: 0; border-radius: 0; }
+.kt-stage.is-compact.is-team .kt-tile.is-host .kt-tile-avatar .kt-avatar { width: 54px !important; height: 54px !important; font-size: 20px !important; }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-avatar .kt-avatar { width: 46px !important; height: 46px !important; font-size: 17px !important; }
+.kt-stage.is-compact.is-team .kt-tile.is-speaking { box-shadow: inset 0 0 0 2px oklch(0.8 0.13 200 / .9); }
+.kt-stage.is-compact .kt-tile-points { top: auto; bottom: 5px; inset-inline-start: 5px; height: 20px; padding: 0 7px 0 5px; gap: 3px; font-size: 11px; font-weight: 800; background: oklch(0 0 0 / .5); }
+.kt-stage.is-compact .kt-tile-points svg { width: 12px; height: 12px; }
+.kt-battle-side.is-pink .kt-tile-points svg { color: #ff5c8a; }
+.kt-battle-side.is-blue .kt-tile-points svg { color: #4cc2ff; }
+.kt-stage.is-compact .kt-tile-label { inset-inline-start: auto; inset-inline-end: 5px; bottom: 5px; height: 20px; max-width: calc(100% - 74px); font-size: 11px; font-weight: 700; background: oklch(0 0 0 / .5); }
+.kt-stage.is-compact .kt-tile.is-host .kt-tile-label { max-width: calc(100% - 10px); }
+.kt-stage.is-compact .kt-tile-mute { top: auto; bottom: 5px; inset-inline-end: 5px; width: 20px; height: 20px; }
+.kt-stage.is-compact .kt-tile:has(.kt-tile-mute) .kt-tile-label { inset-inline-end: 29px; max-width: calc(100% - 98px); }
+.kt-battle-side:has(.kt-stage.is-team) .kt-battle-mute, .kt-battle-side:has(.kt-stage.is-team) .kt-battle-forfeit { top: 30px; bottom: auto; width: 26px; height: 26px; }
+.kt-battle-side.is-blue:has(.kt-stage.is-team) .kt-battle-mute { right: 6px; }
+.kt-battle-side.is-pink:has(.kt-stage.is-team) .kt-battle-forfeit { left: 6px; }
+/* LIVE chat, TikTok size: 32px pictures and icons, grey names, a larger white comment; quiet lines name the person in grey and the action in white. */
+.kt-room-chat { gap: 10px; }
+.kt-room-msg { gap: 9px; }
+.kt-room-msg-name { gap: 4px; font-size: 12.5px; font-weight: 600; color: oklch(1 0 0 / .64); }
+.kt-room-msg p { font-size: 14.5px; font-weight: 500; line-height: 1.36; color: #fff; }
+.kt-room-line-ico { width: 32px; height: 32px; }
+.kt-room-line.is-quiet { gap: 9px; font-size: 13.5px; }
+.kt-room-line.is-quiet .kt-room-line-text { color: #fff; font-weight: 600; }
+.kt-room-line.is-quiet .kt-room-line-who b { color: oklch(1 0 0 / .64); font-weight: 600; }
+.kt-stage.is-team > .kt-stage-status { bottom: 50%; }
+/* PK team contributors sheet: pill tabs (Team, the host, each mic guest) and the side's current points. */
+.kt-team-tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 2px 10px; }
+.kt-team-tabs::-webkit-scrollbar { display: none; }
+.kt-team-tabs button { flex-shrink: 0; max-width: 46%; height: 34px; padding: 0 16px; border-radius: 99px; font-size: 13.5px; font-weight: 700; color: var(--muted-foreground); background: oklch(1 0 0 / .08); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kt-team-tabs button.is-active { color: #fff; background: oklch(0.28 0.01 270); box-shadow: inset 0 0 0 1px oklch(1 0 0 / .14); }
+.kt-team-points { display: flex; align-items: center; gap: 6px; padding: 0 4px 8px; font-size: 14px; font-weight: 700; }
+.kt-team-points svg { color: #ff5c8a; }
+.kt-battle-supporters button { cursor: pointer; }
+/* Tiled stages sit on plain black like TikTok, so the chat below reads clearly. */
+.kt-room-media.has-guests .kt-stage.is-tiktok { background: #000; }

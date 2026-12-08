@@ -201,6 +201,16 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
             if (r.error) return apiResponse({ error: "gifters_unavailable" }, 403);
             return apiResponse({ gifters: r.data ?? [] });
           }
+          if (d.op === "battle_supporters") {
+            // A PK side's contributors, most points first (the RPC checks access to that room).
+            const r = await (db as unknown as SupabaseClient).rpc("battle_side_supporters", {
+              _actor: auth.userId,
+              _battle: d.battleId,
+              _side: d.userId,
+            });
+            if (r.error) return apiResponse({ error: "supporters_unavailable" }, 403);
+            return apiResponse({ supporters: r.data ?? [] });
+          }
           if (d.op === "viewers") {
             const access = await auth.client.rpc("can_access_live_room", {
               _user_id: auth.userId,

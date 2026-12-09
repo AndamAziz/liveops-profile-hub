@@ -3363,3 +3363,17 @@ button.kt-pk-chip{cursor:pointer}
 .kt-person .kt-person-cta > * { height: 42px; font-size: 14.5px; }
 .kt-person-report { align-self: stretch; margin-top: 14px; text-align: start; }
 .kt-person > [role="status"], .kt-person > [role="alert"] { margin-top: 10px; }
+
+/* PK gifters under every side: 3–4 hosts for themselves get one small group per host (that host's
+   picture, then their 1st, 2nd and 3rd gifters) under their column; 2 vs 2 keeps one row per team. */
+.kt-battle-supporters.is-groups { flex-direction: column; align-items: stretch; gap: 6px; }
+.kt-battle-supporters > .kt-battle-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.kt-battle-supporters.is-g4 .kt-battle-groups { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
+.kt-battle-groups > .is-solo { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; }
+.kt-battle-sup-host { display: grid; place-items: center; flex: none; margin-inline-end: 1px; border-radius: 50%; box-shadow: 0 0 0 1.5px oklch(1 0 0 / .35); }
+.kt-battle-supporters.is-g4 .kt-battle-groups > .is-solo { gap: 3px; }
+.kt-battle-supporters.is-g4 .kt-battle-groups button { width: 22px; height: 22px; }
+.kt-battle-supporters.is-g4 .kt-battle-groups button .kt-avatar { width: 20px !important; height: 20px !important; font-size: 9px !important; }
+.kt-battle-supporters.is-g4 .kt-battle-groups em { width: 12px; height: 12px; font-size: 8px; bottom: -4px; right: -4px; }
+.kt-battle-supporters.is-g4 .kt-battle-sup-host .kt-avatar { width: 16px !important; height: 16px !important; font-size: 8px !important; }
+.kt-battle-supporters.is-groups .kt-pk-boost { position: static; translate: none; align-self: center; }

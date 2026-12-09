@@ -126,6 +126,7 @@ import { GiftBoxIcon, GuestsIcon, MatchIcon, ShareArrowIcon, WaveIcon } from "./
 import { compactNumber } from "@/lib/video-queries";
 import { battleSnapshotSchema, type LiveSnapshot } from "@/lib/phase3-schemas";
 import { OWN_POINTS_MS, withOwnGifts, type OwnPoints } from "@/lib/pk-own-points";
+import { teamSupporters } from "@/lib/pk-supporters";
 import { applyScoreSignal, giftSignal, newerOrSame, scoreSignal } from "@/lib/live-signals";
 import {
   battlePlaces,
@@ -2966,39 +2967,83 @@ export function BattleView({
     )
   );
 
-  const supportersOf = (side: Side, i: number) => {
-    // MVP only once the match is over: the top supporter of a winning side (both on a draw).
+  // A row of the top three gifters (MVP only once the match is over: the top gifter of a
+  // winning side, both on a draw). Tapping it opens that side's (team's) contributors.
+  const supporterRow = (
+    key: string,
+    list: Side["top_supporters"],
+    toneClass: string,
+    teamHost: string,
+    mvp: boolean,
+    head?: Side,
+  ) => (
+    <div key={key} className={toneClass}>
+      {head && (
+        // 3–4 hosts for themselves: whose gifters these are, by that host's small picture.
+        <span className="kt-battle-sup-host" title={head.name}>
+          <Avatar src={head.avatar_url} name={head.name} size={18} />
+        </span>
+      )}
+      {[0, 1, 2].map((rank) => {
+        const s = list[rank];
+        return s ? (
+          <button
+            key={rank}
+            type="button"
+            className={`is-r${rank + 1}`}
+            title={`${s.name} · ${s.points.toLocaleString()}`}
+            onClick={() => onTeam(teamHost)}
+          >
+            <Avatar src={s.avatar_url} name={s.name} size={26} />
+            {rank === 0 && mvp ? <b className="kt-battle-mvp">MVP</b> : <em>{rank + 1}</em>}
+          </button>
+        ) : (
+          <button
+            key={rank}
+            type="button"
+            className={`kt-battle-empty is-r${rank + 1}`}
+            aria-label={t("Team contributors")}
+            onClick={() => onTeam(teamHost)}
+          >
+            <em>{rank + 1}</em>
+          </button>
+        );
+      })}
+    </div>
+  );
+  const won = (side: Side) => {
     const result = outcome(side);
-    const mvp = result === "win" || result === "draw";
-    return (
-      <div key={side.id} className={i ? "is-blue" : "is-pink"}>
-        {[0, 1, 2].map((rank) => {
-          const s = side.top_supporters[rank];
-          return s ? (
-            <button
-              key={rank}
-              type="button"
-              className={`is-r${rank + 1}`}
-              title={`${s.name} · ${s.points.toLocaleString()}`}
-              onClick={() => onTeam(side.user_id)}
-            >
-              <Avatar src={s.avatar_url} name={s.name} size={26} />
-              {rank === 0 && mvp ? <b className="kt-battle-mvp">MVP</b> : <em>{rank + 1}</em>}
-            </button>
-          ) : (
-            <button
-              key={rank}
-              type="button"
-              className={`kt-battle-empty is-r${rank + 1}`}
-              aria-label={t("Team contributors")}
-              onClick={() => onTeam(side.user_id)}
-            >
-              <em>{rank + 1}</em>
-            </button>
-          );
-        })}
-      </div>
-    );
+    return result === "win" || result === "draw";
+  };
+  const supportersOf = (side: Side, i: number) =>
+    supporterRow(side.id, side.top_supporters, i ? "is-blue" : "is-pink", side.user_id, won(side));
+  // Every side gets its own gifters under it: 1 vs 1 and 2 vs 2 one row per side/team (a team's
+  // two hosts merged), 3–4 hosts for themselves one small group per host, in column order.
+  const supporterRows = () => {
+    if (!multi) return [left, right].map(supportersOf);
+    if (teams) {
+      const mine = sides.filter((x) => x.team === myTeam);
+      const theirs = sides.filter((x) => x.team !== myTeam);
+      return [mine, theirs]
+        .filter((team) => team.length > 0)
+        .map((team, i) =>
+          supporterRow(
+            `team-${i}`,
+            teamSupporters(team.map((x) => x.top_supporters)),
+            i ? "is-blue" : "is-pink",
+            team[0]!.user_id,
+            team.some(won),
+          ),
+        );
+    }
+    // Two columns of two in a 2×2 grid: the left column's hosts first, then the right one's.
+    const order = n === 4 ? [0, 2, 1, 3] : sides.map((_, i) => i);
+    return order
+      .map((i) => sides[i])
+      .filter((x): x is Side => Boolean(x))
+      .map((side) =>
+        supporterRow(side.id, side.top_supporters, "is-solo", side.user_id, won(side), side),
+      );
   };
 
   return (
@@ -3367,8 +3412,12 @@ export function BattleView({
           {notice.mvp && <ChevronRight size={16} />}
         </button>
       ) : (
-        <div className="kt-battle-supporters">
-          {multi ? supportersOf(ownSide ?? left, 0) : [left, right].map(supportersOf)}
+        <div className={`kt-battle-supporters ${multi && !teams ? `is-groups is-g${n}` : ""}`}>
+          {multi && !teams ? (
+            <div className="kt-battle-groups">{supporterRows()}</div>
+          ) : (
+            supporterRows()
+          )}
           {notice?.kind === "boost" && (
             <span className="kt-pk-boost" role="status">
               <b>{t("First gift ×3 points")}</b>

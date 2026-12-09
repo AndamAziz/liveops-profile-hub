@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { videoGift } from "@/lib/video-gifts";
+import { FACE_ART, FACE_ART_BOX } from "./kt/face-gift-art";
 
 /**
  * Original Kurdish heritage gift illustrations, drawn for Kurd Tik as inline SVG (no external
@@ -9,7 +10,27 @@ type Draw = (id: (name: string) => string) => ReactNode;
 
 const SUN_RAYS = Array.from({ length: 21 }, (_, i) => (i * 360) / 21);
 
+/** A face gift's own drawing, fitted into the 64×64 gift tile. */
+function faceIcon(key: string, x: number, y: number, w: number, h: number): Draw {
+  return (id) => (
+    <svg x={x} y={y} width={w} height={h} viewBox={FACE_ART_BOX[key]}>
+      {FACE_ART[key]!(id)}
+    </svg>
+  );
+}
+
 const art: Record<string, Draw> = {
+  kiss_heart: faceIcon("kiss_heart", 3, 4, 58, 56),
+  cool_glasses: faceIcon("cool_glasses", 2, 20, 60, 22),
+  top_hat: faceIcon("top_hat", 4, 6, 56, 52),
+  flower_crown: faceIcon("flower_crown", 1, 14, 62, 32),
+  royal_crown: faceIcon("royal_crown", 5, 6, 54, 50),
+  heart_eyes: faceIcon("heart_eyes_icon", 4, 4, 56, 56),
+  cat_face: faceIcon("cat_icon", 4, 4, 56, 56),
+  mouth_rose: faceIcon("mouth_rose", 1, 18, 62, 20),
+  big_beard: faceIcon("beard_icon", 4, 4, 56, 56),
+  jamana: faceIcon("jamana", 4, 8, 56, 44),
+  angel_halo: faceIcon("halo_icon", 4, 4, 56, 56),
   gift: (id) => (
     <>
       <defs>

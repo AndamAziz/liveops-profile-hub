@@ -70,6 +70,8 @@ export const presentationSchema = z.object({
   keyword_filters: z.array(z.string()),
   likes: z.number(),
   liked: z.boolean(),
+  /** The viewer's own likes in this LIVE (additive). */
+  my_likes: z.number().catch(0).default(0),
   shares: z.number().default(0),
   stage_layout: z.enum(STAGE_LAYOUTS).catch("panel"),
   /** Host's picture shown behind them while the camera is off. */

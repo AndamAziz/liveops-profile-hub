@@ -69,6 +69,9 @@ import { isFinalError } from "@/lib/query-retry";
 import { translate } from "@/lib/translate.functions";
 import { deviceLanguage, type TranslateResponse } from "@/lib/translate-schemas";
 import { CommentMenu } from "./kt/comment-menu";
+import { LikeHearts, type LikeHeartsHandle } from "./kt/like-hearts";
+import { LikeMilestone } from "./kt/like-milestone";
+import { likesSignal } from "@/lib/live-signals";
 import { BackgroundPicker } from "./kt/background-picker";
 import {
   cleanupLiveBackgrounds,
@@ -158,6 +161,8 @@ const eventsSchema = z.object({
 type RoomEvent = z.infer<typeof eventsSchema>["events"][number];
 const engageSchema = z.object({
   likes: z.number().optional(),
+  /** Your own likes in this LIVE so far (additive). */
+  mine: z.number().optional(),
   accepted: z.number().optional(),
   shares: z.number().optional(),
 });
@@ -215,7 +220,8 @@ function num(v: unknown) {
  */
 function roomSignalKeys(roomId: string | null) {
   return (event: string): QueryKey[] => {
-    if (event === "score_updated" || event === "supporters_updated") return [];
+    // PK scores and likes carry their own data: nothing to refetch.
+    if (["score_updated", "supporters_updated", "likes_updated"].includes(event)) return [];
     if (event === "gift_sent") return roomId ? [["community-room", roomId, "extras"]] : [];
     const room: QueryKey = roomId ? ["community-room", roomId] : ["community-room"];
     if (event === "changed") return [room, ["community-viewers"]];
@@ -392,8 +398,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const entranceQueue = useRef<Entrance[]>([]);
   const [levelUp, setLevelUp] = useState<LevelUp | null>(null);
   const levelQueue = useRef<LevelUp[]>([]);
-  const [hearts, setHearts] = useState<{ id: number; dx: number; size: number }[]>([]);
-  const [taps, setTaps] = useState<{ id: number; x: number; y: number; r: number }[]>([]);
+  const heartsRef = useRef<LikeHeartsHandle>(null);
   const chatBox = useRef<HTMLElement>(null);
   // Gift and entrance banners sit right on top of the chat, however tall it currently is.
   useEffect(() => {
@@ -472,6 +477,10 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const [pendingShown, setPendingShown] = useState(0);
   const [serverLikes, setServerLikes] = useState(0);
   const seenLikes = useRef(p.likes);
+  /** Your own likes in this LIVE (server count) and the last 100 you were celebrated for. */
+  const myLikes = useRef(p.my_likes);
+  const milestoneAt = useRef(Math.floor(p.my_likes / 100) * 100);
+  const [milestone, setMilestone] = useState<{ id: number; count: number } | null>(null);
   const [serverShares, setServerShares] = useState(0);
   const announcedBattles = useRef(new Set<string>());
   /** The latest score-only PK snapshot, fetched the moment a score signal arrives. */
@@ -610,6 +619,14 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       });
     }
     if (event === "supporters_updated") pullBattle.current();
+    if (event === "likes_updated") {
+      // Someone's likes: the new total and their hearts rising, for the host and every viewer.
+      const like = likesSignal(payload);
+      if (!like) return;
+      seenLikes.current = Math.max(seenLikes.current, like.likes);
+      setServerLikes((l) => Math.max(l, like.likes));
+      if (like.userId !== selfId) heartsRef.current?.float(like.n);
+    }
     if (event === "gift_sent") {
       // So does the gift: its banner, scene and chat line show before the event pull returns.
       const gift = giftSignal(payload);
@@ -1006,7 +1023,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   useEffect(() => {
     const diff = p.likes - seenLikes.current;
     seenLikes.current = Math.max(seenLikes.current, p.likes);
-    if (diff > 0) for (let i = 0; i < Math.min(6, diff); i++) setTimeout(burst, i * 140);
+    if (diff > 0) heartsRef.current?.float(diff);
   }, [p.likes]);
   useEffect(
     () => () => {
@@ -1122,14 +1139,6 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       return false;
     }
   }
-  function burst() {
-    const id = Date.now() + Math.random();
-    setHearts((h) => [
-      ...h.slice(-18),
-      { id, dx: Math.round(Math.random() * 56 - 28), size: 24 + Math.round(Math.random() * 8) },
-    ]);
-    setTimeout(() => setHearts((h) => h.filter((x) => x.id !== id)), 1800);
-  }
   async function flushTaps() {
     flushTimer.current = null;
     const count = Math.min(30, pendingTaps.current);
@@ -1139,6 +1148,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
         await authenticatedApi("live/interactions", { op: "engage", roomId, kind: "tap", count }),
       );
       const accepted = r.accepted ?? 0;
+      if (typeof r.mine === "number") myLikes.current = Math.max(myLikes.current, r.mine);
       pendingTaps.current = Math.max(0, pendingTaps.current - accepted);
       setPendingShown(pendingTaps.current);
       if (typeof r.likes === "number") {
@@ -1163,15 +1173,16 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   function tapLike(x?: number, y?: number) {
     pendingTaps.current = Math.min(300, pendingTaps.current + 1);
     setPendingShown(pendingTaps.current);
-    burst();
+    heartsRef.current?.float();
     const box = stageRef.current?.getBoundingClientRect();
-    if (box && x !== undefined && y !== undefined) {
-      const id = Date.now() + Math.random();
-      setTaps((list) => [
-        ...list.slice(-10),
-        { id, x: x - box.left, y: y - box.top, r: Math.round(Math.random() * 40 - 20) },
-      ]);
-      setTimeout(() => setTaps((list) => list.filter((h) => h.id !== id)), 900);
+    if (box && x !== undefined && y !== undefined)
+      heartsRef.current?.tap(x - box.left, y - box.top);
+    // Every 100 likes of your own in this LIVE gets a small celebration by the like count.
+    const mine = myLikes.current + pendingTaps.current;
+    const step = Math.floor(mine / 100) * 100;
+    if (step >= 100 && step > milestoneAt.current && mine - step < 3) {
+      milestoneAt.current = step;
+      setMilestone({ id: Date.now(), count: step });
     }
     // Sent quickly so PK scores move with the taps (the server accepts a batch every 400ms).
     flushTimer.current ??= setTimeout(() => void flushTaps(), 350);
@@ -1484,6 +1495,13 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           <div className="kt-room-shade" />
 
           <header className="kt-room-top">
+            {milestone && (
+              <LikeMilestone
+                key={milestone.id}
+                count={milestone.count}
+                onDone={() => setMilestone(null)}
+              />
+            )}
             <div className="kt-room-host">
               <button
                 type="button"
@@ -1632,24 +1650,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             ))}
           {levelUp && <LevelUpBanner key={levelUp.id} up={levelUp} />}
 
-          <div className="kt-hearts" aria-hidden="true">
-            {hearts.map((h) => (
-              <Heart
-                key={h.id}
-                fill="currentColor"
-                style={{ ["--dx" as string]: `${h.dx}px`, width: h.size, height: h.size }}
-              />
-            ))}
-          </div>
-          <div className="kt-tap-hearts" aria-hidden="true">
-            {taps.map((h) => (
-              <Heart
-                key={h.id}
-                fill="currentColor"
-                style={{ left: h.x, top: h.y, ["--r" as string]: `${h.r}deg` }}
-              />
-            ))}
-          </div>
+          <LikeHearts ref={heartsRef} />
 
           <section
             ref={chatBox}

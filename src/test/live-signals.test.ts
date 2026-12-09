@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyScoreSignal, giftSignal, scoreSignal } from "@/lib/live-signals";
+import { applyScoreSignal, giftSignal, likesSignal, scoreSignal } from "@/lib/live-signals";
 import type { LiveSnapshot } from "@/lib/phase3-schemas";
 
 type Battle = NonNullable<LiveSnapshot["battle"]>;
@@ -97,5 +97,20 @@ describe("PK snapshot mic guests", () => {
     const bg = "https://example.test/live-bg-1.webp";
     expect(participant.parse(base({ background_url: bg })).background_url).toBe(bg);
     expect(participant.parse(base({})).background_url).toBeNull();
+  });
+});
+
+describe("likesSignal", () => {
+  it("reads the room total, batch size and sender", () => {
+    expect(likesSignal({ likes: 513, n: 4, userId: "u1", serverTime: "x" })).toEqual({
+      likes: 513,
+      n: 4,
+      userId: "u1",
+    });
+  });
+  it("ignores a malformed payload", () => {
+    expect(likesSignal({ likes: "5", n: 1, userId: "u" })).toBeNull();
+    expect(likesSignal({ likes: 5, n: 0, userId: "u" })).toBeNull();
+    expect(likesSignal(undefined)).toBeNull();
   });
 });

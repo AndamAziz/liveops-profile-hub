@@ -66,6 +66,8 @@ export function useLiveUpdates(
     const signal = (event: string) => (message?: { payload?: unknown }) => {
       if (disposed) return;
       eventRef.current?.(event, message?.payload);
+      // Likes arrive many times a second and carry their own count: never a refetch.
+      if (event === "likes_updated") return;
       refresh(keysRef.current ? keysRef.current(event, message?.payload) : all);
     };
     // Back online: catch up on everything at once instead of waiting for the next signal.

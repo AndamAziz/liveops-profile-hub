@@ -2921,3 +2921,25 @@ button.kt-pk-chip{cursor:pointer}
 .kt-net{position:fixed;z-index:9999;top:calc(var(--kt-safe-t,0px) + 8px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;color:#fff;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.35);animation:kt-net-in .2s ease-out}
 .kt-net.is-off{background:#3a3a3c}.kt-net.is-back{background:#1f9d55}
 @keyframes kt-net-in{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
+/* LIVE likes: coloured, smaller and smooth (no shadow filter on phones), 100-like milestone */
+.kt-hearts svg { will-change: transform, opacity; }
+.kt-tap-hearts svg { width: 56px; height: 56px; will-change: transform, opacity; }
+@media (pointer: coarse) { .kt-hearts svg, .kt-tap-hearts svg { filter: none; } }
+.kt-like-milestone { position: absolute; top: 48px; inset-inline-start: 2px; z-index: 3; display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 99px; font-size: 12.5px; font-weight: 700; color: #fff; background: linear-gradient(90deg, #fe2c55, #ff5c8a); box-shadow: 0 4px 14px oklch(0.6 0.22 10 / .45); pointer-events: none; animation: kt-milestone 2.8s cubic-bezier(.2,.9,.3,1) forwards; }
+.kt-like-milestone > svg { flex: none; }
+.kt-like-confetti { position: absolute; z-index: -1; left: 50%; top: 50%; width: 0; height: 0; }
+.kt-like-confetti i { position: absolute; width: 5px; height: 8px; border-radius: 1px; opacity: 0; animation: kt-confetti 1.3s ease-out forwards; }
+.kt-like-confetti i.is-round { width: 5px; height: 5px; border-radius: 50%; }
+@keyframes kt-milestone { 0% { opacity: 0; transform: translateY(-6px) scale(.7); } 10% { opacity: 1; transform: none; } 14% { transform: scale(1.08); } 20% { transform: none; } 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(-4px); } }
+@keyframes kt-confetti { 0% { opacity: 1; transform: translate(0, 0) rotate(0) scale(.6); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 18px)) rotate(var(--r)) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .kt-like-confetti { display: none; } .kt-like-milestone { animation-duration: 2.8s; } }
+/* One accent for the whole app: TikTok red/pink instead of the orange ember (avatars, LIVE rings, muted and off states) */
+:root, .dark { --primary: #fe2c55; --kt-crimson: #fe2c55; --kt-ember: #ff5c8a; --accent-foreground: #ff8fab; --kt-grad: linear-gradient(135deg, #fe2c55 0%, #ff4778 55%, #ff7aa2 100%); --kt-grad-soft: linear-gradient(135deg, rgb(254 44 85 / .18), rgb(255 92 138 / .12)); }
+.kt-stage-hostmute > * { background: rgb(254 44 85 / .92); }
+.kt-tile-own button.is-off { background: rgb(254 44 85 / .92); }
+.kt-tile-own button.is-leave { color: #fe2c55; }
+.kt-mini.is-off .kt-mini-mic { background: #fe2c55; }
+.kt-tool.is-off > i { color: #ff5c8a; background: rgb(254 44 85 / .14); }
+.kt-note-icon.kind-video_like, .kt-seats-icon.is-audio, .kt-note-icon.kind-live_started, .kt-gift-sendbar.is-combo .kt-gift-sendbar-go { background: linear-gradient(135deg, #fe2c55, #ff5c8a); }
+/* Own guest tile: only the mic switch, in the same corner as everyone else's mic. */
+.kt-tile-mute.is-own:disabled { opacity: .6; cursor: default; }

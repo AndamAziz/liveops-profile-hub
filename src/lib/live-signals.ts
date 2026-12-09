@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { LiveSnapshot } from "@/lib/phase3-schemas";
 
 type BattleSnapshot = NonNullable<LiveSnapshot["battle"]>;
@@ -53,4 +54,15 @@ export function giftSignal(payload: unknown) {
     created_at: typeof p["createdAt"] === "string" ? p["createdAt"] : new Date().toISOString(),
     payload: p,
   };
+}
+
+const likesSignalSchema = z.object({
+  likes: z.number().int().nonnegative(),
+  n: z.number().int().positive(),
+  userId: z.string(),
+});
+/** A `likes_updated` signal: the room's new like total, the batch size and who sent it. */
+export function likesSignal(payload: unknown) {
+  const r = likesSignalSchema.safeParse(payload);
+  return r.success ? r.data : null;
 }

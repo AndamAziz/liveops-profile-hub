@@ -2504,7 +2504,7 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-stage.is-tiktok.is-layout-spotlight .kt-stage-grid > .kt-tile:nth-child(2) { grid-column: auto; grid-row: auto; }
 .kt-stage.is-tiktok.is-layout-spotlight .kt-stage-grid > .kt-tile:nth-child(2) .kt-tile-avatar .kt-avatar { width: 44px !important; height: 44px !important; font-size: 17px !important; }
 .kt-stage.is-tiktok.is-layout-fixed .kt-stage-grid > .kt-tile:has(.kt-tile-own) .kt-tile-label, .kt-stage.is-tiktok.is-layout-spotlight .kt-stage-grid > .kt-tile:nth-child(2):has(.kt-tile-own) .kt-tile-label { display: none; }
-/* Roundtable: the host fills the stage, guests sit as small circles down both sides */
+/* Roundtable: the host fills the stage, guests sit down both sides (rounded squares, see the end of the file) */
 .kt-stage-side.is-round { width: 60px; gap: 22px; padding: 2px 0 18px; overflow: visible; }
 .kt-stage-side.is-round.is-start { inset-inline-start: 8px; inset-inline-end: auto; }
 .kt-stage .kt-stage-side.is-round .kt-tile { width: 60px; aspect-ratio: 1; border-radius: 50%; overflow: visible; border: 1.5px solid oklch(1 0 0 / .5); }
@@ -2867,3 +2867,15 @@ button, a, [role="button"], label, input, select, textarea, summary { touch-acti
 @keyframes kt-pk-wait{50%{opacity:.9}}
 .kt-pk-addwait{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700}
 .kt-pk-addwait button{height:26px;padding:0 10px;border-radius:99px;font-size:12px;font-weight:700;background:oklch(1 0 0/.1)}
+/* Roundtable guests are rounded squares (TikTok's guest boxes), not circles; the picture inside stays round. */
+.kt-stage .kt-stage-side.is-round .kt-tile{width:64px;border-radius:12px;overflow:hidden;background:oklch(0.2 0.02 280/.7)}
+.kt-stage .kt-stage-side.is-round .kt-tile>video,.kt-stage .kt-stage-side.is-round .kt-tile>.kt-tile-voicebg{border-radius:inherit}
+.kt-stage-side.is-round{width:64px;gap:6px;padding-bottom:0}
+.kt-stage .kt-stage-side.is-round .kt-tile-avatar .kt-avatar{width:34px!important;height:34px!important;font-size:14px!important}
+.kt-stage-side.is-round .kt-tile-label{bottom:3px;left:3px;right:3px;translate:none;max-width:none;height:14px;padding:0 3px;font-size:9px;justify-content:center}
+.kt-stage-side.is-round .kt-tile-label>*{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kt-stage-side.is-round .kt-tile-points{top:3px;left:3px;right:auto;translate:none;height:14px;padding:0 4px;font-size:9px}
+.kt-stage-side.is-round .kt-tile-mute{bottom:auto;top:3px;inset-inline-end:3px;width:16px;height:16px}
+.kt-stage-side.is-round .kt-tile-own{bottom:3px}
+.kt-stage-side.is-round .kt-tile:has(.kt-tile-own) .kt-tile-avatar{margin-bottom:14px}
+.kt-layout-icon.is-roundtable i:not(:first-child){border-radius:1.5px}

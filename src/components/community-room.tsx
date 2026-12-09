@@ -3066,7 +3066,8 @@ export function BattleView({
         <div className="kt-battle-linkbar">
           {multi ? (
             <span className="kt-battle-linknames">
-              <MatchIcon size={14} /> {sides.map((x) => x.name).join(" · ")}
+              <MatchIcon size={14} />
+              <b>{sides.map((x) => x.name).join(" · ")}</b>
             </span>
           ) : (
             <>

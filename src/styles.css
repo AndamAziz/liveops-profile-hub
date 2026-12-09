@@ -3377,3 +3377,30 @@ button.kt-pk-chip{cursor:pointer}
 .kt-battle-supporters.is-g4 .kt-battle-groups em { width: 12px; height: 12px; font-size: 8px; bottom: -4px; right: -4px; }
 .kt-battle-supporters.is-g4 .kt-battle-sup-host .kt-avatar { width: 16px !important; height: 16px !important; font-size: 8px !important; }
 .kt-battle-supporters.is-groups .kt-pk-boost { position: static; translate: none; align-self: center; }
+
+/* PK layout stays inside the screen: long host names never widen the PK (the right column was
+   pushed off-screen with four hosts); the names strip ends in "…". */
+.kt-battle { grid-template-columns: minmax(0, 1fr); }
+.kt-battle-linkbar .kt-battle-linknames { display: flex; min-width: 0; }
+.kt-battle-linkbar .kt-battle-linknames svg { flex: none; }
+.kt-battle-linkbar .kt-battle-linknames b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; }
+.kt-battle.is-multi .kt-battle-videos { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.kt-battle.is-n3 .kt-battle-videos { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
+.kt-battle-side { min-height: 0; }
+
+/* Every other host has their own speaker, always in the top end corner of their own picture
+   (beside nothing else: WIN sits top start), so it never lands on a button or a name. */
+.kt-battle .kt-battle-side .kt-battle-mute,
+.kt-battle .kt-battle-side.is-blue .kt-battle-mute,
+.kt-battle-side.is-blue:has(.kt-stage.is-team) .kt-battle-mute { top: 6px; bottom: auto; left: auto; right: 6px; width: 30px; height: 30px; }
+.kt-battle.is-multi .kt-battle-side .kt-battle-mute { width: 28px; height: 28px; }
+.kt-battle.is-n4 .kt-battle-side:nth-child(-n+2) .kt-battle-mute, .kt-battle.is-n3 .kt-battle-side:nth-child(2) .kt-battle-mute { top: 26px; }
+.kt-battle.is-n3 .kt-battle-side .kt-battle-wins { max-width: calc(100% - 44px); }
+
+/* While connected, the PK buttons sit in their own row under the pictures instead of over them. */
+.kt-battle.is-connected .kt-battle-host,
+.kt-battle.is-connected:has(.kt-stage.is-team) .kt-battle-host,
+.kt-battle.is-connected:has(.kt-stage.is-team[data-guests="3"], .kt-stage.is-team[data-guests="4"]) .kt-battle-host { position: static; top: auto; transform: none; padding: 8px 8px 2px; gap: 8px; flex-wrap: wrap; pointer-events: auto; }
+.kt-battle.is-connected .kt-battle-host button { flex: 0 1 auto; min-width: 0; height: 32px; padding: 0 12px; font-size: 12.5px; white-space: nowrap; }
+.kt-battle.is-connected .kt-battle-host .is-quiet { background: oklch(1 0 0 / .1); border: 1px solid oklch(1 0 0 / .1); }
+.kt-battle:not(.is-multi) .kt-battle-side .kt-battle-mute { top: 30px; }

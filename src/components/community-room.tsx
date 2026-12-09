@@ -16,6 +16,7 @@ import { useQuery, useQueryClient, useSuspenseQuery, type QueryKey } from "@tans
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
 import {
+  Armchair,
   Send,
   Heart,
   Settings,
@@ -1581,22 +1582,34 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               )}
             </div>
             <div className="kt-room-top-end">
-              {giftersHere.length > 0 && (
-                <div className="kt-room-gifters">
-                  {giftersHere.slice(0, 3).map((g, i) => (
+              {/* TikTok's two seats: Top 1 gold and Top 2 silver, a chair while nobody holds it. */}
+              <div className="kt-room-gifters is-seats">
+                {[0, 1].map((i) => {
+                  const g = giftersHere[i];
+                  return g ? (
                     <button
                       key={g.user_id}
                       type="button"
                       className={`rank-${i + 1}`}
-                      title={`${g.name} · ${g.coins.toLocaleString()}`}
+                      title={`No. ${i + 1} · ${g.name} · ${g.coins.toLocaleString()}`}
                       onClick={() => setProfile(g.user_id)}
                     >
-                      <Avatar src={g.avatar_url} name={g.name} size={24} />
-                      <em>{i + 1}</em>
+                      <Avatar src={g.avatar_url} name={g.name} size={32} />
+                      <em>{compactNumber(g.coins, locale)}</em>
                     </button>
-                  ))}
-                </div>
-              )}
+                  ) : (
+                    <button
+                      key={`seat-${i}`}
+                      type="button"
+                      className={`kt-room-seat rank-${i + 1}`}
+                      aria-label={`${t("Top gifters")} · No. ${i + 1}`}
+                      onClick={() => setSheet("viewers")}
+                    >
+                      <Armchair size={15} strokeWidth={2.2} />
+                    </button>
+                  );
+                })}
+              </div>
               <button type="button" className="kt-room-viewers" onClick={() => setSheet("viewers")}>
                 <UserRound size={14} />
                 {compactNumber(data.viewerCount, locale)}

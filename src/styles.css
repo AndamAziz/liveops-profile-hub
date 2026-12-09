@@ -3444,3 +3444,13 @@ button.kt-pk-chip{cursor:pointer}
 .kt-live-ask-skip { height: 44px; padding: 0 20px; font-size: 16px; font-weight: 600; color: #fff; background: none; }
 @media (prefers-reduced-motion: reduce) { .kt-live-ask { animation: none; } }
 .kt-slide:has(> .kt-live-ask) .kt-live-tap, .kt-slide:has(> .kt-live-ask) .kt-live-meta { visibility: hidden; }
+/* Room header: TikTok's two top seats (Top 1 gold, Top 2 silver), a chair while empty, coins under a holder */
+.kt-room-gifters.is-seats { gap: 0; }
+.kt-room-gifters.is-seats button { margin-inline-start: -6px; }
+.kt-room-gifters.is-seats button:first-child { margin-inline-start: 0; }
+.kt-room-gifters.is-seats .rank-1 { --rank: #ffc83d; --rank-deep: #b9850c; z-index: 2; }
+.kt-room-gifters.is-seats .rank-2 { --rank: #d4dae3; --rank-deep: #8a94a3; z-index: 1; }
+.kt-room-gifters.is-seats .kt-avatar { border-width: 2px; }
+.kt-room-gifters.is-seats em { min-width: 22px; height: 13px; padding: 0 4px; bottom: -5px; font-size: 8.5px; color: #1a1200; background: linear-gradient(180deg, var(--rank), var(--rank-deep)); white-space: nowrap; }
+.kt-room-seat { width: 32px; height: 32px; display: grid; place-items: center; color: var(--rank); background: radial-gradient(circle at 50% 35%, oklch(0.32 0.01 270 / .9), oklch(0.18 0.01 270 / .9)); box-shadow: inset 0 0 0 2px var(--rank), 0 0 0 1px oklch(0 0 0 / .25); }
+.kt-room-seat svg { filter: drop-shadow(0 1px 1px oklch(0 0 0 / .4)); }

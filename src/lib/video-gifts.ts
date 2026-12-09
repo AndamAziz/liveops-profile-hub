@@ -136,6 +136,42 @@ export const VIDEO_GIFTS: Record<string, VideoGift> = {
     impacts: [4600],
     shipped: true,
   },
+  phoenix: {
+    key: "phoenix",
+    src: `${base}/phoenix.mp4`,
+    poster: `${base}/phoenix.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [2000, 7250],
+    shipped: true,
+  },
+  kings_crown: {
+    key: "kings_crown",
+    src: `${base}/kings-crown.mp4`,
+    poster: `${base}/kings-crown.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [6000],
+    shipped: true,
+  },
+  golden_supercar: {
+    key: "golden_supercar",
+    src: `${base}/golden-supercar.mp4`,
+    poster: `${base}/golden-supercar.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [1000, 4250],
+    shipped: true,
+  },
+  dragon_king: {
+    key: "dragon_king",
+    src: `${base}/dragon-king.mp4`,
+    poster: `${base}/dragon-king.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [3250, 6250],
+    shipped: true,
+  },
 };
 
 /** Art keys whose clips have shipped; until then the gift uses the regular art and scene. */

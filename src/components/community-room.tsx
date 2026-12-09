@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type FormEvent,
   type MouseEvent,
   type TouchEvent,
@@ -1710,7 +1711,12 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                       {item.m.user_id === data.room.host_id && (
                         <span className="kt-room-tag">{t("Host")}</span>
                       )}
-                      <span className={nameTier(item.m.level)}>
+                      <span
+                        className={`kt-room-msg-who ${nameTier(item.m.level) ?? ""} ${
+                          [...item.m.name].length > 14 ? "is-long" : ""
+                        }`}
+                        style={{ "--n": [...item.m.name].length } as CSSProperties}
+                      >
                         <DisplayName name={item.m.name} />
                       </span>
                       <VerifiedTick id={item.m.user_id} size={13} />

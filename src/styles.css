@@ -2951,3 +2951,10 @@ button.kt-pk-chip{cursor:pointer}
 .kt-room-line-who { flex-wrap: wrap; row-gap: 2px; max-width: 100%; text-align: start; }
 .kt-room-line.is-quiet .kt-room-line-text { min-width: 0; }
 .kt-room-pin-head { flex-wrap: wrap; overflow-wrap: anywhere; }
+/* A comment's name row stays one line on every phone: level, name, tick and Top pill side by side; a long name gets a slightly smaller size, and only a name wider than the whole row breaks inside itself. */
+.kt-room-msg-name { flex-wrap: nowrap; gap: 3px; }
+.kt-room-msg-name > .kt-room-msg-who { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.kt-room-chat { container-type: inline-size; }
+.kt-room-msg-who .kt-name { display: inline; }
+.kt-room-msg-who.is-long { font-size: clamp(9px, calc((100cqi - 150px) / (var(--n, 18) * 0.9)), 12px); letter-spacing: -.01em; }
+.kt-room-msg-name .kt-gifter-rank { padding: 0 5px 0 3px; gap: 1px; }

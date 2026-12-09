@@ -3005,3 +3005,9 @@ button.kt-pk-chip{cursor:pointer}
 @media (prefers-reduced-motion: reduce) { .kt-heat-flash, .kt-gift-banner[data-heat]::after, .kt-entrance-stars i { animation: none; } }
 .kt-room-msg-name > span.kt-fit:has(.kt-name) { flex-shrink: 0; max-width: none; white-space: nowrap; }
 .kt-room-msg-name > span.kt-fit.is-wrap:has(.kt-name) { flex-shrink: 1; white-space: normal; }
+/* Legend entrance a touch slimmer: smaller picture, less padding, tighter lines. */
+.kt-gift-banners .kt-entrance.is-royal-grand { padding: 4px 28px 4px 6px; }
+.kt-entrance.is-royal-grand .kt-entrance-text { gap: 0; line-height: 1.15; }
+.kt-entrance.is-royal-grand .kt-entrance-who .level-badge { height: 16px; }
+.kt-entrance.is-royal-grand .kt-entrance-joined { font-size: 10.5px; }
+.kt-entrance.is-royal-grand .kt-entrance-crown { top: -10px; width: 14px; height: 14px; }

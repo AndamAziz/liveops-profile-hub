@@ -2612,7 +2612,7 @@ function EntranceBanner({ entrance }: { entrance: Entrance }) {
     <div className={`kt-entrance is-${tier} ${royal ? "is-royal-grand" : ""}`} role="status">
       {royal && <span className="kt-entrance-glow" aria-hidden="true" />}
       <span className="kt-entrance-avatar">
-        <Avatar src={entrance.avatar} name={entrance.name} size={royal ? 40 : 32} />
+        <Avatar src={entrance.avatar} name={entrance.name} size={royal ? 34 : 32} />
         {royal && <Crown size={16} className="kt-entrance-crown" />}
       </span>
       <span className="kt-entrance-text">

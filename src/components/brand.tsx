@@ -1,8 +1,8 @@
-/** Kurd Tik logo: the map of Kurdistan in the flag's colours with the golden sun. */
+/** Kurd Tik logo: the golden 21-ray Kurdish sun with a red play button. */
 export function BrandMark({ size = 40, className = "" }: { size?: number; className?: string }) {
   return (
     <img
-      src={size > 96 ? "/icon-512.png" : "/icon-192.png"}
+      src={size > 96 ? "/icon-512.png?v=2" : "/icon-192.png?v=2"}
       width={size}
       height={size}
       alt="Kurd Tik"

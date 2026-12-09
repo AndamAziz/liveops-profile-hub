@@ -15,6 +15,10 @@ import { LevelInfoHost } from "@/components/kt/level-info-host";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
+import { APP_LOGIN_INTERCEPT } from "@/lib/app-login";
+
+const NATIVE_SHELL_CLASS =
+  "if(window.KurdTikNative||/KurdTikAndroid\\//.test(navigator.userAgent))document.documentElement.classList.add('kt-native')";
 
 function NotFoundComponent() {
   return (
@@ -54,14 +58,34 @@ function reloadForNewBuild() {
   return true;
 }
 
+const RETRIED_AT = "kurd-tik-error-retry-at";
+/** True when the page already retried itself in the last 20 seconds (then the error shows). */
+function retriedRecently() {
+  if (typeof window === "undefined") return true;
+  const last = Number(sessionStorage.getItem(RETRIED_AT) ?? 0);
+  if (Date.now() - last < 20_000) return true;
+  sessionStorage.setItem(RETRIED_AT, String(Date.now()));
+  return false;
+}
+
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
   const stale = STALE_BUILD.test(error instanceof Error ? error.message : String(error));
   useEffect(() => {
-    if (stale && reloadForNewBuild()) return;
+    if (stale && reloadForNewBuild()) return undefined;
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error, stale]);
+    // A passing failure (the phone just woke up, the server was busy for a moment): try the
+    // page again by itself once, a second later, before asking the person to.
+    if (!retriedRecently()) {
+      const timer = setTimeout(() => {
+        void router.invalidate();
+        reset();
+      }, 1200);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [error, stale, router, reset]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -126,10 +150,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
-      { rel: "icon", href: "/icon-192.png", type: "image/png", sizes: "192x192" },
-      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
-      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "icon", href: "/favicon.ico?v=2", type: "image/x-icon" },
+      { rel: "icon", href: "/icon-192.png?v=2", type: "image/png", sizes: "192x192" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=2" },
+      { rel: "manifest", href: "/manifest.webmanifest?v=2" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
@@ -149,8 +173,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" dir="ltr">
+    <html lang="en" dir="ltr" suppressHydrationWarning>
       <head>
+        {/* The Android app already keeps the page clear of the system bars; without this the
+            WebView's own safe-area insets would add that space a second time. */}
+        <script dangerouslySetInnerHTML={{ __html: NATIVE_SHELL_CLASS }} />
+        {/* Must run before any app code: a Google sign-in started by the Android app returns
+            here with the session in the URL, which belongs to the app, not this browser. */}
+        <script dangerouslySetInnerHTML={{ __html: APP_LOGIN_INTERCEPT }} />
         <HeadContent />
       </head>
       <body>

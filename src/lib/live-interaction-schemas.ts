@@ -6,11 +6,13 @@ export const interactionSchema = z.discriminatedUnion("op", [
     .object({
       op: z.literal("engage"),
       roomId: id,
-      kind: z.enum(["tap", "share", "layout", "background"]),
+      kind: z.enum(["tap", "share", "layout", "background", "feature"]),
       count: z.number().int().min(1).max(30).default(1),
       layout: z.enum(STAGE_LAYOUTS).optional(),
       /** kind "background": the host's own uploaded picture URL, or null to remove it. */
       background: z.url().max(500).nullable().optional(),
+      /** kind "feature": the mic guest the host makes big (swapping places), or null for the host. */
+      target: id.nullable().optional(),
     })
     .strict(),
   z
@@ -95,6 +97,10 @@ export const interactionSchema = z.discriminatedUnion("op", [
     .strict(),
   z.object({ op: z.literal("viewers"), roomId: id }).strict(),
   z.object({ op: z.literal("viewer_ranking"), roomId: id }).strict(),
+  /** Who sent coins to one person on the stage in this LIVE (tap their points). */
+  z.object({ op: z.literal("recipient_gifters"), roomId: id, userId: id }).strict(),
+  /** Everyone who scored for one side of a PK match (tap the supporters row). */
+  z.object({ op: z.literal("battle_supporters"), battleId: id, userId: id }).strict(),
   z.object({ op: z.literal("end_room"), roomId: id }).strict(),
   z.object({ op: z.literal("preferences"), live: z.boolean(), social: z.boolean() }).strict(),
 ]);

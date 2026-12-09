@@ -75,6 +75,10 @@ export function LiveStage({
   capacity = 10,
   onGuestMic,
   onClosed,
+  onPoints,
+  away = false,
+  labelHost = false,
+  featured = null,
 }: {
   roomId: string;
   host: StageMember;
@@ -107,6 +111,14 @@ export function LiveStage({
   onClosed?: (() => void) | undefined;
   /** Host / LIVE admin: take a guest's mic away or give it back (compact PK view). */
   onGuestMic?: ((id: string, mute: boolean) => void) | undefined;
+  /** Tapping a guest's coin count: who sent them those coins in this LIVE. */
+  onPoints?: ((id: string) => void) | undefined;
+  /** The app has been in the background past its grace: drop the media connection until back. */
+  away?: boolean;
+  /** Show the host's name on their tile too (the other side of a PK). */
+  labelHost?: boolean;
+  /** A mic guest the host made big: they take the host's big place and the host moves to theirs. */
+  featured?: string | null;
 }) {
   const { t } = useI18n();
   const room = useRef<Room | null>(null);
@@ -153,6 +165,8 @@ export function LiveStage({
   onClosedRef.current = onClosed;
   const silentRef = useRef(silent);
   silentRef.current = silent;
+  const awayRef = useRef(away);
+  awayRef.current = away;
   useEffect(() => {
     audio.current?.querySelectorAll("audio").forEach((el) => {
       el.muted = silent;
@@ -167,6 +181,17 @@ export function LiveStage({
     // connection itself, so nobody drops off the stage while moving on or off the mic.
     const key = roomId;
     setState("connecting");
+    // Away (the app closed or in the background): no connection until the page is visible again.
+    if (away) {
+      const kept = parked.get(key);
+      if (kept) {
+        parked.delete(key);
+        clearTimeout(kept.timer);
+        kept.room.removeAllListeners();
+        void kept.room.disconnect();
+      }
+      return undefined;
+    }
     function wire(r: Room, lk: Sdk) {
       const E = lk.RoomEvent;
       r.on(E.TrackSubscribed, (track) => {
@@ -302,7 +327,7 @@ export function LiveStage({
       const lk = sdk.current;
       if (!r) return;
       r.removeAllListeners();
-      if (lk && r.state === lk.ConnectionState.Connected && !parked.has(key)) {
+      if (!awayRef.current && lk && r.state === lk.ConnectionState.Connected && !parked.has(key)) {
         parked.set(key, {
           room: r,
           sdk: lk,
@@ -313,7 +338,7 @@ export function LiveStage({
         });
       } else void r.disconnect();
     };
-  }, [roomId, retry]);
+  }, [roomId, retry, away]);
 
   // Taking a seat switches the mic (and camera) on over the same connection once the server
   // allows it; leaving switches them off. Only if the permission never arrives (an old
@@ -460,7 +485,15 @@ export function LiveStage({
     const pub = p.getTrackPublication(lk.Track.Source.Microphone);
     return Boolean(pub && !pub.isMuted);
   };
-  const members = compact ? [host] : [host, ...guests];
+  // A PK side with mic guests is a team, TikTok style: the host on top and the guests in equal
+  // tiles below them (up to four), each with their name and coins.
+  const team = compact && guests.length > 0;
+  // The host may make one mic guest big (live_rooms.featured_user_id): that guest takes the
+  // big place and the host takes theirs; the PK team view always keeps the host on top.
+  const feat = !compact && featured ? guests.find((g) => g.id === featured) : undefined;
+  const lead = feat ?? host;
+  const rest = feat ? [host, ...guests.filter((g) => g.id !== feat.id)] : guests;
+  const members = compact ? [host, ...guests.slice(0, team ? 4 : 0)] : [lead, ...rest];
   const self = participant(selfId);
   const selfCamera = Boolean(videoOf(self));
   const selfMic = micOn(self);
@@ -542,14 +575,17 @@ export function LiveStage({
   const tiled = isTiledLayout(layout);
   const panel = !tiled && !compact;
   // The host's shared screen gets its own 16:9 band at the top with the mic guests in a row below.
-  const hostScreen = panel && !compact && Boolean(screenOf(participant(host.id)));
+  const hostScreen = panel && !compact && Boolean(screenOf(participant(lead.id)));
+  // i is the tile's place (0: the big one); host-only behaviour follows the person, not the place.
   const tile = (m: StageMember, i: number) => {
     const p = participant(m.id);
+    const isHost = m.id === host.id;
     return (
       <StageTile
         key={m.id}
         member={m}
-        index={i}
+        index={isHost ? 0 : Math.max(i, 1)}
+        big={i === 0}
         video={screenOf(p) ?? videoOf(p)}
         pip={screenOf(p) ? videoOf(p) : undefined}
         screen={Boolean(screenOf(p))}
@@ -557,10 +593,10 @@ export function LiveStage({
         speaking={Boolean(p?.isSpeaking)}
         micOff={m.muted || (p ? !micOn(p) : false)}
         onUnmute={
-          m.id === selfId && !m.muted && !hostMuted && onStage && i > 0 ? unmuteSelf : undefined
+          m.id === selfId && !m.muted && !hostMuted && onStage && !isHost ? unmuteSelf : undefined
         }
         own={
-          m.id === selfId && i > 0 && onStage && !compact && guestTools
+          m.id === selfId && !isHost && onStage && !compact && guestTools
             ? {
                 mic: selfMic,
                 camera: selfCamera,
@@ -579,17 +615,29 @@ export function LiveStage({
               }
             : undefined
         }
-        showLabel={panel ? i > 0 : members.length > 1}
-        bare={i === 0 && !compact && !tiktokGrid}
+        showLabel={compact ? i > 0 || labelHost : panel ? i > 0 || !isHost : members.length > 1}
+        bare={i === 0 && isHost && !compact && !tiktokGrid}
         onSelect={onSelect}
         onName={onGift ?? onSelect}
+        onPoints={onPoints}
         onMic={
-          onGuestMic && !compact && i > 0 && m.id !== selfId
-            ? () => onGuestMic(m.id, !m.muted)
-            : undefined
+          isHost
+            ? undefined
+            : team && m.id === selfId
+              ? // Your own team tile: your mic switch (unless the host has taken it away).
+                !m.muted && onStage
+                ? () =>
+                    void room.current?.localParticipant
+                      .setMicrophoneEnabled(!micOn(p))
+                      .then(bump)
+                      .catch(() => {})
+                : undefined
+              : onGuestMic && (team || !compact) && m.id !== selfId
+                ? () => onGuestMic(m.id, !m.muted)
+                : undefined
         }
         onFollow={
-          onFollow && i > 0 && m.id !== selfId && m.followed === false
+          onFollow && !isHost && m.id !== selfId && m.followed === false
             ? () => onFollow(m.id)
             : undefined
         }
@@ -618,9 +666,11 @@ export function LiveStage({
       )
     : 0;
   // Full screen shows only the host; a guest still sees their own small tile (mic, camera, X).
-  const sideGuests = layout === "full" ? guests.filter((g) => g.id === selfId) : guests;
+  // With a guest made big, the host keeps a small tile there too.
+  const sideGuests =
+    layout === "full" ? rest.filter((g) => g.id === selfId || (feat && g.id === host.id)) : rest;
   const round = layout === "roundtable" && !hostScreen;
-  const sideTile = (g: StageMember) => tile(g, guests.indexOf(g) + 1);
+  const sideTile = (g: StageMember) => tile(g, rest.indexOf(g) + 1);
   const emptySeat = (i: number) =>
     onRequest || onInvite ? (
       <button
@@ -646,70 +696,25 @@ export function LiveStage({
 
   return (
     <section
-      className={`kt-stage ${compact ? "is-compact" : ""} is-${panel ? "panel" : "grid"} is-layout-${compact ? "compact" : layout} ${hostScreen ? "has-screen" : ""} ${tiktokGrid ? "is-tiktok" : ""}`}
+      className={`kt-stage ${compact ? "is-compact" : ""} is-${panel ? "panel" : "grid"} is-layout-${compact ? "compact" : layout} ${hostScreen ? "has-screen" : ""} ${tiktokGrid ? "is-tiktok" : ""} ${team ? "is-team" : ""}`}
       data-count={panel ? 1 : members.length + (request ? 1 : 0)}
+      data-guests={team ? members.length - 1 : undefined}
       aria-label={t("LIVE")}
     >
       <div className="kt-stage-grid">
-        {panel ? tile(host, 0) : members.map(tile)}
+        {panel ? tile(lead, 0) : members.map(tile)}
         {tiktokGrid ? Array.from({ length: free }, (_, i) => emptySeat(i)) : !panel && request}
       </div>
-      {compact && guests.length > 0 && (
-        <div className="kt-stage-mini">
-          {guests.slice(0, 4).map((g, i) => {
-            const mine = g.id === selfId;
-            const live = micOn(participant(g.id));
-            const off = Boolean(g.muted) || !live;
-            // The guest switches their own mic; the host (or a LIVE admin) can take it away.
-            const canToggle = mine ? !g.muted && onStage : Boolean(onGuestMic);
-            return (
-              <div key={g.id} className={`kt-mini ${off ? "is-off" : ""}`}>
-                {tile(g, i + 1)}
-                {canToggle ? (
-                  <button
-                    type="button"
-                    className="kt-mini-mic"
-                    aria-pressed={off}
-                    aria-label={`${g.name} · ${t(off ? "Unmute" : "Mute")}`}
-                    title={t(off ? "Unmute" : "Mute")}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (mine)
-                        void room.current?.localParticipant
-                          .setMicrophoneEnabled(!live)
-                          .then(bump)
-                          .catch(() => {});
-                      else onGuestMic?.(g.id, !g.muted);
-                    }}
-                  >
-                    {off ? (
-                      <MicOff size={11} strokeWidth={2.6} />
-                    ) : (
-                      <Mic size={11} strokeWidth={2.6} />
-                    )}
-                  </button>
-                ) : (
-                  off && (
-                    <span className="kt-mini-mic is-static" aria-label={t("Muted")}>
-                      <MicOff size={11} strokeWidth={2.6} />
-                    </span>
-                  )
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
       {panel &&
         (round ? (
           // Roundtable: guests as small circles down both sides, alternating end / start.
           <>
             <div className="kt-stage-side is-round is-end">
               {request}
-              {guests.filter((_, i) => i % 2 === 0).map(sideTile)}
+              {rest.filter((_, i) => i % 2 === 0).map(sideTile)}
             </div>
             <div className="kt-stage-side is-round is-start">
-              {guests.filter((_, i) => i % 2 === 1).map(sideTile)}
+              {rest.filter((_, i) => i % 2 === 1).map(sideTile)}
             </div>
           </>
         ) : (
@@ -848,6 +853,7 @@ export function LiveStage({
 function StageTile({
   member,
   index,
+  big,
   video,
   pip,
   screen,
@@ -859,12 +865,16 @@ function StageTile({
   showLabel,
   bare = false,
   onSelect,
+  onPoints,
   onName,
   onFollow,
   onMic,
 }: {
   member: StageMember;
+  /** 0 for the host, above 0 for a mic guest. */
   index: number;
+  /** In the big place (the host, or a guest the host made big). */
+  big: boolean;
   video: VideoTrack | undefined;
   /** The camera as a small picture-in-picture while the screen is shared. */
   pip: VideoTrack | undefined;
@@ -893,6 +903,7 @@ function StageTile({
   onFollow?: (() => void) | undefined;
   /** Host / LIVE admin: take this guest's mic away or give it back. */
   onMic?: (() => void) | undefined;
+  onPoints?: ((id: string) => void) | undefined;
 }) {
   const { t } = useI18n();
   const ref = useRef<HTMLVideoElement>(null);
@@ -916,7 +927,8 @@ function StageTile({
   return (
     <div
       data-member={member.id}
-      className={`kt-tile ${index === 0 ? "is-host" : ""} ${speaking ? "is-speaking" : ""} ${video ? "has-video" : ""} ${screen ? "is-screen" : ""}`}
+      data-host={index === 0 ? "" : undefined}
+      className={`kt-tile ${big ? "is-host" : ""} ${big && index > 0 ? "is-featured" : ""} ${speaking ? "is-speaking" : ""} ${video ? "has-video" : ""} ${screen ? "is-screen" : ""}`}
     >
       {video ? (
         <video
@@ -928,15 +940,23 @@ function StageTile({
         />
       ) : (
         <>
-          {/* Voice LIVE: the host's picture, blurred, fills the stage behind the avatar. */}
-          {index === 0 &&
+          {/* Voice LIVE: the big tile's picture, blurred, fills the stage behind the avatar. */}
+          {big &&
             (member.background ? (
-              // The host's own background picture, shown sharp like a room backdrop.
-              <span
-                className="kt-tile-voicebg is-custom"
-                style={{ backgroundImage: `url(${JSON.stringify(member.background)})` }}
-                aria-hidden="true"
-              />
+              // The person's own background picture, shown whole (never cropped) over a blurred
+              // copy that fills the rest of the tile, with no avatar on top (TikTok style).
+              <>
+                <span
+                  className="kt-tile-voicebg is-custom is-fill"
+                  style={{ backgroundImage: `url(${JSON.stringify(member.background)})` }}
+                  aria-hidden="true"
+                />
+                <span
+                  className="kt-tile-bgfit"
+                  style={{ backgroundImage: `url(${JSON.stringify(member.background)})` }}
+                  aria-hidden="true"
+                />
+              </>
             ) : (
               <span
                 className="kt-tile-voicebg"
@@ -949,18 +969,19 @@ function StageTile({
               />
             ))}
           {/* A guest on the mic may set their own picture behind them too. */}
-          {index > 0 && member.background && (
+          {!big && member.background && (
             <span
               className="kt-tile-voicebg is-custom is-guest"
               style={{ backgroundImage: `url(${JSON.stringify(member.background)})` }}
               aria-hidden="true"
             />
           )}
-          {bare ? null : index === 0 ? (
+          {/* A background picture stands in for the avatar circle (no letter on top of it). */}
+          {bare || member.background ? null : index === 0 ? (
             // The host's big picture sits where viewers tap to like, so it is not a button:
             // their profile opens from the header or their name label instead.
             <span className="kt-tile-avatar">
-              <Avatar src={member.avatar} name={member.name} size={84} />
+              <Avatar src={member.avatar} name={member.name} size={big ? 84 : 60} />
             </span>
           ) : (
             <button
@@ -972,7 +993,7 @@ function StageTile({
               }}
               aria-label={member.name}
             >
-              <Avatar src={member.avatar} name={member.name} size={60} />
+              <Avatar src={member.avatar} name={member.name} size={big ? 84 : 60} />
             </button>
           )}
         </>
@@ -1015,12 +1036,28 @@ function StageTile({
           )}
         </span>
       )}
-      {index > 0 && member.coins !== undefined && (
-        <span className="kt-tile-points" title={t("Coins received")}>
-          <Coins size={10} strokeWidth={2.6} />
-          {compactNumber(member.coins)}
-        </span>
-      )}
+      {index > 0 &&
+        member.coins !== undefined &&
+        (onPoints ? (
+          <button
+            type="button"
+            className="kt-tile-points is-button"
+            title={t("Who sent gifts")}
+            aria-label={`${t("Who sent gifts")} · ${member.name}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onPoints(member.id);
+            }}
+          >
+            <Coins size={10} strokeWidth={2.6} />
+            {compactNumber(member.coins)}
+          </button>
+        ) : (
+          <span className="kt-tile-points" title={t("Coins received")}>
+            <Coins size={10} strokeWidth={2.6} />
+            {compactNumber(member.coins)}
+          </span>
+        ))}
       {own && (
         <span className="kt-tile-own">
           <button

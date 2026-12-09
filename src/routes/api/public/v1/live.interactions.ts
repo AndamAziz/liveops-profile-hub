@@ -95,6 +95,7 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
               _count: d.count,
               ...(d.layout ? { _layout: d.layout } : {}),
               ...(d.kind === "background" ? { _background: d.background ?? null } : {}),
+              ...(d.kind === "feature" ? { _target: d.target ?? null } : {}),
             });
             if (r.error)
               return apiResponse(
@@ -190,6 +191,26 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
             });
             if (r.error) return apiResponse({ error: "viewers_unavailable" }, 403);
             return apiResponse({ viewers: r.data ?? [] });
+          }
+          if (d.op === "recipient_gifters") {
+            // Senders to one person on the stage, most coins first (the RPC checks room access).
+            const r = await (db as unknown as SupabaseClient).rpc("room_recipient_gifters", {
+              _actor: auth.userId,
+              _room: d.roomId,
+              _recipient: d.userId,
+            });
+            if (r.error) return apiResponse({ error: "gifters_unavailable" }, 403);
+            return apiResponse({ gifters: r.data ?? [] });
+          }
+          if (d.op === "battle_supporters") {
+            // A PK side's contributors, most points first (the RPC checks access to that room).
+            const r = await (db as unknown as SupabaseClient).rpc("battle_side_supporters", {
+              _actor: auth.userId,
+              _battle: d.battleId,
+              _side: d.userId,
+            });
+            if (r.error) return apiResponse({ error: "supporters_unavailable" }, 403);
+            return apiResponse({ supporters: r.data ?? [] });
           }
           if (d.op === "viewers") {
             const access = await auth.client.rpc("can_access_live_room", {

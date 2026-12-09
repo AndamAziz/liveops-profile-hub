@@ -4,7 +4,8 @@ import { CommunityRoom } from "@/components/community-room";
 import { RoomEnded } from "@/components/kt/room-ended";
 import { LiveElsewhere } from "@/components/kt/live-elsewhere";
 import { isLiveHere } from "@/lib/live-device";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { isFinalError } from "@/lib/query-retry";
 import { directoryQuery, presentationSchema, roomQuery } from "@/lib/community-queries";
 import { pageHead } from "@/lib/validation";
 export const Route = createFileRoute("/_authenticated/room/$roomId")({
@@ -36,10 +37,22 @@ function RoomPage({ roomId }: { roomId: string }) {
   // A LIVE that ended closes for everyone at once: the realtime "changed" signal refetches
   // the room, which then reports an ended status (host/admin) or is no longer accessible.
   const lost = query.isError && /access denied|LIVE ended/i.test(query.error.message);
+  // A slow or failed read (a busy server, a weak network) is never "this LIVE has ended":
+  // only a final answer is. Anything else keeps trying quietly until the room loads.
+  const final = query.isError && isFinalError(query.error);
+  const { refetch, isError, isFetching } = query;
+  useEffect(() => {
+    if (!isError || final || isFetching) return undefined;
+    const timer = setTimeout(() => void refetch(), 2500);
+    return () => clearTimeout(timer);
+  }, [isError, final, isFetching, refetch]);
   if (!data) {
-    if (query.isError)
-      return <RoomEnded roomId={roomId} hostName="" hostAvatar={null} isHost={false} />;
-    return null;
+    if (final) return <RoomEnded roomId={roomId} hostName="" hostAvatar={null} isHost={false} />;
+    return (
+      <div className="kt-room-wait" role="status" aria-busy="true">
+        <div className="kt-stage-spinner" />
+      </div>
+    );
   }
   if (data.room.status === "ended" || lost) {
     const p = presentationSchema.safeParse(data.presentation);
@@ -55,7 +68,13 @@ function RoomPage({ roomId }: { roomId: string }) {
   // The host's own LIVE, broadcast from another device: joining it here would take the stream
   // from that device, so ask first.
   const p = presentationSchema.safeParse(data.presentation);
-  if (p.success && p.data.is_host && !here)
+  // A room the server no longer presents (closing, or not open to this account): its end
+  // screen, never a crash of the whole page.
+  if (!p.success)
+    return (
+      <RoomEnded roomId={roomId} hostName={data.room.title} hostAvatar={null} isHost={false} />
+    );
+  if (p.data.is_host && !here)
     return (
       <div className="kt-live-elsewhere-page">
         <LiveElsewhere roomId={roomId} title={data.room.title} className="kt-card" />

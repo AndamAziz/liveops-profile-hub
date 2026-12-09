@@ -19,6 +19,26 @@ import { useI18n } from "@/lib/i18n";
 import { UserShell } from "./user-shell";
 import { Input } from "./ui/input";
 import { Button } from "./ui/button";
+/**
+ * Phones: once the keyboard is up, scroll so the title field and the Go LIVE
+ * button under it both sit just above the keyboard (no manual scrolling).
+ */
+function keepTitleInView(input: HTMLInputElement) {
+  const go = input.form?.querySelector<HTMLElement>(".kt-golive-go");
+  if (!go || !window.matchMedia("(max-width: 899.98px)").matches) return;
+  const vv = window.visualViewport;
+  let done = false;
+  const place = () => {
+    if (done || document.activeElement !== input) return;
+    done = true;
+    vv?.removeEventListener("resize", place);
+    go.scrollIntoView({ block: "end", behavior: "smooth" });
+  };
+  vv?.addEventListener("resize", place);
+  // The keyboard was already open, or the browser does not resize: place it anyway.
+  setTimeout(place, 450);
+}
+
 const inbox = z.object({
   isHost: z.boolean(),
   userId: z.string(),
@@ -216,6 +236,7 @@ export function CommunityStudio({ extra }: { extra?: ReactNode } = {}) {
                     maxLength={120}
                     enterKeyHint="go"
                     required
+                    onFocus={(e) => keepTitleInView(e.currentTarget)}
                   />
                 </label>
                 <Button disabled={busy} type="submit" className="kt-golive-go">

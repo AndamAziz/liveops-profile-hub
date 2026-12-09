@@ -1990,7 +1990,8 @@ button.kt-mini-mic:active { transform: scale(.9); }
 @media (max-width: 899.98px) {
   body:has(input:not([type=checkbox]):not([type=radio]):not([type=range]):focus, textarea:focus) .kt-tabbar { display: none; }
   .kt-golive-go { position: sticky; z-index: 5; bottom: calc(var(--kt-tab-h) + 10px + var(--kt-safe-b)); }
-  body:has(.kt-golive-form input:focus) .kt-golive-go { bottom: 10px; }
+  body:has(.kt-golive-form input:focus) .kt-golive-go { position: relative; bottom: auto; }
+  .kt-golive-form .kt-golive-go { scroll-margin-bottom: 14px; }
 }
 
 /* Grid with guests (TikTok multi-guest): host + first guest large, others small, free seats */

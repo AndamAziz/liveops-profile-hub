@@ -19,6 +19,7 @@ import {
   Armchair,
   Send,
   Heart,
+  Clock,
   Settings,
   X,
   Swords,
@@ -1596,7 +1597,15 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                       onClick={() => setProfile(g.user_id)}
                     >
                       <Avatar src={g.avatar_url} name={g.name} size={32} />
-                      <em>{compactNumber(g.coins, locale)}</em>
+                      {/* Coins first; a viewer who only liked shows their likes. */}
+                      {g.coins > 0 ? (
+                        <em>{compactNumber(g.coins, locale)}</em>
+                      ) : g.likes > 0 ? (
+                        <em className="is-likes">
+                          <Heart size={7} fill="currentColor" strokeWidth={0} />
+                          {compactNumber(g.likes, locale)}
+                        </em>
+                      ) : null}
                     </button>
                   ) : (
                     <button
@@ -3906,10 +3915,41 @@ const rankingSchema = z.object({
       avatar_url: z.string().nullable(),
       level: z.number().nullable(),
       coins: z.coerce.number(),
+      likes: z.coerce.number().default(0),
+      watch_seconds: z.coerce.number().default(0),
     }),
   ),
 });
-/** Viewers ranked by the coins they sent in this LIVE; the top three get No. 1–3 tags. */
+/** Watch time as "45s", "12m" or "1h 5m". */
+function watchLabel(seconds: number) {
+  if (seconds < 60) return `${Math.max(0, Math.round(seconds))}s`;
+  const m = Math.floor(seconds / 60);
+  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`;
+}
+/** What a viewer's rank stands on: coins sent, else likes, else time watched (TikTok order). */
+function rankValue(v: { coins: number; likes: number; watch_seconds: number }, locale: string) {
+  if (v.coins > 0)
+    return (
+      <>
+        <Coins size={13} /> {compactNumber(v.coins, locale)}
+      </>
+    );
+  if (v.likes > 0)
+    return (
+      <>
+        <Heart size={12} fill="currentColor" /> {compactNumber(v.likes, locale)}
+      </>
+    );
+  return (
+    <>
+      <Clock size={12} /> {watchLabel(v.watch_seconds)}
+    </>
+  );
+}
+/**
+ * Viewers still watching, ranked by the coins they sent in this LIVE, then their likes, then
+ * how long they watched (top 100); the top three get No. 1–3 tags.
+ */
 function ViewerList({
   roomId,
   selfId,
@@ -3933,7 +3973,7 @@ function ViewerList({
     <div className="kt-rank-list">
       {isPending && <p className="kt-muted kt-center">{t("Loading…")}</p>}
       {data?.viewers.map((v, i) => {
-        const top = v.coins > 0 && i < 3 ? i + 1 : 0;
+        const top = i < 3 && (v.coins > 0 || v.likes > 0) ? i + 1 : 0;
         return (
           <button
             key={v.user_id}
@@ -3953,15 +3993,7 @@ function ViewerList({
                 {top > 0 && <em className={`kt-rank-tag is-${top}`}>No. {top}</em>}
               </span>
             </span>
-            <span className="kt-rank-coins">
-              {v.coins > 0 ? (
-                <>
-                  <Coins size={13} /> {compactNumber(v.coins, locale)}
-                </>
-              ) : (
-                "0"
-              )}
-            </span>
+            <span className="kt-rank-coins">{rankValue(v, locale)}</span>
           </button>
         );
       })}

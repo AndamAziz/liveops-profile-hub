@@ -28,6 +28,9 @@ const gifterSchema = z.object({
   avatar_url: z.string().nullable(),
   level: z.number().nullable(),
   coins: z.number(),
+  /** gifters_here (viewer ranking): likes in this LIVE and seconds watched (additive). */
+  likes: z.coerce.number().default(0),
+  watch_seconds: z.coerce.number().default(0),
 });
 
 export const roomExtrasSchema = z.object({

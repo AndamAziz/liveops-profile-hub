@@ -6,6 +6,11 @@ function errorText(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** True for an answer that will not change (ended, refused, missing), never for a busy moment. */
+export function isFinalError(error: unknown) {
+  return FINAL.test(errorText(error));
+}
+
 /**
  * Every read (page loaders included, which otherwise try once) retries twice with a short
  * backoff, so a phone waking up or a busy moment on the server does not fail the page.

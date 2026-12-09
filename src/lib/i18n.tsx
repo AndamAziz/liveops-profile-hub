@@ -175,6 +175,7 @@ const words: Record<string, [string, string]> = {
   Upload: ["بارکردن", "رفع"],
   "Upload failed": ["بارکردن سەرکەوتوو نەبوو", "فشل الرفع"],
   "Upload video": ["بارکردنی ڤیدیۆ", "رفع فيديو"],
+  "Or post a short video": ["یان ڤیدیۆیەکی کورت بڵاوبکەرەوە", "أو انشر فيديو قصيرًا"],
   "Upload your first video": ["یەکەم ڤیدیۆت بار بکە", "ارفع أول فيديو لك"],
   "Use an MP4, WebM or MOV video": [
     "ڤیدیۆی MP4، WebM یان MOV بەکاربهێنە",

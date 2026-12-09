@@ -3037,3 +3037,13 @@ button.kt-pk-chip{cursor:pointer}
 /* Levels 40–49, TikTok style: light lavender at the top running into deep violet at the bottom, with a soft moving shine. */
 .level-badge.lb-tt { --lb-bg: linear-gradient(110deg, transparent 38%, oklch(1 0 0 / .42) 50%, transparent 62%), linear-gradient(180deg, #ecdcff 0%, #c08bff 30%, #8b3dff 58%, #5a17d6 80%, #330a86 100%); background-size: 260% 100%, 100% 100%; --lb-gem: #f6ecff; --lb-glow: #8b3dff; color: #fff; box-shadow: inset 0 0 0 1px oklch(0.9 0.08 300 / .8), inset 0 -2px 3px oklch(0.2 0.15 290 / .45), 0 0 8px -1px oklch(0.6 0.25 295 / .85); text-shadow: 0 1px 1.5px #2a0870, 0 0 2px #3d0d8f; }
 .level-badge.lb-tt svg { stroke: #fff; fill: #f6ecff; filter: drop-shadow(0 1px 1px #3d0d8f); }
+/* "+" tab: video Upload / Record under the Go LIVE button */
+.kt-golive-post { display: grid; gap: 10px; border-radius: 12px; transition: background .15s; }
+.kt-golive-post.is-drag { background: oklch(0.65 0.235 12 / .1); outline: 1.5px dashed #fe2c55; outline-offset: 4px; }
+.kt-golive-or { display: flex; align-items: center; gap: 10px; font-size: 12.5px; font-weight: 600; opacity: .6; }
+.kt-golive-or::before, .kt-golive-or::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: .35; }
+.kt-golive-post-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kt-golive-post-actions .kt-btn { height: 44px; border-radius: 10px; font-size: 14.5px; font-weight: 700; box-shadow: none; justify-content: center; }
+.kt-golive-post-actions .kt-btn svg { width: 18px; height: 18px; }
+.kt-golive-post-rules { text-align: center; font-size: 11.5px; opacity: .5; }
+.kt-center > .kt-golive-post { margin-top: 12px; text-align: start; }

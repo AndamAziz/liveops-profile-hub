@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
@@ -33,7 +33,11 @@ const inbox = z.object({
     }),
   ),
 });
-export function CommunityStudio() {
+/**
+ * The Go LIVE page. `extra` sits under the Go LIVE button (the "+" tab puts the
+ * video Upload / Record buttons there).
+ */
+export function CommunityStudio({ extra }: { extra?: ReactNode } = {}) {
   const { t } = useI18n();
   const navigate = useNavigate();
   const query = useQuery({
@@ -87,7 +91,10 @@ export function CommunityStudio() {
           </div>
         </header>
         {query.isPending ? (
-          <p>{t("Loading…")}</p>
+          <>
+            <p>{t("Loading…")}</p>
+            {extra}
+          </>
         ) : query.data?.isHost ? (
           <section className="kt-card kt-golive">
             {room && !isLiveHere(room.id) ? (
@@ -217,6 +224,7 @@ export function CommunityStudio() {
                 </Button>
               </form>
             )}
+            {extra}
           </section>
         ) : (
           <div className="kt-card kt-center">
@@ -224,6 +232,7 @@ export function CommunityStudio() {
             <p className="kt-muted">
               {t("Confirm your email address, then come back to go LIVE.")}
             </p>
+            {extra}
           </div>
         )}
         {(query.data?.invitations.length ?? 0) > 0 && (

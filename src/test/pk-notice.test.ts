@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   battlePlaces,
   BOOST_INTRO_MS,
+  matchRequest,
   mvpOf,
   pkNotice,
   placeLabel,
@@ -153,5 +154,46 @@ describe("PK with three or four hosts", () => {
     expect(
       hostBattleActionSchema.safeParse({ action: "add_host", battleId: id, score: 1 }).success,
     ).toBe(false);
+  });
+});
+
+describe("match requests between three or four connected hosts", () => {
+  const four = (b: object = {}) =>
+    battle({
+      phase: "connected",
+      participants: ["a", "b", "c", "d"].map((id) => side(id, false)),
+      match_requested_by: "b",
+      match_requested_at: iso(T0),
+      match_format: "teams",
+      match_partner: "d",
+      match_ready: ["b", "c"],
+      ...b,
+    });
+
+  it("gives the proposed teams, who agreed and the seconds left", () => {
+    const r = matchRequest(four(), T0 + 15_000);
+    expect(r?.by?.user_id).toBe("b");
+    expect(r?.format).toBe("teams");
+    expect(r?.team1).toEqual(["b", "d"]);
+    expect([...(r?.ready ?? [])].sort()).toEqual(["b", "c"]);
+    expect(r?.seconds).toBe(45);
+  });
+
+  it("is gone after 60 seconds, outside the connection, and solo without four hosts", () => {
+    expect(matchRequest(four(), T0 + 60_000)).toBeNull();
+    expect(matchRequest(four({ phase: "active" }), T0)).toBeNull();
+    const three = four({ participants: ["a", "b", "c"].map((id) => side(id, false)) });
+    expect(matchRequest(three, T0)?.format).toBe("solo");
+    expect(matchRequest(three, T0)?.team1).toEqual([]);
+  });
+
+  it("a host can answer with their own arrangement (format and partner)", () => {
+    const counter = hostBattleActionSchema.parse({
+      action: "match_request",
+      battleId: "00000000-0000-4000-8000-000000000001",
+      format: "teams",
+      partnerRoomId: "00000000-0000-4000-8000-000000000002",
+    });
+    expect(counter).toMatchObject({ format: "teams" });
   });
 });

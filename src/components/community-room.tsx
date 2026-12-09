@@ -97,7 +97,15 @@ import { TeamMatchBar, TeamMatchPanel } from "./kt/team-match";
 import { VerifiedTick } from "./kt/verified";
 import { DisplayName } from "./kt/display-name";
 import { flipStageCamera, setStageCamera, setStageMic, useStageState } from "@/lib/stage-control";
-import { PkIncoming, PkJoinIncoming, PkPanel, pkInvites, usePkSearch } from "./kt/room-pk";
+import {
+  PkIncoming,
+  PkJoinIncoming,
+  PkMatchIncoming,
+  PkMatchSetup,
+  PkPanel,
+  pkInvites,
+  usePkSearch,
+} from "./kt/room-pk";
 import { GiftScene, type SceneGift } from "./kt/gift-scene";
 import { VideoGiftScene } from "./kt/video-gift";
 import { preloadVideoGifts, VIDEO_GIFT_KEYS, videoGift } from "@/lib/video-gifts";
@@ -108,7 +116,15 @@ import { compactNumber } from "@/lib/video-queries";
 import { battleSnapshotSchema, type LiveSnapshot } from "@/lib/phase3-schemas";
 import { OWN_POINTS_MS, withOwnGifts, type OwnPoints } from "@/lib/pk-own-points";
 import { applyScoreSignal, giftSignal, newerOrSame, scoreSignal } from "@/lib/live-signals";
-import { battlePlaces, mvpOf, pkNotice, placeLabel, winnerNames } from "@/lib/pk-notice";
+import {
+  battlePlaces,
+  matchRequest,
+  mvpOf,
+  pkNotice,
+  placeLabel,
+  winnerNames,
+  type MatchDraft,
+} from "@/lib/pk-notice";
 import { useAway } from "@/hooks/use-away";
 
 const catalogSchema = z.object({
@@ -218,7 +234,17 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   } | null>(null);
   const [message, setMessage] = useState("");
   const [sheet, setSheet] = useState<
-    "" | "gift" | "seats" | "team" | "pk" | "pkadd" | "viewers" | "settings" | "admins" | "seat"
+    | ""
+    | "gift"
+    | "seats"
+    | "team"
+    | "pk"
+    | "pkadd"
+    | "match"
+    | "viewers"
+    | "settings"
+    | "admins"
+    | "seat"
   >("");
   const [error, setError] = useState("");
   const [typing, setTyping] = useState(false);
@@ -566,6 +592,17 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   // Hosts already LIVE together asking this host to join them (as a 3rd or 4th host).
   const joinInvite = p.is_host ? pkJoinInvite(inbox.data, now || Date.now()) : undefined;
   const offset = Date.parse(data.serverTime) - query.dataUpdatedAt;
+  // A 3–4 host match request this host has not answered yet (the pop-up), and the setup draft.
+  const matchAsk =
+    p.is_host && battle && battle.participants.length > 2
+      ? matchRequest(battle, (now || Date.now()) + offset)
+      : null;
+  const matchPending = Boolean(matchAsk && !matchAsk.ready.has(selfId));
+  const [matchDraft, setMatchDraft] = useState<MatchDraft | null>(null);
+  function openMatchSetup(draft: MatchDraft | null) {
+    setMatchDraft(draft);
+    setSheet("match");
+  }
   const likes = Math.max(p.likes, serverLikes) + pendingShown;
   const shares = Math.max(p.shares, serverShares);
   // The PK sheet gets out of the way as soon as the other host is connected side by side.
@@ -600,7 +637,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     Boolean(p.pinned) ||
     p.team?.phase === "active" ||
     incoming.length > 0 ||
-    Boolean(joinInvite);
+    Boolean(joinInvite) ||
+    matchPending;
   useEffect(() => {
     setNow(Date.now());
     setSound(giftSoundEnabled());
@@ -1324,6 +1362,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 onTeam={setTeamFor}
                 onGiftOwn={giftOnStage}
                 onAddHost={p.is_host ? () => setSheet("pkadd") : undefined}
+                onMatchSetup={p.is_host ? () => openMatchSetup(null) : undefined}
               />
             ) : (
               <LiveStage
@@ -1707,6 +1746,16 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               onProfile={setProfile}
             />
           )}
+          {battle && matchPending && !incoming[0] && sheet !== "match" && (
+            <PkMatchIncoming
+              key={`${battle.id}-${battle.match_requested_at}`}
+              battle={battle}
+              selfId={selfId}
+              at={(now || Date.now()) + offset}
+              onProfile={setProfile}
+              onChange={openMatchSetup}
+            />
+          )}
           {joinInvite &&
             !incoming[0] &&
             !(
@@ -1993,6 +2042,22 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 setProfile(id);
               }}
             />
+          )}
+          {p.is_host && battle?.phase === "connected" && (
+            <Sheet
+              open={sheet === "match"}
+              onOpenChange={(o) => setSheet(o ? "match" : "")}
+              title={t("Start a match")}
+            >
+              {sheet === "match" && (
+                <PkMatchSetup
+                  battle={battle}
+                  selfId={selfId}
+                  initial={matchDraft}
+                  onSent={() => setSheet("")}
+                />
+              )}
+            </Sheet>
           )}
           {p.is_host && battle && (
             <Sheet
@@ -2554,6 +2619,7 @@ export function BattleView({
   onTeam,
   onGiftOwn,
   onAddHost,
+  onMatchSetup,
 }: {
   battle: BattleSnapshot;
   roomId: string;
@@ -2581,6 +2647,8 @@ export function BattleView({
   onGiftOwn: (id: string) => void;
   /** Host: invite one more host into the connection (the PK sheet in "add" mode). */
   onAddHost?: (() => void) | undefined;
+  /** Host of a 3–4 host connection: the match setup (solo or 2 vs 2 with chosen teams). */
+  onMatchSetup?: (() => void) | undefined;
 }) {
   const { t, locale } = useI18n();
   const cache = useQueryClient();
@@ -2593,11 +2661,6 @@ export function BattleView({
     if (!running) setConfirmForfeit(false);
   }, [running]);
   const connected = battle.phase === "connected";
-  // Four hosts pick "everyone for themselves" or 2 vs 2 (and a partner) before asking the others.
-  const [choose, setChoose] = useState<"" | "format" | "partner">("");
-  useEffect(() => {
-    if (!connected) setChoose("");
-  }, [connected]);
   const n = battle.participants.length;
   const multi = n > 2;
   const teams = battle.format === "teams" && n === 4 && (running || battle.phase === "victory_lap");
@@ -2709,7 +2772,6 @@ export function BattleView({
   ) {
     setBusy(action);
     setFailed("");
-    setChoose("");
     try {
       await authenticatedApi("pk-battles", { action, battleId: battle.id, ...extra });
       await Promise.all([
@@ -3003,7 +3065,13 @@ export function BattleView({
       {connected ? (
         iAmHost && (
           <div className="kt-battle-host" onClick={(e) => e.stopPropagation()}>
-            {requestFresh && !meReady ? (
+            {requestFresh && !meReady && multi ? (
+              // Three or four hosts answer in the match request pop-up (teams, Accept, Change).
+              <span className="kt-battle-ask">
+                {requester?.name} {t("wants to start a match")}
+                {requestFormat && <em> · {requestFormat}</em>}
+              </span>
+            ) : requestFresh && !meReady ? (
               <>
                 <span className="kt-battle-ask">
                   {requester?.name} {t("wants to start a match")}
@@ -3039,6 +3107,27 @@ export function BattleView({
                     ? `${t("Waiting for the other hosts")} · ${ready.size}/${n}`
                     : `${t("Waiting for")} ${other?.name}…`}
                 </span>
+                {multi && (
+                  <span className="kt-pk-ready">
+                    {sides.map((x) => (
+                      <i key={x.user_id} className={ready.has(x.user_id) ? "is-ok" : ""}>
+                        <Avatar src={x.avatar_url} name={x.name} size={22} />
+                      </i>
+                    ))}
+                  </span>
+                )}
+                {multi && onMatchSetup && (
+                  <button
+                    type="button"
+                    className="is-quiet is-icon"
+                    disabled={Boolean(busy)}
+                    title={t("Change")}
+                    aria-label={t("Change")}
+                    onClick={onMatchSetup}
+                  >
+                    <ArrowLeftRight size={15} />
+                  </button>
+                )}
                 <button
                   type="button"
                   className="is-quiet"
@@ -3048,72 +3137,15 @@ export function BattleView({
                   {t("Cancel")}
                 </button>
               </>
-            ) : choose === "format" ? (
-              <>
-                <button
-                  type="button"
-                  className="is-go"
-                  disabled={Boolean(busy)}
-                  onClick={() => void act("match_request", { format: "solo" })}
-                >
-                  <Users size={15} />
-                  {t("Everyone for themselves")}
-                </button>
-                <button
-                  type="button"
-                  className="is-go is-teams"
-                  disabled={Boolean(busy)}
-                  onClick={() => setChoose("partner")}
-                >
-                  <MatchIcon size={16} />
-                  {t("2 vs 2")}
-                </button>
-                <button
-                  type="button"
-                  className="is-quiet is-icon"
-                  title={t("Cancel")}
-                  aria-label={t("Cancel")}
-                  onClick={() => setChoose("")}
-                >
-                  <X size={15} />
-                </button>
-              </>
-            ) : choose === "partner" ? (
-              <>
-                <span className="kt-battle-ask">{t("Choose your partner")}</span>
-                {sides
-                  .filter((x) => x.user_id !== selfId)
-                  .map((x) => (
-                    <button
-                      key={x.user_id}
-                      type="button"
-                      className="is-quiet is-partner"
-                      disabled={Boolean(busy)}
-                      onClick={() =>
-                        void act("match_request", { format: "teams", partnerRoomId: x.room_id })
-                      }
-                    >
-                      <Avatar src={x.avatar_url} name={x.name} size={20} />
-                      <span>{x.name}</span>
-                    </button>
-                  ))}
-                <button
-                  type="button"
-                  className="is-quiet is-icon"
-                  title={t("Cancel")}
-                  aria-label={t("Cancel")}
-                  onClick={() => setChoose("")}
-                >
-                  <X size={15} />
-                </button>
-              </>
             ) : (
               <>
                 <button
                   type="button"
                   className="is-go"
                   disabled={Boolean(busy)}
-                  onClick={() => (n === 4 ? setChoose("format") : void act("match_request"))}
+                  onClick={() =>
+                    multi && onMatchSetup ? onMatchSetup() : void act("match_request")
+                  }
                 >
                   <MatchIcon size={16} />
                   {t(battle.result ? "Rematch" : "Start match")}

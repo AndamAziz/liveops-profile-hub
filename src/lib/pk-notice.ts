@@ -102,3 +102,27 @@ export function battlePlaces(battle: Battle) {
     out.set(p.user_id, 1 + battle.participants.filter((o) => o.score > p.score).length);
   return out;
 }
+
+/** A match request in a PK connection stays open this long (pk_host_action uses 60s too). */
+export const MATCH_REQUEST_MS = 60_000;
+
+export type MatchDraft = { format: "solo" | "teams"; team1: string[] };
+
+/**
+ * The open match request of a connected PK at server time `at` (ms): who asked, who has agreed,
+ * the format and, for 2 vs 2, the requester's team (requester and partner). Null when none.
+ */
+export function matchRequest(battle: Battle, at: number) {
+  const by = battle.match_requested_by;
+  if (battle.phase !== "connected" || !by || !battle.match_requested_at) return null;
+  const left = Date.parse(battle.match_requested_at) + MATCH_REQUEST_MS - at;
+  if (!(left > 0)) return null;
+  const teams = battle.match_format === "teams" && battle.participants.length === 4;
+  return {
+    by: battle.participants.find((p) => p.user_id === by) ?? null,
+    ready: new Set([...battle.match_ready, by]),
+    format: (teams ? "teams" : "solo") as MatchDraft["format"],
+    team1: teams ? [by, battle.match_partner].filter((x): x is string => Boolean(x)) : [],
+    seconds: Math.ceil(left / 1000),
+  };
+}

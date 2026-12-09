@@ -210,8 +210,6 @@ type ChatItem =
 
 /** Levels from which an entrance is announced, plays a chime, and gets the royal treatment. */
 const ENTRANCE_LEVEL = 11;
-const ENTRANCE_SOUND_LEVEL = 21;
-const ROYAL_LEVEL = 31;
 
 function str(v: unknown, fallback = "") {
   return typeof v === "string" ? v : fallback;
@@ -988,8 +986,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   }, [scene]);
   useEffect(() => {
     if (!entrance) return;
-    if (entrance.level >= ROYAL_LEVEL) playGiftSound("entrance_royal", "legendary");
-    else if (entrance.level >= ENTRANCE_SOUND_LEVEL) playGiftSound("entrance", "epic");
+    // Entrances are silent (only the picture and banner); LEVEL UP keeps its sound.
     const timer = setTimeout(
       () => setEntrance(entranceQueue.current.shift() ?? null),
       badgeForLevel(entrance.level) === "legend" ? 4200 : 3000,

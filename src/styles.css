@@ -3525,3 +3525,6 @@ button.kt-pk-chip{cursor:pointer}
 @media (prefers-reduced-motion: reduce) {
   .kt-pk-reveal, .kt-pk-reveal *, .kt-pk-clash, .kt-pk-clash *, .kt-battle-spark.is-emoji, .kt-pk-emoji * { animation-duration: .01s !important; animation-iteration-count: 1 !important; }
 }
+/* Victory lap: the host's own "Leave PK" pill (back to their own LIVE without ending it) */
+.kt-battle-forfeit.is-leave { width: auto; height: 30px; padding: 0 12px 0 10px; gap: 5px; display: inline-flex; align-items: center; font-size: 12.5px; font-weight: 750; white-space: nowrap; background: oklch(0.16 0.01 285 / .72); border-color: oklch(1 0 0 / .28); }
+.kt-battle-side.is-blue > .kt-battle-forfeit.is-leave { left: auto; right: 8px; }

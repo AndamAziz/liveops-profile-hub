@@ -3242,6 +3242,27 @@ export function BattleView({
                   {multi ? <LogOut size={14} /> : <Flag size={14} />}
                 </button>
               )}
+              {lap && side.user_id === selfId && (
+                // After the match the host can go back to their own LIVE at once (TikTok's
+                // "Leave"), instead of waiting for the victory lap or ending the LIVE.
+                <button
+                  type="button"
+                  className="kt-battle-forfeit is-leave"
+                  title={t("Leave PK · back to my LIVE")}
+                  disabled={Boolean(busy)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void act("disconnect");
+                  }}
+                >
+                  {busy === "disconnect" ? (
+                    <LoaderCircle className="spinner" size={14} />
+                  ) : (
+                    <LogOut size={14} />
+                  )}
+                  {t("Leave PK")}
+                </button>
+              )}
               {result &&
                 (multi && !teams ? (
                   <span

@@ -50,7 +50,9 @@ export default function LevelInfoSheet({
             className={`is-${band.group} ${value >= band.from && value <= band.to ? "is-here" : ""}`}
           >
             <span className="kt-li-gem">
+              {/* Each band has two colours: one for its first five levels, one for the rest. */}
               <LevelBadge level={band.from} />
+              <LevelBadge level={band.from + 5} />
             </span>
             <span className="kt-li-text">
               <strong>

@@ -34,9 +34,11 @@ const GEMS: Record<string, React.ReactNode> = {
 export function LevelBadge({ level }: { level: number | null }) {
   const value = level ?? 1;
   const group = badgeForLevel(value);
+  // The colour changes every five levels (lb-s1 … lb-s10); the gem shape every ten.
+  const shade = value <= 50 ? ` lb-s${Math.max(1, Math.ceil(value / 5))}` : "";
   return (
     <span
-      className={`level-badge badge-${group}`}
+      className={`level-badge badge-${group}${shade}`}
       data-level={value}
       title={`${group} · Level ${value}`}
       aria-label={`${group} level ${value}`}

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   battlePlaces,
   BOOST_INTRO_MS,
+  boostMultiplier,
+  pkPoints,
   matchRequest,
   mvpOf,
   pkNotice,
@@ -204,5 +206,38 @@ describe("match requests between three or four connected hosts", () => {
       targetRoomId: "00000000-0000-4000-8000-000000000002",
     });
     expect(ask.action).toBe("join_request");
+  });
+});
+
+describe("PK mid-match boost", () => {
+  const boost = (multiplier: number | null) =>
+    battle({ boost: { startsAt: iso(T0 + 120_000), endsAt: iso(T0 + 150_000), multiplier } });
+  it("announces itself 10s ahead, then a strip, then a pill until the 30s are over", () => {
+    expect(pkNotice(boost(null), T0 + 112_000)).toEqual({ kind: "mid-soon", seconds: 8 });
+    expect(pkNotice(boost(5), T0 + 121_000)).toEqual({
+      kind: "mid-intro",
+      multiplier: 5,
+      seconds: 29,
+    });
+    expect(pkNotice(boost(3), T0 + 130_000)).toEqual({ kind: "mid", multiplier: 3, seconds: 20 });
+    expect(pkNotice(boost(3), T0 + 150_000)).toBeNull();
+    expect(pkNotice(boost(3), T0 + 100_000)).toBeNull();
+  });
+  it("multiplies the viewer's own gift points only inside the window", () => {
+    expect(boostMultiplier(boost(5), T0 + 125_000)).toBe(5);
+    expect(boostMultiplier(boost(5), T0 + 151_000)).toBe(1);
+    expect(boostMultiplier(boost(null), T0 + 125_000)).toBe(1);
+    expect(boostMultiplier(battle({}), T0 + 125_000)).toBe(1);
+  });
+});
+
+describe("PK points notification", () => {
+  it("reads real coins apart from boost and like points", () => {
+    expect(
+      pkPoints(
+        "1,200 coins to your wallet · +2,400 boost points · +50 like points (match score only)",
+      ),
+    ).toEqual({ coins: 1200, boost: 2400, likes: 50 });
+    expect(pkPoints("something else")).toBeNull();
   });
 });

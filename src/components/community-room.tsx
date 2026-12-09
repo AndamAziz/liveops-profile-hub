@@ -123,6 +123,7 @@ import {
   matchRequest,
   mvpOf,
   pkNotice,
+  boostMultiplier,
   placeLabel,
   winnerNames,
   type MatchDraft,
@@ -566,7 +567,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       const kept = list.filter((o) => o.until > at && o.battle === b.id);
       // Quick taps build on each other, even before the screen has caught up.
       const base = kept.reduce((m, o) => (o.user === user ? Math.max(m, o.target) : m), side.score);
-      return [...kept, { battle: b.id, user, target: base + coins, until: at + OWN_POINTS_MS }];
+      // Inside the mid-match boost a gift counts its multiplier in points (never in coins).
+      const points = coins * boostMultiplier(b, at + offset);
+      return [...kept, { battle: b.id, user, target: base + points, until: at + OWN_POINTS_MS }];
     });
   }
   onSignal.current = (event, payload) => {
@@ -596,6 +599,21 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   // A host outside asking this host to let them join the PK (answered here, even mid-match).
   const joinAsk = p.is_host ? pkJoinInvite(inbox.data, now || Date.now(), "request") : undefined;
   const offset = Date.parse(data.serverTime) - query.dataUpdatedAt;
+  // The server picks the mid-match boost's multiplier when its window opens and sends no signal
+  // for it, so pull the battle right then (and once more just after) to show it at once.
+  const boostAt =
+    liveBattle?.phase === "active" && liveBattle.boost && !liveBattle.boost.multiplier
+      ? liveBattle.boost.startsAt
+      : null;
+  useEffect(() => {
+    if (!boostAt) return undefined;
+    const wait = Math.max(0, Date.parse(boostAt) - (Date.now() + offset));
+    const timers = [wait + 300, wait + 1500].map((ms) =>
+      setTimeout(() => pullBattle.current(), ms),
+    );
+    return () => timers.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- offset changes with every refresh
+  }, [boostAt]);
   // A 3–4 host match request this host has not answered yet (the pop-up), and the setup draft.
   const matchAsk =
     p.is_host && battle && battle.participants.length > 2
@@ -3214,6 +3232,17 @@ export function BattleView({
             {t("Send the first gift within 30s · the host unlocks ×3 points")}
           </span>
         </div>
+      ) : notice?.kind === "mid-intro" ? (
+        <div className="kt-pk-strip is-boost is-mid" role="status">
+          <span className="kt-pk-strip-run">
+            {notice.multiplier
+              ? t("Boost time! Every gift counts ×{n} points for 30s").replace(
+                  "{n}",
+                  String(notice.multiplier),
+                )
+              : t("Boost time!")}
+          </span>
+        </div>
       ) : notice?.kind === "result" ? (
         <button
           type="button"
@@ -3241,6 +3270,22 @@ export function BattleView({
           {notice?.kind === "boost" && (
             <span className="kt-pk-boost" role="status">
               <b>{t("First gift ×3 points")}</b>
+              <i aria-hidden="true" />
+              <span>{notice.seconds}s</span>
+            </span>
+          )}
+          {notice?.kind === "mid-soon" && (
+            <span className="kt-pk-boost is-soon" role="status">
+              <b>{t("Boost in {n}s").replace("{n}", String(notice.seconds))}</b>
+            </span>
+          )}
+          {notice?.kind === "mid" && (
+            <span className="kt-pk-boost is-mid" role="status">
+              <b>
+                {notice.multiplier
+                  ? t("×{n} points").replace("{n}", String(notice.multiplier))
+                  : t("Boost time!")}
+              </b>
               <i aria-hidden="true" />
               <span>{notice.seconds}s</span>
             </span>

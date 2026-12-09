@@ -41,6 +41,7 @@ import {
   ShieldCheck,
   ChevronDown,
   History,
+  Swords,
 } from "lucide-react";
 import { community } from "@/lib/community.functions";
 import {
@@ -51,6 +52,7 @@ import {
   profileQuery,
 } from "@/lib/community-queries";
 import { compactNumber, creatorStatsQuery, timeAgo, videoFeedQuery } from "@/lib/video-queries";
+import { pkPoints } from "@/lib/pk-notice";
 import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { UserShell } from "./user-shell";
@@ -621,6 +623,7 @@ const NOTIFICATION_ICONS: Record<string, ReactNode> = {
   guest_invitation: <Users size={18} />,
   coins_received: <Coins size={18} />,
   host_share: <Coins size={18} />,
+  pk_points: <Swords size={18} />,
 };
 /** "+1,000 coins · balance 5,000" (written by the server) → amount and new balance. */
 function topUp(body: string) {
@@ -725,7 +728,7 @@ export function NotificationsPage() {
                     await read(n.id);
                     void cache.invalidateQueries({ queryKey: ["community-notifications"] });
                   }
-                  if (n.kind === "coins_received") {
+                  if (n.kind === "coins_received" || n.kind === "pk_points") {
                     void cache.invalidateQueries({ queryKey: ["community-history"] });
                     void navigate({ to: "/wallet" });
                   } else if (n.kind === "live_started" && room)
@@ -762,6 +765,19 @@ export function NotificationsPage() {
                     <span>
                       {t(n.title)} · {t("Balance")}:{" "}
                       {topUp(n.body ?? "")!.balance.toLocaleString("en")}
+                    </span>
+                  </span>
+                ) : n.kind === "pk_points" && pkPoints(n.body ?? "") ? (
+                  <span className="kt-note-main">
+                    <strong className="kt-note-coins">
+                      +{pkPoints(n.body ?? "")!.coins.toLocaleString("en")} {t("Coins")}
+                    </strong>
+                    <span>
+                      {t("PK match points")} · {t("Gifts to your wallet")}
+                      <br />
+                      {t("Boost")} +{pkPoints(n.body ?? "")!.boost.toLocaleString("en")} ·{" "}
+                      {t("Likes")} +{pkPoints(n.body ?? "")!.likes.toLocaleString("en")} (
+                      {t("score only")})
                     </span>
                   </span>
                 ) : n.kind === "host_share" && hostShare(n.body ?? "") ? (

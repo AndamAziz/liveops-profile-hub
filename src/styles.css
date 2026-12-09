@@ -2917,3 +2917,4 @@ button.kt-pk-chip{cursor:pointer}
 .kt-pk-inpk{display:inline-flex;align-items:center;gap:3px;margin-inline-end:6px;padding:0 6px;height:16px;border-radius:99px;font-style:normal;font-size:10.5px;font-weight:800;color:#fff;background:linear-gradient(90deg,#ff3d71,#2f9bff)}
 .kt-pk-invite.is-join{background:linear-gradient(90deg,#ff3d71,#2f9bff);color:#fff}
 .kt-room-wait{min-height:100svh;display:grid;place-items:center;background:#000}
+.kt-pk-boost.is-mid{background:linear-gradient(90deg,oklch(0.62 0.2 60),oklch(0.56 0.24 30))}.kt-pk-boost.is-soon{background:oklch(0.25 0.02 20 / .85);font-style:normal}.kt-pk-strip.is-boost.is-mid{background:linear-gradient(90deg,oklch(0.62 0.2 60),oklch(0.56 0.24 30))}.kt-note-icon.kind-pk_points,.kt-note-badge.kind-pk_points{color:oklch(0.8 0.16 80)}

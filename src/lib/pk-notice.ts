@@ -9,9 +9,15 @@ export const BOOST_INTRO_MS = 6000;
 /** The end-of-match strip (winner and MVP) shows this long, then the supporter circles return. */
 export const RESULT_STRIP_MS = 6000;
 
+/** The mid-match boost is announced this long before it opens. */
+export const BOOST_SOON_MS = 10000;
+
 export type PkNotice =
   | { kind: "boost-intro"; seconds: number }
   | { kind: "boost"; seconds: number }
+  | { kind: "mid-soon"; seconds: number }
+  | { kind: "mid-intro"; multiplier: number | null; seconds: number }
+  | { kind: "mid"; multiplier: number | null; seconds: number }
   | { kind: "result"; winner: Side | null; names: string; mvp: Supporter | null };
 
 /**
@@ -28,6 +34,19 @@ export function pkNotice(battle: Battle, at: number): PkNotice | null {
       return at - Date.parse(battle.starts_at) < BOOST_INTRO_MS
         ? { kind: "boost-intro", seconds }
         : { kind: "boost", seconds };
+    }
+  }
+  if (battle.phase === "active" && battle.boost) {
+    const start = Date.parse(battle.boost.startsAt);
+    const end = Date.parse(battle.boost.endsAt);
+    const multiplier = battle.boost.multiplier;
+    if (at >= start - BOOST_SOON_MS && at < start)
+      return { kind: "mid-soon", seconds: Math.ceil((start - at) / 1000) };
+    if (at >= start && at < end) {
+      const seconds = Math.ceil((end - at) / 1000);
+      return at - start < BOOST_INTRO_MS
+        ? { kind: "mid-intro", multiplier, seconds }
+        : { kind: "mid", multiplier, seconds };
     }
   }
   if (battle.phase === "victory_lap" && battle.victory_ends_at) {
@@ -125,4 +144,20 @@ export function matchRequest(battle: Battle, at: number) {
     team1: teams ? [by, battle.match_partner].filter((x): x is string => Boolean(x)) : [],
     seconds: Math.ceil(left / 1000),
   };
+}
+
+/** How many points a gift's coins count for at `at`: the mid-match boost's multiplier while it
+ * runs, otherwise 1 (the server decides; this is only for showing the viewer's own taps at once). */
+export function boostMultiplier(battle: Battle | null, at: number) {
+  const b = battle?.phase === "active" ? battle.boost : null;
+  if (!b?.multiplier) return 1;
+  return at >= Date.parse(b.startsAt) && at < Date.parse(b.endsAt) ? b.multiplier : 1;
+}
+
+/** The end-of-match notice (server text): "1,200 coins to your wallet · +2,400 boost points ·
+ * +50 like points (match score only)" → real coins, and the points that only counted in the game. */
+export function pkPoints(body: string) {
+  const m = /^([\d,]+) coins\D+\+([\d,]+) boost\D+\+([\d,]+) like/.exec(body);
+  const n = (v: string) => Number(v.replace(/,/g, ""));
+  return m ? { coins: n(m[1]!), boost: n(m[2]!), likes: n(m[3]!) } : null;
 }

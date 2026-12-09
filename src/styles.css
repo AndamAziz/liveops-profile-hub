@@ -3416,3 +3416,31 @@ button.kt-pk-chip{cursor:pointer}
 .kt-rank-list.is-pk.is-pink .kt-rank-no { color: #fe2c55; }
 .kt-rank-list.is-pk.is-blue .kt-rank-no { color: #20b8ff; }
 .kt-rank-list.is-pk .kt-rank-coins { color: #fff; font-size: 14px; }
+/* Feed LIVE preview, TikTok style: PK hosts side by side in a band, "Tap to watch LIVE" between lines, Watch now / Not now card */
+.kt-slide:has(> .kt-live-preview) { position: relative; }
+.kt-live-preview.is-pk { background: #000; }
+.kt-live-preview.is-pk > .kt-stage-blur, .kt-live-preview.is-pk > .kt-live-glow, .kt-live-preview.is-pk > .kt-live-center { display: none; }
+.kt-live-pk { position: absolute; z-index: 2; inset-inline: 0; top: 47%; transform: translateY(-50%); aspect-ratio: 9 / 8; max-height: 64%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; background: #000; }
+.kt-live-preview.is-n3 .kt-live-pk { grid-template-columns: repeat(3, minmax(0, 1fr)); aspect-ratio: 27 / 16; }
+.kt-live-preview.is-n4 .kt-live-pk { grid-template-rows: repeat(2, minmax(0, 1fr)); aspect-ratio: 9 / 8; }
+.kt-live-pk-side { position: relative; overflow: hidden; display: grid; place-items: center; background: oklch(0.2 0.012 285); }
+.kt-live-pk-face { opacity: .9; }
+.kt-live-preview .kt-live-tap { border-top: 0; padding: 0 0; gap: 12px; }
+.kt-live-preview .kt-live-tap::before, .kt-live-preview .kt-live-tap::after { content: ""; flex: 1; height: 1px; background: oklch(1 0 0 / .35); }
+.kt-live-preview .kt-live-tap::before { margin-inline-end: 10px; }
+.kt-live-preview .kt-live-tap::after { margin-inline-start: 10px; }
+.kt-live-pills { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.kt-live-preview .kt-live-now { background: #fe2c55; border-radius: 5px; }
+.kt-live-seen { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 5px; font-size: 13px; font-weight: 700; text-shadow: none; color: #fff; background: oklch(1 0 0 / .16); }
+.kt-live-preview .kt-live-meta strong { font-size: 21px; }
+.kt-live-ask { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px 28px 34%; text-align: center; color: #fff; background: oklch(0 0 0 / .6); animation: kt-live-ask-in .35s ease-out both; }
+@keyframes kt-live-ask-in { from { opacity: 0; } to { opacity: 1; } }
+.kt-live-ask-face { position: relative; display: inline-grid; padding: 3px; border-radius: 50%; box-shadow: 0 0 0 2.5px #fe2c55; margin-bottom: 12px; }
+.kt-live-ask-face b { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); padding: 1px 7px; border-radius: 4px; font-size: 12px; font-weight: 800; letter-spacing: .02em; background: #fe2c55; color: #fff; }
+.kt-live-ask strong { font-size: 17px; font-weight: 600; }
+.kt-live-ask p { max-width: 360px; font-size: 17px; font-weight: 600; line-height: 1.35; text-shadow: 0 1px 3px oklch(0 0 0 / .5); }
+.kt-live-ask-actions { position: absolute; inset-inline: 32px; bottom: max(28px, 9%); display: grid; gap: 10px; justify-items: center; }
+.kt-live-ask-watch { display: grid; place-items: center; width: 100%; max-width: 420px; height: 50px; border-radius: 99px; background: #fff; color: #161823; font-size: 17px; font-weight: 600; text-decoration: none; }
+.kt-live-ask-skip { height: 44px; padding: 0 20px; font-size: 16px; font-weight: 600; color: #fff; background: none; }
+@media (prefers-reduced-motion: reduce) { .kt-live-ask { animation: none; } }
+.kt-slide:has(> .kt-live-ask) .kt-live-tap, .kt-slide:has(> .kt-live-ask) .kt-live-meta { visibility: hidden; }

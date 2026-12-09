@@ -139,6 +139,7 @@ import {
   type MatchDraft,
 } from "@/lib/pk-notice";
 import { useAway } from "@/hooks/use-away";
+import { markWatched } from "@/lib/recent-lives";
 
 const catalogSchema = z.object({
   gifts: z.array(
@@ -1308,6 +1309,11 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     const timer = setTimeout(() => setError(""), 3500);
     return () => clearTimeout(timer);
   }, [error]);
+  // The feed's LIVE preview marks hosts watched here "Recently watched".
+  const watchedHost = data.room.host_id;
+  useEffect(() => {
+    if (watchedHost !== selfId) markWatched(watchedHost);
+  }, [watchedHost, selfId]);
 
   const hostMember: StageMember = {
     id: data.room.host_id,

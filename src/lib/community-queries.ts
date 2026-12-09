@@ -61,6 +61,10 @@ export const presentationSchema = z.object({
   comments_enabled: z.boolean(),
   opponent_muted: z.boolean().default(false),
   muted_by_opponent: z.boolean().default(false),
+  /** PK hosts this room silenced one by one (their LIVE's sound stays out of this one). */
+  muted_rooms: z.array(z.string()).default([]),
+  /** PK hosts that silenced this room (so they are not heard here either). */
+  muted_me: z.array(z.string()).default([]),
   category: z.string(),
   host_name: z.string(),
   host_username: z.string().nullable(),

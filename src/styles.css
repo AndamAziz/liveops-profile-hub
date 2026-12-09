@@ -3297,3 +3297,235 @@ button.kt-pk-chip{cursor:pointer}
 @keyframes kt-fx-wing { 0% { transform: scale(0) rotate(30deg); opacity: 0; } 12% { transform: scale(1.06) rotate(-4deg); opacity: 1; } 18%, 88% { transform: scale(1) rotate(0); opacity: 1; } 100% { transform: scale(.4); opacity: 0; } }
 @keyframes kt-fx-flap { from { transform: rotate(0); } to { transform: rotate(14deg) scale(.96, 1.02); } }
 @media (prefers-reduced-motion: reduce) { .kt-fx-floaters, .kt-fx-ear-l, .kt-fx-ear-r, .kt-fx-whiskers, .kt-fx-wing svg, .kt-fx-halo svg, .kt-fx-heye svg { animation: none; } }
+
+/* PK sides with mic guests, TikTok style: the host keeps the whole side and each guest is a
+   small rounded square in a column on the side's outer edge (pink: left, blue: right), with
+   coins on top and the name underneath, so guests never take half of the LIVE. */
+.kt-stage.is-compact.is-team { --gs: 58px; }
+.kt-battle-videos[data-n="3"] .kt-stage.is-compact.is-team, .kt-battle-videos[data-n="4"] .kt-stage.is-compact.is-team { --gs: 44px; }
+.kt-stage.is-compact.is-team .kt-stage-grid { display: block; }
+.kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile.is-host { position: absolute; inset: 0; }
+.kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile:not(.is-host) { position: absolute; z-index: 4; top: calc(30px + var(--gi, 0) * (var(--gs) + 5px)); inset-inline-start: 6px; width: var(--gs); height: var(--gs); border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1.5px oklch(1 0 0 / .55), 0 4px 12px oklch(0 0 0 / .45); background: oklch(0.22 0.02 270); }
+.kt-battle-side.is-blue .kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile:not(.is-host) { inset-inline-start: auto; inset-inline-end: 6px; }
+.kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile:nth-child(3) { --gi: 1; }
+.kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile:nth-child(4) { --gi: 2; }
+.kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile:nth-child(5) { --gi: 3; }
+.kt-stage.is-compact.is-team .kt-tile.is-host .kt-tile-avatar .kt-avatar { width: 72px !important; height: 72px !important; font-size: 26px !important; }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-avatar .kt-avatar { width: calc(var(--gs) * .52) !important; height: calc(var(--gs) * .52) !important; font-size: 12px !important; box-shadow: none; }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-label { inset-inline: 0; bottom: 0; max-width: none; height: 15px; padding: 0 3px; justify-content: center; border-radius: 0; font-size: 9px; background: oklch(0 0 0 / .55); }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-label * { font-size: 9px; }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-points { top: 2px; bottom: auto; inset-inline-start: 2px; height: 14px; padding: 0 4px 0 2px; gap: 2px; font-size: 9px; border-radius: 6px; }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-points svg { width: 9px; height: 9px; }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-mute { top: 2px; bottom: auto; inset-inline-end: 2px; width: 15px; height: 15px; }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-mute svg { width: 9px; height: 9px; }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-follow { display: none; }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host):has(.kt-tile-mute) .kt-tile-label { inset-inline-end: 0; max-width: none; }
+.kt-stage.is-compact.is-team .kt-tile.is-speaking:not(.is-host) { box-shadow: 0 0 0 2px oklch(0.8 0.13 200), 0 4px 12px oklch(0 0 0 / .45); }
+.kt-stage.is-team > .kt-stage-status { bottom: 0; }
+.kt-battle-side.is-blue:has(.kt-stage.is-team) .kt-battle-mute { right: auto; left: 6px; }
+.kt-battle-side.is-pink:has(.kt-stage.is-team) .kt-battle-forfeit { left: auto; right: 6px; }
+/* PK guests sit in the side's bottom outer corner instead (two per row, growing upward, above the
+   host's name label); the PK buttons rise above them while connected. */
+.kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile:not(.is-host) { top: auto; bottom: calc(30px + var(--gy, 0) * (var(--gs) + 5px)); inset-inline-start: calc(6px + var(--gx, 0) * (var(--gs) + 5px)); }
+.kt-battle-side.is-blue .kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile:not(.is-host) { inset-inline-start: auto; inset-inline-end: calc(6px + var(--gx, 0) * (var(--gs) + 5px)); }
+.kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile:nth-child(3) { --gi: 0; --gx: 1; }
+.kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile:nth-child(4) { --gi: 0; --gy: 1; }
+.kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile:nth-child(5) { --gi: 0; --gx: 1; --gy: 1; }
+.kt-battle-side.is-blue:has(.kt-stage.is-team) .kt-battle-mute { left: auto; right: 6px; }
+.kt-battle-side.is-pink:has(.kt-stage.is-team) .kt-battle-forfeit { right: auto; left: 6px; }
+.kt-battle.is-connected:has(.kt-stage.is-team) .kt-battle-host { padding-bottom: 100px; }
+.kt-battle.is-connected:has(.kt-stage.is-team[data-guests="3"], .kt-stage.is-team[data-guests="4"]) .kt-battle-host { padding-bottom: 172px; }
+
+/* Profile card (tap on a person): TikTok's compact card, docked at the bottom on phones. */
+.kt-person-dialog { max-width: 380px; padding: 18px 18px 20px; gap: 0; }
+@media (max-width: 639px) {
+  .kt-person-dialog { top: auto !important; bottom: 0; translate: -50% 0 !important; max-width: none; border-radius: 20px 20px 0 0; border-bottom: 0; padding-bottom: calc(20px + var(--kt-safe-b, 0px)); }
+}
+.kt-person { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.kt-person-top { align-self: stretch; display: flex; gap: 14px; margin: -4px 30px 2px 0; }
+.kt-person-top button { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--muted-foreground); }
+.kt-person-top button svg { width: 14px; height: 14px; }
+.kt-person-top button:disabled { opacity: .5; }
+.kt-person-face { position: relative; display: grid; place-items: center; margin-top: 4px; border-radius: 50%; padding: 3px; }
+.kt-person-face.is-live { background: linear-gradient(135deg, #fe2c55, #ff5c8a); padding: 2.5px; }
+.kt-person-face.is-live > .kt-avatar { box-shadow: 0 0 0 2.5px oklch(0.18 0.008 285); }
+.kt-person-face b { position: absolute; bottom: -6px; left: 50%; translate: -50% 0; padding: 1px 7px; border-radius: 6px; font-size: 9.5px; font-weight: 900; letter-spacing: .04em; color: #fff; background: #fe2c55; border: 2px solid oklch(0.18 0.008 285); }
+.kt-person-name { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 5px; max-width: 100%; margin-top: 12px; font-size: 17px; font-weight: 750; line-height: 1.25; }
+.kt-person-name > span { min-width: 0; overflow-wrap: anywhere; }
+.kt-person-handle { margin-top: 2px; font-size: 13px; color: var(--muted-foreground); }
+.kt-person-stats { display: flex; align-items: center; gap: 12px; margin-top: 10px; font-size: 13px; color: var(--muted-foreground); }
+.kt-person-stats b { color: var(--foreground); font-weight: 750; }
+.kt-person-stats i { width: 1px; height: 12px; background: oklch(1 0 0 / .18); }
+.kt-person-stats a { display: inline-flex; align-items: center; gap: 1px; color: var(--foreground); font-weight: 600; }
+.kt-person-stats a svg { width: 14px; height: 14px; opacity: .7; }
+.kt-person-bio { margin-top: 8px; max-width: 100%; font-size: 13px; line-height: 1.4; color: oklch(1 0 0 / .75); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.kt-person .kt-person-cta { align-self: stretch; margin-top: 16px; gap: 8px; }
+.kt-person .kt-person-cta > * { height: 42px; font-size: 14.5px; }
+.kt-person-report { align-self: stretch; margin-top: 14px; text-align: start; }
+.kt-person > [role="status"], .kt-person > [role="alert"] { margin-top: 10px; }
+
+/* PK gifters under every side: 3–4 hosts for themselves get one small group per host (that host's
+   picture, then their 1st, 2nd and 3rd gifters) under their column; 2 vs 2 keeps one row per team. */
+.kt-battle-supporters.is-groups { flex-direction: column; align-items: stretch; gap: 6px; }
+.kt-battle-supporters > .kt-battle-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.kt-battle-supporters.is-g4 .kt-battle-groups { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
+.kt-battle-groups > .is-solo { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; }
+.kt-battle-sup-host { display: grid; place-items: center; flex: none; margin-inline-end: 1px; border-radius: 50%; box-shadow: 0 0 0 1.5px oklch(1 0 0 / .35); }
+.kt-battle-supporters.is-g4 .kt-battle-groups > .is-solo { gap: 3px; }
+.kt-battle-supporters.is-g4 .kt-battle-groups button { width: 22px; height: 22px; }
+.kt-battle-supporters.is-g4 .kt-battle-groups button .kt-avatar { width: 20px !important; height: 20px !important; font-size: 9px !important; }
+.kt-battle-supporters.is-g4 .kt-battle-groups em { width: 12px; height: 12px; font-size: 8px; bottom: -4px; right: -4px; }
+.kt-battle-supporters.is-g4 .kt-battle-sup-host .kt-avatar { width: 16px !important; height: 16px !important; font-size: 8px !important; }
+.kt-battle-supporters.is-groups .kt-pk-boost { position: static; translate: none; align-self: center; }
+
+/* PK layout stays inside the screen: long host names never widen the PK (the right column was
+   pushed off-screen with four hosts); the names strip ends in "…". */
+.kt-battle { grid-template-columns: minmax(0, 1fr); }
+.kt-battle-linkbar .kt-battle-linknames { display: flex; min-width: 0; }
+.kt-battle-linkbar .kt-battle-linknames svg { flex: none; }
+.kt-battle-linkbar .kt-battle-linknames b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; }
+.kt-battle.is-multi .kt-battle-videos { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.kt-battle.is-n3 .kt-battle-videos { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
+.kt-battle-side { min-height: 0; }
+
+/* Every other host has their own speaker, always in the top end corner of their own picture
+   (beside nothing else: WIN sits top start), so it never lands on a button or a name. */
+.kt-battle .kt-battle-side .kt-battle-mute,
+.kt-battle .kt-battle-side.is-blue .kt-battle-mute,
+.kt-battle-side.is-blue:has(.kt-stage.is-team) .kt-battle-mute { top: 6px; bottom: auto; left: auto; right: 6px; width: 30px; height: 30px; }
+.kt-battle.is-multi .kt-battle-side .kt-battle-mute { width: 28px; height: 28px; }
+.kt-battle.is-n4 .kt-battle-side:nth-child(-n+2) .kt-battle-mute, .kt-battle.is-n3 .kt-battle-side:nth-child(2) .kt-battle-mute { top: 26px; }
+.kt-battle.is-n3 .kt-battle-side .kt-battle-wins { max-width: calc(100% - 44px); }
+
+/* While connected, the PK buttons sit in their own row under the pictures instead of over them. */
+.kt-battle.is-connected .kt-battle-host,
+.kt-battle.is-connected:has(.kt-stage.is-team) .kt-battle-host,
+.kt-battle.is-connected:has(.kt-stage.is-team[data-guests="3"], .kt-stage.is-team[data-guests="4"]) .kt-battle-host { position: static; top: auto; transform: none; padding: 8px 8px 2px; gap: 8px; flex-wrap: wrap; pointer-events: auto; }
+.kt-battle.is-connected .kt-battle-host button { flex: 0 1 auto; min-width: 0; height: 32px; padding: 0 12px; font-size: 12.5px; white-space: nowrap; }
+.kt-battle.is-connected .kt-battle-host .is-quiet { background: oklch(1 0 0 / .1); border: 1px solid oklch(1 0 0 / .1); }
+.kt-battle:not(.is-multi) .kt-battle-side .kt-battle-mute { top: 30px; }
+/* PK contributors sheet, TikTok style: underlined tabs, "Current points", ranks 1–10 in the side's colour */
+.kt-contrib-sheet .kt-sheet-title { border-bottom: 0; padding-bottom: 4px; }
+.kt-team-contrib .kt-team-tabs { gap: 18px; padding: 0 4px; border-bottom: 1px solid oklch(1 0 0 / .08); margin-bottom: 10px; }
+.kt-team-contrib .kt-team-tabs button { height: 38px; padding: 0 2px; border-radius: 0; background: none; box-shadow: none; font-size: 14px; font-weight: 650; color: var(--muted-foreground); position: relative; }
+.kt-team-contrib .kt-team-tabs button.is-active { color: #fff; background: none; box-shadow: none; }
+.kt-team-contrib .kt-team-tabs button.is-active::after { content: ""; position: absolute; inset-inline: 20%; bottom: 0; height: 2.5px; border-radius: 2px; background: #fff; }
+.kt-team-contrib .kt-team-points { font-size: 13.5px; font-weight: 600; color: var(--muted-foreground); padding: 0 6px 6px; }
+.kt-team-contrib .kt-team-points b { color: #fff; font-weight: 800; }
+.kt-rank-list.is-pk .kt-rank-no { font-size: 16px; font-weight: 850; }
+.kt-rank-list.is-pk.is-pink .kt-rank-no { color: #fe2c55; }
+.kt-rank-list.is-pk.is-blue .kt-rank-no { color: #20b8ff; }
+.kt-rank-list.is-pk .kt-rank-coins { color: #fff; font-size: 14px; }
+/* Feed LIVE preview, TikTok style: PK hosts side by side in a band, "Tap to watch LIVE" between lines, Watch now / Not now card */
+.kt-slide:has(> .kt-live-preview) { position: relative; }
+.kt-live-preview.is-pk { background: #000; }
+.kt-live-preview.is-pk > .kt-stage-blur, .kt-live-preview.is-pk > .kt-live-glow, .kt-live-preview.is-pk > .kt-live-center { display: none; }
+.kt-live-pk { position: absolute; z-index: 2; inset-inline: 0; top: 47%; transform: translateY(-50%); aspect-ratio: 9 / 8; max-height: 64%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; background: #000; }
+.kt-live-preview.is-n3 .kt-live-pk { grid-template-columns: repeat(3, minmax(0, 1fr)); aspect-ratio: 27 / 16; }
+.kt-live-preview.is-n4 .kt-live-pk { grid-template-rows: repeat(2, minmax(0, 1fr)); aspect-ratio: 9 / 8; }
+.kt-live-pk-side { position: relative; overflow: hidden; display: grid; place-items: center; background: oklch(0.2 0.012 285); }
+.kt-live-pk-face { opacity: .9; }
+.kt-live-preview .kt-live-tap { border-top: 0; padding: 0 0; gap: 12px; }
+.kt-live-preview .kt-live-tap::before, .kt-live-preview .kt-live-tap::after { content: ""; flex: 1; height: 1px; background: oklch(1 0 0 / .35); }
+.kt-live-preview .kt-live-tap::before { margin-inline-end: 10px; }
+.kt-live-preview .kt-live-tap::after { margin-inline-start: 10px; }
+.kt-live-pills { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.kt-live-preview .kt-live-now { background: #fe2c55; border-radius: 5px; }
+.kt-live-seen { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 5px; font-size: 13px; font-weight: 700; text-shadow: none; color: #fff; background: oklch(1 0 0 / .16); }
+.kt-live-preview .kt-live-meta strong { font-size: 21px; }
+.kt-live-ask { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px 28px 34%; text-align: center; color: #fff; background: oklch(0 0 0 / .6); animation: kt-live-ask-in .35s ease-out both; }
+@keyframes kt-live-ask-in { from { opacity: 0; } to { opacity: 1; } }
+.kt-live-ask-face { position: relative; display: inline-grid; padding: 3px; border-radius: 50%; box-shadow: 0 0 0 2.5px #fe2c55; margin-bottom: 12px; }
+.kt-live-ask-face b { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); padding: 1px 7px; border-radius: 4px; font-size: 12px; font-weight: 800; letter-spacing: .02em; background: #fe2c55; color: #fff; }
+.kt-live-ask strong { font-size: 17px; font-weight: 600; }
+.kt-live-ask p { max-width: 360px; font-size: 17px; font-weight: 600; line-height: 1.35; text-shadow: 0 1px 3px oklch(0 0 0 / .5); }
+.kt-live-ask-actions { position: absolute; inset-inline: 32px; bottom: max(28px, 9%); display: grid; gap: 10px; justify-items: center; }
+.kt-live-ask-watch { display: grid; place-items: center; width: 100%; max-width: 420px; height: 50px; border-radius: 99px; background: #fff; color: #161823; font-size: 17px; font-weight: 600; text-decoration: none; }
+.kt-live-ask-skip { height: 44px; padding: 0 20px; font-size: 16px; font-weight: 600; color: #fff; background: none; }
+@media (prefers-reduced-motion: reduce) { .kt-live-ask { animation: none; } }
+.kt-slide:has(> .kt-live-ask) .kt-live-tap, .kt-slide:has(> .kt-live-ask) .kt-live-meta { visibility: hidden; }
+/* Room header: TikTok's two top seats (Top 1 gold, Top 2 silver), a chair while empty, coins under a holder */
+.kt-room-gifters.is-seats { gap: 0; }
+.kt-room-gifters.is-seats button { margin-inline-start: -6px; }
+.kt-room-gifters.is-seats button:first-child { margin-inline-start: 0; }
+.kt-room-gifters.is-seats .rank-1 { --rank: #ffc83d; --rank-deep: #b9850c; z-index: 2; }
+.kt-room-gifters.is-seats .rank-2 { --rank: #d4dae3; --rank-deep: #8a94a3; z-index: 1; }
+.kt-room-gifters.is-seats .kt-avatar { border-width: 2px; }
+.kt-room-gifters.is-seats em { min-width: 22px; height: 13px; padding: 0 4px; bottom: -5px; font-size: 8.5px; color: #1a1200; background: linear-gradient(180deg, var(--rank), var(--rank-deep)); white-space: nowrap; }
+.kt-room-seat { width: 32px; height: 32px; display: grid; place-items: center; color: var(--rank); background: radial-gradient(circle at 50% 35%, oklch(0.32 0.01 270 / .9), oklch(0.18 0.01 270 / .9)); box-shadow: inset 0 0 0 2px var(--rank), 0 0 0 1px oklch(0 0 0 / .25); }
+.kt-room-seat svg { filter: drop-shadow(0 1px 1px oklch(0 0 0 / .4)); }
+/* PK reactions (kt/pk-emoji.tsx, our own SVG): the result reveal, the opening clash, the bar emoji */
+.kt-pk-emoji { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 6px 10px oklch(0 0 0 / .35)); }
+.kt-pk-reveal { position: absolute; z-index: 8; left: 50%; top: 50%; translate: -50% -54%; width: min(64%, 260px); display: grid; justify-items: center; pointer-events: none; animation: kt-pk-reveal-out .5s ease-in 5.6s forwards; }
+.kt-pk-reveal-beam { position: absolute; z-index: -1; left: 50%; top: -40%; width: 150%; height: 190%; translate: -50% 0; background: conic-gradient(from 160deg at 50% 0, transparent 0deg, var(--beam) 14deg, transparent 40deg); opacity: .7; filter: blur(6px); animation: kt-pk-beam 1.2s ease-out both; }
+.kt-pk-reveal.is-win { --beam: oklch(0.95 0.12 90 / .55); }
+.kt-pk-reveal.is-lose { --beam: oklch(0.9 0.08 200 / .4); }
+.kt-pk-reveal.is-draw { --beam: oklch(1 0 0 / .35); }
+.kt-pk-reveal-word { font-size: clamp(40px, 13vw, 64px); line-height: 1; font-weight: 900; font-style: italic; letter-spacing: -.01em; -webkit-text-stroke: 1.5px oklch(1 0 0 / .55); background: var(--word); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 0 oklch(0 0 0 / .3)) drop-shadow(0 0 18px var(--glow)); animation: kt-pk-word .6s cubic-bezier(.2,1.6,.4,1) both; }
+.kt-pk-reveal.is-win .kt-pk-reveal-word { --word: linear-gradient(180deg, #fffbe0 0%, #ffe066 40%, #ffb800 70%, #e08600 100%); --glow: oklch(0.88 0.17 85 / .7); }
+.kt-pk-reveal.is-lose .kt-pk-reveal-word { --word: linear-gradient(180deg, #ffffff 0%, #d9f4f6 45%, #8fc9d0 100%); --glow: oklch(0.85 0.08 200 / .55); }
+.kt-pk-reveal.is-draw .kt-pk-reveal-word { --word: linear-gradient(180deg, #fff, #c9c9d6); --glow: oklch(1 0 0 / .45); }
+.kt-pk-reveal .kt-pk-emoji { width: min(46vw, 150px); height: auto; aspect-ratio: 1; margin-top: 6px; animation: kt-pk-emo-in .7s cubic-bezier(.2,1.5,.4,1) .15s both; }
+.kt-pk-reveal.is-lose .kt-pk-emoji { animation: kt-pk-emo-in .7s cubic-bezier(.2,1.5,.4,1) .15s both, kt-pk-sob .5s ease-in-out .9s 8; }
+.kt-pk-reveal.is-win .kt-pk-emoji { animation: kt-pk-emo-in .7s cubic-bezier(.2,1.5,.4,1) .15s both, kt-pk-proud 1s ease-in-out .9s 4; }
+.kt-emo-tear { transform-origin: 50% 0; animation: kt-emo-tear 1s ease-in-out infinite; }
+.kt-emo-tear.is-r { animation-delay: .35s; }
+.kt-emo-puddle { transform-origin: 50% 50%; animation: kt-emo-puddle 1s ease-in-out infinite; }
+.kt-emo-horn { transform-origin: 60px 80px; animation: kt-emo-horn .5s ease-in-out infinite alternate; }
+.kt-emo-confetti { animation: kt-emo-confetti 1s ease-out infinite; }
+@keyframes kt-pk-reveal-out { to { opacity: 0; transform: scale(.9); } }
+@keyframes kt-pk-beam { from { opacity: 0; transform: scaleY(.3); } to { opacity: .7; transform: none; } }
+@keyframes kt-pk-word { from { opacity: 0; transform: translateY(-24px) scale(1.8); } to { opacity: 1; transform: none; } }
+@keyframes kt-pk-emo-in { from { opacity: 0; transform: scale(.2) rotate(-20deg); } to { opacity: 1; transform: none; } }
+@keyframes kt-pk-sob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(3px) rotate(-3deg) scaleY(.97); } }
+@keyframes kt-pk-proud { 0%, 100% { transform: rotate(0) scale(1); } 50% { transform: rotate(-5deg) scale(1.05); } }
+@keyframes kt-emo-tear { 0%, 100% { transform: scaleY(.9); opacity: .9; } 50% { transform: scaleY(1.06); opacity: 1; } }
+@keyframes kt-emo-puddle { 50% { transform: scaleX(1.12); } }
+@keyframes kt-emo-horn { to { transform: rotate(-6deg) scaleX(1.06); } }
+@keyframes kt-emo-confetti { from { opacity: 0; transform: translate(-6px, 4px) scale(.6); } 40% { opacity: 1; } to { opacity: 0; transform: translate(6px, -6px) scale(1.1); } }
+
+.kt-pk-clash { position: absolute; z-index: 7; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.kt-pk-clash .kt-pk-emoji { position: absolute; top: 50%; width: min(30vw, 118px); height: auto; aspect-ratio: 1; }
+.kt-pk-clash .kt-pk-emoji.kt-clash-l { right: 50%; translate: 4px -58%; animation: kt-clash-l 1.1s cubic-bezier(.3,1.4,.5,1) both, kt-clash-hit-l .45s ease-in-out 1.1s infinite alternate; }
+.kt-pk-clash .kt-pk-emoji.kt-clash-r { left: 50%; translate: -4px -58%; animation: kt-clash-r 1.1s cubic-bezier(.3,1.4,.5,1) both, kt-clash-hit-r .45s ease-in-out 1.1s infinite alternate; }
+.kt-pk-clash-flash { position: absolute; top: 42%; left: 50%; width: 120px; height: 120px; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle, #fff 0 18%, oklch(0.95 0.12 90 / .85) 32%, oklch(0.85 0.17 60 / .35) 52%, transparent 70%); animation: kt-clash-flash .45s ease-out .55s infinite alternate both; }
+.kt-battle-videos:has(.kt-pk-clash) .kt-battle-count { place-items: end center; padding-bottom: 9%; font-size: 58px; }
+@keyframes kt-clash-l { from { opacity: 0; transform: translateX(-140%) rotate(-25deg); } 60% { opacity: 1; transform: translateX(8%) rotate(4deg); } to { transform: none; } }
+@keyframes kt-clash-r { from { opacity: 0; transform: translateX(140%) rotate(25deg); } 60% { opacity: 1; transform: translateX(-8%) rotate(-4deg); } to { transform: none; } }
+@keyframes kt-clash-hit-l { to { transform: translateX(6%) rotate(3deg); } }
+@keyframes kt-clash-hit-r { to { transform: translateX(-6%) rotate(-3deg); } }
+@keyframes kt-clash-flash { from { opacity: .3; transform: scale(.6); } to { opacity: 1; transform: scale(1.15); } }
+
+/* Score bar: in the victory lap the boundary carries this room's face (cool when it won, sobbing when it lost) */
+.kt-battle-spark.is-emoji { width: 30px; height: 30px; background: none; box-shadow: none; animation: kt-pk-proud 1.2s ease-in-out infinite; z-index: 3; }
+.kt-battle-spark.is-emoji .kt-pk-emoji { filter: drop-shadow(0 2px 3px oklch(0 0 0 / .4)); }
+
+/* Corner pills like TikTok: dark pill, gold italic WIN ×streak; LOSE / DRAW in the lap */
+.kt-battle-side > .kt-battle-wins, .kt-battle.is-teams .kt-battle-side.is-pink > .kt-battle-wins, .kt-battle.is-teams .kt-battle-side.is-blue > .kt-battle-wins { gap: 3px; height: 21px; padding: 0 8px; border-radius: 99px; font-size: 11px; font-weight: 900; font-style: italic; color: #fff; background: oklch(0.16 0.01 285 / .62); box-shadow: inset 0 0 0 1px oklch(1 0 0 / .12); }
+.kt-battle-wins b { font-weight: 950; letter-spacing: .02em; background: linear-gradient(180deg, #fff6c2, #ffd23d 55%, #f0a400); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 1px 0 oklch(0 0 0 / .45)); }
+.kt-battle-wins.is-lose b, .kt-battle-wins.is-draw b { background: linear-gradient(180deg, #fff, #cfd6e0); -webkit-background-clip: text; background-clip: text; }
+.kt-battle-wins.is-lose { box-shadow: inset 0 0 0 1px oklch(1 0 0 / .35); }
+.kt-battle.is-multi .kt-battle-side > .kt-battle-wins { height: 17px; padding: 0 6px; font-size: 9.5px; }
+
+/* PK guests like TikTok: a dark rounded square with the picture in a ring, name and "+" inside at the bottom */
+.kt-stage.is-compact.is-team[data-guests="1"] { --gs: clamp(64px, 22vw, 100px); }
+.kt-stage.is-compact.is-team[data-guests="2"] { --gs: clamp(58px, 17vw, 80px); }
+.kt-stage.is-compact.is-team[data-guests="2"] .kt-stage-grid > .kt-tile:nth-child(3) { --gx: 0; --gy: 1; }
+.kt-battle-videos[data-n="3"] .kt-stage.is-compact.is-team, .kt-battle-videos[data-n="4"] .kt-stage.is-compact.is-team { --gs: 44px; }
+.kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile:not(.is-host) { border-radius: 12px; background: radial-gradient(120% 90% at 50% 30%, oklch(0.3 0.015 270), oklch(0.14 0.01 270)); box-shadow: 0 0 0 2px oklch(0.08 0.005 270), 0 0 0 3px oklch(1 0 0 / .14), 0 6px 14px oklch(0 0 0 / .45); }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-avatar { margin-top: -10%; }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-avatar .kt-avatar { width: calc(var(--gs) * .5) !important; height: calc(var(--gs) * .5) !important; box-shadow: 0 0 0 1.5px oklch(1 0 0 / .7), 0 0 0 4px oklch(1 0 0 / .1) !important; }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-label { height: auto; min-height: 17px; padding: 8px 4px 3px; background: linear-gradient(transparent, oklch(0 0 0 / .65)); gap: 3px; }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-label, .kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-label * { font-size: clamp(9px, calc(var(--gs) * .12), 11.5px); font-weight: 700; }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-follow { display: grid; width: 14px; height: 14px; flex-shrink: 0; }
+.kt-stage.is-compact.is-team .kt-tile.is-speaking:not(.is-host) { box-shadow: 0 0 0 2px oklch(0.08 0.005 270), 0 0 0 3.5px oklch(0.82 0.13 200), 0 6px 14px oklch(0 0 0 / .45); }
+.kt-battle.is-connected:has(.kt-stage.is-team[data-guests="1"]) .kt-battle-host { padding-bottom: calc(clamp(64px, 22vw, 100px) + 40px); }
+.kt-battle.is-connected:has(.kt-stage.is-team[data-guests="2"]) .kt-battle-host { padding-bottom: calc(clamp(58px, 17vw, 80px) * 2 + 45px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .kt-pk-reveal, .kt-pk-reveal *, .kt-pk-clash, .kt-pk-clash *, .kt-battle-spark.is-emoji, .kt-pk-emoji * { animation-duration: .01s !important; animation-iteration-count: 1 !important; }
+}
+/* Victory lap: the host's own "Leave PK" pill (back to their own LIVE without ending it) */
+.kt-battle-forfeit.is-leave { width: auto; height: 30px; padding: 0 12px 0 10px; gap: 5px; display: inline-flex; align-items: center; font-size: 12.5px; font-weight: 750; white-space: nowrap; background: oklch(0.16 0.01 285 / .72); border-color: oklch(1 0 0 / .28); }
+.kt-battle-side.is-blue > .kt-battle-forfeit.is-leave { left: auto; right: 8px; }
+.kt-room-gifters.is-seats em.is-likes { display: inline-flex; gap: 1px; align-items: center; color: #fff; background: linear-gradient(180deg, #ff6b8e, #fe2c55); }

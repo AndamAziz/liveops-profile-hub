@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Flag, Radio, ShieldBan, UserPlus } from "lucide-react";
+import { ChevronRight, Flag, Radio, ShieldBan, UserCheck, UserPlus } from "lucide-react";
 import { community } from "@/lib/community.functions";
 import { profileQuery } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
@@ -33,8 +33,8 @@ export function ProfilePreview({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="kt-dialog">
-        <DialogHeader>
+      <DialogContent className="kt-dialog kt-person-dialog">
+        <DialogHeader className="sr-only">
           <DialogTitle>Profile · Kurd Tik</DialogTitle>
           <DialogDescription>{id?.slice(0, 8)}</DialogDescription>
         </DialogHeader>
@@ -86,21 +86,54 @@ export function PersonDetails({
   if (!p || query.error) return <p>{t("No results")}</p>;
   const self = query.data?.self.id === id;
   const watch = liveRoom && liveRoom !== currentRoom ? liveRoom : null;
+  const name = p.display_name || p.username || "";
+  // TikTok's LIVE profile card: quiet Report/Block at the top, the face in the middle (with a
+  // LIVE ring while they are LIVE), name, @username, followers, then Watch LIVE / Follow.
   return (
-    <div className="space-y-5">
-      <div className="flex items-center gap-4">
-        <Avatar src={p.avatar_url} name={p.display_name || p.username} size={64} />
-        <div className="min-w-0">
-          <h2 className="flex flex-wrap items-center gap-2 text-xl font-semibold">
-            {p.display_name || p.username}
-            <VerifiedTick id={p.id} size={18} />
-            <LevelBadge level={p.level} userId={p.id} />
-          </h2>
-          <p className="text-sm text-muted-foreground" dir="ltr">
-            @{p.username}
-          </p>
+    <div className="kt-person">
+      {!self && (
+        <div className="kt-person-top">
+          <button type="button" onClick={() => setReport(!report)}>
+            <Flag />
+            {t("Report")}
+          </button>
+          <button type="button" disabled={busy} onClick={() => action("block")}>
+            <ShieldBan />
+            {t("Block")}
+          </button>
         </div>
+      )}
+      <Link
+        to="/profile/$userId"
+        params={{ userId: id }}
+        onClick={onLeave}
+        className={`kt-person-face ${liveRoom ? "is-live" : ""}`}
+        aria-label={`${t("Profile")} · ${name}`}
+      >
+        <Avatar src={p.avatar_url} name={name} size={76} />
+        {liveRoom && <b>LIVE</b>}
+      </Link>
+      <h2 className="kt-person-name">
+        <span>{name}</span>
+        <VerifiedTick id={p.id} size={16} />
+        <LevelBadge level={p.level} userId={p.id} />
+      </h2>
+      {p.username && (
+        <p className="kt-person-handle" dir="ltr">
+          @{p.username}
+        </p>
+      )}
+      <div className="kt-person-stats">
+        <span>
+          <b>{p.followers_count.toLocaleString()}</b> {t("Followers")}
+        </span>
+        <i aria-hidden="true" />
+        <Link to="/profile/$userId" params={{ userId: id }} onClick={onLeave}>
+          {t("Profile")}
+          <ChevronRight />
+        </Link>
       </div>
+      {p.bio && <p className="kt-person-bio">{p.bio}</p>}
       {/* TikTok style: Watch LIVE beside Follow when this person is on another LIVE. */}
       {(watch || !self) && (
         <div className={`kt-person-cta ${watch && !self ? "is-pair" : ""}`}>
@@ -119,38 +152,15 @@ export function PersonDetails({
               className={p.following ? "kt-person-following" : "kt-person-follow"}
               onClick={() => action(p.following ? "unfollow" : "follow")}
             >
-              <UserPlus />
+              {p.following ? <UserCheck /> : <UserPlus />}
               {t(p.following ? "Unfollow" : "Follow")}
             </Button>
           )}
         </div>
       )}
-      <p className="break-words text-sm">{p.bio}</p>
-      <div className="flex gap-6 text-sm">
-        <span>
-          {p.followers_count} {t("Followers")}
-        </span>
-        <Button asChild variant="ghost" size="sm">
-          <Link to="/profile/$userId" params={{ userId: id }} onClick={onLeave}>
-            {t("Profile")}
-          </Link>
-        </Button>
-      </div>
-      {!self && (
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={busy} onClick={() => action("block")}>
-            <ShieldBan />
-            {t("Block")}
-          </Button>
-          <Button variant="ghost" onClick={() => setReport(!report)}>
-            <Flag />
-            {t("Report")}
-          </Button>
-        </div>
-      )}
       {report && (
         <form
-          className="space-y-3 border-t border-border pt-4"
+          className="kt-person-report space-y-3 border-t border-border pt-4"
           onSubmit={async (e) => {
             e.preventDefault();
             setBusy(true);

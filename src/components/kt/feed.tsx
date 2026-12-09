@@ -13,7 +13,8 @@ import {
   Sparkles,
   Mic,
 } from "lucide-react";
-import { directoryQuery } from "@/lib/community-queries";
+import { directoryQuery, roomQuery } from "@/lib/community-queries";
+import { wasWatched } from "@/lib/recent-lives";
 import { roomExtrasQuery } from "@/lib/live-room";
 import { videoFeedQuery, compactNumber, type FeedArgs } from "@/lib/video-queries";
 import type { VideoItem } from "@/lib/videos-schemas";
@@ -185,7 +186,7 @@ export function FeedView({
                 onShare={setShare}
               />
             ) : s.kind === "live" ? (
-              <LiveSlide room={s.room} active={i === active} selfId={selfId} />
+              <LiveSlide room={s.room} active={i === active} selfId={selfId} onSkip={() => go(1)} />
             ) : (
               <EndSlide
                 ready={ready}
@@ -220,23 +221,55 @@ export function FeedView({
   );
 }
 
+/** Battle phases where the hosts are shown side by side. */
+const PK_PHASES = ["connected", "countdown", "active", "victory_lap"];
+/** Seconds of preview before the "Watch now / Not now" card, as on TikTok. */
+const PROMPT_AFTER_MS = 6000;
+
 /**
  * A LIVE room in the feed, TikTok style: when the slide is on screen the host's real video plays
- * behind (watch-only, no seat), with "LIVE now", the host and a "Tap to watch LIVE" prompt.
+ * behind (watch-only, no seat); in a PK the hosts sit side by side in a band across the middle.
+ * Under it "Tap to watch LIVE" between two lines, then "LIVE now" (and "Recently watched" for a
+ * host watched on this device) with the host's name. After a few seconds a card asks
+ * "Watch now" (enters the room) or "Not now" (moves on to the next slide).
  */
 export function LiveSlide({
   room,
   active = false,
   selfId,
+  onSkip,
 }: {
   room: Room;
   active?: boolean;
   selfId?: string;
+  onSkip?: () => void;
 }) {
   const { t, locale } = useI18n();
   const name = room.display_name || room.username || "";
+  // Never for one's own LIVE: the same account joining would take the broadcast.
+  const canPreview = active && Boolean(selfId) && selfId !== room.host_id;
   // Who is on the mic, so viewers see the guests before they enter.
   const extras = useQuery({ ...roomExtrasQuery(room.id), enabled: active });
+  // In a PK the other hosts' rooms come with the room's battle snapshot.
+  const snapshot = useQuery({
+    ...roomQuery(room.id),
+    enabled: canPreview && room.battle_active,
+    refetchInterval: 15000,
+  });
+  const battle =
+    snapshot.data && "battle" in snapshot.data && snapshot.data.battle
+      ? snapshot.data.battle
+      : null;
+  const pkSides =
+    room.battle_active && battle && PK_PHASES.includes(battle.phase)
+      ? [...battle.participants]
+          .sort(
+            (a, b) =>
+              Number(b.room_id === room.id) - Number(a.room_id === room.id) ||
+              (a.seat ?? 9) - (b.seat ?? 9),
+          )
+          .slice(0, 4)
+      : [];
   const guests = (extras.data?.seats ?? [])
     .filter((s) => s.status === "active" && s.user_id !== room.host_id)
     .map((s) => ({
@@ -245,12 +278,23 @@ export function LiveSlide({
       avatar: s.avatar_url,
       muted: s.host_muted,
     }));
+  const [watched] = useState(() => wasWatched(room.host_id));
+  const [prompt, setPrompt] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => {
+    if (!canPreview || dismissed) {
+      setPrompt(false);
+      return;
+    }
+    const timer = setTimeout(() => setPrompt(true), PROMPT_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [canPreview, dismissed]);
   return (
     <article className="kt-slide">
       <Link
         to="/room/$roomId"
         params={{ roomId: room.id }}
-        className="kt-stage kt-live-stage kt-live-preview"
+        className={`kt-stage kt-live-stage kt-live-preview ${pkSides.length > 1 ? `is-pk is-n${pkSides.length}` : ""}`}
         aria-label={`${t("Tap to watch LIVE")} · ${name}`}
       >
         {room.avatar_url && (
@@ -260,19 +304,44 @@ export function LiveSlide({
         <div className="kt-live-center" aria-hidden={active}>
           <Avatar src={room.avatar_url} name={name} size={104} live />
         </div>
-        {/* Never for one's own LIVE: the same account joining would take the broadcast. */}
-        {active && selfId && selfId !== room.host_id && (
-          <div className="kt-live-video">
-            <LiveStage
-              roomId={room.id}
-              host={{ id: room.host_id, name, avatar: room.avatar_url }}
-              guests={guests}
-              selfId={selfId}
-              publishing={false}
-              startCamera={false}
-              compact
-            />
+        {canPreview && selfId && pkSides.length > 1 ? (
+          <div className="kt-live-pk">
+            {pkSides.map((side) => (
+              <div key={side.room_id} className="kt-live-pk-side">
+                <span className="kt-live-pk-face">
+                  <Avatar src={side.avatar_url} name={side.name} size={56} />
+                </span>
+                {side.user_id !== selfId && (
+                  <div className="kt-live-video">
+                    <LiveStage
+                      roomId={side.room_id}
+                      host={{ id: side.user_id, name: side.name, avatar: side.avatar_url }}
+                      guests={[]}
+                      selfId={selfId}
+                      publishing={false}
+                      startCamera={false}
+                      compact
+                    />
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
+        ) : (
+          canPreview &&
+          selfId && (
+            <div className="kt-live-video">
+              <LiveStage
+                roomId={room.id}
+                host={{ id: room.host_id, name, avatar: room.avatar_url }}
+                guests={guests}
+                selfId={selfId}
+                publishing={false}
+                startCamera={false}
+                compact
+              />
+            </div>
+          )
         )}
         <span className="kt-live-tap">
           <i aria-hidden="true">
@@ -283,7 +352,10 @@ export function LiveSlide({
           {t("Tap to watch LIVE")}
         </span>
         <div className="kt-live-meta">
-          <span className="kt-live-now">{t("LIVE now")}</span>
+          <span className="kt-live-pills">
+            <span className="kt-live-now">{t("LIVE now")}</span>
+            {watched && <span className="kt-live-seen">{t("Recently watched")}</span>}
+          </span>
           <strong>
             {name} <LevelBadge level={room.level} userId={room.host_id} />
           </strong>
@@ -309,6 +381,31 @@ export function LiveSlide({
           </small>
         </div>
       </Link>
+      {prompt && (
+        <div className="kt-live-ask" role="dialog" aria-label={name}>
+          <span className="kt-live-ask-face">
+            <Avatar src={room.avatar_url} name={name} size={74} />
+            <b>LIVE</b>
+          </span>
+          <strong>{name}</strong>
+          <p>{t("Hi, you're welcome to interact with me and other viewers in real time.")}</p>
+          <span className="kt-live-ask-actions">
+            <Link to="/room/$roomId" params={{ roomId: room.id }} className="kt-live-ask-watch">
+              {t("Watch now")}
+            </Link>
+            <button
+              type="button"
+              className="kt-live-ask-skip"
+              onClick={() => {
+                setDismissed(true);
+                onSkip?.();
+              }}
+            >
+              {t("Not now")}
+            </button>
+          </span>
+        </div>
+      )}
     </article>
   );
 }

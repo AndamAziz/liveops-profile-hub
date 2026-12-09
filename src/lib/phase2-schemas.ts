@@ -34,6 +34,7 @@ export const artworkKeys = [
   "dark_dragon",
   "roaring_lion",
   "fox_lion",
+  "big_whale",
   "kiss_heart",
   "cool_glasses",
   "top_hat",

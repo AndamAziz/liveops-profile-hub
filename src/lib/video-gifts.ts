@@ -127,6 +127,15 @@ export const VIDEO_GIFTS: Record<string, VideoGift> = {
     impacts: [2100, 4800],
     shipped: true,
   },
+  big_whale: {
+    key: "big_whale",
+    src: `${base}/big-whale.mp4`,
+    poster: `${base}/big-whale.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [4600],
+    shipped: true,
+  },
 };
 
 /** Art keys whose clips have shipped; until then the gift uses the regular art and scene. */

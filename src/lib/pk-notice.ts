@@ -12,7 +12,7 @@ export const RESULT_STRIP_MS = 6000;
 export type PkNotice =
   | { kind: "boost-intro"; seconds: number }
   | { kind: "boost"; seconds: number }
-  | { kind: "result"; winner: Side | null; mvp: Supporter | null };
+  | { kind: "result"; winner: Side | null; names: string; mvp: Supporter | null };
 
 /**
  * The PK notice under the two videos, TikTok style, for the server time `at` (ms):
@@ -37,8 +37,68 @@ export function pkNotice(battle: Battle, at: number): PkNotice | null {
         battle.result !== "draw" && battle.winner_id
           ? (battle.participants.find((p) => p.user_id === battle.winner_id) ?? null)
           : null;
-      return { kind: "result", winner, mvp: winner?.top_supporters[0] ?? null };
+      return {
+        kind: "result",
+        winner,
+        names: winnerNames(battle),
+        mvp: winner ? mvpOf(battle, winner) : null,
+      };
     }
   }
   return null;
+}
+
+/** Who won, for a line of text: the winner, both hosts of the winning 2 vs 2 team, or "" on a draw. */
+export function winnerNames(battle: Battle) {
+  if (battle.result === "draw" || !battle.winner_id) return "";
+  if (battle.format === "teams" && battle.winning_team)
+    return battle.participants
+      .filter((p) => p.team === battle.winning_team)
+      .map((p) => p.name)
+      .join(" & ");
+  return battle.participants.find((p) => p.user_id === battle.winner_id)?.name ?? "";
+}
+
+/** The match MVP: the biggest supporter of the winning host (of either winner in 2 vs 2). */
+export function mvpOf(battle: Battle, winner: Side): Supporter | null {
+  const sides =
+    battle.format === "teams" && battle.winning_team
+      ? battle.participants.filter((p) => p.team === battle.winning_team)
+      : [winner];
+  let best: Supporter | null = null;
+  for (const side of sides) {
+    const top = side.top_supporters[0];
+    if (top && (!best || top.points > best.points)) best = top;
+  }
+  return best;
+}
+
+/** 1 → "1st", 2 → "2nd", 3 → "3rd", 4 → "4th". */
+export function placeLabel(rank: number) {
+  return rank === 1 ? "1st" : rank === 2 ? "2nd" : rank === 3 ? "3rd" : `${rank}th`;
+}
+
+/**
+ * Places by points right now (ties share a place), or the final ones once the match is over.
+ * For 2 vs 2 a host's place is their team's (1 for the leading team, 2 for the other).
+ */
+export function battlePlaces(battle: Battle) {
+  const out = new Map<string, number>();
+  const final = battle.phase === "victory_lap" || battle.phase === "connected";
+  if (final && battle.participants.every((p) => p.rank != null)) {
+    for (const p of battle.participants) out.set(p.user_id, p.rank ?? 1);
+    return out;
+  }
+  if (battle.format === "teams") {
+    const total = (team: number) =>
+      battle.participants.filter((p) => p.team === team).reduce((n, p) => n + p.score, 0);
+    const a = total(1);
+    const b = total(2);
+    for (const p of battle.participants)
+      out.set(p.user_id, a === b ? 1 : (p.team === 1) === a > b ? 1 : 2);
+    return out;
+  }
+  for (const p of battle.participants)
+    out.set(p.user_id, 1 + battle.participants.filter((o) => o.score > p.score).length);
+  return out;
 }

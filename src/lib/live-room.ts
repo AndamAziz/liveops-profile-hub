@@ -59,8 +59,35 @@ export const pkInboxSchema = z.object({
   serverTime: z.string(),
   queue: z.object({ room_id: z.uuid(), expires_at: z.string() }).passthrough().nullable(),
   battles: z.array(battleSnapshotSchema),
+  /** Invitations to join a LIVE with two or three hosts already connected. */
+  joinInvites: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        battle_id: z.uuid(),
+        room_id: z.uuid(),
+        expires_at: z.string(),
+        invited_by: z.uuid(),
+        name: z.string(),
+        avatar_url: z.string().nullable(),
+        level: z.number().nullable(),
+        hosts: z.array(
+          z.object({ user_id: z.uuid(), name: z.string(), avatar_url: z.string().nullable() }),
+        ),
+      }),
+    )
+    .default([]),
 });
 export type PkInbox = z.infer<typeof pkInboxSchema>;
+
+/** At most this many hosts share one LIVE connection (and one match). */
+export const PK_MAX_HOSTS = 4;
+
+/** An open invitation to join hosts who are already LIVE together (3 or 4 hosts). */
+export function pkJoinInvite(inbox: PkInbox | undefined, now: number) {
+  const skew = inbox ? Date.parse(inbox.serverTime) - now : 0;
+  return (inbox?.joinInvites ?? []).find((i) => Date.parse(i.expires_at) > now + skew);
+}
 
 export const pkInboxQuery = (enabled: boolean) =>
   queryOptions({

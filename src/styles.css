@@ -2829,3 +2829,41 @@ button, a, [role="button"], label, input, select, textarea, summary { touch-acti
 .kt-stage.is-layout-roundtable .kt-stage-grid > .kt-tile.is-featured .kt-tile-label{inset-inline-start:50%;translate:-50% 0}
 .kt-stage.is-layout-roundtable .kt-stage-grid > .kt-tile.is-featured .kt-tile-points{inset-inline-start:50%;translate:-50% 0}
 [dir="rtl"] .kt-stage.is-layout-roundtable .kt-stage-grid > .kt-tile.is-featured .kt-tile-label,[dir="rtl"] .kt-stage.is-layout-roundtable .kt-stage-grid > .kt-tile.is-featured .kt-tile-points{translate:50% 0}
+/* PK with 3–4 hosts: a taller stage, 3 tall columns or a 2×2 grid, a place pill per host (1st blue, 2nd purple, 3rd pink, 4th orange), a bar split by points, and pink/blue team colours for 2 vs 2. */
+.kt-room:has(.kt-battle.is-multi){--pk-h:min(108vw,56svh)}
+.kt-room.is-typing:has(.kt-battle.is-multi){--pk-h:min(64vw,34dvh)}
+@media (min-width:700px) and (max-width:1099px){.kt-room:has(.kt-battle.is-multi){--pk-h:min(440px,56svh)}}
+.kt-battle.is-multi .kt-battle-videos{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.kt-battle.is-n3 .kt-battle-videos{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:1fr}
+.kt-battle.is-multi .kt-battle-side>.kt-battle-wins{left:5px;right:auto;top:5px;height:16px;padding:0 5px;font-size:9.5px;background:oklch(0 0 0/.45)}
+.kt-battle.is-teams .kt-battle-side.is-pink>.kt-battle-wins{background:oklch(0.55 0.2 10/.78)}
+.kt-battle.is-teams .kt-battle-side.is-blue>.kt-battle-wins{background:oklch(0.55 0.16 245/.78)}
+.kt-battle.is-n4 .kt-battle-side:nth-child(-n+2)>.kt-battle-wins{top:26px}
+.kt-battle.is-n3 .kt-battle-side:nth-child(2)>.kt-battle-wins{top:28px}
+.kt-battle.is-teams .kt-battle-side.is-pink{box-shadow:inset 0 0 0 1.5px #ff3d6e}
+.kt-battle.is-teams .kt-battle-side.is-blue{box-shadow:inset 0 0 0 1.5px #2f9bff}
+.kt-pk-place{position:absolute;z-index:6;left:5px;bottom:5px;display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px 0 2px;border-radius:99px;font-size:11px;font-weight:800;color:#fff;background:oklch(0 0 0/.5);font-variant-numeric:tabular-nums;pointer-events:none;white-space:nowrap}
+.kt-pk-place b{display:inline-grid;place-items:center;height:16px;padding:0 6px;border-radius:99px;font-size:10px;font-weight:900;font-style:italic}
+.kt-pk-place.is-pink{padding-left:7px;background:#ff3d6e}
+.kt-pk-place.is-blue{padding-left:7px;background:#2f9bff}
+.kt-battle.is-multi .kt-stage.is-compact .kt-tile.is-host .kt-tile-label{max-width:calc(100% - 82px)}
+.kt-battle.is-multi .kt-battle-side>.kt-battle-result{top:50%;left:50%;right:auto;translate:-50% -50%;background:oklch(0 0 0/.45)}
+.kt-pk-final{font-size:22px;text-shadow:0 0 14px currentColor}
+.kt-pk-final.is-win{font-size:26px}
+.kt-pk-multibar{display:flex;height:20px;font-size:11px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;direction:ltr}
+.kt-pk-multibar span{display:flex;align-items:center;justify-content:center;flex-basis:0;min-width:0;overflow:hidden;white-space:nowrap;transition:flex-grow .5s ease}
+.kt-battle-linkbar .kt-battle-linknames{display:inline-flex;align-items:center;justify-content:center;gap:6px;text-align:center}
+.kt-battle-host .is-partner{display:inline-flex;align-items:center;gap:5px;max-width:42%}
+.kt-battle-host .is-partner span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kt-battle-host .is-add{display:inline-flex;align-items:center;gap:5px}
+.kt-battle-ask em{font-style:normal;opacity:.8}
+.kt-room-line-place{font-style:normal;opacity:.85}
+.kt-pk-addhead{display:grid;justify-items:center;gap:8px;padding:6px 0 10px;text-align:center}
+.kt-pk-addhead>small{font-size:12px;opacity:.7;max-width:300px}
+.kt-pk-addhosts{display:flex;align-items:center;justify-content:center;gap:8px}
+.kt-pk-addhosts.is-small{gap:4px;margin:-2px 0 8px}
+.kt-pk-addhosts .is-waiting{opacity:.55;border-radius:50%;box-shadow:0 0 0 2px #fe2c55;animation:kt-pk-wait 1.2s ease-in-out infinite}
+.kt-pk-addhosts>i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1.5px dashed oklch(1 0 0/.3);opacity:.7}
+@keyframes kt-pk-wait{50%{opacity:.9}}
+.kt-pk-addwait{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700}
+.kt-pk-addwait button{height:26px;padding:0 10px;border-radius:99px;font-size:12px;font-weight:700;background:oklch(1 0 0/.1)}

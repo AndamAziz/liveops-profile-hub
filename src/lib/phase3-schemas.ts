@@ -48,8 +48,27 @@ export const hostBattleActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.enum(["accept", "decline"]), battleId: z.uuid() }).strict(),
   z
     .object({
-      action: z.enum(["match_request", "match_decline", "disconnect", "forfeit"]),
+      action: z.enum(["match_decline", "disconnect", "forfeit"]),
       battleId: z.uuid(),
+    })
+    .strict(),
+  // Start (or agree to) a match. With four hosts the first request may pick 2 vs 2 ("teams")
+  // and the requester's partner (their room); everyone else just agrees.
+  z
+    .object({
+      action: z.literal("match_request"),
+      battleId: z.uuid(),
+      format: z.enum(["solo", "teams"]).optional(),
+      partnerRoomId: z.uuid().optional(),
+    })
+    .strict(),
+  // Invite one more host (up to four) into a side-by-side connection.
+  z.object({ action: z.literal("add_host"), battleId: z.uuid(), targetRoomId: z.uuid() }).strict(),
+  // The invited host answers; the inviter may take the invitation back.
+  z
+    .object({
+      action: z.enum(["join_accept", "join_decline", "join_cancel"]),
+      inviteId: z.uuid(),
     })
     .strict(),
 ]);
@@ -73,6 +92,13 @@ const participant = z.object({
   user_id: z.uuid(),
   room_id: z.uuid(),
   score: z.number(),
+  /** Place in the connection (1–4, join order); older battles may not have one. */
+  seat: z.number().nullable().default(null),
+  /** 2 vs 2 only: 1 or 2. */
+  team: z.number().nullable().default(null),
+  /** Final place once the match is over (1–4; both winners of a 2 vs 2 are 1). */
+  rank: z.number().nullable().default(null),
+  created_at: z.string().optional(),
   name: z.string(),
   level: z.number().nullable(),
   badge_tier: z.string(),
@@ -130,8 +156,29 @@ export const battleSnapshotSchema = z.object({
   link_mode: z.enum(["match", "connect"]).default("match"),
   match_requested_by: z.string().nullable().default(null),
   match_requested_at: z.string().nullable().default(null),
+  /** solo: everyone for themselves (1 vs 1 with two hosts); teams: 2 vs 2. */
+  format: z.enum(["solo", "teams"]).catch("solo").default("solo"),
+  /** The pending match request: its format, the requester's partner and who agreed so far. */
+  match_format: z.enum(["solo", "teams"]).nullable().catch(null).default(null),
+  match_partner: z.string().nullable().default(null),
+  match_ready: z.array(z.string()).default([]),
+  winning_team: z.number().nullable().default(null),
   serverTime: z.string(),
   participants: z.array(participant),
+  /** Hosts invited into this connection who have not answered yet. */
+  invites: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        user_id: z.uuid(),
+        room_id: z.uuid(),
+        invited_by: z.uuid(),
+        expires_at: z.string(),
+        name: z.string(),
+        avatar_url: z.string().nullable(),
+      }),
+    )
+    .default([]),
 });
 export const liveSnapshotSchema = z.object({
   serverTime: z.string(),

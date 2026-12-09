@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { BOOST_INTRO_MS, pkNotice, RESULT_STRIP_MS } from "@/lib/pk-notice";
+import {
+  battlePlaces,
+  BOOST_INTRO_MS,
+  mvpOf,
+  pkNotice,
+  placeLabel,
+  RESULT_STRIP_MS,
+  winnerNames,
+} from "@/lib/pk-notice";
+import { hostBattleActionSchema } from "@/lib/phase3-schemas";
 import type { LiveSnapshot } from "@/lib/phase3-schemas";
 
 type Battle = NonNullable<LiveSnapshot["battle"]>;
@@ -63,6 +72,86 @@ describe("PK result notice", () => {
 
   it("says draw with no winner and no MVP", () => {
     const n = pkNotice(lap({ result: "draw" }), lapStart + 1000);
-    expect(n).toEqual({ kind: "result", winner: null, mvp: null });
+    expect(n).toEqual({ kind: "result", winner: null, names: "", mvp: null });
+  });
+});
+
+describe("PK with three or four hosts", () => {
+  const host = (user_id: string, score: number, extra: object = {}) => ({
+    ...side(user_id, true, `${user_id}-fan`),
+    score,
+    rank: null,
+    team: null,
+    ...extra,
+  });
+  const solo = (b: object = {}) =>
+    battle({
+      format: "solo",
+      participants: [host("a", 100), host("b", 300), host("c", 300), host("d", 0)],
+      ...b,
+    });
+
+  it("places hosts by points while the match runs, ties sharing a place", () => {
+    const places = battlePlaces(solo());
+    expect([...places.entries()]).toEqual([
+      ["a", 3],
+      ["b", 1],
+      ["c", 1],
+      ["d", 4],
+    ]);
+    expect([1, 2, 3, 4].map(placeLabel)).toEqual(["1st", "2nd", "3rd", "4th"]);
+  });
+
+  it("uses the server's final places once the victory lap starts", () => {
+    const done = solo({
+      phase: "victory_lap",
+      participants: [
+        host("a", 100, { rank: 2 }),
+        host("b", 300, { rank: 1 }),
+        host("c", 300, { rank: 4 }),
+        host("d", 0, { rank: 3 }),
+      ],
+    });
+    expect(battlePlaces(done).get("c")).toBe(4);
+  });
+
+  it("2 vs 2: both hosts of the leading team share first place and the win", () => {
+    const teams = battle({
+      format: "teams",
+      phase: "victory_lap",
+      result: "winner",
+      winner_id: "c",
+      winning_team: 1,
+      participants: [
+        host("a", 100, { team: 1 }),
+        host("b", 300, { team: 2 }),
+        host("c", 250, { team: 1 }),
+        host("d", 0, { team: 2 }),
+      ],
+    });
+    expect(battlePlaces(teams).get("a")).toBe(1);
+    expect(battlePlaces(teams).get("b")).toBe(2);
+    expect(winnerNames(teams)).toBe("A & C");
+    const c = teams.participants.find((p) => p.user_id === "c");
+    expect(c && mvpOf(teams, c)?.name).toBe("a-fan");
+  });
+
+  it("accepts the new host actions and nothing extra", () => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    for (const ok of [
+      { action: "add_host", battleId: id, targetRoomId: id },
+      { action: "join_accept", inviteId: id },
+      { action: "join_cancel", inviteId: id },
+      { action: "match_request", battleId: id },
+      { action: "match_request", battleId: id, format: "teams", partnerRoomId: id },
+    ])
+      expect(hostBattleActionSchema.safeParse(ok).success).toBe(true);
+    expect(
+      hostBattleActionSchema.safeParse({ action: "match_request", battleId: id, format: "x" })
+        .success,
+    ).toBe(false);
+    expect(
+      hostBattleActionSchema.safeParse({ action: "add_host", battleId: id, score: 1 }).success,
+    ).toBe(false);
   });
 });

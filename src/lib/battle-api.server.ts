@@ -36,6 +36,9 @@ export async function hostBattlePost(request: Request) {
       ...("roomId" in d ? { _room: d.roomId } : {}),
       ...("targetRoomId" in d ? { _target_room: d.targetRoomId } : {}),
       ...("battleId" in d ? { _battle: d.battleId } : {}),
+      ...("partnerRoomId" in d && d.partnerRoomId ? { _target_room: d.partnerRoomId } : {}),
+      ...("format" in d && d.format ? { _format: d.format } : {}),
+      ...("inviteId" in d ? { _invite: d.inviteId } : {}),
     });
     if (r.error) return failed(r.error.code);
     return apiResponse(r.data);

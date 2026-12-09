@@ -12,6 +12,9 @@ export type FeedLine = {
   to?: number;
   /** Match result lines: the winning side's top supporter (name is the winner, "" on a draw). */
   mvp?: string;
+  /** 3–4 hosts each for themselves: this room's host's place when they did not win. */
+  place?: number;
+  placeName?: string;
 };
 /**
  * Adds chat lines, keeping one gift line per person and gift: a repeat raises that line's

@@ -12,7 +12,7 @@ import {
   type MouseEvent,
   type TouchEvent,
 } from "react";
-import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useSuspenseQuery, type QueryKey } from "@tanstack/react-query";
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
 import {
@@ -59,11 +59,13 @@ import {
 import {
   authenticatedApi,
   BUSY_MESSAGE,
+  OFFLINE_MESSAGE,
   directoryQuery,
   presentationSchema,
   roomQuery,
 } from "@/lib/community-queries";
 import { community } from "@/lib/community.functions";
+import { isFinalError } from "@/lib/query-retry";
 import { translate } from "@/lib/translate.functions";
 import { deviceLanguage, type TranslateResponse } from "@/lib/translate-schemas";
 import { CommentMenu } from "./kt/comment-menu";
@@ -204,9 +206,26 @@ function num(v: unknown) {
   return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
 
+/**
+ * What a room or host signal refreshes. Scores, supporters and gifts take their own quick path
+ * (the signal carries them, or the page pulls only the battle/events), so they never reload the
+ * whole room; a gift only refreshes the stage's coins and top gifters. Room changes reload the
+ * room, PK phase changes also the PK inbox. The account (directory, notifications) has its own
+ * user channel.
+ */
+function roomSignalKeys(roomId: string | null) {
+  return (event: string): QueryKey[] => {
+    if (event === "score_updated" || event === "supporters_updated") return [];
+    if (event === "gift_sent") return roomId ? [["community-room", roomId, "extras"]] : [];
+    const room: QueryKey = roomId ? ["community-room", roomId] : ["community-room"];
+    if (event === "changed") return [room, ["community-viewers"]];
+    return [room, ["community-inbox"]];
+  };
+}
+
 /** Subscribes a host to their private battle channel so requests arrive at once. */
 function HostChannel({ selfId }: { selfId: string }) {
-  useLiveUpdates(`host:${selfId}`, "community");
+  useLiveUpdates(`host:${selfId}`, "community", undefined, roomSignalKeys(null));
   return null;
 }
 
@@ -221,8 +240,12 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const navigate = useNavigate();
   /** Runs at once for each room signal (PK scores and gifts take a quick path, see below). */
   const onSignal = useRef<(event: string, payload?: unknown) => void>(() => {});
-  useLiveUpdates(`room:${roomId}`, "community", (event, payload) =>
-    onSignal.current(event, payload),
+  const signalKeys = useMemo(() => roomSignalKeys(roomId), [roomId]);
+  useLiveUpdates(
+    `room:${roomId}`,
+    "community",
+    (event, payload) => onSignal.current(event, payload),
+    signalKeys,
   );
   const extras = useQuery(roomExtrasQuery(roomId));
   const inbox = useQuery(pkInboxQuery(p.is_host));
@@ -445,6 +468,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   // Tap likes are counted locally and sent in batches of at most 30, about once a second.
   const pendingTaps = useRef(0);
   const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushRef = useRef<() => Promise<void>>(async () => {});
   const [pendingShown, setPendingShown] = useState(0);
   const [serverLikes, setServerLikes] = useState(0);
   const seenLikes = useRef(p.likes);
@@ -549,11 +573,11 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       });
   };
   // Guests joining or leaving the other host's mic send no signal here: refresh the PK
-  // snapshot every few seconds while two LIVEs are connected.
+  // snapshot every 8 seconds while two LIVEs are connected.
   const battleOn = liveBattle?.id ?? null;
   useEffect(() => {
     if (!battleOn) return;
-    const timer = setInterval(() => pullBattle.current(), 5000);
+    const timer = setInterval(() => pullBattle.current(), 8000);
     return () => clearInterval(timer);
   }, [battleOn]);
   /** A gift tapped for a PK host counts on their side at once (the server confirms it). */
@@ -640,14 +664,26 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   useEffect(() => {
     if (away) return undefined;
     let gone = false;
-    void authenticatedApi("rooms/action", { action: "join", roomId }).catch(() => {});
+    const join = () =>
+      void authenticatedApi("rooms/action", { action: "join", roomId }).catch(() => {});
+    join();
     const timer = setInterval(() => {
-      if (!gone)
+      if (!gone && navigator.onLine)
         void authenticatedApi("rooms/action", { action: "heartbeat", roomId }).catch(() => {});
     }, 30000);
+    // Back from a dropped network: count this viewer again at once (the 60s lease may have run
+    // out) and send the likes that were waiting.
+    const online = () => {
+      if (gone) return;
+      join();
+      if (pendingTaps.current > 0 && !flushTimer.current)
+        flushTimer.current = setTimeout(() => void flushRef.current(), 300);
+    };
+    window.addEventListener("online", online);
     return () => {
       gone = true;
       clearInterval(timer);
+      window.removeEventListener("online", online);
       void authenticatedApi("rooms/action", { action: "leave", roomId }).catch(() => {});
     };
   }, [roomId, away]);
@@ -1111,11 +1147,18 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
         setServerLikes((l) => Math.max(l, total));
       }
       if (pendingTaps.current > 0) flushTimer.current = setTimeout(() => void flushTaps(), 450);
-    } catch {
-      pendingTaps.current = 0;
-      setPendingShown(0);
+    } catch (e) {
+      // A weak network or a busy moment keeps the likes (and their PK points) and sends them
+      // again; only a final answer (the LIVE ended, no access) drops them.
+      if (isFinalError(e)) {
+        pendingTaps.current = 0;
+        setPendingShown(0);
+      } else if (!flushTimer.current) {
+        flushTimer.current = setTimeout(() => void flushTaps(), navigator.onLine ? 1500 : 3000);
+      }
     }
   }
+  flushRef.current = flushTaps;
   /** One tap = one like, with a heart where the finger landed (or by the like button). */
   function tapLike(x?: number, y?: number) {
     pendingTaps.current = Math.min(300, pendingTaps.current + 1);
@@ -3448,11 +3491,13 @@ export function GiftPanel({
       quantity: sent.quantity,
       idempotencyKey: crypto.randomUUID(),
     };
-    // A busy moment (a PK's last seconds) is tried again with the same key, so the gift is
-    // sent once and only once; refusals (no coins, match over) are not retried.
+    // A busy moment (a PK's last seconds) or a dropped network is tried again with the same
+    // key, so the gift is sent once and only once; refusals (no coins, match over) are not.
     const send = (attempt: number): Promise<unknown> =>
       authenticatedApi("gifts/send", body).catch((e: unknown) => {
-        if (attempt >= 2 || !(e instanceof Error) || e.message !== BUSY_MESSAGE) throw e;
+        const passing =
+          e instanceof Error && (e.message === BUSY_MESSAGE || e.message === OFFLINE_MESSAGE);
+        if (attempt >= 2 || !passing) throw e;
         return new Promise((done) => setTimeout(done, attempt ? 1500 : 600)).then(() =>
           send(attempt + 1),
         );

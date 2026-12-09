@@ -112,19 +112,31 @@ export const presentationSchema = z.object({
 });
 /** A 503: the server was busy (or a provider is not set up); the request can be tried again. */
 export const BUSY_MESSAGE = "The server is busy. Please try again.";
+export const OFFLINE_MESSAGE = "No internet connection";
 export async function authenticatedApi(path: string, body?: unknown) {
   const { supabase } = await import("@/integrations/supabase/client");
   const session = await supabase.auth.getSession();
   if (!session.data.session) throw new Error("Sign in required");
-  const r = await fetch(`/api/public/v1/${path}`, {
-    method: body ? "POST" : "GET",
-    headers: {
-      Authorization: `Bearer ${session.data.session.access_token}`,
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-  const data: unknown = await r.json();
+  if (typeof navigator !== "undefined" && navigator.onLine === false)
+    throw new Error(OFFLINE_MESSAGE);
+  let r: Response;
+  try {
+    r = await fetch(`/api/public/v1/${path}`, {
+      method: body ? "POST" : "GET",
+      headers: {
+        Authorization: `Bearer ${session.data.session.access_token}`,
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+  } catch (e) {
+    // A dropped network is a passing failure: callers and React Query retry it.
+    if (e instanceof Error && e.name === "AbortError") throw e;
+    throw new Error(OFFLINE_MESSAGE, { cause: e });
+  }
+  // A proxy page (deploy restart, gateway timeout) is not JSON: treat it like a busy moment.
+  const data: unknown = await r.json().catch(() => null);
+  if (data === null && r.ok) throw new Error(BUSY_MESSAGE);
   const reason =
     data && typeof data === "object" && "reason" in data && typeof data.reason === "string"
       ? data.reason
@@ -134,7 +146,7 @@ export async function authenticatedApi(path: string, body?: unknown) {
     throw new Error(
       r.status === 429
         ? "Please wait before sending another message"
-        : r.status === 503
+        : r.status >= 500
           ? BUSY_MESSAGE
           : "Action not permitted",
     );

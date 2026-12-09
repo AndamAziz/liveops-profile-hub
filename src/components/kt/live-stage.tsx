@@ -423,7 +423,17 @@ export function LiveStage({
       },
       failures < MAX_SILENT_RETRIES ? 500 * 2 ** failures : 8000,
     );
-    return () => clearTimeout(timer);
+    // The network coming back reconnects at once instead of waiting out the backoff.
+    const online = () => {
+      clearTimeout(timer);
+      setFailures(0);
+      setRetry((r) => r + 1);
+    };
+    window.addEventListener("online", online);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("online", online);
+    };
   }, [state, failures]);
 
   // The room's Settings sheet switches the camera and microphone through this registration.

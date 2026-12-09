@@ -135,6 +135,7 @@ export async function communityOperation(
           following_list_visibility: visibility,
           followers_list_visibility: visibility,
           private_account: z.boolean().default(false),
+          hide_level: z.boolean().default(false),
         })
         .parse(r.data),
     };
@@ -156,6 +157,15 @@ export async function communityOperation(
     });
     if (r.error) throw new Error("Unable to save privacy settings");
     return { private_account: data.private };
+  }
+  if (data.op === "hide_level") {
+    // Settings switch: hide my level badge everywhere (presentation only).
+    const r = await (db as unknown as SupabaseClient).rpc("set_hide_level", {
+      _actor: actor,
+      _hide: data.hide,
+    });
+    if (r.error) throw new Error("Unable to save this setting");
+    return { hide_level: data.hide };
   }
   if (data.op === "notifications") {
     // Service read scoped to the verified caller; the actor profile is a public projection.
@@ -248,9 +258,16 @@ export async function communityOperation(
   }
   if (data.op === "verified") {
     // Ids of verified (blue tick) accounts only — public, like the tick itself.
-    const r = await (db as unknown as SupabaseClient).rpc("verified_accounts");
+    // Also the accounts that hide their level badge (additive): both are public presentation.
+    const [r, hidden] = await Promise.all([
+      (db as unknown as SupabaseClient).rpc("verified_accounts"),
+      (db as unknown as SupabaseClient).rpc("hidden_level_accounts"),
+    ]);
     if (r.error) throw new Error("Unable to load verified accounts");
-    return { verified: z.array(z.string()).parse(r.data ?? []) };
+    return {
+      verified: z.array(z.string()).parse(r.data ?? []),
+      hiddenLevels: hidden.error ? [] : z.array(z.string()).parse(hidden.data ?? []),
+    };
   }
   if (data.op === "live_report") {
     // Host-only analytics for one LIVE (the RPC checks the caller hosts it or is an admin).

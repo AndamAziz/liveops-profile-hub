@@ -448,7 +448,7 @@ function SeatRow({
         <Avatar src={seat.avatar_url} name={seat.name || seat.username} size={42} />
         <span>
           <strong>
-            {seat.name || seat.username || "—"} <LevelBadge level={seat.level ?? 1} />
+            {seat.name || seat.username || "—"} <LevelBadge level={seat.level ?? 1} userId={seat.user_id} />
           </strong>
           <small>
             {seat.media === "audio" ? <Mic size={12} /> : <Video size={12} />}

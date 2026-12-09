@@ -11,6 +11,8 @@ import { directoryQuery } from "@/lib/community-queries";
 import { Avatar } from "./avatar";
 import { Sheet } from "./sheet";
 import { LevelBadge } from "../level-badge";
+import { FitName } from "./fit-name";
+import { useSecureScreen } from "@/lib/secure-screen";
 
 const IMAGE_MS = 5000;
 const MAX_VIDEO_SECONDS = 60;
@@ -252,6 +254,8 @@ function StoryViewer({
   const advanced = useRef("");
   const story = group?.stories[si];
   const own = group?.user_id === selfId;
+  // No screenshots of stories in the Android app.
+  useSecureScreen(true);
 
   function close() {
     void cache.invalidateQueries({ queryKey: ["stories"] });
@@ -379,11 +383,23 @@ function StoryViewer({
               onEnded={next}
             />
           ) : (
-            <img
-              key={story.id}
-              src={storyUrl(story.media_path)}
-              alt={story.caption || group.name}
-            />
+            <>
+              {/* A soft, blurred copy fills the frame around a picture that is not 9:16. */}
+              <img
+                key={`${story.id}-bg`}
+                className="kt-story-backdrop"
+                src={storyUrl(story.media_path)}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+              />
+              <img
+                key={story.id}
+                src={storyUrl(story.media_path)}
+                alt={story.caption || group.name}
+                draggable={false}
+              />
+            </>
           )}
         </div>
         <div className="kt-story-top">
@@ -399,10 +415,13 @@ function StoryViewer({
             ))}
           </div>
           <div className="kt-story-head">
-            <Avatar src={group.avatar_url} name={group.name} size={34} />
-            <span>
-              <strong>
-                {group.name} <LevelBadge level={group.level} />
+            <span className="kt-story-face">
+              <Avatar src={group.avatar_url} name={group.name} size={36} />
+            </span>
+            <span className="kt-story-who">
+              <strong data-fit-row>
+                <FitName name={group.name} className="kt-story-name" />
+                <LevelBadge level={group.level} userId={group.user_id} />
               </strong>
               <small>
                 <Clock size={11} /> {timeAgo(story.created_at, locale)}
@@ -469,7 +488,7 @@ function StoryViewers({ story }: { story: string }) {
           <Avatar src={v.avatar_url} name={v.name} size={38} />
           <span>
             <strong>
-              {v.name} <LevelBadge level={v.level} />
+              {v.name} <LevelBadge level={v.level} userId={v.user_id} />
             </strong>
             <small>{timeAgo(v.viewed_at, locale)}</small>
           </span>

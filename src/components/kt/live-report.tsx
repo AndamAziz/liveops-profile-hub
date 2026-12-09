@@ -146,7 +146,7 @@ export function LiveReportPage({ roomId }: { roomId: string }) {
                         <strong>
                           {g.name || g.username} <VerifiedTick id={g.id} size={13} />
                         </strong>
-                        <LevelBadge level={g.level} />
+                        <LevelBadge level={g.level} userId={g.id} />
                       </span>
                       <span className="kt-report-coins">
                         <Coins size={14} /> {n(g.coins)}

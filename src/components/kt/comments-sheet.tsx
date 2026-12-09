@@ -100,7 +100,7 @@ function CommentsBody({ video }: { video: VideoItem }) {
               <div className="kt-comment-main">
                 <span className="kt-comment-name">
                   {c.author.display_name || c.author.username}
-                  <LevelBadge level={c.author.level} />
+                  <LevelBadge level={c.author.level} userId={c.author.id} />
                   {c.author.id === video.author.id && (
                     <em className="kt-creator">{t("Creator")}</em>
                   )}

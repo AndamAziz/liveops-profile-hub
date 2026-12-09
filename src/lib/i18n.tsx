@@ -175,6 +175,7 @@ const words: Record<string, [string, string]> = {
   Upload: ["بارکردن", "رفع"],
   "Upload failed": ["بارکردن سەرکەوتوو نەبوو", "فشل الرفع"],
   "Upload video": ["بارکردنی ڤیدیۆ", "رفع فيديو"],
+  "Or post a short video": ["یان ڤیدیۆیەکی کورت بڵاوبکەرەوە", "أو انشر فيديو قصيرًا"],
   "Upload your first video": ["یەکەم ڤیدیۆت بار بکە", "ارفع أول فيديو لك"],
   "Use an MP4, WebM or MOV video": [
     "ڤیدیۆی MP4، WebM یان MOV بەکاربهێنە",
@@ -461,6 +462,12 @@ const words: Record<string, [string, string]> = {
   "On stage": ["لەسەر مایک", "على المسرح"],
   "PK battle request": ["داواکاری بەتڵی PK", "طلب معركة PK"],
   "Random match": ["بەتڵی هەڕەمەکی", "مطابقة عشوائية"],
+  Match: ["یاری", "مباراة"],
+  "No hosts are free right now": ["ئێستا هیچ هۆستێک بەتاڵ نییە", "لا يوجد مضيف متاح الآن"],
+  "Try a random match, or check back in a moment.": [
+    "بەتڵی هەڕەمەکی تاقی بکەرەوە، یان کەمێکی تر سەیر بکەرەوە.",
+    "جرّب مطابقة عشوائية، أو عد بعد قليل.",
+  ],
   "Remove from stage": ["لابردن لە مایک", "إزالة من المسرح"],
   "Request sent. Waiting for the host…": [
     "داواکە نێردرا. چاوەڕێی خاوەن لایڤ بە…",
@@ -661,6 +668,12 @@ const words: Record<string, [string, string]> = {
   ],
   "Boost in {n}s": ["بووست دوای {n} چرکە", "التعزيز بعد {n} ث"],
   "You sent {n} likes": ["{n} لایکت ناردووە", "أرسلت {n} إعجاب"],
+  "Show my level": ["لیڤڵەکەم پیشان بدە", "إظهار مستواي"],
+  "Your level badge in comments, LIVE rooms and your profile. When it is off, nobody sees it and your entrance and level-up effects are not shown.":
+    [
+      "نیشانەی لیڤڵەکەت لە کۆمێنت، ژووری LIVE و پرۆفایلەکەت. کاتێک کوژاوەیە، کەس نایبینێت و ئەنیمەیشنی هاتنە ژوورەوە و بەرزبوونەوەی لیڤڵیشت پیشان نادرێت.",
+      "شارة مستواك في التعليقات وغرف البث وملفك الشخصي. عند إيقافها لا يراها أحد ولا تظهر مؤثرات دخولك أو ارتفاع مستواك.",
+    ],
   "×{n} points": ["×{n} خاڵ", "×{n} نقاط"],
   "PK match points": ["خاڵەکانی یاری PK", "نقاط مباراة PK"],
   "Gifts to your wallet": ["گیفت بۆ جزدانەکەت", "هدايا إلى محفظتك"],

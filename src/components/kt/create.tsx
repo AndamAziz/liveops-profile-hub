@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import {
   UploadCloud,
   Camera,
-  Radio,
   X,
   Globe2,
   Users,
@@ -24,6 +23,7 @@ import { uploadToVideos } from "@/lib/video-queries";
 import { useI18n } from "@/lib/i18n";
 import { UserShell } from "../user-shell";
 import { Switch } from "../ui/switch";
+import { CommunityStudio } from "../community-studio";
 
 const MAX_BYTES = 100 * 1024 * 1024;
 const MAX_SECONDS = 600;
@@ -134,29 +134,13 @@ export function CreatePage() {
   const insert = (token: string) =>
     setCaption((c) => (c && !c.endsWith(" ") ? `${c} ${token}` : `${c}${token}`));
 
-  return (
-    <UserShell>
-      <div className="kt-page kt-create">
-        <header className="kt-page-head">
-          <div>
-            <h1>{t("Upload video")}</h1>
-            <p>{t("Post a short video to your followers and the For You feed.")}</p>
-          </div>
-          <Link to="/studio" className="kt-btn kt-btn-live">
-            <Radio size={18} /> {t("Go LIVE")}
-          </Link>
-        </header>
-
-        {recording ? (
-          <Recorder
-            onDone={(blob) => {
-              setRecording(false);
-              if (blob) accept(blob);
-            }}
-          />
-        ) : !file ? (
+  if (!file && !recording)
+    // The "+" tab: the Go LIVE form first, then Upload / Record for a short video.
+    return (
+      <CommunityStudio
+        extra={
           <div
-            className={`kt-drop ${drag ? "is-drag" : ""}`}
+            className={`kt-golive-post ${drag ? "is-drag" : ""}`}
             onDragOver={(e) => {
               e.preventDefault();
               setDrag(true);
@@ -169,24 +153,16 @@ export function CreatePage() {
               if (f) accept(f);
             }}
           >
-            <span className="kt-drop-icon">
-              <UploadCloud />
-            </span>
-            <h2>{t("Select a video to upload")}</h2>
-            <p>{t("Or drag and drop a file")}</p>
-            <ul className="kt-drop-rules">
-              <li>MP4 · WebM · MOV</li>
-              <li>{t("Up to 10 minutes")}</li>
-              <li>{t("Up to 100 MB")}</li>
-              <li>{t("Vertical 9:16 recommended")}</li>
-            </ul>
-            <div className="kt-drop-actions">
+            <p className="kt-golive-or">
+              <span>{t("Or post a short video")}</span>
+            </p>
+            <div className="kt-golive-post-actions">
               <button
                 type="button"
-                className="kt-btn kt-btn-grad kt-btn-lg"
+                className="kt-btn kt-btn-ghost kt-btn-lg"
                 onClick={() => input.current?.click()}
               >
-                <UploadCloud size={19} /> {t("Select file")}
+                <UploadCloud size={19} /> {t("Upload")}
               </button>
               <button
                 type="button"
@@ -196,6 +172,14 @@ export function CreatePage() {
                 <Camera size={19} /> {t("Record")}
               </button>
             </div>
+            <small className="kt-golive-post-rules">
+              MP4 · WebM · MOV · {t("Up to 10 minutes")} · {t("Up to 100 MB")}
+            </small>
+            {error && (
+              <p role="alert" className="kt-error kt-center">
+                {error}
+              </p>
+            )}
             <input
               ref={input}
               type="file"
@@ -208,6 +192,27 @@ export function CreatePage() {
               }}
             />
           </div>
+        }
+      />
+    );
+
+  return (
+    <UserShell>
+      <div className="kt-page kt-create">
+        <header className="kt-page-head">
+          <div>
+            <h1>{t("Upload video")}</h1>
+            <p>{t("Post a short video to your followers and the For You feed.")}</p>
+          </div>
+        </header>
+
+        {recording ? (
+          <Recorder
+            onDone={(blob) => {
+              setRecording(false);
+              if (blob) accept(blob);
+            }}
+          />
         ) : (
           <div className="kt-compose">
             <div className="kt-compose-preview">
@@ -363,11 +368,6 @@ export function CreatePage() {
               </div>
             </div>
           </div>
-        )}
-        {!file && error && (
-          <p role="alert" className="kt-error kt-center">
-            {error}
-          </p>
         )}
       </div>
     </UserShell>

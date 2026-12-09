@@ -285,7 +285,7 @@ export function LiveSlide({
         <div className="kt-live-meta">
           <span className="kt-live-now">{t("LIVE now")}</span>
           <strong>
-            {name} <LevelBadge level={room.level} />
+            {name} <LevelBadge level={room.level} userId={room.host_id} />
           </strong>
           <p>{room.title}</p>
           {guests.length > 0 && (

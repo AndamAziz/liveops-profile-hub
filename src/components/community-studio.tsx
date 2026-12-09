@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
@@ -19,6 +19,26 @@ import { useI18n } from "@/lib/i18n";
 import { UserShell } from "./user-shell";
 import { Input } from "./ui/input";
 import { Button } from "./ui/button";
+/**
+ * Phones: once the keyboard is up, scroll so the title field and the Go LIVE
+ * button under it both sit just above the keyboard (no manual scrolling).
+ */
+function keepTitleInView(input: HTMLInputElement) {
+  const go = input.form?.querySelector<HTMLElement>(".kt-golive-go");
+  if (!go || !window.matchMedia("(max-width: 899.98px)").matches) return;
+  const vv = window.visualViewport;
+  let done = false;
+  const place = () => {
+    if (done || document.activeElement !== input) return;
+    done = true;
+    vv?.removeEventListener("resize", place);
+    go.scrollIntoView({ block: "end", behavior: "smooth" });
+  };
+  vv?.addEventListener("resize", place);
+  // The keyboard was already open, or the browser does not resize: place it anyway.
+  setTimeout(place, 450);
+}
+
 const inbox = z.object({
   isHost: z.boolean(),
   userId: z.string(),
@@ -33,7 +53,11 @@ const inbox = z.object({
     }),
   ),
 });
-export function CommunityStudio() {
+/**
+ * The Go LIVE page. `extra` sits under the Go LIVE button (the "+" tab puts the
+ * video Upload / Record buttons there).
+ */
+export function CommunityStudio({ extra }: { extra?: ReactNode } = {}) {
   const { t } = useI18n();
   const navigate = useNavigate();
   const query = useQuery({
@@ -87,7 +111,10 @@ export function CommunityStudio() {
           </div>
         </header>
         {query.isPending ? (
-          <p>{t("Loading…")}</p>
+          <>
+            <p>{t("Loading…")}</p>
+            {extra}
+          </>
         ) : query.data?.isHost ? (
           <section className="kt-card kt-golive">
             {room && !isLiveHere(room.id) ? (
@@ -209,6 +236,7 @@ export function CommunityStudio() {
                     maxLength={120}
                     enterKeyHint="go"
                     required
+                    onFocus={(e) => keepTitleInView(e.currentTarget)}
                   />
                 </label>
                 <Button disabled={busy} type="submit" className="kt-golive-go">
@@ -217,6 +245,7 @@ export function CommunityStudio() {
                 </Button>
               </form>
             )}
+            {extra}
           </section>
         ) : (
           <div className="kt-card kt-center">
@@ -224,6 +253,7 @@ export function CommunityStudio() {
             <p className="kt-muted">
               {t("Confirm your email address, then come back to go LIVE.")}
             </p>
+            {extra}
           </div>
         )}
         {(query.data?.invitations.length ?? 0) > 0 && (

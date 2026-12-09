@@ -101,8 +101,10 @@ import { Sheet } from "./kt/sheet";
 import { LiveStage, type StageMember } from "./kt/live-stage";
 import { HostSeatPanel, SeatInvitePrompt, ViewerSeatPanel } from "./kt/room-seats";
 import { TeamMatchBar, TeamMatchPanel } from "./kt/team-match";
-import { VerifiedTick } from "./kt/verified";
+import { useHiddenLevels, VerifiedTick } from "./kt/verified";
 import { DisplayName } from "./kt/display-name";
+import { FitName } from "./kt/fit-name";
+import { giftHeat } from "@/lib/gift-heat";
 import { flipStageCamera, setStageCamera, setStageMic, useStageState } from "@/lib/stage-control";
 import {
   PkIncoming,
@@ -332,6 +334,20 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   >({});
   const eventCursor = useRef<number | null>(null);
   const [banners, setBanners] = useState<GiftBanner[]>([]);
+  // People who turned "Show my level" off: no badge, entrance or LEVEL UP card for them.
+  const hiddenLevels = useHiddenLevels();
+  const hiddenRef = useRef(hiddenLevels);
+  hiddenRef.current = hiddenLevels;
+  // Gift prices (the gift panel's own catalog query), so a banner can heat up with its coins.
+  const { data: giftCatalog } = useQuery({
+    queryKey: ["community-catalog"],
+    queryFn: async () => catalogSchema.parse(await authenticatedApi("gifts")),
+    staleTime: 5 * 60_000,
+  });
+  const priceOf = useMemo(
+    () => new Map(giftCatalog?.gifts.map((g) => [g.art_key, g.coin_cost]) ?? []),
+    [giftCatalog],
+  );
   const [scene, setScene] = useState<SceneGift | null>(null);
   const sceneQueue = useRef<SceneGift[]>([]);
   const nextScene = useCallback(() => setScene(sceneQueue.current.shift() ?? null), []);
@@ -375,7 +391,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           art: g.art,
           sender,
           avatar: me.avatar_url,
-          level: me.level,
+          level: hiddenRef.current?.has(me.id) ? null : me.level,
           quantity: g.quantity,
         });
         setScene((current) => current ?? sceneQueue.current.shift() ?? null);
@@ -830,7 +846,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             art: line.gift!.art,
             sender: line.name,
             avatar: line.avatar,
-            level: line.level,
+            level: hiddenRef.current?.has(line.userId) ? null : line.level,
             quantity: line.gift!.quantity,
           });
         continue;
@@ -839,6 +855,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
         const to = num(pl["to"]);
         const from = num(pl["from"]);
         if (to === null || from === null || to <= from) continue;
+        if (hiddenRef.current?.has(str(pl["userId"]))) continue;
         const up: LevelUp = {
           id: `e${e.id}`,
           userId: str(pl["userId"]),
@@ -879,7 +896,11 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
         level: num(pl["level"]),
       };
       lines.push(line);
-      if (kind === "join" && (line.level ?? 1) >= ENTRANCE_LEVEL)
+      if (
+        kind === "join" &&
+        (line.level ?? 1) >= ENTRANCE_LEVEL &&
+        !hiddenRef.current?.has(line.userId)
+      )
         arrivals.push({
           id: line.id,
           userId: line.userId,
@@ -1616,26 +1637,32 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           <div className="kt-gift-banners" aria-live="polite">
             {banners
               .filter((b) => !sameAsVideo(b))
-              .map((b) => (
-                <div key={`${b.key}:${b.at}`} className="kt-gift-banner">
-                  <button type="button" onClick={() => setProfile(b.senderId)}>
-                    <Avatar src={b.avatar} name={b.sender} size={26} />
-                  </button>
-                  <span className="kt-gift-banner-text">
-                    <strong>{b.sender}</strong>
-                    <small>
-                      {t("sent")} {b.name}
-                    </small>
-                  </span>
-                  <span className="kt-gift-banner-art">
-                    <GiftArt artKey={b.art} rarity="legendary" animate />
-                  </span>
-                  <b key={b.count} className="kt-gift-combo">
-                    <i>x</i>
-                    {b.count}
-                  </b>
-                </div>
-              ))}
+              .map((b) => {
+                const heat = giftHeat((priceOf.get(b.art) ?? 0) * b.count);
+                return (
+                  <div key={b.key} className="kt-gift-banner" data-heat={heat || undefined}>
+                    <button type="button" onClick={() => setProfile(b.senderId)}>
+                      <Avatar src={b.avatar} name={b.sender} size={26} />
+                    </button>
+                    <span className="kt-gift-banner-text" data-fit-row>
+                      <strong>
+                        <FitName name={b.sender} />
+                      </strong>
+                      <small>
+                        {t("sent")} {b.name}
+                      </small>
+                    </span>
+                    <span className="kt-gift-banner-art">
+                      <GiftArt artKey={b.art} rarity="legendary" animate />
+                    </span>
+                    <b key={b.count} className="kt-gift-combo">
+                      <i>x</i>
+                      {b.count}
+                    </b>
+                    {heat > 0 && <i key={heat} className="kt-heat-flash" aria-hidden="true" />}
+                  </div>
+                );
+              })}
             {/* A playing video gift names its sender here, where entrances appear. */}
             {videoScene && <VideoGiftSender key={videoScene.id} gift={videoScene} />}
             {/* High-level entrances sit right above the chat, like the newest line of it. */}
@@ -1665,7 +1692,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 <Avatar src={pinned.avatar} name={pinned.name} size={30} />
                 <div>
                   <span className="kt-room-pin-head">
-                    <Pin size={12} /> {t("Pinned")} · <LevelBadge level={pinned.level} />
+                    <Pin size={12} /> {t("Pinned")} ·{" "}
+                    <LevelBadge level={pinned.level} userId={pinned.userId} />
                     {pinned.name}
                   </span>
                   <p>{pinned.body}</p>
@@ -1704,15 +1732,17 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                     <button
                       type="button"
                       className="kt-room-msg-name"
+                      data-fit-row
                       onClick={() => openMessage(item.m)}
                     >
-                      <LevelBadge level={item.m.level} />
+                      <LevelBadge level={item.m.level} userId={item.m.user_id} />
                       {item.m.user_id === data.room.host_id && (
                         <span className="kt-room-tag">{t("Host")}</span>
                       )}
-                      <span className={nameTier(item.m.level)}>
-                        <DisplayName name={item.m.name} />
-                      </span>
+                      <FitName
+                        name={item.m.name}
+                        className={`kt-room-msg-who ${nameTier(hiddenLevels?.has(item.m.user_id) ? null : item.m.level) ?? ""}`}
+                      />
                       <VerifiedTick id={item.m.user_id} size={13} />
                       {item.m.user_id !== data.room.host_id && admins.has(item.m.user_id) && (
                         <ModIcon />
@@ -2488,6 +2518,7 @@ function FeedRow({
   onProfile: (id: string) => void;
 }) {
   const { t } = useI18n();
+  const hidden = useHiddenLevels();
   if (line.kind === "match")
     return (
       <div className="kt-room-line is-match">
@@ -2530,8 +2561,8 @@ function FeedRow({
         </span>
         <span className="kt-room-line-text">
           <button type="button" className="kt-room-line-who" onClick={() => onProfile(line.userId)}>
-            {line.level !== null && <LevelBadge level={line.level} />}
-            <b className={nameTier(line.level)}>
+            {line.level !== null && <LevelBadge level={line.level} userId={line.userId} />}
+            <b className={nameTier(hidden?.has(line.userId) ? null : line.level)}>
               <DisplayName name={line.name} />
             </b>
             <VerifiedTick id={line.userId} size={12} />
@@ -2544,8 +2575,8 @@ function FeedRow({
   return (
     <div className={`kt-room-line is-${line.kind}`}>
       <button type="button" className="kt-room-line-who" onClick={() => onProfile(line.userId)}>
-        {line.level !== null && <LevelBadge level={line.level} />}
-        <b className={nameTier(line.level)}>
+        {line.level !== null && <LevelBadge level={line.level} userId={line.userId} />}
+        <b className={nameTier(hidden?.has(line.userId) ? null : line.level)}>
           <DisplayName name={line.name} />
         </b>
         <VerifiedTick id={line.userId} size={13} />
@@ -2579,10 +2610,10 @@ function EntranceBanner({ entrance }: { entrance: Entrance }) {
   const royal = tier === "legend";
   if (!royal)
     return (
-      <div className={`kt-entrance is-slim is-${tier}`} role="status">
-        <LevelBadge level={entrance.level} />
+      <div className={`kt-entrance is-slim is-${tier}`} role="status" data-fit-row>
+        <LevelBadge level={entrance.level} userId={entrance.userId} />
         <strong>
-          <DisplayName name={entrance.name} />
+          <FitName name={entrance.name} />
         </strong>
         <VerifiedTick id={entrance.userId} size={12} />
         <span className="kt-entrance-joined">{t("joined")}</span>
@@ -2592,18 +2623,30 @@ function EntranceBanner({ entrance }: { entrance: Entrance }) {
     <div className={`kt-entrance is-${tier} ${royal ? "is-royal-grand" : ""}`} role="status">
       {royal && <span className="kt-entrance-glow" aria-hidden="true" />}
       <span className="kt-entrance-avatar">
-        <Avatar src={entrance.avatar} name={entrance.name} size={royal ? 40 : 32} />
+        <Avatar src={entrance.avatar} name={entrance.name} size={royal ? 34 : 32} />
         {royal && <Crown size={16} className="kt-entrance-crown" />}
       </span>
       <span className="kt-entrance-text">
-        <span className="kt-entrance-who">
-          <LevelBadge level={entrance.level} />
+        <span className="kt-entrance-who" data-fit-row>
+          <LevelBadge level={entrance.level} userId={entrance.userId} />
           <strong>
-            <DisplayName name={entrance.name} />
+            <FitName name={entrance.name} min={10} />
           </strong>
           <VerifiedTick id={entrance.userId} size={14} />
         </span>
+        {royal && (
+          <small className="kt-entrance-joined">
+            <Sparkles size={11} strokeWidth={2.4} /> {t("joined the LIVE")}
+          </small>
+        )}
       </span>
+      {royal && (
+        <span className="kt-entrance-stars" aria-hidden="true">
+          {Array.from({ length: 7 }, (_, i) => (
+            <i key={i} />
+          ))}
+        </span>
+      )}
       <ChevronRight size={16} className="kt-entrance-trail" aria-hidden="true" />
     </div>
   );
@@ -3748,7 +3791,7 @@ function ViewerList({
                 <VerifiedTick id={v.user_id} size={13} />
               </strong>
               <span className="kt-rank-tags">
-                <LevelBadge level={v.level} />
+                <LevelBadge level={v.level} userId={v.user_id} />
                 {top > 0 && <em className={`kt-rank-tag is-${top}`}>No. {top}</em>}
               </span>
             </span>
@@ -3929,7 +3972,7 @@ function GifterList({
                 <VerifiedTick id={g.user_id} size={13} />
               </strong>
               <span className="kt-rank-tags">
-                <LevelBadge level={g.level} />
+                <LevelBadge level={g.level} userId={g.user_id} />
                 {g.username && <span className="kt-gifters-handle">@{g.username}</span>}
                 <span className="kt-gifters-count">
                   <Gift size={11} /> {compactNumber(g.gifts, locale)}
@@ -4167,7 +4210,7 @@ function UserActions({
           <Avatar src={message.avatar_url ?? null} name={message.name} size={32} />
           <div>
             <strong>
-              <LevelBadge level={message.level} /> {message.name}
+              <LevelBadge level={message.level} userId={message.user_id} /> {message.name}
             </strong>
             <p>{message.body}</p>
           </div>
@@ -4268,7 +4311,7 @@ function AdminsPanel({
           </button>
           <span>
             <strong>
-              {a.name} <LevelBadge level={a.level} />
+              {a.name} <LevelBadge level={a.level} userId={a.user_id} />
             </strong>
             <small dir="ltr">@{a.username}</small>
           </span>
@@ -4294,7 +4337,7 @@ function AdminsPanel({
           </button>
           <span>
             <strong>
-              {p.display_name || p.username} <LevelBadge level={p.level} />
+              {p.display_name || p.username} <LevelBadge level={p.level} userId={p.id} />
             </strong>
             <small dir="ltr">@{p.username}</small>
           </span>

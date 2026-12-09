@@ -1,4 +1,5 @@
 import { badgeForLevel } from "@/lib/phase2-schemas";
+import { useHiddenLevels } from "@/components/kt/verified";
 
 /** Gem shapes per level group, drawn for Kurd Tik: copper, silver, gold, diamond, royal. */
 const GEMS: Record<string, React.ReactNode> = {
@@ -30,13 +31,32 @@ const GEMS: Record<string, React.ReactNode> = {
   ),
 };
 
-/** Tapping a badge opens the level guide (see LevelInfoHost). */
-export function LevelBadge({ level }: { level: number | null }) {
+/**
+ * Tapping a badge opens the level guide (see LevelInfoHost). With `userId`, the badge is left
+ * out when that person turned "Show my level" off in Settings.
+ */
+export function LevelBadge({
+  level,
+  userId,
+}: {
+  level: number | null | undefined;
+  userId?: string | null | undefined;
+}) {
+  const hidden = useHiddenLevels(Boolean(userId));
+  if (userId && hidden?.has(userId)) return null;
   const value = level ?? 1;
   const group = badgeForLevel(value);
+  // The colour changes every five levels (lb-s1 … lb-s10), levels 40–49 share TikTok's
+  // shining purple (lb-tt) and 50 is black with a gold rim; the gem shape changes every ten.
+  const shade =
+    value > 50
+      ? ""
+      : value >= 40 && value <= 49
+        ? " lb-tt"
+        : ` lb-s${Math.max(1, Math.ceil(value / 5))}`;
   return (
     <span
-      className={`level-badge badge-${group}`}
+      className={`level-badge badge-${group}${shade}`}
       data-level={value}
       title={`${group} · Level ${value}`}
       aria-label={`${group} level ${value}`}

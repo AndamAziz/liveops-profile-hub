@@ -19,6 +19,7 @@ import android.util.Base64;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
@@ -224,6 +225,15 @@ public class MainActivity extends Activity {
 
     /** window.KurdTikNative: the Android share sheet, clipboard and Google sign-in for the web app. */
     private class NativeBridge {
+        /** Stories are open: Android blocks screenshots and screen recording (black frame) until off. */
+        @JavascriptInterface
+        public void secure(boolean on) {
+            runOnUiThread(() -> {
+                if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            });
+        }
+
         @JavascriptInterface
         public void openAuth(String provider) {
             if (!"google".equals(provider)) return;
@@ -259,6 +269,13 @@ public class MainActivity extends Activity {
     }
 
     private class ShellClient extends WebViewClient {
+        @Override
+        public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+            // A fresh page load never keeps the story screenshot block on.
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            super.onPageStarted(view, url, favicon);
+        }
+
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl();

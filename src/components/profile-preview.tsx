@@ -94,7 +94,7 @@ export function PersonDetails({
           <h2 className="flex flex-wrap items-center gap-2 text-xl font-semibold">
             {p.display_name || p.username}
             <VerifiedTick id={p.id} size={18} />
-            <LevelBadge level={p.level} />
+            <LevelBadge level={p.level} userId={p.id} />
           </h2>
           <p className="text-sm text-muted-foreground" dir="ltr">
             @{p.username}

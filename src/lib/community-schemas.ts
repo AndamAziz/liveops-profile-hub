@@ -40,6 +40,7 @@ export const communityRequestSchema = z.discriminatedUnion("op", [
     })
     .strict(),
   z.object({ op: z.literal("private_account"), private: z.boolean() }).strict(),
+  z.object({ op: z.literal("hide_level"), hide: z.boolean() }).strict(),
   z.object({ op: z.literal("blocked") }).strict(),
   z.object({ op: z.literal("close_account"), confirmation: z.literal("DELETE") }).strict(),
   z

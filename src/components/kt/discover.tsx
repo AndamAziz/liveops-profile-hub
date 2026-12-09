@@ -218,7 +218,7 @@ function CreatorCard({ person }: { person: Person }) {
           <DisplayName name={person.display_name || person.username || ""} />
           <VerifiedTick id={person.id} />
         </strong>
-        <LevelBadge level={person.level} />
+        <LevelBadge level={person.level} userId={person.id} />
         <small dir="ltr">@{person.username}</small>
         <small>
           {compactNumber(person.followers_count, locale)} {t("Followers")}
@@ -271,7 +271,7 @@ function SearchResults({ q, tab }: { q: string; tab: Tab }) {
                 <span>
                   <strong>
                     {p.display_name || p.username} <VerifiedTick id={p.id} />{" "}
-                    <LevelBadge level={p.level} />
+                    <LevelBadge level={p.level} userId={p.id} />
                   </strong>
                   <small dir="ltr">@{p.username}</small>
                   <small>

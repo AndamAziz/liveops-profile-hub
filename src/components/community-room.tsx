@@ -2289,6 +2289,16 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             }}
             onViewers={() => setSheet("viewers")}
             seatOnly
+            onLeaveSeat={
+              mySeat?.status === "active"
+                ? async () => {
+                    await seatAction(roomId, "leave");
+                    setSheet("");
+                    await cache.invalidateQueries({ queryKey: ["community-room", roomId] });
+                    void extras.refetch();
+                  }
+                : undefined
+            }
           />
         )}
       </Sheet>
@@ -4590,6 +4600,7 @@ function RoomSettings({
   onDone,
   onViewers,
   onLeavePk,
+  onLeaveSeat,
   seatOnly = false,
 }: {
   roomId: string;
@@ -4610,6 +4621,8 @@ function RoomSettings({
   onViewers: () => void;
   /** Host in a PK connection (or its victory lap): leave it and go back to their own LIVE. */
   onLeavePk?: (() => Promise<void>) | undefined;
+  /** A guest on the mic: give the seat back and stay in the LIVE as a viewer. */
+  onLeaveSeat?: (() => Promise<void>) | undefined;
 }) {
   const { t } = useI18n();
   const media = useStageState(roomId);
@@ -4672,6 +4685,30 @@ function RoomSettings({
           />
           {beautySupported() && <BeautyTool disabled={!media.camera} />}
         </div>
+      )}
+      {seatOnly && onLeaveSeat && (
+        <>
+          <button
+            type="button"
+            className="kt-btn kt-btn-ghost kt-settings-leavepk"
+            disabled={leaving}
+            onClick={() => {
+              setLeaving(true);
+              setError("");
+              void onLeaveSeat()
+                .catch(() => setError(t("Try again")))
+                .finally(() => setLeaving(false));
+            }}
+          >
+            {leaving ? <LoaderCircle className="spinner" size={16} /> : <LogOut size={16} />}
+            {t("Leave seat")}
+          </button>
+          {error && (
+            <p role="alert" className="kt-error">
+              {error}
+            </p>
+          )}
+        </>
       )}
       {!seatOnly && (
         <>

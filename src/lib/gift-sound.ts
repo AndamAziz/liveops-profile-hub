@@ -101,30 +101,6 @@ function noise(
   src.stop(at + dur + 0.05);
 }
 
-/** A tone that glides from one pitch to another (bird chirps, pops, sparkles). */
-function sweep(
-  c: AudioContext,
-  out: AudioNode,
-  at: number,
-  from: number,
-  to: number,
-  dur: number,
-  type: OscillatorType = "sine",
-  gain = 0.18,
-) {
-  const o = c.createOscillator();
-  const g = c.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(from, at);
-  o.frequency.exponentialRampToValueAtTime(to, at + dur);
-  g.gain.setValueAtTime(0.0001, at);
-  g.gain.exponentialRampToValueAtTime(gain, at + 0.01);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  o.connect(g).connect(out);
-  o.start(at);
-  o.stop(at + dur + 0.05);
-}
-
 function daf(c: AudioContext, out: AudioNode, at: number, bars = 2) {
   // doum . tek tek doum . tek .
   const pattern = [1, 0, 2, 2, 1, 0, 2, 0];
@@ -316,44 +292,6 @@ export function playGiftSound(artKey: string, rarity = "common") {
     case "entrance":
       chime(c, out, t, [0, 4, 7, 9]);
       noise(c, out, t, 0.6, "highpass", 5000, 0.05, 0.2);
-      break;
-    // Small gifts: short, clear and each its own, so every tap is heard.
-    case "nergiz":
-      // a narcissus sparkle: rising glints over a soft shimmer
-      [6, 8, 9].forEach((n, i) => tone(c, out, t + i * 0.06, HIJAZ[n]! * 2, 0.45, "sine", 0.2));
-      noise(c, out, t, 0.35, "highpass", 6000, 0.05, 0.02);
-      break;
-    case "tea":
-      // a glass of tea: the spoon clinks twice on the glass
-      [0, 0.13].forEach((d) => {
-        tone(c, out, t + d, 2637, 0.32, "sine", 0.2);
-        tone(c, out, t + d, 3951, 0.2, "sine", 0.1);
-      });
-      noise(c, out, t + 0.02, 0.05, "bandpass", 5000, 0.08);
-      break;
-    case "rose":
-      // a sweet harp arpeggio with a bell on top
-      pluck(c, out, t, [4, 6, 7, 9], 0.07);
-      tone(c, out, t + 0.3, HIJAZ[9]! * 2, 0.7, "sine", 0.14);
-      break;
-    case "pomegranate":
-      // a juicy pop, then a bright chime
-      sweep(c, out, t, 520, 140, 0.12, "sine", 0.35);
-      noise(c, out, t, 0.06, "bandpass", 1800, 0.18);
-      chime(c, out, t + 0.1, [4, 7, 9]);
-      break;
-    case "kew":
-      // the partridge (kew): two quick chirps
-      [0, 0.16].forEach((d) => {
-        sweep(c, out, t + d, 1800, 3200, 0.07, "sine", 0.22);
-        sweep(c, out, t + d + 0.07, 3000, 2200, 0.06, "sine", 0.16);
-      });
-      break;
-    case "klaw":
-      // a daf tek and a tembûr pluck
-      noise(c, out, t, 0.09, "highpass", 2500, 0.22);
-      tone(c, out, t, 110, 0.25, "sine", 0.35);
-      pluck(c, out, t + 0.08, [0, 4, 7], 0.09);
       break;
     case "entrance_royal":
       fanfare(c, out, t);

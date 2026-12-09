@@ -25,6 +25,12 @@ const art: Record<string, Draw> = {
   top_hat: faceIcon("top_hat", 4, 6, 56, 52),
   flower_crown: faceIcon("flower_crown", 1, 14, 62, 32),
   royal_crown: faceIcon("royal_crown", 5, 6, 54, 50),
+  heart_eyes: faceIcon("heart_eyes_icon", 4, 4, 56, 56),
+  cat_face: faceIcon("cat_icon", 4, 4, 56, 56),
+  mouth_rose: faceIcon("mouth_rose", 1, 18, 62, 20),
+  big_beard: faceIcon("beard_icon", 4, 4, 56, 56),
+  jamana: faceIcon("jamana", 4, 8, 56, 44),
+  angel_halo: faceIcon("halo_icon", 4, 4, 56, 56),
   gift: (id) => (
     <>
       <defs>

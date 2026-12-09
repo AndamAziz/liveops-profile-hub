@@ -239,6 +239,41 @@ export function playGiftSound(artKey: string, rarity = "common") {
       fanfare(c, out, t + 0.2);
       chime(c, out, t + 1.3, [4, 7, 9]);
       break;
+    case "heart_eyes":
+      // Two heartbeats and a sweet rising sigh.
+      tone(c, out, t + 0.1, 70, 0.14, "sine", 0.35);
+      tone(c, out, t + 0.28, 64, 0.16, "sine", 0.3);
+      tone(c, out, t + 0.7, 70, 0.14, "sine", 0.35);
+      tone(c, out, t + 0.88, 64, 0.16, "sine", 0.3);
+      chime(c, out, t + 0.5, [4, 7, 9, 11]);
+      break;
+    case "cat_face":
+      // A little "mew": a quick pitch slide up and down.
+      tone(c, out, t + 0.2, 700, 0.12, "triangle", 0.1);
+      tone(c, out, t + 0.3, 980, 0.18, "triangle", 0.1);
+      tone(c, out, t + 0.46, 760, 0.22, "triangle", 0.08);
+      chime(c, out, t + 0.9, [7, 9]);
+      break;
+    case "mouth_rose":
+      // A whoosh as the rose flies in, then a warm plucked phrase.
+      noise(c, out, t, 0.55, "bandpass", 900, 0.1, 0.35);
+      pluck(c, out, t + 0.6, [0, 2, 3, 5, 4], 0.2);
+      break;
+    case "big_beard":
+      tone(c, out, t + 0.1, 98, 0.5, "sawtooth", 0.06);
+      tone(c, out, t + 0.35, 82, 0.6, "sawtooth", 0.05);
+      daf(c, out, t + 0.8, 1);
+      break;
+    case "jamana":
+      daf(c, out, t + 0.1, 2);
+      pluck(c, out, t + 0.5, [0, 1, 4, 5, 4, 1], 0.17);
+      break;
+    case "angel_halo":
+      noise(c, out, t, 1.4, "highpass", 7000, 0.04, 0.6);
+      chime(c, out, t + 0.2, [7, 9, 11, 14]);
+      tone(c, out, t + 0.3, 880, 1.6, "sine", 0.05);
+      tone(c, out, t + 0.3, 1320, 1.6, "sine", 0.03);
+      break;
     case "entrance":
       chime(c, out, t, [0, 4, 7, 9]);
       noise(c, out, t, 0.6, "highpass", 5000, 0.05, 0.2);

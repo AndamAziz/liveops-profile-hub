@@ -1,8 +1,10 @@
 /**
  * Face gifts land on the receiving person's face on the LIVE: a heart that kisses their cheek,
- * glasses on their eyes, a hat, flower crown or crown on their head. The face is found on the
- * viewer's own phone (src/lib/face-track.ts) from the video on that person's stage tile; with
- * the camera off (or before the detector is ready) the gift sits on their picture instead.
+ * glasses on their eyes, hats and crowns on their head, heart eyes, a cat face, a beard, a rose
+ * in the mouth, a halo with wings, a Kurdish jamana. The face is read on the viewer's own phone
+ * (src/lib/face-track.ts, MediaPipe Face Landmarker: 478 points plus expressions) from the video
+ * on that person's stage tile; with the camera off (or before the model is ready) the gift sits
+ * on their picture instead.
  */
 export const FACE_GIFTS = [
   "kiss_heart",
@@ -10,6 +12,12 @@ export const FACE_GIFTS = [
   "top_hat",
   "flower_crown",
   "royal_crown",
+  "heart_eyes",
+  "cat_face",
+  "mouth_rose",
+  "big_beard",
+  "jamana",
+  "angel_halo",
 ] as const;
 export type FaceGiftKey = (typeof FACE_GIFTS)[number];
 
@@ -21,54 +29,99 @@ export function isFaceGift(art: string | null | undefined): art is FaceGiftKey {
 }
 
 /**
- * A face in page pixels: the face box centre and size, the point between the eyes, the eye
- * distance, the mouth, and how far the head is tilted (radians, clockwise).
+ * A face in page pixels. Points: face centre, head top (hairline), the eye further left and
+ * further right on screen, nose tip, mouth centre and upper lip, chin, the cheek on the screen's
+ * right, and the temple on each side. Sizes: face width and height, eye distance, mouth width.
+ * Pose and expression: roll (radians, clockwise), yaw (-1 turned to screen-left … 1
+ * screen-right), and jaw (mouth open), smile and blink from 0 to 1.
  */
 export type Face = {
   cx: number;
   cy: number;
   w: number;
   h: number;
-  ex: number;
-  ey: number;
+  hx: number;
+  hy: number;
+  lx: number;
+  ly: number;
+  rx: number;
+  ry: number;
   ed: number;
+  nx: number;
+  ny: number;
   mx: number;
   my: number;
+  ux: number;
+  uy: number;
+  mw: number;
+  chx: number;
+  chy: number;
+  kx: number;
+  ky: number;
+  tlx: number;
+  tly: number;
+  trx: number;
+  try: number;
   roll: number;
+  yaw: number;
+  jaw: number;
+  smile: number;
+  blink: number;
 };
 
 type Rect = { left: number; top: number; width: number; height: number };
 type Point = { x: number; y: number };
 
-/** Where a face probably is when it cannot be seen: on the picture circle, or a selfie's usual spot. */
-export function guessFace(tile: Rect, avatar?: Rect | null): Face {
-  if (avatar && avatar.width > 0) {
-    const w = avatar.width * 0.92;
-    const cx = avatar.left + avatar.width / 2;
-    const cy = avatar.top + avatar.height / 2;
-    return faceFromBox(cx, cy, w, w * 1.08, 0);
-  }
-  const w = Math.min(tile.width * 0.42, tile.height * 0.3);
-  return faceFromBox(tile.left + tile.width / 2, tile.top + tile.height * 0.38, w, w * 1.25, 0);
-}
-
-function faceFromBox(cx: number, cy: number, w: number, h: number, roll: number): Face {
+/** A face built from its centre and size alone (a picture circle, or the usual selfie spot). */
+export function faceFromBox(cx: number, cy: number, w: number, h: number): Face {
+  const ed = w * 0.42;
   return {
     cx,
     cy,
     w,
     h,
-    ex: cx,
-    ey: cy - h * 0.12,
-    ed: w * 0.42,
+    hx: cx,
+    hy: cy - h * 0.56,
+    lx: cx - ed / 2,
+    ly: cy - h * 0.1,
+    rx: cx + ed / 2,
+    ry: cy - h * 0.1,
+    ed,
+    nx: cx,
+    ny: cy + h * 0.08,
     mx: cx,
     my: cy + h * 0.27,
-    roll,
+    ux: cx,
+    uy: cy + h * 0.21,
+    mw: w * 0.36,
+    chx: cx,
+    chy: cy + h * 0.5,
+    kx: cx + w * 0.27,
+    ky: cy + h * 0.13,
+    tlx: cx - w * 0.5,
+    tly: cy - h * 0.14,
+    trx: cx + w * 0.5,
+    try: cy - h * 0.14,
+    roll: 0,
+    yaw: 0,
+    jaw: 0,
+    smile: 0,
+    blink: 0,
   };
 }
 
+/** Where a face probably is when it cannot be seen: on the picture circle, or a selfie's usual spot. */
+export function guessFace(tile: Rect, avatar?: Rect | null): Face {
+  if (avatar && avatar.width > 0) {
+    const w = avatar.width * 0.92;
+    return faceFromBox(avatar.left + avatar.width / 2, avatar.top + avatar.height / 2, w, w * 1.08);
+  }
+  const w = Math.min(tile.width * 0.42, tile.height * 0.3);
+  return faceFromBox(tile.left + tile.width / 2, tile.top + tile.height * 0.38, w, w * 1.25);
+}
+
 /**
- * Maps a detection on the video's own pixels to the page, the way the video is drawn:
+ * Maps a point on the video's own pixels to the page, the way the video is drawn:
  * object-fit cover or contain inside its box, and mirrored for a front camera.
  */
 export function mapVideoPoint(
@@ -89,44 +142,96 @@ export function mapVideoPoint(
   return { x: box.left + x, y: box.top + oy + p.y * s };
 }
 
+/** Face mesh points used here (MediaPipe's 478-point face mesh). */
+const LM = {
+  top: 10,
+  chin: 152,
+  nose: 1,
+  upperLip: 0,
+  lipIn1: 13,
+  lipIn2: 14,
+  mouthA: 61,
+  mouthB: 291,
+  eyeA: [33, 133, 159, 145],
+  eyeB: [263, 362, 386, 374],
+  edgeA: 234,
+  edgeB: 454,
+  cheekA: 205,
+  cheekB: 425,
+} as const;
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
 /**
- * A face from a detector's box and keypoints (eyes, nose, mouth; normalised to the frame),
- * already mapped to the page through `map`.
+ * A face from face-mesh landmarks (normalised to the frame) and blendshape scores, mapped to the
+ * page through `map`. Left/right always mean the screen, so a mirrored camera reads the same.
  */
-export function faceFromDetection(
-  bbox: { originX: number; originY: number; width: number; height: number },
-  keypoints: { x: number; y: number }[],
+export function faceFromLandmarks(
+  lm: { x: number; y: number }[],
+  shapes: Record<string, number>,
   frame: { width: number; height: number },
   map: (p: Point) => Point,
-): Face {
-  const a = map({ x: bbox.originX, y: bbox.originY });
-  const b = map({ x: bbox.originX + bbox.width, y: bbox.originY + bbox.height });
-  const cx = (a.x + b.x) / 2;
-  const cy = (a.y + b.y) / 2;
-  const w = Math.abs(b.x - a.x);
-  const h = Math.abs(b.y - a.y);
-  const kp = (i: number) => {
-    const k = keypoints[i];
-    return k ? map({ x: k.x * frame.width, y: k.y * frame.height }) : null;
+): Face | null {
+  if (lm.length < 455) return null;
+  const at = (i: number) => map({ x: lm[i]!.x * frame.width, y: lm[i]!.y * frame.height });
+  const avg = (ids: readonly number[]) => {
+    const ps = ids.map(at);
+    return {
+      x: ps.reduce((s, p) => s + p.x, 0) / ps.length,
+      y: ps.reduce((s, p) => s + p.y, 0) / ps.length,
+    };
   };
-  const e1 = kp(0);
-  const e2 = kp(1);
-  const mouth = kp(3);
-  if (!e1 || !e2) return faceFromBox(cx, cy, w, h, 0);
-  // The eye that is further left on screen comes first, so the tilt reads the same mirrored or not.
-  const [l, r] = e1.x <= e2.x ? [e1, e2] : [e2, e1];
-  const roll = Math.atan2(r.y - l.y, r.x - l.x);
+  const pair = (a: Point, b: Point) => (a.x <= b.x ? [a, b] : [b, a]) as [Point, Point];
+  const [l, r] = pair(avg(LM.eyeA), avg(LM.eyeB));
+  const [tl, tr] = pair(at(LM.edgeA), at(LM.edgeB));
+  const [, cr] = pair(at(LM.cheekA), at(LM.cheekB));
+  const [ma, mb] = pair(at(LM.mouthA), at(LM.mouthB));
+  const top = at(LM.top);
+  const chin = at(LM.chin);
+  const nose = at(LM.nose);
+  const lip = at(LM.upperLip);
+  const m1 = at(LM.lipIn1);
+  const m2 = at(LM.lipIn2);
+  const w = Math.hypot(tr.x - tl.x, tr.y - tl.y);
+  const h = Math.hypot(chin.x - top.x, chin.y - top.y);
+  const gap = Math.hypot(m2.x - m1.x, m2.y - m1.y);
+  // Yaw: where the nose sits between the two sides of the face (0.5 is straight on).
+  const t = (nose.x - tl.x) / Math.max(1, tr.x - tl.x);
+  const smile = ((shapes["mouthSmileLeft"] ?? 0) + (shapes["mouthSmileRight"] ?? 0)) / 2;
+  const blink = ((shapes["eyeBlinkLeft"] ?? 0) + (shapes["eyeBlinkRight"] ?? 0)) / 2;
   return {
-    cx,
-    cy,
+    cx: (top.x + chin.x) / 2,
+    cy: (top.y + chin.y) / 2,
     w,
     h,
-    ex: (l.x + r.x) / 2,
-    ey: (l.y + r.y) / 2,
+    hx: top.x,
+    hy: top.y,
+    lx: l.x,
+    ly: l.y,
+    rx: r.x,
+    ry: r.y,
     ed: Math.hypot(r.x - l.x, r.y - l.y),
-    mx: mouth?.x ?? cx,
-    my: mouth?.y ?? cy + h * 0.27,
-    roll,
+    nx: nose.x,
+    ny: nose.y,
+    mx: (m1.x + m2.x) / 2,
+    my: (m1.y + m2.y) / 2,
+    ux: lip.x,
+    uy: lip.y,
+    mw: Math.hypot(mb.x - ma.x, mb.y - ma.y),
+    chx: chin.x,
+    chy: chin.y,
+    kx: cr.x,
+    ky: cr.y,
+    tlx: tl.x,
+    tly: tl.y,
+    trx: tr.x,
+    try: tr.y,
+    roll: Math.atan2(r.y - l.y, r.x - l.x),
+    yaw: clamp((t - 0.5) * 2.4, -1, 1),
+    // The expression score, or the gap between the lips (wide open ≈ 14% of the face height).
+    jaw: clamp(Math.max(shapes["jawOpen"] ?? 0, (gap / Math.max(1, h) - 0.02) / 0.12), 0, 1),
+    smile: clamp(smile, 0, 1),
+    blink: clamp(blink, 0, 1),
   };
 }
 
@@ -138,19 +243,20 @@ export function blendFace(from: Face, to: Face, k: number): Face {
   return out;
 }
 
-/** Anchor points (page pixels) for each kind of gift: head top, between the eyes, the cheek. */
-export function faceAnchors(f: Face) {
+/** The head-top anchor: a little above the hairline, along the head's own "up". */
+export function headAnchor(f: Face, lift = 0.16) {
   const up = { x: Math.sin(f.roll), y: -Math.cos(f.roll) };
-  const right = { x: Math.cos(f.roll), y: Math.sin(f.roll) };
-  const lift = f.h * 0.62;
-  return {
-    head: { x: f.cx + up.x * lift, y: f.cy + up.y * lift },
-    eyes: { x: f.ex, y: f.ey },
-    // The cheek on the viewer's right, between the eye line and the mouth.
-    cheek: {
-      x: (f.ex + f.mx) / 2 + right.x * f.w * 0.3,
-      y: (f.ey + f.my) / 2 + right.y * f.w * 0.3,
-    },
-    deg: (f.roll * 180) / Math.PI,
-  };
+  return { x: f.hx + up.x * f.h * lift, y: f.hy + up.y * f.h * lift };
+}
+
+/**
+ * A spring for things that hang or stick out (beard, tassels, a rose stem): the head moving
+ * sideways (px per second) swings them the other way, then they settle. Returns the new angle
+ * (degrees) and its speed.
+ */
+export function swingStep(angle: number, speed: number, headVx: number, dt: number) {
+  const target = clamp(-headVx * 0.06, -24, 24);
+  const accel = (target - angle) * 60 - speed * 7;
+  const v = speed + accel * dt;
+  return { angle: clamp(angle + v * dt, -30, 30), speed: v };
 }

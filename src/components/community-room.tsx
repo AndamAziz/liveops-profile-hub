@@ -128,6 +128,7 @@ import { compactNumber } from "@/lib/video-queries";
 import { battleSnapshotSchema, type LiveSnapshot } from "@/lib/phase3-schemas";
 import { OWN_POINTS_MS, withOwnGifts, type OwnPoints } from "@/lib/pk-own-points";
 import { teamSupporters } from "@/lib/pk-supporters";
+import { PkEmoji } from "./kt/pk-emoji";
 import { applyScoreSignal, giftSignal, newerOrSame, scoreSignal } from "@/lib/live-signals";
 import {
   battlePlaces,
@@ -2921,6 +2922,26 @@ export function BattleView({
     teams ? (side.team === myTeam ? "is-pink" : "is-blue") : side === left ? "is-pink" : "is-blue";
 
   const notice = pkNotice(battle, now + offset);
+  // This room's own result, revealed in the middle for the first seconds of the victory lap
+  // (WIN with a horn-blowing face, LOSE with a sobbing one), and a clash at the match start.
+  const clock = now + offset;
+  const mySide = sides.find((x) => x.room_id === roomId) ?? left;
+  const myResult = !lap
+    ? null
+    : multi && !teams
+      ? battle.result === "draw" || !battle.winner_id
+        ? "draw"
+        : (places.get(mySide.user_id) ?? 1) === 1
+          ? "win"
+          : "lose"
+      : outcome(mySide);
+  const lapAge = lap && battle.ends_at ? clock - Date.parse(battle.ends_at) : Infinity;
+  const showReveal = Boolean(myResult) && lapAge >= -1000 && lapAge < 6500;
+  const showClash =
+    battle.phase === "countdown" ||
+    (battle.phase === "active" &&
+      Boolean(battle.starts_at) &&
+      clock - Date.parse(battle.starts_at ?? "") < 2200);
   // Each other host can be silenced on their own: muted here (this room's switch for them, or
   // the old all-hosts switch), or they muted this room. Their sound never plays in this LIVE.
   const mutedHere = (room: string) => opponentMuted || mutedRooms.includes(room);
@@ -3127,12 +3148,20 @@ export function BattleView({
             {leftScore.toLocaleString()}
           </span>
           <span className="kt-battle-blue">{rightScore.toLocaleString()}</span>
-          <i className="kt-battle-spark" style={{ left: `${share}%` }} />
+          {myResult === "win" || myResult === "lose" ? (
+            <i className="kt-battle-spark is-emoji" style={{ left: `${share}%` }}>
+              <PkEmoji kind={myResult === "win" ? "cool" : "cry"} />
+            </i>
+          ) : (
+            <i className="kt-battle-spark" style={{ left: `${share}%` }} />
+          )}
         </div>
       )}
       <div className="kt-battle-videos" data-n={n}>
         {sides.map((side) => {
           const result = outcome(side);
+          // 1 vs 1 and 2 vs 2: the corner pill turns into WIN ×streak / LOSE / DRAW in the lap.
+          const corner = multi && !teams ? null : result;
           const mine = side.room_id === roomId;
           const place = places.get(side.user_id) ?? 1;
           return (
@@ -3142,10 +3171,18 @@ export function BattleView({
               data-opponent={mine ? undefined : side.user_id}
             >
               <span
-                className="kt-battle-wins"
+                className={`kt-battle-wins ${corner ? `is-${corner}` : ""}`}
                 title={`${side.name} · ${side.wins.toLocaleString()} ${t("Win")}`}
               >
-                WIN ×{side.streak.toLocaleString()}
+                {corner === "lose" ? (
+                  <b>LOSE</b>
+                ) : corner === "draw" ? (
+                  <b>DRAW</b>
+                ) : (
+                  <>
+                    <b>WIN</b> ×{side.streak.toLocaleString()}
+                  </>
+                )}
               </span>
               <LiveStage
                 roomId={side.room_id}
@@ -3213,19 +3250,7 @@ export function BattleView({
                   >
                     {place === 1 && <Crown size={14} />} {t(placeLabel(place))}
                   </span>
-                ) : (
-                  <span className={`kt-battle-result is-${result}`}>
-                    {result === "win" ? (
-                      <>
-                        <Crown size={14} /> {t("WIN")}
-                      </>
-                    ) : result === "lose" ? (
-                      t("LOSE")
-                    ) : (
-                      t("DRAW")
-                    )}
-                  </span>
-                ))}
+                ) : null)}
             </div>
           );
         })}
@@ -3284,10 +3309,26 @@ export function BattleView({
           </div>
         )}
         {failed && !connected && <span className="kt-battle-failed is-floating">{failed}</span>}
+        {showClash && (
+          <div className="kt-pk-clash" key={`clash-${battle.id}`} aria-hidden="true">
+            <span className="kt-pk-clash-flash" />
+            <PkEmoji kind="clash" glove="#ff3d6e" className="kt-clash-l" />
+            <PkEmoji kind="clash" glove="#2fb4ff" className="kt-clash-r" mirror />
+          </div>
+        )}
         {battle.phase === "countdown" && seconds > 0 && (
           <span key={seconds} className="kt-battle-count">
             {seconds}
           </span>
+        )}
+        {showReveal && myResult && (
+          <div className={`kt-pk-reveal is-${myResult}`} key={`reveal-${battle.id}`} role="status">
+            <span className="kt-pk-reveal-beam" aria-hidden="true" />
+            <b className="kt-pk-reveal-word">
+              {t(myResult === "win" ? "WIN" : myResult === "lose" ? "LOSE" : "DRAW")}
+            </b>
+            <PkEmoji kind={myResult === "win" ? "win" : myResult === "lose" ? "cry" : "cool"} />
+          </div>
         )}
       </div>
       {connected ? (

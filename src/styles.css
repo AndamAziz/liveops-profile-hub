@@ -2933,3 +2933,11 @@ button.kt-pk-chip{cursor:pointer}
 @keyframes kt-milestone { 0% { opacity: 0; transform: translateY(-6px) scale(.7); } 10% { opacity: 1; transform: none; } 14% { transform: scale(1.08); } 20% { transform: none; } 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(-4px); } }
 @keyframes kt-confetti { 0% { opacity: 1; transform: translate(0, 0) rotate(0) scale(.6); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 18px)) rotate(var(--r)) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .kt-like-confetti { display: none; } .kt-like-milestone { animation-duration: 2.8s; } }
+/* One accent for the whole app: TikTok red/pink instead of the orange ember (avatars, LIVE rings, muted and off states) */
+:root, .dark { --primary: #fe2c55; --kt-crimson: #fe2c55; --kt-ember: #ff5c8a; --accent-foreground: #ff8fab; --kt-grad: linear-gradient(135deg, #fe2c55 0%, #ff4778 55%, #ff7aa2 100%); --kt-grad-soft: linear-gradient(135deg, rgb(254 44 85 / .18), rgb(255 92 138 / .12)); }
+.kt-stage-hostmute > * { background: rgb(254 44 85 / .92); }
+.kt-tile-own button.is-off { background: rgb(254 44 85 / .92); }
+.kt-tile-own button.is-leave { color: #fe2c55; }
+.kt-mini.is-off .kt-mini-mic { background: #fe2c55; }
+.kt-tool.is-off > i { color: #ff5c8a; background: rgb(254 44 85 / .14); }
+.kt-note-icon.kind-video_like, .kt-seats-icon.is-audio, .kt-note-icon.kind-live_started, .kt-gift-sendbar.is-combo .kt-gift-sendbar-go { background: linear-gradient(135deg, #fe2c55, #ff5c8a); }

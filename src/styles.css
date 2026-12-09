@@ -3297,3 +3297,30 @@ button.kt-pk-chip{cursor:pointer}
 @keyframes kt-fx-wing { 0% { transform: scale(0) rotate(30deg); opacity: 0; } 12% { transform: scale(1.06) rotate(-4deg); opacity: 1; } 18%, 88% { transform: scale(1) rotate(0); opacity: 1; } 100% { transform: scale(.4); opacity: 0; } }
 @keyframes kt-fx-flap { from { transform: rotate(0); } to { transform: rotate(14deg) scale(.96, 1.02); } }
 @media (prefers-reduced-motion: reduce) { .kt-fx-floaters, .kt-fx-ear-l, .kt-fx-ear-r, .kt-fx-whiskers, .kt-fx-wing svg, .kt-fx-halo svg, .kt-fx-heye svg { animation: none; } }
+
+/* PK sides with mic guests, TikTok style: the host keeps the whole side and each guest is a
+   small rounded square in a column on the side's outer edge (pink: left, blue: right), with
+   coins on top and the name underneath, so guests never take half of the LIVE. */
+.kt-stage.is-compact.is-team { --gs: 58px; }
+.kt-battle-videos[data-n="3"] .kt-stage.is-compact.is-team, .kt-battle-videos[data-n="4"] .kt-stage.is-compact.is-team { --gs: 44px; }
+.kt-stage.is-compact.is-team .kt-stage-grid { display: block; }
+.kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile.is-host { position: absolute; inset: 0; }
+.kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile:not(.is-host) { position: absolute; z-index: 4; top: calc(30px + var(--gi, 0) * (var(--gs) + 5px)); inset-inline-start: 6px; width: var(--gs); height: var(--gs); border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1.5px oklch(1 0 0 / .55), 0 4px 12px oklch(0 0 0 / .45); background: oklch(0.22 0.02 270); }
+.kt-battle-side.is-blue .kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile:not(.is-host) { inset-inline-start: auto; inset-inline-end: 6px; }
+.kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile:nth-child(3) { --gi: 1; }
+.kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile:nth-child(4) { --gi: 2; }
+.kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile:nth-child(5) { --gi: 3; }
+.kt-stage.is-compact.is-team .kt-tile.is-host .kt-tile-avatar .kt-avatar { width: 72px !important; height: 72px !important; font-size: 26px !important; }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-avatar .kt-avatar { width: calc(var(--gs) * .52) !important; height: calc(var(--gs) * .52) !important; font-size: 12px !important; box-shadow: none; }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-label { inset-inline: 0; bottom: 0; max-width: none; height: 15px; padding: 0 3px; justify-content: center; border-radius: 0; font-size: 9px; background: oklch(0 0 0 / .55); }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-label * { font-size: 9px; }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-points { top: 2px; bottom: auto; inset-inline-start: 2px; height: 14px; padding: 0 4px 0 2px; gap: 2px; font-size: 9px; border-radius: 6px; }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-points svg { width: 9px; height: 9px; }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-mute { top: 2px; bottom: auto; inset-inline-end: 2px; width: 15px; height: 15px; }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-mute svg { width: 9px; height: 9px; }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-follow { display: none; }
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host):has(.kt-tile-mute) .kt-tile-label { inset-inline-end: 0; max-width: none; }
+.kt-stage.is-compact.is-team .kt-tile.is-speaking:not(.is-host) { box-shadow: 0 0 0 2px oklch(0.8 0.13 200), 0 4px 12px oklch(0 0 0 / .45); }
+.kt-stage.is-team > .kt-stage-status { bottom: 0; }
+.kt-battle-side.is-blue:has(.kt-stage.is-team) .kt-battle-mute { right: auto; left: 6px; }
+.kt-battle-side.is-pink:has(.kt-stage.is-team) .kt-battle-forfeit { left: auto; right: 6px; }

@@ -186,7 +186,7 @@ function FollowRow({
         <strong>
           <span className="kt-follow-name">{name}</span>
           <VerifiedTick id={person.id} size={14} />
-          <LevelBadge level={person.level} />
+          <LevelBadge level={person.level} userId={person.id} />
         </strong>
         <small>
           <span dir="ltr">@{person.username}</span>

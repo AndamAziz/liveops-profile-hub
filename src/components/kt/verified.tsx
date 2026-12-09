@@ -3,20 +3,32 @@ import { z } from "zod";
 import { authenticatedApi } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
 
-/** Ids of verified (blue tick) accounts; a short public list, cached for a few minutes. */
-export function useVerified() {
-  const q = useQuery({
+const presentationSchema = z.object({
+  verified: z.array(z.string()),
+  hiddenLevels: z.array(z.string()).default([]),
+});
+/** Verified (blue tick) ids and ids that hide their level badge: short public lists, cached a few minutes. */
+function usePresentation(enabled = true) {
+  return useQuery({
     queryKey: ["verified-accounts"],
-    queryFn: async () =>
-      new Set(
-        z
-          .object({ verified: z.array(z.string()) })
-          .parse(await authenticatedApi("community", { op: "verified" })).verified,
-      ),
+    queryFn: async () => {
+      const r = presentationSchema.parse(await authenticatedApi("community", { op: "verified" }));
+      return { verified: new Set(r.verified), hiddenLevels: new Set(r.hiddenLevels) };
+    },
     staleTime: 5 * 60_000,
     retry: 1,
-  });
-  return q.data;
+    enabled,
+  }).data;
+}
+
+/** Ids of verified (blue tick) accounts. */
+export function useVerified() {
+  return usePresentation()?.verified;
+}
+
+/** Ids of accounts that turned their level badge off in Settings (pass false to skip loading). */
+export function useHiddenLevels(enabled = true) {
+  return usePresentation(enabled)?.hiddenLevels;
 }
 
 /** The blue tick, shown only when the account is verified. */

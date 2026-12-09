@@ -281,7 +281,7 @@ export function VideoSlide({
           <Link to="/profile/$userId" params={{ userId: video.author.id }} className="kt-meta-name">
             <strong>{name}</strong>
             <VerifiedTick id={video.author.id} />
-            <LevelBadge level={video.author.level} />
+            <LevelBadge level={video.author.level} userId={video.author.id} />
             <span className="kt-meta-time">· {timeAgo(video.created_at, locale)}</span>
           </Link>
           {video.visibility !== "public" && (

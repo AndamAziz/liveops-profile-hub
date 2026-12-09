@@ -96,7 +96,7 @@ export function CommunityHome() {
                   <strong>{r.title}</strong>
                   <span className="flex items-center gap-2">
                     {r.display_name}
-                    <LevelBadge level={r.level} />
+                    <LevelBadge level={r.level} userId={r.host_id} />
                   </span>
                 </Link>
               </Button>
@@ -133,7 +133,7 @@ export function CommunityHome() {
                 <span className="min-w-0 text-start">
                   <span className="flex items-center gap-2 break-words">
                     {p.display_name || p.username}
-                    <LevelBadge level={p.level} />
+                    <LevelBadge level={p.level} userId={p.id} />
                   </span>
                   <span className="text-xs text-muted-foreground" dir="ltr">
                     @{p.username}

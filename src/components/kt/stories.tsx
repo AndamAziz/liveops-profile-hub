@@ -402,7 +402,7 @@ function StoryViewer({
             <Avatar src={group.avatar_url} name={group.name} size={34} />
             <span>
               <strong>
-                {group.name} <LevelBadge level={group.level} />
+                {group.name} <LevelBadge level={group.level} userId={group.user_id} />
               </strong>
               <small>
                 <Clock size={11} /> {timeAgo(story.created_at, locale)}
@@ -469,7 +469,7 @@ function StoryViewers({ story }: { story: string }) {
           <Avatar src={v.avatar_url} name={v.name} size={38} />
           <span>
             <strong>
-              {v.name} <LevelBadge level={v.level} />
+              {v.name} <LevelBadge level={v.level} userId={v.user_id} />
             </strong>
             <small>{timeAgo(v.viewed_at, locale)}</small>
           </span>

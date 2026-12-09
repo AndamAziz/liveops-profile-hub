@@ -141,7 +141,7 @@ export function ProfilePage({ id }: { id: string }) {
               <h1 className={[...name].length > 14 ? "is-long" : ""}>
                 <DisplayName name={name} />
                 <VerifiedTick id={id} size={20} />
-                <LevelBadge level={level} />
+                <LevelBadge level={level} userId={id} />
               </h1>
               <p dir="ltr">@{username}</p>
             </div>
@@ -826,6 +826,7 @@ function FollowPrivacy({
     following_list_visibility: ListVisibility;
     followers_list_visibility: ListVisibility;
     private_account: boolean;
+    hide_level?: boolean | undefined;
   };
 }) {
   const { t } = useI18n();
@@ -836,6 +837,23 @@ function FollowPrivacy({
   });
   const [state, setState] = useState<"" | "saving" | "saved" | "error">("");
   const [closed, setClosed] = useState(initial.private_account);
+  const [showLevel, setShowLevel] = useState(!initial.hide_level);
+  async function saveShowLevel(next: boolean) {
+    setShowLevel(next);
+    setState("saving");
+    try {
+      await community({ data: { op: "hide_level", hide: !next } });
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: ["community-account"] }),
+        // Everyone's badges read this list, so the change shows at once here too.
+        cache.invalidateQueries({ queryKey: ["verified-accounts"] }),
+      ]);
+      setState("saved");
+    } catch {
+      setShowLevel(!next);
+      setState("error");
+    }
+  }
   async function savePrivate(next: boolean) {
     setClosed(next);
     setState("saving");
@@ -905,6 +923,21 @@ function FollowPrivacy({
           checked={closed}
           onCheckedChange={(v) => void savePrivate(v)}
           aria-label={t("Private account")}
+        />
+      </div>
+      <div className="kt-privacy-row">
+        <span>
+          <strong>{t("Show my level")}</strong>
+          <small>
+            {t(
+              "Your level badge in comments, LIVE rooms and your profile. When it is off, nobody sees it and your entrance and level-up effects are not shown.",
+            )}
+          </small>
+        </span>
+        <Switch
+          checked={showLevel}
+          onCheckedChange={(v) => void saveShowLevel(v)}
+          aria-label={t("Show my level")}
         />
       </div>
       {row("following", "Following list")}

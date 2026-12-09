@@ -25,7 +25,10 @@ vi.mock("@/lib/community-queries", async (orig) => ({
 }));
 vi.mock("@/lib/live-hosts", () => ({ useLiveHosts: () => new Map<string, string>() }));
 vi.mock("@/lib/community.functions", () => ({ community: vi.fn() }));
-vi.mock("@/components/kt/verified", () => ({ VerifiedTick: () => null }));
+vi.mock("@/components/kt/verified", () => ({
+  VerifiedTick: () => null,
+  useHiddenLevels: () => undefined,
+}));
 vi.mock("@tanstack/react-router", async (orig) => ({
   ...(await orig<typeof import("@tanstack/react-router")>()),
   Link: ({

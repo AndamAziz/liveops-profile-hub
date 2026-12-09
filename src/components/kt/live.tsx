@@ -116,7 +116,7 @@ export function LivePage() {
                     <Avatar src={r.avatar_url} name={r.display_name} size={28} />
                     <span className="kt-live-tile-name">{r.display_name}</span>
                     <VerifiedTick id={r.host_id} size={13} />
-                    <LevelBadge level={r.level} />
+                    <LevelBadge level={r.level} userId={r.host_id} />
                   </span>
                 </span>
               </Link>

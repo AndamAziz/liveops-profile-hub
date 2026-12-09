@@ -321,7 +321,7 @@ export function PkPanel({
                 <Avatar src={h.avatar_url} name={h.name} size={46} live />
                 <span>
                   <strong>
-                    {h.name} <LevelBadge level={h.level ?? 1} />
+                    {h.name} <LevelBadge level={h.level ?? 1} userId={h.host_id} />
                   </strong>
                   <small>
                     {h.pk_hosts > 0 && (
@@ -437,7 +437,7 @@ export function PkIncoming({
         <Avatar src={null} name={from?.name} size={44} live />
         <span>
           <strong>
-            {from?.name ?? "—"} <LevelBadge level={from?.level ?? 1} />
+            {from?.name ?? "—"} <LevelBadge level={from?.level ?? 1} userId={from?.user_id} />
           </strong>
           <small>
             {connect
@@ -523,7 +523,8 @@ export function PkJoinIncoming({
         <Avatar src={invite.avatar_url} name={invite.name} size={44} live />
         <span>
           <strong>
-            {invite.name} <LevelBadge level={invite.level ?? 1} />
+            {invite.name}{" "}
+            <LevelBadge level={invite.level ?? 1} userId={invite.from_id ?? invite.invited_by} />
           </strong>
           <small>
             {asking

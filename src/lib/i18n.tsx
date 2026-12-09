@@ -661,6 +661,12 @@ const words: Record<string, [string, string]> = {
   ],
   "Boost in {n}s": ["بووست دوای {n} چرکە", "التعزيز بعد {n} ث"],
   "You sent {n} likes": ["{n} لایکت ناردووە", "أرسلت {n} إعجاب"],
+  "Show my level": ["لیڤڵەکەم پیشان بدە", "إظهار مستواي"],
+  "Your level badge in comments, LIVE rooms and your profile. When it is off, nobody sees it and your entrance and level-up effects are not shown.":
+    [
+      "نیشانەی لیڤڵەکەت لە کۆمێنت، ژووری LIVE و پرۆفایلەکەت. کاتێک کوژاوەیە، کەس نایبینێت و ئەنیمەیشنی هاتنە ژوورەوە و بەرزبوونەوەی لیڤڵیشت پیشان نادرێت.",
+      "شارة مستواك في التعليقات وغرف البث وملفك الشخصي. عند إيقافها لا يراها أحد ولا تظهر مؤثرات دخولك أو ارتفاع مستواك.",
+    ],
   "×{n} points": ["×{n} خاڵ", "×{n} نقاط"],
   "PK match points": ["خاڵەکانی یاری PK", "نقاط مباراة PK"],
   "Gifts to your wallet": ["گیفت بۆ جزدانەکەت", "هدايا إلى محفظتك"],

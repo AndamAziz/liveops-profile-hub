@@ -34,8 +34,14 @@ const GEMS: Record<string, React.ReactNode> = {
 export function LevelBadge({ level }: { level: number | null }) {
   const value = level ?? 1;
   const group = badgeForLevel(value);
-  // The colour changes every five levels (lb-s1 … lb-s10); the gem shape every ten.
-  const shade = value <= 50 ? ` lb-s${Math.max(1, Math.ceil(value / 5))}` : "";
+  // The colour changes every five levels (lb-s1 … lb-s10), levels 40–49 share TikTok's
+  // shining purple (lb-tt) and 50 is black with a gold rim; the gem shape changes every ten.
+  const shade =
+    value > 50
+      ? ""
+      : value >= 40 && value <= 49
+        ? " lb-tt"
+        : ` lb-s${Math.max(1, Math.ceil(value / 5))}`;
   return (
     <span
       className={`level-badge badge-${group}${shade}`}

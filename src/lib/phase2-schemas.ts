@@ -34,6 +34,11 @@ export const artworkKeys = [
   "dark_dragon",
   "roaring_lion",
   "fox_lion",
+  "kiss_heart",
+  "cool_glasses",
+  "top_hat",
+  "flower_crown",
+  "royal_crown",
 ] as const;
 export const giftEditSchema = z
   .object({

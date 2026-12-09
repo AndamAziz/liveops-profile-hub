@@ -13,6 +13,8 @@ export type SceneGift = {
   level?: number | null;
   type: string;
   quantity: number;
+  /** Who the gift is for (face gifts land on that person's face). */
+  target?: string | null;
 };
 
 /** Particles that suit each gift: embers for fire, drops for water, snow on Halgurd, etc. */

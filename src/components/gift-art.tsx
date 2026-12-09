@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { videoGift } from "@/lib/video-gifts";
+import { FACE_ART, FACE_ART_BOX } from "./kt/face-gift-art";
 
 /**
  * Original Kurdish heritage gift illustrations, drawn for Kurd Tik as inline SVG (no external
@@ -9,7 +10,21 @@ type Draw = (id: (name: string) => string) => ReactNode;
 
 const SUN_RAYS = Array.from({ length: 21 }, (_, i) => (i * 360) / 21);
 
+/** A face gift's own drawing, fitted into the 64×64 gift tile. */
+function faceIcon(key: string, x: number, y: number, w: number, h: number): Draw {
+  return (id) => (
+    <svg x={x} y={y} width={w} height={h} viewBox={FACE_ART_BOX[key]}>
+      {FACE_ART[key]!(id)}
+    </svg>
+  );
+}
+
 const art: Record<string, Draw> = {
+  kiss_heart: faceIcon("kiss_heart", 3, 4, 58, 56),
+  cool_glasses: faceIcon("cool_glasses", 2, 20, 60, 22),
+  top_hat: faceIcon("top_hat", 4, 6, 56, 52),
+  flower_crown: faceIcon("flower_crown", 1, 14, 62, 32),
+  royal_crown: faceIcon("royal_crown", 5, 6, 54, 50),
   gift: (id) => (
     <>
       <defs>

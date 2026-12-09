@@ -117,6 +117,8 @@ import {
 } from "./kt/room-pk";
 import { GiftScene, type SceneGift } from "./kt/gift-scene";
 import { VideoGiftScene } from "./kt/video-gift";
+import { FaceGiftScene } from "./kt/face-gift";
+import { isFaceGift } from "@/lib/face-gifts";
 import { preloadVideoGifts, VIDEO_GIFT_KEYS, videoGift } from "@/lib/video-gifts";
 import { readLiveMode, type LiveMode } from "@/lib/live-mode";
 import { mergeFeed, type FeedLine } from "@/lib/chat-feed";
@@ -356,7 +358,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const selfRef = useRef(selfId);
   selfRef.current = selfId;
   const showOwnGift = useCallback(
-    (g: { name: string; art: string; type: string; quantity: number }) => {
+    (g: { name: string; art: string; type: string; quantity: number; recipient?: string }) => {
       ownShown.current.set(g.art, (ownShown.current.get(g.art) ?? 0) + 1);
       const me = directory.self;
       const sender = me.display_name || me.username || "";
@@ -382,11 +384,12 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               },
         ].slice(-2);
       });
-      const type = videoGift(g.art) ? "video" : g.type;
-      if (type === "fullscreen" || type === "medium" || type === "video") {
+      const type = isFaceGift(g.art) ? "face" : videoGift(g.art) ? "video" : g.type;
+      if (type === "fullscreen" || type === "medium" || type === "video" || type === "face") {
         sceneQueue.current.push({
           id: `own-${now}-${Math.random()}`,
           type,
+          target: g.recipient ?? null,
           name: g.name,
           art: g.art,
           sender,
@@ -837,11 +840,16 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           continue;
         }
         gifts.push(line);
-        const type = videoGift(line.gift!.art) ? "video" : str(pl["animationType"], "small");
-        if (type === "fullscreen" || type === "medium" || type === "video")
+        const type = isFaceGift(line.gift!.art)
+          ? "face"
+          : videoGift(line.gift!.art)
+            ? "video"
+            : str(pl["animationType"], "small");
+        if (type === "fullscreen" || type === "medium" || type === "video" || type === "face")
           sceneQueue.current.push({
             id: str(pl["eventId"], `e${e.id}`),
             type,
+            target: str(pl["recipientId"]) || null,
             name: line.gift!.name,
             art: line.gift!.art,
             sender: line.name,
@@ -965,7 +973,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   }, [banners]);
   useEffect(() => {
     // Video gifts end themselves (VideoGiftScene calls nextScene when the clip ends).
-    if (!scene || scene.type === "video") return;
+    if (!scene || scene.type === "video" || scene.type === "face") return;
     const timer = setTimeout(
       () => setScene(sceneQueue.current.shift() ?? null),
       scene.type === "fullscreen" ? 4600 : 3000,
@@ -1670,7 +1678,14 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           </div>
 
           {scene &&
-            (scene.type === "video" && videoGift(scene.art) ? (
+            (scene.type === "face" ? (
+              <FaceGiftScene
+                key={scene.id}
+                gift={scene}
+                target={scene.target ?? null}
+                onDone={nextScene}
+              />
+            ) : scene.type === "video" && videoGift(scene.art) ? (
               <VideoGiftScene key={scene.id} video={videoGift(scene.art)!} onDone={nextScene} />
             ) : (
               <GiftScene key={scene.id} gift={scene} />

@@ -213,6 +213,32 @@ export function playGiftSound(artKey: string, rarity = "common") {
       fanfare(c, out, t + 0.3);
       chime(c, out, t + 1.6, [4, 7, 9]);
       break;
+    case "kiss_heart":
+      // A rising whistle, then the "mwah" (a short lip pop) and a little chime.
+      tone(c, out, t, 520, 0.5, "sine", 0.08);
+      tone(c, out, t + 0.3, 780, 0.4, "sine", 0.06);
+      noise(c, out, t + 1.9, 0.09, "bandpass", 1800, 0.35, 0.02);
+      tone(c, out, t + 1.92, 420, 0.25, "sine", 0.12);
+      chime(c, out, t + 2.05, [7, 9]);
+      break;
+    case "cool_glasses":
+      noise(c, out, t, 0.6, "highpass", 2500, 0.12, 0.25);
+      chime(c, out, t + 0.7, [9]);
+      chime(c, out, t + 1.4, [4, 7, 9]);
+      break;
+    case "top_hat":
+      noise(c, out, t, 0.7, "bandpass", 1200, 0.08, 0.3);
+      tone(c, out, t + 0.72, 110, 0.3, "sine", 0.3);
+      pluck(c, out, t + 0.9, [4, 7, 9, 7], 0.16);
+      break;
+    case "flower_crown":
+      chime(c, out, t + 0.2, [0, 2, 4, 6, 7, 9]);
+      noise(c, out, t, 1.2, "highpass", 6000, 0.03, 0.5);
+      break;
+    case "royal_crown":
+      fanfare(c, out, t + 0.2);
+      chime(c, out, t + 1.3, [4, 7, 9]);
+      break;
     case "entrance":
       chime(c, out, t, [0, 4, 7, 9]);
       noise(c, out, t, 0.6, "highpass", 5000, 0.05, 0.2);

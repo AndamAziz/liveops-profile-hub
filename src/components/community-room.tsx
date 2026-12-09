@@ -58,6 +58,7 @@ import {
 } from "lucide-react";
 import {
   authenticatedApi,
+  BUSY_MESSAGE,
   directoryQuery,
   presentationSchema,
   roomQuery,
@@ -3395,13 +3396,23 @@ export function GiftPanel({
     );
     setSpent((x) => x + sent.price);
     inFlight.current += 1;
-    authenticatedApi("gifts/send", {
+    const body = {
       giftId: sent.id,
       roomId: target?.room_id ?? roomId,
       recipientId: recipient,
       quantity: sent.quantity,
       idempotencyKey: crypto.randomUUID(),
-    })
+    };
+    // A busy moment (a PK's last seconds) is tried again with the same key, so the gift is
+    // sent once and only once; refusals (no coins, match over) are not retried.
+    const send = (attempt: number): Promise<unknown> =>
+      authenticatedApi("gifts/send", body).catch((e: unknown) => {
+        if (attempt >= 2 || !(e instanceof Error) || e.message !== BUSY_MESSAGE) throw e;
+        return new Promise((done) => setTimeout(done, attempt ? 1500 : 600)).then(() =>
+          send(attempt + 1),
+        );
+      });
+    send(0)
       .then(() => onSent())
       .catch((e: unknown) => {
         // Keep the panel open and say why; this tap is taken off the combo.

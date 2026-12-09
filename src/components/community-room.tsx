@@ -27,6 +27,7 @@ import {
   Coins,
   ArrowLeftRight,
   LoaderCircle,
+  LogOut,
   Plus,
   Check,
   Mic,
@@ -2043,42 +2044,42 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               }}
             />
           )}
-          {p.is_host && battle?.phase === "connected" && (
-            <Sheet
-              open={sheet === "match"}
-              onOpenChange={(o) => setSheet(o ? "match" : "")}
-              title={t("Start a match")}
-            >
-              {sheet === "match" && (
-                <PkMatchSetup
-                  battle={battle}
-                  selfId={selfId}
-                  initial={matchDraft}
-                  onSent={() => setSheet("")}
-                />
-              )}
-            </Sheet>
+        </Sheet>
+      )}
+      {p.is_host && battle?.phase === "connected" && (
+        <Sheet
+          open={sheet === "match"}
+          onOpenChange={(o) => setSheet(o ? "match" : "")}
+          title={t("Start a match")}
+        >
+          {sheet === "match" && (
+            <PkMatchSetup
+              battle={battle}
+              selfId={selfId}
+              initial={matchDraft}
+              onSent={() => setSheet("")}
+            />
           )}
-          {p.is_host && battle && (
-            <Sheet
-              open={sheet === "pkadd"}
-              onOpenChange={(o) => setSheet(o ? "pkadd" : "")}
-              title={t("Add host")}
-            >
-              {sheet === "pkadd" && (
-                <PkPanel
-                  roomId={roomId}
-                  selfId={selfId}
-                  inbox={inbox.data}
-                  search={search}
-                  addTo={battle}
-                  onProfile={(id) => {
-                    setSheet("");
-                    setProfile(id);
-                  }}
-                />
-              )}
-            </Sheet>
+        </Sheet>
+      )}
+      {p.is_host && battle && (
+        <Sheet
+          open={sheet === "pkadd"}
+          onOpenChange={(o) => setSheet(o ? "pkadd" : "")}
+          title={t("Add host")}
+        >
+          {sheet === "pkadd" && (
+            <PkPanel
+              roomId={roomId}
+              selfId={selfId}
+              inbox={inbox.data}
+              search={search}
+              addTo={battle}
+              onProfile={(id) => {
+                setSheet("");
+                setProfile(id);
+              }}
+            />
           )}
         </Sheet>
       )}
@@ -2102,6 +2103,21 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             background={p.background_url}
             onDone={() => void query.refetch()}
             onViewers={() => setSheet("viewers")}
+            onLeavePk={
+              p.is_host && battle && ["connected", "victory_lap"].includes(battle.phase)
+                ? async () => {
+                    await authenticatedApi("pk-battles", {
+                      action: "disconnect",
+                      battleId: battle.id,
+                    });
+                    setSheet("");
+                    await Promise.all([
+                      cache.invalidateQueries({ queryKey: ["community-room"] }),
+                      cache.invalidateQueries({ queryKey: ["community-inbox"] }),
+                    ]);
+                  }
+                : undefined
+            }
           />
         )}
       </Sheet>
@@ -3164,13 +3180,17 @@ export function BattleView({
                 )}
                 <button
                   type="button"
-                  className="is-quiet is-icon"
+                  className="is-quiet is-leave"
                   disabled={Boolean(busy)}
-                  title={t("Leave")}
-                  aria-label={t("Leave")}
+                  title={t("Leave PK · back to my LIVE")}
                   onClick={() => void act("disconnect")}
                 >
-                  <X size={15} />
+                  {busy === "disconnect" ? (
+                    <LoaderCircle className="spinner" size={15} />
+                  ) : (
+                    <LogOut size={15} />
+                  )}
+                  {t("Leave PK")}
                 </button>
               </>
             )}
@@ -4196,6 +4216,7 @@ function RoomSettings({
   background,
   onDone,
   onViewers,
+  onLeavePk,
   seatOnly = false,
 }: {
   roomId: string;
@@ -4214,9 +4235,12 @@ function RoomSettings({
   enabled: boolean;
   onDone: () => void;
   onViewers: () => void;
+  /** Host in a PK connection (or its victory lap): leave it and go back to their own LIVE. */
+  onLeavePk?: (() => Promise<void>) | undefined;
 }) {
   const { t } = useI18n();
   const media = useStageState(roomId);
+  const [leaving, setLeaving] = useState(false);
   const [muteOther, setMuteOther] = useState(opponentMuted);
   const [filters, setFilters] = useState(keywords.join(", "));
   const [comments, setComments] = useState(enabled);
@@ -4291,6 +4315,23 @@ function RoomSettings({
               }}
             />
           </label>
+          {onLeavePk && (
+            <button
+              type="button"
+              className="kt-btn kt-btn-ghost kt-settings-leavepk"
+              disabled={leaving}
+              onClick={() => {
+                setLeaving(true);
+                setError("");
+                void onLeavePk()
+                  .catch(() => setError(t("Try again")))
+                  .finally(() => setLeaving(false));
+              }}
+            >
+              {leaving ? <LoaderCircle className="spinner" size={16} /> : <LogOut size={16} />}
+              {t("Leave PK · back to my LIVE")}
+            </button>
+          )}
           {opponent && (
             <label className="kt-settings-row" htmlFor="room-opponent">
               <span>

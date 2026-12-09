@@ -2912,3 +2912,5 @@ button.kt-pk-chip{cursor:pointer}
 .kt-pk-ready{display:inline-flex;gap:3px}
 .kt-pk-ready>i{position:relative;display:block;opacity:.45;border-radius:50%}
 .kt-pk-ready>i.is-ok{opacity:1;box-shadow:0 0 0 2px #20c96b}
+.kt-battle-host>button.is-leave{gap:5px}
+.kt-settings-leavepk{width:100%;justify-content:center;gap:8px;color:#ff5c7a}

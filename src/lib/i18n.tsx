@@ -978,6 +978,11 @@ const words: Record<string, [string, string]> = {
     "يدعوك إلى مباراة فردية · كل واحد لنفسه",
   ],
   "Start a match": ["دەستپێکردنی یاری", "بدء مباراة"],
+  "Leave PK": ["دەرچوون لە PK", "مغادرة PK"],
+  "Leave PK · back to my LIVE": [
+    "دەرچوون لە PK · گەڕانەوە بۆ لایڤەکەی خۆم",
+    "مغادرة PK · العودة إلى بثي",
+  ],
   "Waiting for the other hosts": ["چاوەڕێی هۆستەکانی تر", "بانتظار المضيفين الآخرين"],
   "Give up? Your team loses the match.": [
     "واز دەهێنیت؟ تیمەکەت دەدۆڕێت.",

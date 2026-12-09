@@ -3324,3 +3324,42 @@ button.kt-pk-chip{cursor:pointer}
 .kt-stage.is-team > .kt-stage-status { bottom: 0; }
 .kt-battle-side.is-blue:has(.kt-stage.is-team) .kt-battle-mute { right: auto; left: 6px; }
 .kt-battle-side.is-pink:has(.kt-stage.is-team) .kt-battle-forfeit { left: auto; right: 6px; }
+/* PK guests sit in the side's bottom outer corner instead (two per row, growing upward, above the
+   host's name label); the PK buttons rise above them while connected. */
+.kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile:not(.is-host) { top: auto; bottom: calc(30px + var(--gy, 0) * (var(--gs) + 5px)); inset-inline-start: calc(6px + var(--gx, 0) * (var(--gs) + 5px)); }
+.kt-battle-side.is-blue .kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile:not(.is-host) { inset-inline-start: auto; inset-inline-end: calc(6px + var(--gx, 0) * (var(--gs) + 5px)); }
+.kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile:nth-child(3) { --gi: 0; --gx: 1; }
+.kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile:nth-child(4) { --gi: 0; --gy: 1; }
+.kt-stage.is-compact.is-team .kt-stage-grid > .kt-tile:nth-child(5) { --gi: 0; --gx: 1; --gy: 1; }
+.kt-battle-side.is-blue:has(.kt-stage.is-team) .kt-battle-mute { left: auto; right: 6px; }
+.kt-battle-side.is-pink:has(.kt-stage.is-team) .kt-battle-forfeit { right: auto; left: 6px; }
+.kt-battle.is-connected:has(.kt-stage.is-team) .kt-battle-host { padding-bottom: 100px; }
+.kt-battle.is-connected:has(.kt-stage.is-team[data-guests="3"], .kt-stage.is-team[data-guests="4"]) .kt-battle-host { padding-bottom: 172px; }
+
+/* Profile card (tap on a person): TikTok's compact card, docked at the bottom on phones. */
+.kt-person-dialog { max-width: 380px; padding: 18px 18px 20px; gap: 0; }
+@media (max-width: 639px) {
+  .kt-person-dialog { top: auto !important; bottom: 0; translate: -50% 0 !important; max-width: none; border-radius: 20px 20px 0 0; border-bottom: 0; padding-bottom: calc(20px + var(--kt-safe-b, 0px)); }
+}
+.kt-person { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.kt-person-top { align-self: stretch; display: flex; gap: 14px; margin: -4px 30px 2px 0; }
+.kt-person-top button { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--muted-foreground); }
+.kt-person-top button svg { width: 14px; height: 14px; }
+.kt-person-top button:disabled { opacity: .5; }
+.kt-person-face { position: relative; display: grid; place-items: center; margin-top: 4px; border-radius: 50%; padding: 3px; }
+.kt-person-face.is-live { background: linear-gradient(135deg, #fe2c55, #ff5c8a); padding: 2.5px; }
+.kt-person-face.is-live > .kt-avatar { box-shadow: 0 0 0 2.5px oklch(0.18 0.008 285); }
+.kt-person-face b { position: absolute; bottom: -6px; left: 50%; translate: -50% 0; padding: 1px 7px; border-radius: 6px; font-size: 9.5px; font-weight: 900; letter-spacing: .04em; color: #fff; background: #fe2c55; border: 2px solid oklch(0.18 0.008 285); }
+.kt-person-name { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 5px; max-width: 100%; margin-top: 12px; font-size: 17px; font-weight: 750; line-height: 1.25; }
+.kt-person-name > span { min-width: 0; overflow-wrap: anywhere; }
+.kt-person-handle { margin-top: 2px; font-size: 13px; color: var(--muted-foreground); }
+.kt-person-stats { display: flex; align-items: center; gap: 12px; margin-top: 10px; font-size: 13px; color: var(--muted-foreground); }
+.kt-person-stats b { color: var(--foreground); font-weight: 750; }
+.kt-person-stats i { width: 1px; height: 12px; background: oklch(1 0 0 / .18); }
+.kt-person-stats a { display: inline-flex; align-items: center; gap: 1px; color: var(--foreground); font-weight: 600; }
+.kt-person-stats a svg { width: 14px; height: 14px; opacity: .7; }
+.kt-person-bio { margin-top: 8px; max-width: 100%; font-size: 13px; line-height: 1.4; color: oklch(1 0 0 / .75); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.kt-person .kt-person-cta { align-self: stretch; margin-top: 16px; gap: 8px; }
+.kt-person .kt-person-cta > * { height: 42px; font-size: 14.5px; }
+.kt-person-report { align-self: stretch; margin-top: 14px; text-align: start; }
+.kt-person > [role="status"], .kt-person > [role="alert"] { margin-top: 10px; }

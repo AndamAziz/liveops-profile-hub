@@ -183,6 +183,21 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
             }
             return apiResponse({ ok: true, seat: r.data });
           }
+          if (d.op === "dice") {
+            // The stage dice game: the server throws two dice for a host or mic guest.
+            const r = await (db as unknown as SupabaseClient).rpc("room_dice_roll", {
+              _actor: auth.userId,
+              _room: d.roomId,
+            });
+            if (r.error)
+              return apiResponse(
+                r.error.message === "Already rolled"
+                  ? { error: "already_rolled", reason: "already_rolled" }
+                  : { error: "dice_rejected" },
+                r.error.code === "42501" ? 403 : r.error.code === "22023" ? 409 : 503,
+              );
+            return apiResponse(r.data);
+          }
           if (d.op === "viewer_ranking") {
             // Viewers ranked by the coins they sent in this LIVE (the RPC checks room access).
             const r = await (db as unknown as SupabaseClient).rpc("room_viewer_ranking", {

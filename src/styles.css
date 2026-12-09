@@ -3609,3 +3609,17 @@ button.kt-pk-chip{cursor:pointer}
 @media (prefers-reduced-motion: reduce) {
   .kt-die.is-rolling .kt-die-cube, .kt-die.is-rolling .kt-die-toss, .kt-die.is-rolling .kt-die-shadow, .kt-dice-spot.is-win, .kt-dice-roll, .kt-dice-win-rays, .kt-dice-confetti i { animation: none; }
 }
+/* TikTok's round Combo button: after a cheap gift the drawer closes and this waits in the LIVE's corner. */
+.kt-room-combo { position: absolute; z-index: 16; right: 12px; bottom: calc(var(--kt-safe-b, 0px) + 82px); width: 74px; height: 74px; padding: 0; border: 0; border-radius: 50%; display: grid; place-content: center; justify-items: center; color: #fff; background: radial-gradient(circle at 50% 30%, #ff6f8e, #fe2c55 58%, #c80f38); box-shadow: 0 8px 24px oklch(0.6 0.24 15 / .55), inset 0 1px 0 oklch(1 0 0 / .35); touch-action: manipulation; -webkit-tap-highlight-color: transparent; animation: kt-room-combo-in .32s cubic-bezier(.2,1.6,.4,1) both; }
+.kt-room-combo:active { scale: .9; }
+.kt-room-combo > svg { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); rotate: -90deg; pointer-events: none; }
+.kt-room-combo > svg circle { fill: none; stroke: oklch(1 0 0 / .22); stroke-width: 3.5; }
+.kt-room-combo > svg .kt-gift-combo-ring { stroke: #fff; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 0; animation: kt-combo-ring linear forwards; }
+.kt-room-combo-art { display: grid; place-items: center; width: 38px; height: 38px; padding: 3px; margin-bottom: 1px; border-radius: 50%; background: radial-gradient(circle, oklch(1 0 0 / .28), oklch(1 0 0 / .08) 70%, transparent 72%); filter: drop-shadow(0 2px 3px oklch(0 0 0 / .3)); animation: kt-room-combo-bump .3s cubic-bezier(.2,1.8,.4,1); }
+.kt-room-combo-art .gift-art, .kt-room-combo-art .gift-art svg, .kt-room-combo-art img { width: 32px !important; height: 32px !important; }
+.kt-room-combo b { font-size: 17px; font-weight: 900; font-style: italic; line-height: 1; text-shadow: 0 1px 3px oklch(0 0 0 / .35); animation: kt-room-combo-bump .28s cubic-bezier(.2,1.8,.4,1); }
+.kt-room-combo b i { font-size: 12px; margin-inline-end: 1px; }
+@keyframes kt-room-combo-in { from { scale: .2; opacity: 0; } }
+@keyframes kt-room-combo-bump { from { scale: 1.45; } }
+@media (min-width: 1100px) { .kt-room-combo { right: 16px; bottom: 24px; } }
+@media (prefers-reduced-motion: reduce) { .kt-room-combo, .kt-room-combo-art, .kt-room-combo b { animation: none; } }

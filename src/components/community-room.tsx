@@ -1381,6 +1381,77 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   };
   /** Tapping someone's picture on the stage: their profile (member actions for managers);
    *  your own guest tile opens "My seat". */
+  /** The round Combo button in the corner of the LIVE, after a cheap gift was sent. */
+  const [giftCombo, setGiftCombo] = useState<GiftCombo | null>(null);
+  const comboSpent = useRef(0);
+  const comboFailed = useRef(false);
+  const giftTapped = (g: {
+    name: string;
+    art: string;
+    type: string;
+    quantity: number;
+    coins: number;
+    recipient: string;
+  }) => {
+    showOwnGift(g);
+    addOwnPoints(g.recipient, g.coins);
+  };
+  useEffect(() => {
+    if (!giftCombo) return undefined;
+    // Gone when the ring runs out without another tap.
+    const timer = setTimeout(() => setGiftCombo(null), COMBO_MS);
+    return () => clearTimeout(timer);
+  }, [giftCombo]);
+  /** One more of the combo's gift: shown at once, sent in the background. */
+  const comboTap = () => {
+    const c = giftCombo;
+    if (!c) return;
+    const price = c.gift.coin_cost * c.quantity;
+    const w = cache.getQueryData<{ wallet: { balance: number; unlimited: boolean } }>([
+      "community-wallet",
+    ]);
+    if (w && !w.wallet.unlimited && w.wallet.balance - comboSpent.current < price) {
+      setGiftCombo(null);
+      setError(t("Not enough coins"));
+      return;
+    }
+    giftTapped({
+      name: c.gift.name,
+      art: c.gift.art_key,
+      type: c.gift.animation_type,
+      quantity: c.quantity,
+      coins: price,
+      recipient: c.recipient,
+    });
+    setGiftCombo({ ...c, count: c.count + c.quantity, at: Date.now() });
+    comboSpent.current += price;
+    void postGift({
+      giftId: c.gift.id,
+      roomId: c.roomId,
+      recipientId: c.recipient,
+      quantity: c.quantity,
+      idempotencyKey: crypto.randomUUID(),
+    })
+      .then(() => {
+        pullBattle.current();
+        void query.refetch({ cancelRefetch: false });
+      })
+      .catch((e: unknown) => {
+        forgetOwnGift(c.gift.art_key);
+        setOwnPoints([]);
+        // One refusal ends the combo (no coins, match over) and says why.
+        if (!comboFailed.current) setError(t(e instanceof Error ? e.message : "Try again"));
+        comboFailed.current = true;
+        setGiftCombo(null);
+      })
+      .finally(() => {
+        void cache
+          .invalidateQueries({ queryKey: ["community-wallet"] })
+          .finally(() => (comboSpent.current -= price));
+        void cache.invalidateQueries({ queryKey: ["community-history"] });
+        void cache.invalidateQueries({ queryKey: ["community-directory"] });
+      });
+  };
   /** The host and mic guests can play the stage dice game. */
   const canDice = p.is_host || mySeat?.status === "active";
   /** Rolls this person's two dice (the server throws them; everyone sees them at once). */
@@ -1806,6 +1877,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
 
           <LikeHearts ref={heartsRef} />
 
+          {giftCombo && <GiftComboButton combo={giftCombo} onTap={comboTap} />}
+
           {dice && (
             <DiceLayer
               key={dice.id}
@@ -2156,15 +2229,27 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               pullBattle.current();
               void query.refetch({ cancelRefetch: false });
             }}
-            onTap={(g) => {
-              showOwnGift(g);
-              addOwnPoints(g.recipient, g.coins);
-            }}
-            onFail={(art) => {
+            onTap={giftTapped}
+            onFail={(art, message) => {
               forgetOwnGift(art);
               setOwnPoints([]);
+              // The drawer may already be closed (its combo moved to the LIVE): say why here.
+              setGiftCombo((c) => {
+                if (!c || c.gift.art_key !== art) return c;
+                if (!comboFailed.current) setError(t(message));
+                comboFailed.current = true;
+                return null;
+              });
             }}
             onClose={() => {
+              setSheet("");
+              setGiftTo(null);
+            }}
+            onCombo={(c) => {
+              // TikTok style: the drawer closes at once and the round Combo button waits in
+              // the LIVE's corner for more taps.
+              comboFailed.current = false;
+              setGiftCombo(c);
               setSheet("");
               setGiftTo(null);
             }}
@@ -3685,7 +3770,79 @@ export function BattleView({
   );
 }
 
+/**
+ * TikTok's round Combo button in the corner of the LIVE after a cheap gift: each tap sends one
+ * more, its ring counts COMBO_MS down, and it goes away by itself when the taps stop.
+ */
+function GiftComboButton({ combo, onTap }: { combo: GiftCombo; onTap: () => void }) {
+  const { t } = useI18n();
+  return (
+    <button
+      type="button"
+      className="kt-room-combo"
+      data-no-swipe
+      aria-label={`${t("Combo")} ${combo.gift.name} ×${combo.count}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        onTap();
+      }}
+    >
+      <svg key={combo.at} viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="29" />
+        <circle
+          className="kt-gift-combo-ring"
+          cx="32"
+          cy="32"
+          r="29"
+          pathLength="100"
+          style={{ animationDuration: `${COMBO_MS}ms` }}
+        />
+      </svg>
+      <span key={`a${combo.at}`} className="kt-room-combo-art">
+        <GiftArt artKey={combo.gift.art_key} rarity={combo.gift.rarity} />
+      </span>
+      <b key={`n${combo.at}`} dir="ltr">
+        <i>x</i>
+        {combo.count}
+      </b>
+    </button>
+  );
+}
+
 const QUANTITIES = [1, 10, 99];
+type CatalogGift = z.infer<typeof catalogSchema>["gifts"][number];
+/** A combo that left the gift drawer: the round button in the LIVE keeps sending this gift. */
+export type GiftCombo = {
+  gift: CatalogGift;
+  quantity: number;
+  recipient: string;
+  roomId: string;
+  count: number;
+  at: number;
+};
+/**
+ * Sends one gift tap. A busy moment (a PK's last seconds) or a dropped network is tried again
+ * with the same key, so the gift is sent once and only once; refusals (no coins, match over)
+ * are not.
+ */
+function postGift(body: {
+  giftId: string;
+  roomId: string;
+  recipientId: string;
+  quantity: number;
+  idempotencyKey: string;
+}) {
+  const send = (attempt: number): Promise<unknown> =>
+    authenticatedApi("gifts/send", body).catch((e: unknown) => {
+      const passing =
+        e instanceof Error && (e.message === BUSY_MESSAGE || e.message === OFFLINE_MESSAGE);
+      if (attempt >= 2 || !passing) throw e;
+      return new Promise((done) => setTimeout(done, attempt ? 1500 : 600)).then(() =>
+        send(attempt + 1),
+      );
+    });
+  return send(0);
+}
 /** How long the Combo button waits for the next tap (its ring counts this down). */
 export const COMBO_MS = 3000;
 /** Gifts from this price up (and video gifts) are sent once per Send, with no Combo button. */
@@ -3707,6 +3864,7 @@ export function GiftPanel({
   onTap,
   onFail,
   onClose,
+  onCombo,
 }: {
   roomId: string;
   host: string;
@@ -3732,10 +3890,15 @@ export function GiftPanel({
     coins: number;
     recipient: string;
   }) => void;
-  /** A tap the server refused (its room copy will never arrive). */
-  onFail?: (art: string) => void;
+  /** A tap the server refused (its room copy will never arrive), with the reason. */
+  onFail?: (art: string, message: string) => void;
   /** Called a moment after the last gift of a combo, so the panel gets out of the way. */
   onClose?: () => void;
+  /**
+   * TikTok style: a cheap gift's Send hands its combo to the LIVE (a round button in the
+   * corner keeps sending), so the drawer closes at once. Without it, the combo stays here.
+   */
+  onCombo?: (combo: GiftCombo) => void;
 }) {
   const { t, locale } = useI18n();
   const cache = useQueryClient();
@@ -3773,7 +3936,6 @@ export function GiftPanel({
   const balance = wallet?.wallet.balance ?? 0;
   const unlimited = wallet?.wallet.unlimited ?? false;
   const cost = (gift?.coin_cost ?? 0) * quantity;
-  type CatalogGift = NonNullable<typeof data>["gifts"][number];
   const recipients: typeof hosts = hosts.length
     ? hosts
     : [{ user_id: host, room_id: roomId, name: hostName }];
@@ -3823,37 +3985,29 @@ export function GiftPanel({
       coins: price,
       recipient,
     });
-    setCombo((c) =>
-      c && c.gift === sent.id
-        ? { gift: sent.id, count: c.count + sent.quantity, at: Date.now() }
-        : { gift: sent.id, count: sent.quantity, at: Date.now() },
-    );
+    const toRoom = target?.room_id ?? roomId;
+    const handOff = Boolean(onCombo && comboable(gift));
+    if (!handOff)
+      setCombo((c) =>
+        c && c.gift === sent.id
+          ? { gift: sent.id, count: c.count + sent.quantity, at: Date.now() }
+          : { gift: sent.id, count: sent.quantity, at: Date.now() },
+      );
     setSpent((x) => x + sent.price);
     inFlight.current += 1;
-    const body = {
+    postGift({
       giftId: sent.id,
-      roomId: target?.room_id ?? roomId,
+      roomId: toRoom,
       recipientId: recipient,
       quantity: sent.quantity,
       idempotencyKey: crypto.randomUUID(),
-    };
-    // A busy moment (a PK's last seconds) or a dropped network is tried again with the same
-    // key, so the gift is sent once and only once; refusals (no coins, match over) are not.
-    const send = (attempt: number): Promise<unknown> =>
-      authenticatedApi("gifts/send", body).catch((e: unknown) => {
-        const passing =
-          e instanceof Error && (e.message === BUSY_MESSAGE || e.message === OFFLINE_MESSAGE);
-        if (attempt >= 2 || !passing) throw e;
-        return new Promise((done) => setTimeout(done, attempt ? 1500 : 600)).then(() =>
-          send(attempt + 1),
-        );
-      });
-    send(0)
+    })
       .then(() => onSent())
       .catch((e: unknown) => {
         // Keep the panel open and say why; this tap is taken off the combo.
-        onFail?.(gift.art_key);
-        setError(e instanceof Error ? e.message : "Try again");
+        const message = e instanceof Error ? e.message : "Try again";
+        onFail?.(gift.art_key, message);
+        setError(message);
         setCombo(null);
       })
       .finally(() => {
@@ -3864,6 +4018,9 @@ export function GiftPanel({
         void cache.invalidateQueries({ queryKey: ["community-history"] });
         void cache.invalidateQueries({ queryKey: ["community-directory"] });
       });
+    // The drawer gets out of the way; the round Combo button in the LIVE takes over.
+    if (handOff)
+      onCombo?.({ gift, quantity, recipient, roomId: toRoom, count: quantity, at: Date.now() });
   }
 
   return (

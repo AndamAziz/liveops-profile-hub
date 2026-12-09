@@ -8,7 +8,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type FormEvent,
   type MouseEvent,
   type TouchEvent,
@@ -104,6 +103,8 @@ import { HostSeatPanel, SeatInvitePrompt, ViewerSeatPanel } from "./kt/room-seat
 import { TeamMatchBar, TeamMatchPanel } from "./kt/team-match";
 import { VerifiedTick } from "./kt/verified";
 import { DisplayName } from "./kt/display-name";
+import { FitName } from "./kt/fit-name";
+import { giftHeat } from "@/lib/gift-heat";
 import { flipStageCamera, setStageCamera, setStageMic, useStageState } from "@/lib/stage-control";
 import {
   PkIncoming,
@@ -333,6 +334,16 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   >({});
   const eventCursor = useRef<number | null>(null);
   const [banners, setBanners] = useState<GiftBanner[]>([]);
+  // Gift prices (the gift panel's own catalog query), so a banner can heat up with its coins.
+  const { data: giftCatalog } = useQuery({
+    queryKey: ["community-catalog"],
+    queryFn: async () => catalogSchema.parse(await authenticatedApi("gifts")),
+    staleTime: 5 * 60_000,
+  });
+  const priceOf = useMemo(
+    () => new Map(giftCatalog?.gifts.map((g) => [g.art_key, g.coin_cost]) ?? []),
+    [giftCatalog],
+  );
   const [scene, setScene] = useState<SceneGift | null>(null);
   const sceneQueue = useRef<SceneGift[]>([]);
   const nextScene = useCallback(() => setScene(sceneQueue.current.shift() ?? null), []);
@@ -1617,26 +1628,32 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           <div className="kt-gift-banners" aria-live="polite">
             {banners
               .filter((b) => !sameAsVideo(b))
-              .map((b) => (
-                <div key={`${b.key}:${b.at}`} className="kt-gift-banner">
-                  <button type="button" onClick={() => setProfile(b.senderId)}>
-                    <Avatar src={b.avatar} name={b.sender} size={26} />
-                  </button>
-                  <span className="kt-gift-banner-text">
-                    <strong>{b.sender}</strong>
-                    <small>
-                      {t("sent")} {b.name}
-                    </small>
-                  </span>
-                  <span className="kt-gift-banner-art">
-                    <GiftArt artKey={b.art} rarity="legendary" animate />
-                  </span>
-                  <b key={b.count} className="kt-gift-combo">
-                    <i>x</i>
-                    {b.count}
-                  </b>
-                </div>
-              ))}
+              .map((b) => {
+                const heat = giftHeat((priceOf.get(b.art) ?? 0) * b.count);
+                return (
+                  <div key={b.key} className="kt-gift-banner" data-heat={heat || undefined}>
+                    <button type="button" onClick={() => setProfile(b.senderId)}>
+                      <Avatar src={b.avatar} name={b.sender} size={26} />
+                    </button>
+                    <span className="kt-gift-banner-text" data-fit-row>
+                      <strong>
+                        <FitName name={b.sender} />
+                      </strong>
+                      <small>
+                        {t("sent")} {b.name}
+                      </small>
+                    </span>
+                    <span className="kt-gift-banner-art">
+                      <GiftArt artKey={b.art} rarity="legendary" animate />
+                    </span>
+                    <b key={b.count} className="kt-gift-combo">
+                      <i>x</i>
+                      {b.count}
+                    </b>
+                    {heat > 0 && <i key={heat} className="kt-heat-flash" aria-hidden="true" />}
+                  </div>
+                );
+              })}
             {/* A playing video gift names its sender here, where entrances appear. */}
             {videoScene && <VideoGiftSender key={videoScene.id} gift={videoScene} />}
             {/* High-level entrances sit right above the chat, like the newest line of it. */}
@@ -1705,20 +1722,17 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                     <button
                       type="button"
                       className="kt-room-msg-name"
+                      data-fit-row
                       onClick={() => openMessage(item.m)}
                     >
                       <LevelBadge level={item.m.level} />
                       {item.m.user_id === data.room.host_id && (
                         <span className="kt-room-tag">{t("Host")}</span>
                       )}
-                      <span
-                        className={`kt-room-msg-who ${nameTier(item.m.level) ?? ""} ${
-                          [...item.m.name].length > 14 ? "is-long" : ""
-                        }`}
-                        style={{ "--n": [...item.m.name].length } as CSSProperties}
-                      >
-                        <DisplayName name={item.m.name} />
-                      </span>
+                      <FitName
+                        name={item.m.name}
+                        className={`kt-room-msg-who ${nameTier(item.m.level) ?? ""}`}
+                      />
                       <VerifiedTick id={item.m.user_id} size={13} />
                       {item.m.user_id !== data.room.host_id && admins.has(item.m.user_id) && (
                         <ModIcon />
@@ -2585,10 +2599,10 @@ function EntranceBanner({ entrance }: { entrance: Entrance }) {
   const royal = tier === "legend";
   if (!royal)
     return (
-      <div className={`kt-entrance is-slim is-${tier}`} role="status">
+      <div className={`kt-entrance is-slim is-${tier}`} role="status" data-fit-row>
         <LevelBadge level={entrance.level} />
         <strong>
-          <DisplayName name={entrance.name} />
+          <FitName name={entrance.name} />
         </strong>
         <VerifiedTick id={entrance.userId} size={12} />
         <span className="kt-entrance-joined">{t("joined")}</span>
@@ -2602,14 +2616,26 @@ function EntranceBanner({ entrance }: { entrance: Entrance }) {
         {royal && <Crown size={16} className="kt-entrance-crown" />}
       </span>
       <span className="kt-entrance-text">
-        <span className="kt-entrance-who">
+        <span className="kt-entrance-who" data-fit-row>
           <LevelBadge level={entrance.level} />
           <strong>
-            <DisplayName name={entrance.name} />
+            <FitName name={entrance.name} min={10} />
           </strong>
           <VerifiedTick id={entrance.userId} size={14} />
         </span>
+        {royal && (
+          <small className="kt-entrance-joined">
+            <Sparkles size={11} strokeWidth={2.4} /> {t("joined the LIVE")}
+          </small>
+        )}
       </span>
+      {royal && (
+        <span className="kt-entrance-stars" aria-hidden="true">
+          {Array.from({ length: 7 }, (_, i) => (
+            <i key={i} />
+          ))}
+        </span>
+      )}
       <ChevronRight size={16} className="kt-entrance-trail" aria-hidden="true" />
     </div>
   );

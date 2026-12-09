@@ -592,6 +592,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const { incoming, skew } = pkInvites(inbox.data, selfId, now || Date.now());
   // Hosts already LIVE together asking this host to join them (as a 3rd or 4th host).
   const joinInvite = p.is_host ? pkJoinInvite(inbox.data, now || Date.now()) : undefined;
+  // A host outside asking this host to let them join the PK (answered here, even mid-match).
+  const joinAsk = p.is_host ? pkJoinInvite(inbox.data, now || Date.now(), "request") : undefined;
   const offset = Date.parse(data.serverTime) - query.dataUpdatedAt;
   // A 3–4 host match request this host has not answered yet (the pop-up), and the setup draft.
   const matchAsk =
@@ -639,6 +641,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     p.team?.phase === "active" ||
     incoming.length > 0 ||
     Boolean(joinInvite) ||
+    Boolean(joinAsk) ||
     matchPending;
   useEffect(() => {
     setNow(Date.now());
@@ -1757,6 +1760,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               onChange={openMatchSetup}
             />
           )}
+          {joinAsk && !incoming[0] && !matchPending && (
+            <PkJoinIncoming key={joinAsk.id} invite={joinAsk} skew={skew} onProfile={setProfile} />
+          )}
           {joinInvite &&
             !incoming[0] &&
             !(
@@ -2104,7 +2110,10 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             onDone={() => void query.refetch()}
             onViewers={() => setSheet("viewers")}
             onLeavePk={
-              p.is_host && battle && ["connected", "victory_lap"].includes(battle.phase)
+              p.is_host &&
+              battle &&
+              (["connected", "victory_lap"].includes(battle.phase) ||
+                (battle.participants.length > 2 && ["countdown", "active"].includes(battle.phase)))
                 ? async () => {
                     await authenticatedApi("pk-battles", {
                       action: "disconnect",
@@ -2679,7 +2688,8 @@ export function BattleView({
   const connected = battle.phase === "connected";
   const n = battle.participants.length;
   const multi = n > 2;
-  const teams = battle.format === "teams" && n === 4 && (running || battle.phase === "victory_lap");
+  // 2 vs 2 keeps its teams when a host leaves mid-match (2 vs 1, or one team left in the lap).
+  const teams = battle.format === "teams" && n >= 2 && (running || battle.phase === "victory_lap");
   const bySeat = [...battle.participants].sort(
     (a, b) =>
       (a.seat ?? 9) - (b.seat ?? 9) ||
@@ -2982,15 +2992,15 @@ export function BattleView({
                 <button
                   type="button"
                   className="kt-battle-forfeit"
-                  title={t("Give up the match")}
-                  aria-label={t("Give up the match")}
+                  title={t(multi ? "Leave PK" : "Give up the match")}
+                  aria-label={t(multi ? "Leave PK" : "Give up the match")}
                   disabled={Boolean(busy)}
                   onClick={(e) => {
                     e.stopPropagation();
                     setConfirmForfeit(true);
                   }}
                 >
-                  <Flag size={14} />
+                  {multi ? <LogOut size={14} /> : <Flag size={14} />}
                 </button>
               )}
               {result &&
@@ -3036,11 +3046,9 @@ export function BattleView({
           <div className="kt-battle-confirm" onClick={(e) => e.stopPropagation()}>
             <p>
               {t(
-                teams
-                  ? "Give up? Your team loses the match."
-                  : multi
-                    ? "Give up? You finish last."
-                    : "Give up? It counts as a loss and the other host wins.",
+                multi
+                  ? "Leave the match? You finish last and the others keep playing."
+                  : "Give up? It counts as a loss and the other host wins.",
               )}
             </p>
             <div>
@@ -3063,10 +3071,12 @@ export function BattleView({
               >
                 {busy === "forfeit" ? (
                   <LoaderCircle className="spinner" size={14} />
+                ) : multi ? (
+                  <LogOut size={14} />
                 ) : (
                   <Flag size={14} />
                 )}
-                {t("Give up")}
+                {t(multi ? "Leave PK" : "Give up")}
               </button>
             </div>
           </div>

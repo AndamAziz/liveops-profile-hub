@@ -12,7 +12,7 @@ import {
   ArrowLeftRight,
 } from "lucide-react";
 import { authenticatedApi } from "@/lib/community-queries";
-import { PK_MAX_HOSTS, pkCandidatesQuery, type PkInbox } from "@/lib/live-room";
+import { PK_MAX_HOSTS, pkCandidatesQuery, pkJoinRequestOut, type PkInbox } from "@/lib/live-room";
 import { useI18n } from "@/lib/i18n";
 import type { LiveSnapshot } from "@/lib/phase3-schemas";
 import { matchRequest, type MatchDraft } from "@/lib/pk-notice";
@@ -148,6 +148,8 @@ export function PkPanel({
   const waiting = (addTo?.invites ?? []).filter((i) => Date.parse(i.expires_at) > now + skew);
   const full = addTo ? addTo.participants.length + waiting.length >= PK_MAX_HOSTS : false;
   const inBattle = new Set(addTo?.participants.map((x) => x.user_id) ?? []);
+  // My own request to join someone else's PK (they accept or decline it).
+  const joinOut = addTo ? null : pkJoinRequestOut(inbox, now);
 
   async function invite(targetRoomId: string) {
     setBusy(targetRoomId);
@@ -166,11 +168,26 @@ export function PkPanel({
       setBusy("");
     }
   }
+  async function askToJoin(targetRoomId: string) {
+    setBusy(targetRoomId);
+    setError("");
+    try {
+      await pkAction({ action: "join_request", roomId, targetRoomId });
+      await cache.invalidateQueries({ queryKey: ["community-inbox"] });
+    } catch {
+      setError(t("This PK is full or can't take more hosts right now"));
+    } finally {
+      setBusy("");
+    }
+  }
   async function cancelJoin(inviteId: string) {
     setBusy(inviteId);
     try {
       await pkAction({ action: "join_cancel", inviteId });
-      await cache.invalidateQueries({ queryKey: ["community-room"] });
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: ["community-room"] }),
+        cache.invalidateQueries({ queryKey: ["community-inbox"] }),
+      ]);
     } catch {
       setError(t("Try again"));
     } finally {
@@ -234,6 +251,25 @@ export function PkPanel({
             {t("The request expires in")} {left}s
           </small>
         </div>
+      ) : joinOut ? (
+        <div className="kt-pk-waiting">
+          <span className="kt-pk-waiting-ring">
+            <Avatar src={joinOut.avatar_url} name={joinOut.name} size={44} />
+          </span>
+          <strong>{t("Asked {name} to let you join").replace("{name}", joinOut.name)}</strong>
+          <small>
+            {t("The request expires in")}{" "}
+            {Math.max(0, Math.ceil((Date.parse(joinOut.expires_at) - now - skew) / 1000))}s
+          </small>
+          <button
+            type="button"
+            className="kt-btn kt-btn-ghost"
+            disabled={busy === joinOut.id}
+            onClick={() => void cancelJoin(joinOut.id)}
+          >
+            {t("Cancel")}
+          </button>
+        </div>
       ) : search.searching ? (
         <div className="kt-pk-waiting">
           <span className="kt-pk-waiting-ring is-spin">
@@ -277,7 +313,8 @@ export function PkPanel({
           </p>
         )}
         {candidates.data
-          ?.filter((h) => !inBattle.has(h.host_id))
+          // Adding a host to this PK: only hosts who are free (others are in a PK of their own).
+          ?.filter((h) => !inBattle.has(h.host_id) && (!addTo || h.pk_hosts === 0))
           .map((h) => (
             <div key={h.room_id} className="kt-pk-row">
               <button type="button" onClick={() => onProfile(h.host_id)}>
@@ -287,27 +324,50 @@ export function PkPanel({
                     {h.name} <LevelBadge level={h.level ?? 1} />
                   </strong>
                   <small>
+                    {h.pk_hosts > 0 && (
+                      <em className="kt-pk-inpk">
+                        <Swords size={11} /> PK · {h.pk_hosts}/{PK_MAX_HOSTS}
+                      </em>
+                    )}
                     <Users size={12} /> {compactNumber(h.viewers, locale)} · {h.title}
                   </small>
                 </span>
               </button>
-              <button
-                type="button"
-                className="kt-pk-invite"
-                disabled={
-                  addTo
-                    ? full || Boolean(busy) || waiting.some((i) => i.room_id === h.room_id)
-                    : Boolean(outgoing) || search.searching || Boolean(busy)
-                }
-                onClick={() => void invite(h.room_id)}
-              >
-                {busy === h.room_id ? (
-                  <LoaderCircle className="spinner" size={16} />
-                ) : (
-                  <UserPlus size={16} />
-                )}
-                {t("Invite")}
-              </button>
+              {h.pk_hosts > 0 ? (
+                <button
+                  type="button"
+                  className="kt-pk-invite is-join"
+                  disabled={
+                    Boolean(outgoing) || Boolean(joinOut) || search.searching || Boolean(busy)
+                  }
+                  onClick={() => void askToJoin(h.room_id)}
+                >
+                  {busy === h.room_id ? (
+                    <LoaderCircle className="spinner" size={16} />
+                  ) : (
+                    <Swords size={16} />
+                  )}
+                  {t("Ask to join")}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="kt-pk-invite"
+                  disabled={
+                    addTo
+                      ? full || Boolean(busy) || waiting.some((i) => i.room_id === h.room_id)
+                      : Boolean(outgoing) || search.searching || Boolean(busy)
+                  }
+                  onClick={() => void invite(h.room_id)}
+                >
+                  {busy === h.room_id ? (
+                    <LoaderCircle className="spinner" size={16} />
+                  ) : (
+                    <UserPlus size={16} />
+                  )}
+                  {t("Invite")}
+                </button>
+              )}
             </div>
           ))}
       </div>
@@ -427,6 +487,8 @@ export function PkJoinIncoming({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const left = Math.max(0, Math.ceil((Date.parse(invite.expires_at) - now - skew) / 1000));
+  // "request": a host outside asks to join my PK; otherwise hosts LIVE together invite me.
+  const asking = invite.direction === "request";
   async function answer(action: "join_accept" | "join_decline") {
     setBusy(true);
     setError("");
@@ -449,14 +511,14 @@ export function PkJoinIncoming({
           <Users size={20} />
         </span>
         <div>
-          <strong>{t("LIVE together request")}</strong>
+          <strong>{t(asking ? "Join request" : "LIVE together request")}</strong>
           <small>{left}s</small>
         </div>
       </div>
       <button
         type="button"
         className="kt-pk-incoming-from"
-        onClick={() => onProfile(invite.invited_by)}
+        onClick={() => onProfile(invite.from_id ?? invite.invited_by)}
       >
         <Avatar src={invite.avatar_url} name={invite.name} size={44} live />
         <span>
@@ -464,10 +526,15 @@ export function PkJoinIncoming({
             {invite.name} <LevelBadge level={invite.level ?? 1} />
           </strong>
           <small>
-            {t("invites you to join {n} hosts LIVE together").replace(
-              "{n}",
-              String(invite.hosts.length),
-            )}
+            {asking
+              ? t("wants to join your PK ({n} hosts now)").replace(
+                  "{n}",
+                  String(invite.hosts.length),
+                )
+              : t("invites you to join {n} hosts LIVE together").replace(
+                  "{n}",
+                  String(invite.hosts.length),
+                )}
           </small>
         </span>
       </button>
@@ -493,7 +560,7 @@ export function PkJoinIncoming({
           onClick={() => void answer("join_accept")}
         >
           {busy ? <LoaderCircle className="spinner" size={17} /> : <Check size={17} />}
-          {t("Join")}
+          {t(asking ? "Accept" : "Join")}
         </button>
       </div>
       {error && <p className="kt-error">{error}</p>}

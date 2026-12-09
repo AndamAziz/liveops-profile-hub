@@ -979,6 +979,21 @@ const words: Record<string, [string, string]> = {
   ],
   "Start a match": ["دەستپێکردنی یاری", "بدء مباراة"],
   "Leave PK": ["دەرچوون لە PK", "مغادرة PK"],
+  "Leave the match? You finish last and the others keep playing.": [
+    "لە یارییەکە دەردەچیت؟ دواهەمین دەبیت و ئەوانی تر بەردەوام دەبن.",
+    "هل تغادر المباراة؟ ستكون الأخير ويواصل الآخرون اللعب.",
+  ],
+  "Ask to join": ["داوای بەشداری", "طلب الانضمام"],
+  "Asked {name} to let you join": ["داوات لە {name} کرد بەشداری بکەیت", "طلبت من {name} الانضمام"],
+  "This PK is full or can't take more hosts right now": [
+    "ئەم PKیە پڕە یان ئێستا هۆستی تر وەرناگرێت",
+    "هذا الـ PK ممتلئ أو لا يقبل مضيفين الآن",
+  ],
+  "Join request": ["داواکاری بەشداری", "طلب انضمام"],
+  "wants to join your PK ({n} hosts now)": [
+    "دەیەوێت بێتە ناو PKکەت (ئێستا {n} هۆست)",
+    "يريد الانضمام إلى الـ PK ({n} مضيفين الآن)",
+  ],
   "Leave PK · back to my LIVE": [
     "دەرچوون لە PK · گەڕانەوە بۆ لایڤەکەی خۆم",
     "مغادرة PK · العودة إلى بثي",

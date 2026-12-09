@@ -64,7 +64,11 @@ export const hostBattleActionSchema = z.discriminatedUnion("action", [
     .strict(),
   // Invite one more host (up to four) into a side-by-side connection.
   z.object({ action: z.literal("add_host"), battleId: z.uuid(), targetRoomId: z.uuid() }).strict(),
-  // The invited host answers; the inviter may take the invitation back.
+  // A host outside asks a host of a connection (or a running match) to let them join.
+  z
+    .object({ action: z.literal("join_request"), roomId: z.uuid(), targetRoomId: z.uuid() })
+    .strict(),
+  // The invited host (or, for a request, the PK host asked) answers; the sender may take it back.
   z
     .object({
       action: z.enum(["join_accept", "join_decline", "join_cancel"]),
@@ -173,6 +177,8 @@ export const battleSnapshotSchema = z.object({
         user_id: z.uuid(),
         room_id: z.uuid(),
         invited_by: z.uuid(),
+        /** "invite": the PK asked this host to join; "request": this host asked to join. */
+        direction: z.enum(["invite", "request"]).catch("invite").default("invite"),
         expires_at: z.string(),
         name: z.string(),
         avatar_url: z.string().nullable(),

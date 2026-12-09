@@ -2914,3 +2914,5 @@ button.kt-pk-chip{cursor:pointer}
 .kt-pk-ready>i.is-ok{opacity:1;box-shadow:0 0 0 2px #20c96b}
 .kt-battle-host>button.is-leave{gap:5px}
 .kt-settings-leavepk{width:100%;justify-content:center;gap:8px;color:#ff5c7a}
+.kt-pk-inpk{display:inline-flex;align-items:center;gap:3px;margin-inline-end:6px;padding:0 6px;height:16px;border-radius:99px;font-style:normal;font-size:10.5px;font-weight:800;color:#fff;background:linear-gradient(90deg,#ff3d71,#2f9bff)}
+.kt-pk-invite.is-join{background:linear-gradient(90deg,#ff3d71,#2f9bff);color:#fff}

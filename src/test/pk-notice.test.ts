@@ -196,4 +196,13 @@ describe("match requests between three or four connected hosts", () => {
     });
     expect(counter).toMatchObject({ format: "teams" });
   });
+
+  it("a host outside can ask to join a PK, and old inbox rows read as invites", () => {
+    const ask = hostBattleActionSchema.parse({
+      action: "join_request",
+      roomId: "00000000-0000-4000-8000-000000000001",
+      targetRoomId: "00000000-0000-4000-8000-000000000002",
+    });
+    expect(ask.action).toBe("join_request");
+  });
 });

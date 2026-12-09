@@ -59,7 +59,10 @@ export const pkInboxSchema = z.object({
   serverTime: z.string(),
   queue: z.object({ room_id: z.uuid(), expires_at: z.string() }).passthrough().nullable(),
   battles: z.array(battleSnapshotSchema),
-  /** Invitations to join a LIVE with two or three hosts already connected. */
+  /**
+   * Invitations to join a LIVE with hosts already connected ("invite"), and hosts outside asking
+   * this host to let them join the PK ("request"); `from_id` is whoever sent it.
+   */
   joinInvites: z
     .array(
       z.object({
@@ -68,6 +71,8 @@ export const pkInboxSchema = z.object({
         room_id: z.uuid(),
         expires_at: z.string(),
         invited_by: z.uuid(),
+        direction: z.enum(["invite", "request"]).catch("invite").default("invite"),
+        from_id: z.uuid().optional(),
         name: z.string(),
         avatar_url: z.string().nullable(),
         level: z.number().nullable(),
@@ -77,6 +82,19 @@ export const pkInboxSchema = z.object({
       }),
     )
     .default([]),
+  /** This host's own open request to join someone's PK. */
+  joinRequest: z
+    .object({
+      id: z.uuid(),
+      room_id: z.uuid(),
+      expires_at: z.string(),
+      to_id: z.uuid(),
+      name: z.string(),
+      avatar_url: z.string().nullable(),
+    })
+    .nullable()
+    .catch(null)
+    .default(null),
 });
 export type PkInbox = z.infer<typeof pkInboxSchema>;
 
@@ -84,9 +102,22 @@ export type PkInbox = z.infer<typeof pkInboxSchema>;
 export const PK_MAX_HOSTS = 4;
 
 /** An open invitation to join hosts who are already LIVE together (3 or 4 hosts). */
-export function pkJoinInvite(inbox: PkInbox | undefined, now: number) {
+export function pkJoinInvite(
+  inbox: PkInbox | undefined,
+  now: number,
+  direction: "invite" | "request" = "invite",
+) {
   const skew = inbox ? Date.parse(inbox.serverTime) - now : 0;
-  return (inbox?.joinInvites ?? []).find((i) => Date.parse(i.expires_at) > now + skew);
+  return (inbox?.joinInvites ?? []).find(
+    (i) => i.direction === direction && Date.parse(i.expires_at) > now + skew,
+  );
+}
+
+/** This host's own open request to join someone's PK, while it lasts. */
+export function pkJoinRequestOut(inbox: PkInbox | undefined, now: number) {
+  const skew = inbox ? Date.parse(inbox.serverTime) - now : 0;
+  const r = inbox?.joinRequest;
+  return r && Date.parse(r.expires_at) > now + skew ? r : null;
 }
 
 export const pkInboxQuery = (enabled: boolean) =>
@@ -107,6 +138,9 @@ export const pkCandidateSchema = z.object({
   level: z.number().nullable(),
   viewers: z.number(),
   following: z.boolean(),
+  /** Hosts already together in this host's PK (0 when none): a request asks to join them. */
+  pk_hosts: z.number().default(0),
+  pk_phase: z.string().nullable().default(null),
 });
 export type PkCandidate = z.infer<typeof pkCandidateSchema>;
 

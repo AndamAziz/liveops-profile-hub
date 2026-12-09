@@ -125,7 +125,8 @@ export const pkInboxQuery = (enabled: boolean) =>
     queryKey: ["community-inbox", "pk"],
     queryFn: async () => pkInboxSchema.parse(await authenticatedApi("pk-battles")),
     enabled,
-    refetchInterval: enabled ? 4000 : false,
+    // PK invites and requests arrive at once on the host channel; this is only the fallback.
+    refetchInterval: enabled ? 10000 : false,
   });
 
 export const pkCandidateSchema = z.object({

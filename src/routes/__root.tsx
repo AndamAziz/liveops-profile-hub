@@ -11,6 +11,7 @@ import {
 import { useEffect, useRef, type ReactNode } from "react";
 import { I18nProvider } from "@/lib/i18n";
 import { LevelInfoHost } from "@/components/kt/level-info-host";
+import { NetworkStatus } from "@/components/kt/network-status";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -233,6 +234,7 @@ function RootComponent() {
       <I18nProvider>
         <Outlet />
         <LevelInfoHost />
+        <NetworkStatus />
       </I18nProvider>
     </QueryClientProvider>
   );

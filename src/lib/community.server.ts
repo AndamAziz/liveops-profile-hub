@@ -6,14 +6,35 @@ import type { CommunityRequest } from "./community-schemas";
 import { directorySchema, liveReportRowSchema, liveReportSchema } from "./community-schemas";
 import { liveSnapshotSchema } from "./phase3-schemas";
 
+/**
+ * Every community op used to read the caller's profile first (the busiest query on the
+ * database). An open account is remembered for 30s per server process; closing an account
+ * forgets it at once (and deletes the sign-in), and the community read RPCs check it too.
+ */
+const ACTIVE_MS = 30_000;
+const activeActors = new Map<string, number>();
+function isKnownActive(actor: string) {
+  const until = activeActors.get(actor);
+  if (until && until > Date.now()) return true;
+  activeActors.delete(actor);
+  return false;
+}
+function rememberActive(actor: string) {
+  if (activeActors.size >= 5000) activeActors.clear();
+  activeActors.set(actor, Date.now() + ACTIVE_MS);
+}
+
 export async function communityOperation(
   actor: string,
   client: SupabaseClient<Database>,
   data: CommunityRequest,
 ) {
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-  const active = await client.from("profiles").select("closed_at").eq("id", actor).single();
-  if (active.error || active.data.closed_at) throw new Error("Account unavailable");
+  if (!isKnownActive(actor)) {
+    const active = await client.from("profiles").select("closed_at").eq("id", actor).single();
+    if (active.error || active.data.closed_at) throw new Error("Account unavailable");
+    rememberActive(actor);
+  }
   if (data.op === "directory" || data.op === "profile") {
     const r = await db.rpc("community_snapshot", {
       _actor: actor,
@@ -246,6 +267,7 @@ export async function communityOperation(
     return { reports: z.array(liveReportRowSchema).parse(r.data ?? []) };
   }
   if (data.op === "close_account") {
+    activeActors.delete(actor);
     const r = await db.rpc("close_community_account", { _actor: actor });
     if (r.error)
       throw new Error("Unable to close account. Administrator accounts cannot be deleted here.");

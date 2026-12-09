@@ -2943,3 +2943,11 @@ button.kt-pk-chip{cursor:pointer}
 .kt-note-icon.kind-video_like, .kt-seats-icon.is-audio, .kt-note-icon.kind-live_started, .kt-gift-sendbar.is-combo .kt-gift-sendbar-go { background: linear-gradient(135deg, #fe2c55, #ff5c8a); }
 /* Own guest tile: only the mic switch, in the same corner as everyone else's mic. */
 .kt-tile-mute.is-own:disabled { opacity: .6; cursor: default; }
+/* LIVE chat shows every name whole, however long: the name wraps (and the level, tick and Top pill wrap after it) instead of being cut with "…". */
+.kt-room-msg-name { flex-wrap: wrap; row-gap: 2px; max-width: 100%; }
+.kt-room-msg-name > *, .kt-room-line-who > * { flex-shrink: 0; }
+.kt-room-msg-name > span:has(.kt-name), .kt-room-line-who b, .kt-room-pin-head .kt-name { flex-shrink: 1; min-width: 0; max-width: 100%; overflow: visible; white-space: normal; }
+.kt-room-msg-name .kt-name, .kt-room-line-who .kt-name, .kt-room-pin-head .kt-name { max-width: 100%; overflow: visible; white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
+.kt-room-line-who { flex-wrap: wrap; row-gap: 2px; max-width: 100%; text-align: start; }
+.kt-room-line.is-quiet .kt-room-line-text { min-width: 0; }
+.kt-room-pin-head { flex-wrap: wrap; overflow-wrap: anywhere; }

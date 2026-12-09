@@ -3077,3 +3077,27 @@ button.kt-pk-chip{cursor:pointer}
 .kt-pk-empty strong { font-size: 14.5px; font-weight: 700; color: #fff; }
 .kt-pk-empty small { font-size: 12.5px; line-height: 1.4; }
 .kt-pk-waiting-ring { background: oklch(0.13 0.01 285); box-shadow: inset 0 0 0 2px #fe2c55; }
+/* PK / LIVE together request: two faces, a countdown line, red Accept (TikTok invite style) */
+.kt-pk-incoming.is-invite { overflow: hidden; gap: 10px; padding: 14px 14px 14px; border-radius: 18px; background: oklch(0.16 0.01 285 / .96); border: 1px solid oklch(1 0 0 / .08); box-shadow: 0 20px 50px -14px oklch(0 0 0 / .75); text-align: center; }
+.kt-pk-inc-time { position: absolute; inset: 0 0 auto; height: 3px; background: oklch(1 0 0 / .08); }
+.kt-pk-inc-time i { display: block; height: 100%; background: linear-gradient(90deg, #ff3b6b, #25d7e6); transform-origin: left center; transition: transform 1s linear; }
+[dir=rtl] .kt-pk-inc-time i { transform-origin: right center; }
+.kt-pk-inc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.kt-pk-inc-kind { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: oklch(1 0 0 / .75); }
+.kt-pk-inc-top em { font-style: normal; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; color: oklch(1 0 0 / .55); }
+.kt-pk-inc-faces { display: flex; align-items: center; justify-content: center; gap: 0; margin-top: 2px; }
+.kt-pk-inc-face { position: relative; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; padding: 3px; }
+.kt-pk-inc-face.is-them { background: #ff3b6b; }
+.kt-pk-inc-face.is-me { background: #25d7e6; }
+.kt-pk-inc-face .kt-avatar { box-shadow: 0 0 0 2px oklch(0.16 0.01 285); }
+.kt-pk-inc-link { position: relative; z-index: 1; width: 34px; height: 34px; margin-inline: -8px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: oklch(0.2 0.01 285); box-shadow: 0 0 0 3px oklch(0.16 0.01 285); }
+.kt-pk-inc-link b { font-size: 12px; font-weight: 900; font-style: italic; letter-spacing: -.02em; background: linear-gradient(90deg, #ff3b6b, #25d7e6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.kt-pk-inc-who { display: grid; justify-items: center; gap: 3px; min-width: 0; padding: 0 4px; }
+.kt-pk-inc-who strong { display: flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; min-width: 0; }
+.kt-pk-inc-name { font-size: 16px; font-weight: 800; }
+.kt-pk-inc-who small { font-size: 13px; line-height: 1.35; color: oklch(1 0 0 / .6); }
+.kt-pk-incoming.is-invite .kt-pk-incoming-actions { gap: 8px; margin-top: 2px; }
+.kt-pk-inc-no, .kt-pk-inc-yes { height: 42px; border-radius: 10px; font-size: 14.5px; font-weight: 700; box-shadow: none; justify-content: center; }
+.kt-pk-inc-no { background: oklch(1 0 0 / .1); color: #fff; }
+.kt-pk-inc-yes { background: #fe2c55; color: #fff; }
+.kt-pk-inc-yes:hover { background: #f01e48; }

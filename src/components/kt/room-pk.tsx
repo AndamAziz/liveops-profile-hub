@@ -21,6 +21,7 @@ import { compactNumber } from "@/lib/video-queries";
 import { Avatar } from "./avatar";
 import { LevelBadge } from "../level-badge";
 import { MatchIcon } from "./room-icons";
+import { FitName } from "./fit-name";
 
 type Battle = PkInbox["battles"][number];
 type JoinInvite = PkInbox["joinInvites"][number];
@@ -421,11 +422,14 @@ export function PkIncoming({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const from = battle.participants.find((x) => x.user_id !== selfId);
+  const me = battle.participants.find((x) => x.user_id === selfId);
   const connect = battle.link_mode === "connect";
   const left = Math.max(
     0,
     Math.ceil((Date.parse(battle.invitation_expires_at ?? "") - now - skew) / 1000),
   );
+  // The countdown bar runs from the time left when the request first showed.
+  const [total] = useState(() => Math.max(left, 1));
   async function answer(action: "accept" | "decline") {
     setBusy(true);
     setError("");
@@ -442,46 +446,65 @@ export function PkIncoming({
     }
   }
   return (
-    <div className="kt-pk-incoming" role="alertdialog" aria-live="assertive">
-      <div className="kt-pk-incoming-head">
-        <span className="kt-pk-incoming-icon">
-          <Swords size={20} />
+    <div
+      className="kt-pk-incoming is-invite"
+      role="alertdialog"
+      aria-live="assertive"
+      aria-label={t(connect ? "LIVE together request" : "PK battle request")}
+    >
+      <span className="kt-pk-inc-time" aria-hidden="true">
+        <i style={{ transform: `scaleX(${Math.min(1, left / total)})` }} />
+      </span>
+      <div className="kt-pk-inc-top">
+        <span className="kt-pk-inc-kind">
+          <MatchIcon size={16} />
+          {t(connect ? "LIVE together request" : "PK battle request")}
         </span>
-        <div>
-          <strong>{t(connect ? "LIVE together request" : "PK battle request")}</strong>
-          <small>{left}s</small>
-        </div>
+        <em>{left}s</em>
+      </div>
+      <div className="kt-pk-inc-faces">
+        <button
+          type="button"
+          className="kt-pk-inc-face is-them"
+          aria-label={from?.name ?? ""}
+          onClick={() => from && onProfile(from.user_id)}
+        >
+          <Avatar src={from?.avatar_url} name={from?.name} size={58} />
+        </button>
+        <span className="kt-pk-inc-link" aria-hidden="true">
+          {connect ? <ArrowLeftRight size={16} /> : <b>VS</b>}
+        </span>
+        <span className="kt-pk-inc-face is-me">
+          <Avatar src={me?.avatar_url} name={me?.name} size={58} />
+        </span>
       </div>
       <button
         type="button"
-        className="kt-pk-incoming-from"
+        className="kt-pk-inc-who"
         onClick={() => from && onProfile(from.user_id)}
       >
-        <Avatar src={null} name={from?.name} size={44} live />
-        <span>
-          <strong>
-            {from?.name ?? "—"} <LevelBadge level={from?.level ?? 1} userId={from?.user_id} />
-          </strong>
-          <small>
-            {connect
-              ? t("wants to go LIVE side by side with you")
-              : `${t("wants to battle you")} · ${Math.round(battle.battle_seconds / 60)} ${t("min")}`}
-          </small>
-        </span>
+        <strong data-fit-row>
+          <FitName name={from?.name ?? "—"} className="kt-pk-inc-name" />
+          <LevelBadge level={from?.level ?? 1} userId={from?.user_id} />
+        </strong>
+        <small>
+          {connect
+            ? t("wants to go LIVE side by side with you")
+            : `${t("wants to battle you")} · ${Math.round(battle.battle_seconds / 60)} ${t("min")}`}
+        </small>
       </button>
       <div className="kt-pk-incoming-actions">
         <button
           type="button"
-          className="kt-btn kt-btn-ghost"
+          className="kt-btn kt-pk-inc-no"
           disabled={busy}
           onClick={() => void answer("decline")}
         >
-          <X size={17} />
           {t("Decline")}
         </button>
         <button
           type="button"
-          className="kt-btn kt-btn-grad"
+          className="kt-btn kt-pk-inc-yes"
           disabled={busy}
           onClick={() => void answer("accept")}
         >

@@ -330,7 +330,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   /** Someone on the stage whose coin count was tapped: who sent them those coins. */
   const [pointsFor, setPointsFor] = useState<string | null>(null);
   // The PK side whose contributors sheet is open (that side's host id).
-  const [teamFor, setTeamFor] = useState<string | null>(null);
+  const [teamFor, setTeamFor] = useState<string[] | null>(null);
   /** Comments translated into the device language, by message id. */
   const [translations, setTranslations] = useState<
     Record<string, (TranslateResponse & { same: boolean }) | "loading" | "error">
@@ -2305,13 +2305,20 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       <Sheet
         open={Boolean(teamFor && battle)}
         onOpenChange={(o) => !o && setTeamFor(null)}
-        title={t("Team contributors")}
+        title={
+          !battle || !teamFor
+            ? t("Team contributors")
+            : battle.participants.some((x) => x.room_id === roomId && teamFor.includes(x.user_id))
+              ? t("Your team's contributors")
+              : t("Opponent team's contributors")
+        }
+        className="kt-contrib-sheet"
       >
         {teamFor && battle && (
           <TeamContributors
-            key={teamFor}
+            key={teamFor.join()}
             battle={battle}
-            side={teamFor}
+            hosts={teamFor}
             roomId={roomId}
             ownGuests={guestMembers}
             selfId={selfId}
@@ -2796,8 +2803,8 @@ export function BattleView({
   onSelectOwn: (id: string) => void;
   /** Tapping a guest's coin count on your own side: who sent them those coins. */
   onPoints: (id: string) => void;
-  /** Tapping a side's supporters: that team's contributors (by that side's host id). */
-  onTeam: (side: string) => void;
+  /** Tapping a row of supporters: the contributors of those hosts (a side, team or column). */
+  onTeam: (hosts: string[]) => void;
   /** Tapping a name on your own side: the gift panel for that person (TikTok style). */
   onGiftOwn: (id: string) => void;
   /** Host: invite one more host into the connection (the PK sheet in "add" mode). */
@@ -2980,18 +2987,18 @@ export function BattleView({
   };
 
   // A row of the top three gifters (MVP only once the match is over: the top gifter of a
-  // winning side, both on a draw). Tapping it opens that side's (team's) contributors.
+  // winning side, both on a draw). Tapping it opens those hosts' contributors (ranks 1–10).
   const supporterRow = (
     key: string,
     list: Side["top_supporters"],
     toneClass: string,
-    teamHost: string,
+    hosts: string[],
     mvp: boolean,
     head?: Side,
   ) => (
     <div key={key} className={toneClass}>
       {head && (
-        // 3–4 hosts for themselves: whose gifters these are, by that host's small picture.
+        // 3 hosts for themselves: whose gifters these are, by that host's small picture.
         <span className="kt-battle-sup-host" title={head.name}>
           <Avatar src={head.avatar_url} name={head.name} size={18} />
         </span>
@@ -3004,7 +3011,7 @@ export function BattleView({
             type="button"
             className={`is-r${rank + 1}`}
             title={`${s.name} · ${s.points.toLocaleString()}`}
-            onClick={() => onTeam(teamHost)}
+            onClick={() => onTeam(hosts)}
           >
             <Avatar src={s.avatar_url} name={s.name} size={26} />
             {rank === 0 && mvp ? <b className="kt-battle-mvp">MVP</b> : <em>{rank + 1}</em>}
@@ -3015,7 +3022,7 @@ export function BattleView({
             type="button"
             className={`kt-battle-empty is-r${rank + 1}`}
             aria-label={t("Team contributors")}
-            onClick={() => onTeam(teamHost)}
+            onClick={() => onTeam(hosts)}
           >
             <em>{rank + 1}</em>
           </button>
@@ -3027,35 +3034,32 @@ export function BattleView({
     const result = outcome(side);
     return result === "win" || result === "draw";
   };
-  const supportersOf = (side: Side, i: number) =>
-    supporterRow(side.id, side.top_supporters, i ? "is-blue" : "is-pink", side.user_id, won(side));
-  // Every side gets its own gifters under it: 1 vs 1 and 2 vs 2 one row per side/team (a team's
-  // two hosts merged), 3–4 hosts for themselves one small group per host, in column order.
+  // 3 hosts for themselves: one small group per host (three tall columns).
+  const groups = multi && !teams && n === 3;
+  // Otherwise one row per column, TikTok style (3 balls each): 1 vs 1 one per host, 2 vs 2 one
+  // per team, 4 hosts for themselves one per column of the 2×2 grid; a column's hosts merged.
   const supporterRows = () => {
-    if (!multi) return [left, right].map(supportersOf);
-    if (teams) {
-      const mine = sides.filter((x) => x.team === myTeam);
-      const theirs = sides.filter((x) => x.team !== myTeam);
-      return [mine, theirs]
-        .filter((team) => team.length > 0)
-        .map((team, i) =>
-          supporterRow(
-            `team-${i}`,
-            teamSupporters(team.map((x) => x.top_supporters)),
-            i ? "is-blue" : "is-pink",
-            team[0]!.user_id,
-            team.some(won),
-          ),
-        );
-    }
-    // Two columns of two in a 2×2 grid: the left column's hosts first, then the right one's.
-    const order = n === 4 ? [0, 2, 1, 3] : sides.map((_, i) => i);
-    return order
-      .map((i) => sides[i])
-      .filter((x): x is Side => Boolean(x))
-      .map((side) =>
-        supporterRow(side.id, side.top_supporters, "is-solo", side.user_id, won(side), side),
+    if (groups)
+      return sides.map((side) =>
+        supporterRow(side.id, side.top_supporters, "is-solo", [side.user_id], won(side), side),
       );
+    const columns = [0, 1].map((c) => sides.filter((_, i) => i % 2 === c));
+    return columns
+      .filter((col) => col.length > 0)
+      .map((col, i) => {
+        const list = teamSupporters(col.map((x) => x.top_supporters));
+        const top = list[0]?.user_id;
+        const mvp = teams
+          ? col.some(won)
+          : col.some((x) => won(x) && Boolean(top) && x.top_supporters[0]?.user_id === top);
+        return supporterRow(
+          `col-${i}`,
+          list,
+          i ? "is-blue" : "is-pink",
+          col.map((x) => x.user_id),
+          mvp,
+        );
+      });
   };
 
   return (
@@ -3425,12 +3429,8 @@ export function BattleView({
           {notice.mvp && <ChevronRight size={16} />}
         </button>
       ) : (
-        <div className={`kt-battle-supporters ${multi && !teams ? `is-groups is-g${n}` : ""}`}>
-          {multi && !teams ? (
-            <div className="kt-battle-groups">{supporterRows()}</div>
-          ) : (
-            supporterRows()
-          )}
+        <div className={`kt-battle-supporters ${groups ? `is-groups is-g${n}` : ""}`}>
+          {groups ? <div className="kt-battle-groups">{supporterRows()}</div> : supporterRows()}
           {notice?.kind === "boost" && (
             <span className="kt-pk-boost" role="status">
               <b>{t("First gift ×3 points")}</b>
@@ -3920,19 +3920,21 @@ const supportersSchema = z.object({
 });
 
 /**
- * A PK side's contributors, TikTok style: a "Team" tab (everyone who scored for that side in
- * this match) and one tab per person on that side (who sent them coins in their LIVE).
+ * PK contributors, TikTok style: a "Team" tab (everyone who scored for these hosts in this
+ * match, ranks 1–10, merged across a column's or team's hosts) and one tab per person: with
+ * one host, the host and their mic guests (who sent them coins in their LIVE); with two hosts,
+ * each host's own match contributors. Ranks are pink on this room's side, blue on the other.
  */
 export function TeamContributors({
   battle,
-  side,
+  hosts,
   roomId,
   ownGuests,
   selfId,
   onSelect,
 }: {
   battle: BattleSnapshot;
-  side: string;
+  hosts: string[];
   roomId: string;
   ownGuests: StageMember[];
   selfId: string;
@@ -3940,17 +3942,29 @@ export function TeamContributors({
 }) {
   const { t, locale } = useI18n();
   const [tab, setTab] = useState("team");
-  const host = battle.participants.find((x) => x.user_id === side);
+  const sides = hosts
+    .map((id) => battle.participants.find((x) => x.user_id === id))
+    .filter((x): x is BattleSnapshot["participants"][number] => Boolean(x));
+  const host = sides[0];
   if (!host) return null;
-  const people = [
-    { id: host.user_id, name: host.name },
-    ...(host.room_id === roomId
-      ? ownGuests.map((g) => ({ id: g.id, name: g.name }))
-      : host.guests.map((g) => ({ id: g.user_id, name: g.name }))),
-  ];
+  const single = sides.length === 1;
+  const people = single
+    ? [
+        { id: host.user_id, name: host.name },
+        ...(host.room_id === roomId
+          ? ownGuests.map((g) => ({ id: g.id, name: g.name }))
+          : host.guests.map((g) => ({ id: g.user_id, name: g.name }))),
+      ]
+    : sides.map((x) => ({ id: x.user_id, name: x.name }));
   const current = tab === "team" || people.some((x) => x.id === tab) ? tab : "team";
+  const tone = sides.some((x) => x.room_id === roomId) ? "is-pink" : "is-blue";
+  const picked = sides.find((x) => x.user_id === current);
+  // With one host only the Team tab counts match points; per-host tabs of a column do too.
+  const battleTab = current === "team" || !single;
+  const points =
+    current === "team" ? sides.reduce((sum, x) => sum + x.score, 0) : (picked?.score ?? 0);
   return (
-    <div className="kt-team-contrib">
+    <div className={`kt-team-contrib ${tone}`}>
       <div className="kt-team-tabs" role="tablist">
         {[{ id: "team", name: t("Team") }, ...people].map((x) => (
           <button
@@ -3965,16 +3979,18 @@ export function TeamContributors({
           </button>
         ))}
       </div>
-      {current === "team" && (
+      {battleTab && (
         <p className="kt-team-points">
-          <Gift size={14} /> {t("Current points")}: {compactNumber(host.score, locale)}
+          {t("Current points")}: <b>{compactNumber(points, locale)}</b>
         </p>
       )}
       <GifterList
         key={current}
-        roomId={host.room_id}
+        roomId={(picked ?? host).room_id}
         userId={current === "team" ? host.user_id : current}
-        battleId={current === "team" ? battle.id : undefined}
+        battleId={battleTab ? battle.id : undefined}
+        battleUsers={current === "team" ? sides.map((x) => x.user_id) : undefined}
+        tone={tone}
         selfId={selfId}
         onSelect={onSelect}
       />
@@ -3989,29 +4005,44 @@ function GifterList({
   selfId,
   onSelect,
   battleId,
+  battleUsers,
+  tone,
 }: {
   roomId: string;
   userId: string;
   selfId: string;
   onSelect: (id: string) => void;
-  /** List a PK side's contributors by match points instead of this LIVE's coins. */
+  /** List a PK side's contributors by match points (top 10) instead of this LIVE's coins. */
   battleId?: string | undefined;
+  /** With battleId: merge these hosts' contributors (a team or a column of the 2×2 grid). */
+  battleUsers?: string[] | undefined;
+  /** PK side colour for the rank numbers. */
+  tone?: string | undefined;
 }) {
   const { t, locale } = useI18n();
+  const users = battleUsers?.length ? battleUsers : [userId];
   const { data, isPending, isError } = useQuery({
-    queryKey: ["community-room", roomId, "gifters", userId, battleId ?? ""],
+    queryKey: ["community-room", roomId, "gifters", users.join(), battleId ?? ""],
     queryFn: async () =>
       battleId
         ? {
-            gifters: supportersSchema
-              .parse(
-                await authenticatedApi("live/interactions", {
-                  op: "battle_supporters",
-                  battleId,
-                  userId,
-                }),
-              )
-              .supporters.map(({ points, ...x }) => ({ ...x, coins: points })),
+            gifters: teamSupporters(
+              (
+                await Promise.all(
+                  users.map(
+                    async (id) =>
+                      supportersSchema.parse(
+                        await authenticatedApi("live/interactions", {
+                          op: "battle_supporters",
+                          battleId,
+                          userId: id,
+                        }),
+                      ).supporters,
+                  ),
+                )
+              ).map((list) => list.map((x) => ({ ...x, name: x.name ?? x.username ?? "" }))),
+              10,
+            ).map(({ points, ...x }) => ({ ...x, coins: points })),
           }
         : giftersSchema.parse(
             await authenticatedApi("live/interactions", {
@@ -4024,7 +4055,7 @@ function GifterList({
   });
   const total = data?.gifters.reduce((sum, g) => sum + g.coins, 0) ?? 0;
   return (
-    <div className="kt-rank-list">
+    <div className={`kt-rank-list ${battleId ? `is-pk ${tone ?? ""}` : ""}`}>
       {isPending && <p className="kt-muted kt-center">{t("Loading…")}</p>}
       {isError && <p className="kt-muted kt-center">{t("Try again")}</p>}
       {!battleId && data && data.gifters.length > 0 && (

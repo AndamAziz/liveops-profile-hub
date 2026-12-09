@@ -25,3 +25,18 @@ describe("teamSupporters", () => {
     expect(teamSupporters([[], []])).toEqual([]);
   });
 });
+
+describe("teamSupporters top 10", () => {
+  it("adds gift counts and keeps ten", () => {
+    const list = Array.from({ length: 12 }, (_, i) => ({
+      user_id: `u${i}`,
+      name: `n${i}`,
+      avatar_url: null,
+      points: 100 - i,
+      gifts: 1,
+    }));
+    const merged = teamSupporters([list, [{ ...list[11]!, points: 50, gifts: 2 }]], 10);
+    expect(merged).toHaveLength(10);
+    expect(merged[0]).toMatchObject({ user_id: "u11", points: 139, gifts: 3 });
+  });
+});

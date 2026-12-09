@@ -3404,3 +3404,15 @@ button.kt-pk-chip{cursor:pointer}
 .kt-battle.is-connected .kt-battle-host button { flex: 0 1 auto; min-width: 0; height: 32px; padding: 0 12px; font-size: 12.5px; white-space: nowrap; }
 .kt-battle.is-connected .kt-battle-host .is-quiet { background: oklch(1 0 0 / .1); border: 1px solid oklch(1 0 0 / .1); }
 .kt-battle:not(.is-multi) .kt-battle-side .kt-battle-mute { top: 30px; }
+/* PK contributors sheet, TikTok style: underlined tabs, "Current points", ranks 1–10 in the side's colour */
+.kt-contrib-sheet .kt-sheet-title { border-bottom: 0; padding-bottom: 4px; }
+.kt-team-contrib .kt-team-tabs { gap: 18px; padding: 0 4px; border-bottom: 1px solid oklch(1 0 0 / .08); margin-bottom: 10px; }
+.kt-team-contrib .kt-team-tabs button { height: 38px; padding: 0 2px; border-radius: 0; background: none; box-shadow: none; font-size: 14px; font-weight: 650; color: var(--muted-foreground); position: relative; }
+.kt-team-contrib .kt-team-tabs button.is-active { color: #fff; background: none; box-shadow: none; }
+.kt-team-contrib .kt-team-tabs button.is-active::after { content: ""; position: absolute; inset-inline: 20%; bottom: 0; height: 2.5px; border-radius: 2px; background: #fff; }
+.kt-team-contrib .kt-team-points { font-size: 13.5px; font-weight: 600; color: var(--muted-foreground); padding: 0 6px 6px; }
+.kt-team-contrib .kt-team-points b { color: #fff; font-weight: 800; }
+.kt-rank-list.is-pk .kt-rank-no { font-size: 16px; font-weight: 850; }
+.kt-rank-list.is-pk.is-pink .kt-rank-no { color: #fe2c55; }
+.kt-rank-list.is-pk.is-blue .kt-rank-no { color: #20b8ff; }
+.kt-rank-list.is-pk .kt-rank-coins { color: #fff; font-size: 14px; }

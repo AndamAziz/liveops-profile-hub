@@ -973,6 +973,8 @@ const words: Record<string, [string, string]> = {
   gifters: ["گیفتنێر", "مُهدٍ"],
   "No gifts yet in this LIVE": ["هێشتا لەم لایڤەدا گیفت نەنێردراوە", "لا هدايا بعد في هذا البث"],
   "Team contributors": ["بەشداربووانی تیم", "داعمو الفريق"],
+  "Your team's contributors": ["بەشداربووانی تیمەکەت", "داعمو فريقك"],
+  "Opponent team's contributors": ["بەشداربووانی تیمی بەرامبەر", "داعمو الفريق المنافس"],
   "Add host": ["زیادکردنی هۆست", "إضافة مضيف"],
   "Up to 4 hosts can go LIVE together. Each host plays for themselves, or 2 vs 2.": [
     "تا ٤ هۆست دەتوانن پێکەوە لایڤ بکەن. هەر هۆستێک بۆ خۆی یاری دەکات، یان ٢ بەرامبەر ٢.",

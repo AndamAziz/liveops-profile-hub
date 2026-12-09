@@ -3101,3 +3101,15 @@ button.kt-pk-chip{cursor:pointer}
 .kt-pk-inc-no { background: oklch(1 0 0 / .1); color: #fff; }
 .kt-pk-inc-yes { background: #fe2c55; color: #fff; }
 .kt-pk-inc-yes:hover { background: #f01e48; }
+/* Story viewer (TikTok standard): round 36px face, name + time beside it, blurred fill behind pictures */
+.kt-story-head > span.kt-story-face { flex: 0 0 auto; display: grid; padding: 1.5px; border-radius: 50%; background: #fff; }
+.kt-story-head > span.kt-story-who { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
+.kt-story-who strong { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: visible; }
+.kt-story-name { font-size: 14.5px; font-weight: 700; text-shadow: 0 1px 2px oklch(0 0 0 / .4); }
+.kt-story-who small { font-size: 12px; opacity: .78; }
+.kt-story-close { flex-shrink: 0; }
+.kt-story-media { overflow: hidden; }
+.kt-story-media img.kt-story-backdrop { position: absolute; inset: -8%; width: 116%; height: 116%; object-fit: cover; filter: blur(28px) brightness(.55) saturate(1.2); transform: translateZ(0); }
+.kt-story-media img:not(.kt-story-backdrop), .kt-story-media video { position: relative; }
+.kt-story-media img, .kt-story-media video { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
+.kt-story-own button { height: 36px; font-size: 13.5px; font-weight: 700; background: oklch(0 0 0 / .35); }

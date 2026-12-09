@@ -110,6 +110,8 @@ export const presentationSchema = z.object({
     .nullable()
     .default(null),
 });
+/** A 503: the server was busy (or a provider is not set up); the request can be tried again. */
+export const BUSY_MESSAGE = "The server is busy. Please try again.";
 export async function authenticatedApi(path: string, body?: unknown) {
   const { supabase } = await import("@/integrations/supabase/client");
   const session = await supabase.auth.getSession();
@@ -133,7 +135,7 @@ export async function authenticatedApi(path: string, body?: unknown) {
       r.status === 429
         ? "Please wait before sending another message"
         : r.status === 503
-          ? "Service is not configured or unavailable"
+          ? BUSY_MESSAGE
           : "Action not permitted",
     );
   return data;

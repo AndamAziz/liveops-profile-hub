@@ -157,6 +157,17 @@ export const battleSnapshotSchema = z.object({
   booster_enabled: z.boolean(),
   /** Until when a host's first gift counts ×3 (30s into the match; null without the booster). */
   boost_ends_at: z.string().nullable().default(null),
+  /** The mid-match boost: 30s from 2 minutes in; the multiplier (2, 3 or 5, chosen by the
+   * server from the scores so far) is null until the window opens. Score points only. */
+  boost: z
+    .object({
+      startsAt: z.string(),
+      endsAt: z.string(),
+      multiplier: z.number().nullable().default(null),
+    })
+    .nullable()
+    .catch(null)
+    .default(null),
   link_mode: z.enum(["match", "connect"]).default("match"),
   match_requested_by: z.string().nullable().default(null),
   match_requested_at: z.string().nullable().default(null),

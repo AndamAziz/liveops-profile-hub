@@ -814,6 +814,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     const lines: FeedLine[] = [];
     const arrivals: Entrance[] = [];
     const gifts: FeedLine[] = [];
+    // Small gifts have no scene of their own, so each one rings here (scenes ring themselves).
+    const smallArts: string[] = [];
     const ups: LevelUp[] = [];
     for (const e of events) {
       if (seenEvents.current.has(e.id)) continue;
@@ -850,7 +852,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           : videoGift(line.gift!.art)
             ? "video"
             : str(pl["animationType"], "small");
-        if (type === "fullscreen" || type === "medium" || type === "video" || type === "face")
+        if (type !== "fullscreen" && type !== "medium" && type !== "video" && type !== "face")
+          smallArts.push(line.gift!.art);
+        else
           sceneQueue.current.push({
             id: str(pl["eventId"], `e${e.id}`),
             type,
@@ -958,7 +962,12 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       }
       return next.slice(-2);
     });
-    if (!sceneQueue.current.length) playGiftSound(gifts[0]!.gift!.art, "common");
+    // Every small gift sounds, even while a big gift's scene is playing or waiting (a burst
+    // plays its different gifts one after another instead of only the first).
+    [...new Set(smallArts)].slice(0, 3).forEach((art, i) => {
+      if (i === 0) playGiftSound(art, "common");
+      else window.setTimeout(() => playGiftSound(art, "common"), i * 180);
+    });
     setScene((current) => current ?? sceneQueue.current.shift() ?? null);
   }
   useEffect(() => {

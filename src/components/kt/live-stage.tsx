@@ -1,18 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Room, Participant, VideoTrack, LocalVideoTrack } from "livekit-client";
-import {
-  Mic,
-  MicOff,
-  Video,
-  VideoOff,
-  RefreshCw,
-  Volume2,
-  Crown,
-  Plus,
-  ScreenShareOff,
-  Coins,
-  X,
-} from "lucide-react";
+import { Mic, MicOff, RefreshCw, Volume2, Crown, Plus, ScreenShareOff, Coins } from "lucide-react";
 import { ScreenShareIcon } from "./room-icons";
 import { z } from "zod";
 import { authenticatedApi } from "@/lib/community-queries";
@@ -609,19 +597,12 @@ export function LiveStage({
           m.id === selfId && !isHost && onStage && !compact && guestTools
             ? {
                 mic: selfMic,
-                camera: selfCamera,
                 locked: hostMuted,
                 onMic: () =>
                   void room.current?.localParticipant
                     .setMicrophoneEnabled(!selfMic)
                     .then(bump)
                     .catch(() => {}),
-                onCamera: () =>
-                  void room.current?.localParticipant
-                    .setCameraEnabled(!selfCamera)
-                    .then(bump)
-                    .catch(() => {}),
-                onLeave: onLeaveSeat,
               }
             : undefined
         }
@@ -675,7 +656,7 @@ export function LiveStage({
         ),
       )
     : 0;
-  // Full screen shows only the host; a guest still sees their own small tile (mic, camera, X).
+  // Full screen shows only the host; a guest still sees their own small tile (with its mic switch).
   // With a guest made big, the host keeps a small tile there too.
   const sideGuests =
     layout === "full" ? rest.filter((g) => g.id === selfId || (feat && g.id === host.id)) : rest;
@@ -894,15 +875,12 @@ function StageTile({
   micOff: boolean;
   /** Set for your own muted guest tile: the mute badge then turns your mic back on. */
   onUnmute?: (() => void) | undefined;
-  /** Your own guest tile: small mic / camera switches and an X to step down from the mic. */
+  /** Your own guest tile: only your mic switch (camera and leaving live in the room's bottom bar). */
   own?:
     | {
         mic: boolean;
-        camera: boolean;
         locked: boolean;
         onMic: () => void;
-        onCamera: () => void;
-        onLeave: (() => void) | undefined;
       }
     | undefined;
   showLabel: boolean;
@@ -1069,47 +1047,20 @@ function StageTile({
           </span>
         ))}
       {own && (
-        <span className="kt-tile-own">
-          <button
-            type="button"
-            className={own.mic ? "" : "is-off"}
-            disabled={own.locked}
-            title={t(own.locked ? "Muted by host" : own.mic ? "Mute" : "Unmute")}
-            aria-label={t(own.mic ? "Mute" : "Unmute")}
-            onClick={(e) => {
-              e.stopPropagation();
-              own.onMic();
-            }}
-          >
-            {own.mic ? <Mic size={12} /> : <MicOff size={12} />}
-          </button>
-          <button
-            type="button"
-            className={own.camera ? "" : "is-off"}
-            title={t("Camera")}
-            aria-label={t("Camera")}
-            onClick={(e) => {
-              e.stopPropagation();
-              own.onCamera();
-            }}
-          >
-            {own.camera ? <Video size={12} /> : <VideoOff size={12} />}
-          </button>
-          {own.onLeave && (
-            <button
-              type="button"
-              className="is-leave"
-              title={t("Leave seat")}
-              aria-label={t("Leave seat")}
-              onClick={(e) => {
-                e.stopPropagation();
-                own.onLeave?.();
-              }}
-            >
-              <X size={12} strokeWidth={2.8} />
-            </button>
-          )}
-        </span>
+        <button
+          type="button"
+          className={`kt-tile-mute is-toggle is-own ${own.mic ? "is-live" : ""}`}
+          disabled={own.locked}
+          aria-pressed={!own.mic}
+          title={t(own.locked ? "Muted by host" : own.mic ? "Mute" : "Unmute")}
+          aria-label={t(own.mic ? "Mute" : "Unmute")}
+          onClick={(e) => {
+            e.stopPropagation();
+            own.onMic();
+          }}
+        >
+          {own.mic ? <Mic size={12} strokeWidth={2.6} /> : <MicOff size={12} strokeWidth={2.6} />}
+        </button>
       )}
       {index > 0 && !own && onMic ? (
         <button

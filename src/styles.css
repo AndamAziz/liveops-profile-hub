@@ -2941,3 +2941,5 @@ button.kt-pk-chip{cursor:pointer}
 .kt-mini.is-off .kt-mini-mic { background: #fe2c55; }
 .kt-tool.is-off > i { color: #ff5c8a; background: rgb(254 44 85 / .14); }
 .kt-note-icon.kind-video_like, .kt-seats-icon.is-audio, .kt-note-icon.kind-live_started, .kt-gift-sendbar.is-combo .kt-gift-sendbar-go { background: linear-gradient(135deg, #fe2c55, #ff5c8a); }
+/* Own guest tile: only the mic switch, in the same corner as everyone else's mic. */
+.kt-tile-mute.is-own:disabled { opacity: .6; cursor: default; }

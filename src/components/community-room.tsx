@@ -1455,6 +1455,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 hostBackground={p.background_url}
                 opponentMuted={p.opponent_muted}
                 mutedByOpponent={p.muted_by_opponent}
+                mutedRooms={p.muted_rooms}
+                mutedMe={p.muted_me}
                 canManage={p.can_moderate}
                 own={{
                   guests: guestMembers,
@@ -2758,6 +2760,8 @@ export function BattleView({
   hostBackground,
   opponentMuted,
   mutedByOpponent,
+  mutedRooms,
+  mutedMe,
   canManage,
   own,
   onProfile,
@@ -2780,6 +2784,10 @@ export function BattleView({
   opponentMuted: boolean;
   /** Another host flipped their switch: the rooms do not hear each other either way. */
   mutedByOpponent: boolean;
+  /** Hosts this room silenced one by one (their sound stays out of this LIVE). */
+  mutedRooms: string[];
+  /** Hosts that silenced this room, so they are not heard here either. */
+  mutedMe: string[];
   /** Host or LIVE admin of this room. */
   canManage: boolean;
   own: OwnStage;
@@ -2887,7 +2895,11 @@ export function BattleView({
     teams ? (side.team === myTeam ? "is-pink" : "is-blue") : side === left ? "is-pink" : "is-blue";
 
   const notice = pkNotice(battle, now + offset);
-  const silenced = opponentMuted || mutedByOpponent;
+  // Each other host can be silenced on their own: muted here (this room's switch for them, or
+  // the old all-hosts switch), or they muted this room. Their sound never plays in this LIVE.
+  const mutedHere = (room: string) => opponentMuted || mutedRooms.includes(room);
+  const silent = (room: string) =>
+    room !== roomId && (mutedHere(room) || mutedMe.includes(room) || (!multi && mutedByOpponent));
   async function guestMic(id: string, mute: boolean) {
     try {
       await seatAction(roomId, mute ? "mute" : "unmute", { targetId: id });
@@ -2896,15 +2908,16 @@ export function BattleView({
       setFailed(t("Try again"));
     }
   }
-  async function toggleOpponent() {
-    setBusy("mute");
+  async function toggleOpponent(room: string) {
+    setBusy(`mute:${room}`);
     setFailed("");
     try {
+      // The old all-hosts switch is turned off as a whole; otherwise only this host changes.
       await authenticatedApi("live/interactions", {
         op: "control",
         roomId,
         action: "opponent_mute",
-        enabled: !opponentMuted,
+        ...(opponentMuted ? { enabled: false } : { targetId: room, enabled: !mutedHere(room) }),
       });
       await cache.invalidateQueries({ queryKey: ["community-room", roomId] });
     } catch {
@@ -2933,39 +2946,38 @@ export function BattleView({
     }
   }
 
-  const firstOther = sides.find((x) => x.room_id !== roomId);
-  const muteButton = canManage ? (
-    <button
-      type="button"
-      className={`kt-battle-mute ${silenced ? "is-muted" : ""}`}
-      aria-pressed={opponentMuted}
-      aria-label={t(opponentMuted ? "Unmute opponent" : "Mute opponent")}
-      title={t(
-        opponentMuted
-          ? "Unmute opponent"
-          : mutedByOpponent
-            ? "The other host muted the connection"
-            : "Mute opponent",
-      )}
-      disabled={busy === "mute"}
-      onClick={(e) => {
-        e.stopPropagation();
-        void toggleOpponent();
-      }}
-    >
-      {silenced ? <VolumeX size={15} /> : <Volume2 size={15} />}
-    </button>
-  ) : (
-    silenced && (
-      <span
-        className="kt-battle-mute is-muted is-static"
-        title={t("Opponent muted")}
-        aria-label={t("Opponent muted")}
+  const muteButton = (side: Side) => {
+    const room = side.room_id;
+    const off = silent(room);
+    const mine = mutedHere(room);
+    const label = t(mine ? "Unmute opponent" : "Mute opponent");
+    return canManage ? (
+      <button
+        type="button"
+        className={`kt-battle-mute ${off ? "is-muted" : ""}`}
+        aria-pressed={mine}
+        aria-label={`${label} · ${side.name}`}
+        title={!mine && off ? t("The other host muted the connection") : `${label} · ${side.name}`}
+        disabled={busy === `mute:${room}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          void toggleOpponent(room);
+        }}
       >
-        <VolumeX size={14} />
-      </span>
-    )
-  );
+        {off ? <VolumeX size={15} /> : <Volume2 size={15} />}
+      </button>
+    ) : (
+      off && (
+        <span
+          className="kt-battle-mute is-muted is-static"
+          title={t("Opponent muted")}
+          aria-label={t("Opponent muted")}
+        >
+          <VolumeX size={14} />
+        </span>
+      )
+    );
+  };
 
   // A row of the top three gifters (MVP only once the match is over: the top gifter of a
   // winning side, both on a draw). Tapping it opens that side's (team's) contributors.
@@ -3134,7 +3146,7 @@ export function BattleView({
                 publishing={mine ? own.publishing : side.user_id === selfId}
                 startCamera={mine ? own.startCamera : false}
                 hostMuted={mine ? own.hostMuted : false}
-                silent={!mine && silenced}
+                silent={silent(side.room_id)}
                 away={own.away}
                 compact
                 labelHost={!mine || multi}
@@ -3144,7 +3156,7 @@ export function BattleView({
                 onGuestMic={mine && canManage ? (id, mute) => void guestMic(id, mute) : undefined}
               />
               {/* Your side is a like area; another host's side opens their profile (onStageTap). */}
-              {!mine && (!multi || side === firstOther) && muteButton}
+              {!mine && muteButton(side)}
               {multi && !connected && (
                 // 3–4 hosts: each side's own place and points, in the place (or team) colour.
                 <span className={`kt-pk-place ${teams ? tone(side) : ""}`}>

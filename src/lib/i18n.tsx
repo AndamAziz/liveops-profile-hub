@@ -462,6 +462,12 @@ const words: Record<string, [string, string]> = {
   "On stage": ["لەسەر مایک", "على المسرح"],
   "PK battle request": ["داواکاری بەتڵی PK", "طلب معركة PK"],
   "Random match": ["بەتڵی هەڕەمەکی", "مطابقة عشوائية"],
+  Match: ["یاری", "مباراة"],
+  "No hosts are free right now": ["ئێستا هیچ هۆستێک بەتاڵ نییە", "لا يوجد مضيف متاح الآن"],
+  "Try a random match, or check back in a moment.": [
+    "بەتڵی هەڕەمەکی تاقی بکەرەوە، یان کەمێکی تر سەیر بکەرەوە.",
+    "جرّب مطابقة عشوائية، أو عد بعد قليل.",
+  ],
   "Remove from stage": ["لابردن لە مایک", "إزالة من المسرح"],
   "Request sent. Waiting for the host…": [
     "داواکە نێردرا. چاوەڕێی خاوەن لایڤ بە…",

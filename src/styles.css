@@ -3048,3 +3048,32 @@ button.kt-pk-chip{cursor:pointer}
 .kt-golive-post-actions .kt-btn svg { width: 18px; height: 18px; }
 .kt-golive-post-rules { text-align: center; font-size: 11.5px; opacity: .5; }
 .kt-center > .kt-golive-post { margin-top: 12px; text-align: start; }
+/* PK sheet: quiet dark card for Random match, a clean host list, TikTok red actions */
+.kt-pk-panel { gap: 16px; }
+.kt-pk-random { position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; color: #fff; background: oklch(0.22 0.012 285); border: 1px solid oklch(1 0 0 / .08); box-shadow: none; }
+.kt-pk-random::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 140% at 0% 50%, rgb(255 59 107 / .22), transparent 55%), radial-gradient(90% 140% at 100% 50%, rgb(37 215 230 / .14), transparent 60%); }
+.kt-pk-random > * { position: relative; }
+.kt-pk-random > span.kt-pk-random-art { width: 48px; height: 48px; border-radius: 14px; background: oklch(0.13 0.01 285 / .8); box-shadow: inset 0 0 0 1px oklch(1 0 0 / .08); }
+.kt-pk-random > div { flex: 1; min-width: 0; gap: 2px; }
+.kt-pk-random strong { font-size: 15.5px; font-weight: 800; }
+.kt-pk-random small { font-size: 12.5px; line-height: 1.35; color: oklch(1 0 0 / .62); opacity: 1; }
+.kt-pk-random-go { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 14px; border-radius: 99px; font-style: normal; font-size: 13.5px; font-weight: 800; background: #fe2c55; color: #fff; }
+.kt-pk-random:hover { filter: none; background: oklch(0.24 0.012 285); }
+.kt-pk-head { display: grid; gap: 3px; }
+.kt-pk-panel-title { margin: 0; gap: 8px; font-size: 15px; font-weight: 800; text-transform: none; letter-spacing: 0; color: var(--foreground); }
+.kt-pk-panel-title em { font-style: normal; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; display: inline-grid; place-items: center; font-size: 11.5px; font-weight: 800; color: #fff; background: oklch(1 0 0 / .12); }
+.kt-pk-live-dot { width: 8px; height: 8px; border-radius: 50%; background: #fe2c55; box-shadow: 0 0 0 3px rgb(254 44 85 / .25); animation: kt-live-pulse 1.6s infinite; }
+.kt-pk-panel .kt-pk-hint { margin: 0; font-size: 12.5px; line-height: 1.45; color: oklch(1 0 0 / .55); opacity: 1; }
+.kt-pk-list { gap: 2px; margin-inline: -8px; }
+.kt-pk-row { padding: 8px; border-radius: 12px; }
+.kt-pk-row strong { font-size: 14.5px; font-weight: 700; }
+.kt-pk-row small { color: oklch(1 0 0 / .55); }
+.kt-pk-invite { height: 32px; padding: 0 16px; border-radius: 8px; font-size: 13.5px; font-weight: 700; background: #fe2c55; }
+.kt-pk-invite svg { width: 15px; height: 15px; }
+.kt-pk-invite.is-join { background: oklch(1 0 0 / .1); color: #fff; box-shadow: inset 0 0 0 1px oklch(1 0 0 / .14); }
+.kt-pk-inpk { background: oklch(1 0 0 / .12); color: #fff; }
+.kt-pk-empty { display: grid; justify-items: center; gap: 6px; margin: 4px 8px 0; padding: 22px 16px; border-radius: 14px; text-align: center; background: oklch(1 0 0 / .035); color: oklch(1 0 0 / .6); width: calc(100% - 16px); }
+.kt-pk-empty > span { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; color: #fe2c55; background: rgb(254 44 85 / .12); margin-bottom: 4px; }
+.kt-pk-empty strong { font-size: 14.5px; font-weight: 700; color: #fff; }
+.kt-pk-empty small { font-size: 12.5px; line-height: 1.4; }
+.kt-pk-waiting-ring { background: oklch(0.13 0.01 285); box-shadow: inset 0 0 0 2px #fe2c55; }

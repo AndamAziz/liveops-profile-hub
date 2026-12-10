@@ -3623,3 +3623,11 @@ button.kt-pk-chip{cursor:pointer}
 @keyframes kt-room-combo-bump { from { scale: 1.45; } }
 @media (min-width: 1100px) { .kt-room-combo { right: 16px; bottom: 24px; } }
 @media (prefers-reduced-motion: reduce) { .kt-room-combo, .kt-room-combo-art, .kt-room-combo b { animation: none; } }
+/* Video gifts appear only once the clip plays (no stretched still picture while it loads). */
+.kt-vgift-video { opacity: 0; transition: opacity .3s ease; }
+.kt-vgift.is-playing .kt-vgift-video { opacity: .68; }
+.kt-vgift.is-alpha .kt-vgift-video { opacity: 0; }
+.kt-vgift-dim, .kt-vgift-shine { visibility: hidden; }
+.kt-vgift.is-playing .kt-vgift-dim, .kt-vgift.is-playing .kt-vgift-shine { visibility: visible; }
+.kt-vgift:not(.is-playing) .kt-vgift-shine { animation: none; }
+.kt-vgift:not(.is-playing) .kt-vgift-canvas { visibility: hidden; }

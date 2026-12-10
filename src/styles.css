@@ -3644,3 +3644,5 @@ button.kt-pk-chip{cursor:pointer}
 .kt-vgift-video, .kt-vgift-canvas { inset: 0 0 auto; margin: 0; width: 100%; height: auto; max-width: none; aspect-ratio: 9 / 16; object-fit: cover; object-position: 50% 0; -webkit-mask-image: none; mask-image: none; }
 .kt-vgift.is-playing .kt-vgift-video { opacity: .8; }
 .kt-vgift.is-alpha .kt-vgift-video { opacity: 0; }
+/* Video gifts: one step lower (38%), so more of the host and the LIVE shows above the clip. */
+.kt-vgift { top: 38%; }

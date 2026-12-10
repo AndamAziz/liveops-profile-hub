@@ -33,8 +33,28 @@ const res = await fetch(`${api}/twirp/livekit.RoomService/ListRooms`, {
   body: "{}",
 });
 const body = (await res.text()).slice(0, 200);
-if (res.ok) console.log(`\nOK ✅  LiveKit accepted the key and secret (HTTP ${res.status}).`);
-else {
+if (res.ok) {
+  console.log(`\nOK ✅  LiveKit accepted the key and secret (HTTP ${res.status}).`);
+  // A join check shows what people see when they open a LIVE (e.g. a plan's minute limit).
+  const now = Math.floor(Date.now() / 1000);
+  const join = await new SignJWT({
+    video: { roomJoin: true, room: "kt-check", canSubscribe: true },
+  })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuer(key)
+    .setSubject(`check-${now}`)
+    .setIssuedAt(now)
+    .setNotBefore(now)
+    .setExpirationTime("2m")
+    .sign(new TextEncoder().encode(secret));
+  const v = await fetch(`${api}/rtc/validate?access_token=${join}`);
+  const why = (await v.text()).slice(0, 200);
+  if (v.ok) console.log(`OK ✅  People can join a LIVE (HTTP ${v.status}).`);
+  else {
+    console.log(`FAILED ❌  Joining is refused: HTTP ${v.status}: ${why}`);
+    process.exit(1);
+  }
+} else {
   console.log(`\nFAILED ❌  HTTP ${res.status}: ${body}`);
   console.log(
     "The API key and secret must be a pair from the same LiveKit project as LIVEKIT_URL.",

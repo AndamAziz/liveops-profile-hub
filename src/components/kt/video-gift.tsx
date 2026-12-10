@@ -14,6 +14,8 @@ export function VideoGiftScene({ video, onDone }: { video: VideoGift; onDone: ()
   const stage = useRef<HTMLDivElement>(null);
   const flash = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<"in" | "out">("in");
+  // The clip shows only once it really plays: a still picture (the old poster) never covers the LIVE.
+  const [playing, setPlaying] = useState(false);
   const done = useRef(onDone);
   done.current = onDone;
 
@@ -27,7 +29,15 @@ export function VideoGiftScene({ video, onDone }: { video: VideoGift; onDone: ()
       setPhase("out");
       window.setTimeout(() => done.current(), 450);
     };
-    const safety = window.setTimeout(finish, video.duration * 1000 + 3000);
+    // A clip that cannot start (slow network, no free video decoder) gives up after a few
+    // seconds instead of holding the queue; once it plays, it gets its own length plus a margin.
+    let safety = window.setTimeout(finish, START_MS);
+    const started = () => {
+      setPlaying(true);
+      window.clearTimeout(safety);
+      safety = window.setTimeout(finish, (video.duration - v.currentTime) * 1000 + 3000);
+    };
+    v.addEventListener("playing", started, { once: true });
     // Each roar shakes the stage and flashes, timed to the clip itself (not the wall clock).
     let next = 0;
     let raf = 0;
@@ -57,6 +67,7 @@ export function VideoGiftScene({ video, onDone }: { video: VideoGift; onDone: ()
     return () => {
       window.clearTimeout(safety);
       cancelAnimationFrame(raf);
+      v.removeEventListener("playing", started);
       v.removeEventListener("ended", finish);
       v.removeEventListener("error", finish);
       v.pause();
@@ -73,21 +84,14 @@ export function VideoGiftScene({ video, onDone }: { video: VideoGift; onDone: ()
 
   return (
     <div
-      className={`kt-vgift is-${phase}${video.alpha ? " is-alpha" : ""}`}
+      className={`kt-vgift is-${phase}${playing ? " is-playing" : ""}${video.alpha ? " is-alpha" : ""}`}
       data-gift={video.key}
       role="status"
       aria-live="polite"
     >
       <div className="kt-vgift-dim" />
       <div ref={stage} className="kt-vgift-stage">
-        <video
-          ref={el}
-          className="kt-vgift-video"
-          playsInline
-          preload="auto"
-          poster={video.poster}
-          aria-hidden="true"
-        />
+        <video ref={el} className="kt-vgift-video" playsInline preload="auto" aria-hidden="true" />
         {video.alpha && <canvas ref={canvas} className="kt-vgift-canvas" aria-hidden="true" />}
       </div>
       <div className="kt-vgift-shine" aria-hidden="true" />
@@ -95,6 +99,9 @@ export function VideoGiftScene({ video, onDone }: { video: VideoGift; onDone: ()
     </div>
   );
 }
+
+/** How long a clip may take to start playing before the gift moves on without it. */
+const START_MS = 6000;
 
 const SHAKE: Keyframe[] = [
   { translate: "0 0" },

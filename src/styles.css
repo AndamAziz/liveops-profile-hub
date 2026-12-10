@@ -3717,3 +3717,15 @@ html.kt-standalone input, html.kt-standalone textarea, html.kt-standalone [conte
 .kt-filter.is-on > i { box-shadow: inset 0 0 0 2px #fe2c55; background-color: rgb(254 44 85 / .14); }
 .kt-filter:active:not(:disabled) > i { transform: scale(.94); }
 .kt-filters-note { margin: 0; font-size: 11.5px; color: oklch(1 0 0 / .6); }
+/* Feed: the caption never runs under the action buttons. On a computer the rail sits beside the
+   video (the v4 block above had pulled it back inside), and a long name wraps as a whole line. */
+/* minmax(0,1fr): the music line's long title (a nowrap marquee) can no longer widen the block. */
+.kt-meta { grid-template-columns: minmax(0, 1fr); }
+.kt-meta-name { flex-wrap: wrap; row-gap: 2px; max-width: 100%; }
+.kt-meta-name strong { min-width: 0; overflow-wrap: anywhere; }
+.kt-meta-time { white-space: nowrap; }
+/* Room for the rail on one side and the up/down buttons on the other, also in tall windows. */
+@media (min-width: 900px) { .kt-rail { inset-inline-end: -74px; } .kt-slide > .kt-stage { max-width: calc(100% - 300px); } }
+/* Profile header: a long name is shown whole (it wraps), never cut with "…". */
+.kt-profile-id h1 { flex-wrap: wrap; row-gap: 2px; }
+.kt-profile-id h1 .kt-name { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }

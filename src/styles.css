@@ -3661,3 +3661,16 @@ button.kt-pk-chip{cursor:pointer}
 .kt-sound-btn:active { transform: scale(.92); }
 button.kt-disc { padding: 0; cursor: pointer; }
 @keyframes kt-sound-in { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+/* TikTok default picture: people without a photo get a white head and shoulders on light grey, never a pink letter circle. */
+.kt-avatar.is-default { background: #d6d7da; overflow: hidden; box-shadow: none; }
+.kt-avatar.is-default .kt-avatar-default { width: 100%; height: 100%; border-radius: 50%; fill: #fff; }
+.kt-avatar-live.is-default { overflow: visible; }
+.kt-stage .kt-tile-avatar .kt-avatar.is-default { box-shadow: 0 0 0 6px oklch(1 0 0 / .06); }
+/* Unread notifications: a quiet grey row with the red dot, no pink tint. */
+.kt-note.is-unread { background: oklch(1 0 0 / .045); }
+/* Gift grid, TikTok style: no red frame and no coloured names; a chosen gift only gets a soft lighter tile, its price, and the red Send. */
+.kt-gift-item, .kt-gift-item.rarity-common, .kt-gift-item.rarity-rare, .kt-gift-item.rarity-epic, .kt-gift-item.rarity-legendary { color: #fff; border-color: transparent; }
+.kt-gift-item .kt-gift-pick > span:not(.gift-art) { color: oklch(0.86 0 0); font-weight: 600; }
+.kt-gift-item.is-active { border-color: transparent; background: oklch(1 0 0 / .09); }
+.kt-gift-item.is-active .kt-gift-pick small { font-size: 12px; margin-top: 2px; }
+.kt-gift-item .kt-gift-send { border-radius: 0 0 12px 12px; }

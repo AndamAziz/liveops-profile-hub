@@ -1,9 +1,16 @@
-import { UserRound } from "lucide-react";
+/** TikTok's default picture: a white head and shoulders on light grey. */
+function DefaultFace() {
+  return (
+    <svg className="kt-avatar-default" viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="25" r="11" />
+      <path d="M11 56c1.6-10.6 10.3-17 21-17s19.4 6.4 21 17a32 32 0 0 1-42 0Z" />
+    </svg>
+  );
+}
 
-/** Round member avatar with an initial fallback and an optional animated LIVE ring. */
+/** Round member avatar with TikTok's grey default picture and an optional animated LIVE ring. */
 export function Avatar({
   src,
-  name,
   size = 44,
   live = false,
   className = "",
@@ -14,19 +21,12 @@ export function Avatar({
   live?: boolean;
   className?: string;
 }) {
-  const initial = (name ?? "").trim().charAt(0).toUpperCase();
   return (
     <span
-      className={`kt-avatar ${live ? "kt-avatar-live" : ""} ${className}`}
+      className={`kt-avatar ${src ? "" : "is-default"} ${live ? "kt-avatar-live" : ""} ${className}`}
       style={{ width: size, height: size, fontSize: Math.max(11, size * 0.38) }}
     >
-      {src ? (
-        <img src={src} alt="" loading="lazy" />
-      ) : initial ? (
-        <span aria-hidden="true">{initial}</span>
-      ) : (
-        <UserRound size={size * 0.5} />
-      )}
+      {src ? <img src={src} alt="" loading="lazy" /> : <DefaultFace />}
     </span>
   );
 }

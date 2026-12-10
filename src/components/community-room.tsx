@@ -3935,7 +3935,6 @@ export function GiftPanel({
   const target = hosts.find((h) => h.user_id === recipient);
   const balance = wallet?.wallet.balance ?? 0;
   const unlimited = wallet?.wallet.unlimited ?? false;
-  const cost = (gift?.coin_cost ?? 0) * quantity;
   const recipients: typeof hosts = hosts.length
     ? hosts
     : [{ user_id: host, room_id: roomId, name: hostName }];
@@ -4094,12 +4093,11 @@ export function GiftPanel({
                 }}
               >
                 <GiftArt artKey={g.art_key} rarity={g.rarity} animate={active} />
-                <span>{g.name}</span>
-                {!active && (
-                  <small>
-                    <Coins size={11} /> {g.coin_cost.toLocaleString()}
-                  </small>
-                )}
+                {/* TikTok: a chosen gift shows its price above Send instead of its name. */}
+                {!active && <span>{g.name}</span>}
+                <small>
+                  <Coins size={11} /> {g.coin_cost.toLocaleString()}
+                </small>
               </button>
               {active &&
                 (combo?.gift === g.id && comboable(g) ? (
@@ -4162,28 +4160,6 @@ export function GiftPanel({
           ))}
         </div>
       </div>
-      {/* Always-visible Send for the chosen gift, so it never hides below the scroll. */}
-      {gift && (
-        <button
-          type="button"
-          className={`kt-gift-sendbar ${combo?.gift === gift.id ? "is-combo" : ""}`}
-          aria-label={`${t("Send")} ${gift.name} ×${quantity}`}
-          onClick={() => sendGift(gift)}
-        >
-          <span className="kt-gift-sendbar-art">
-            <GiftArt artKey={gift.art_key} rarity={gift.rarity} />
-          </span>
-          <span className="kt-gift-sendbar-text">
-            <b>{gift.name}</b>
-            <small>
-              <Coins size={11} /> {cost.toLocaleString()}
-            </small>
-          </span>
-          <span className="kt-gift-sendbar-go" dir="ltr">
-            {combo?.gift === gift.id ? `×${combo.count}` : t("Send")}
-          </span>
-        </button>
-      )}
       {error && (
         <p className="kt-error" role="alert">
           {t(error)}

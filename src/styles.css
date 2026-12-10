@@ -3637,3 +3637,10 @@ button.kt-pk-chip{cursor:pointer}
 .kt-vgift-stage { transform-origin: 50% 50%; }
 /* The whole clip shows inside the band (never cropped), centred with soft side edges. */
 .kt-vgift-video { inset: 0; margin: auto; height: 100%; width: auto; max-width: 100%; aspect-ratio: 9 / 16; object-fit: contain; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14%, #000 86%, transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 14%, #000 86%, transparent 100%); }
+/* Video gifts (option F): full width from just under the host's face (30%) down; the clip's top always
+   shows, its bottom may run off the screen, and the top edge fades in softly. */
+.kt-vgift { inset: auto 0 0; top: 30%; height: auto; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 100%); }
+.kt-vgift-stage { transform-origin: 50% 0; }
+.kt-vgift-video, .kt-vgift-canvas { inset: 0 0 auto; margin: 0; width: 100%; height: auto; max-width: none; aspect-ratio: 9 / 16; object-fit: cover; object-position: 50% 0; -webkit-mask-image: none; mask-image: none; }
+.kt-vgift.is-playing .kt-vgift-video { opacity: .8; }
+.kt-vgift.is-alpha .kt-vgift-video { opacity: 0; }

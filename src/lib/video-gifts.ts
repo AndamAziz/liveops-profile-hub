@@ -181,6 +181,15 @@ export const VIDEO_GIFTS: Record<string, VideoGift> = {
     impacts: [1250, 6500],
     shipped: true,
   },
+  castle: {
+    key: "castle",
+    src: `${base}/erbil-citadel.mp4`,
+    poster: `${base}/erbil-citadel.jpg`,
+    duration: 8,
+    alpha: false,
+    impacts: [2250],
+    shipped: true,
+  },
 };
 
 /** Art keys whose clips have shipped; until then the gift uses the regular art and scene. */

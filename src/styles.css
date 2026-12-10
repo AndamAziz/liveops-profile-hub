@@ -3656,3 +3656,8 @@ button.kt-pk-chip{cursor:pointer}
 .kt-password-row .kt-input-eye { top: 50%; translate: 0 -50%; }
 .kt-password-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
 .kt-password-actions .kt-auth-forgot { margin: 0; }
+/* Feed sound, TikTok style: no speaker at the top; while muted a white round speaker button sits where the music disc is (bottom of the right rail), the disc comes back once sound is on. */
+.kt-sound-btn { width: 50px; height: 50px; margin-top: 4px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #161823; box-shadow: 0 2px 10px oklch(0 0 0 / .35); cursor: pointer; animation: kt-sound-in .25s ease-out; }
+.kt-sound-btn:active { transform: scale(.92); }
+button.kt-disc { padding: 0; cursor: pointer; }
+@keyframes kt-sound-in { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }

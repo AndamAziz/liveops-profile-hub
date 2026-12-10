@@ -3635,3 +3635,5 @@ button.kt-pk-chip{cursor:pointer}
 .kt-vgift { inset: auto 0; top: 40%; height: 45%; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18%, #000 78%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 18%, #000 78%, transparent 100%); }
 .kt-vgift-video { -webkit-mask-image: none; mask-image: none; }
 .kt-vgift-stage { transform-origin: 50% 50%; }
+/* The whole clip shows inside the band (never cropped), centred with soft side edges. */
+.kt-vgift-video { inset: 0; margin: auto; height: 100%; width: auto; max-width: 100%; aspect-ratio: 9 / 16; object-fit: contain; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14%, #000 86%, transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 14%, #000 86%, transparent 100%); }

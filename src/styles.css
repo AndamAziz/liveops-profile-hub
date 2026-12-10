@@ -3648,3 +3648,11 @@ button.kt-pk-chip{cursor:pointer}
 .kt-gift-banners .kt-entrance.is-gift { position: relative; top: 52px; }
 /* On a computer the banners already sit at the bottom of the video (no chat under them), so the sender pill stays in its place. */
 @media (min-width: 1100px) { .kt-room .kt-gift-banners .kt-entrance.is-gift { top: 0; } }
+/* Settings → Password card (set or change; username login). */
+.kt-password-card form { margin-top: 12px; }
+.kt-password-card .kt-field { margin-bottom: 12px; }
+.kt-password-row { position: relative; display: block; }
+.kt-password-row input { padding-inline-end: 48px; }
+.kt-password-row .kt-input-eye { top: 50%; translate: 0 -50%; }
+.kt-password-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
+.kt-password-actions .kt-auth-forgot { margin: 0; }

@@ -2,12 +2,13 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, LockKeyhole, Eye, EyeOff, LoaderCircle, Mail } from "lucide-react";
+import { ArrowRight, AtSign, LockKeyhole, Eye, EyeOff, LoaderCircle, Mail } from "lucide-react";
 import { signInWithProvider } from "@/lib/oauth";
 import { appReturnUrl, nativeAuth, takeAppLogin } from "@/lib/app-login";
 import { supabase } from "@/integrations/supabase/client";
 import { verifyAdmin } from "@/lib/admin.functions";
-import { loginSchema } from "@/lib/validation";
+import { signInAccount, signUpAccount } from "@/lib/account-auth.functions";
+import { accountLoginSchema, accountSignUpSchema } from "@/lib/account-auth-schemas";
 import { BrandMark } from "./brand";
 import { useI18n } from "@/lib/i18n";
 import { LanguagePicker } from "./language-picker";
@@ -25,6 +26,8 @@ export function Login({
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const checkAdmin = useServerFn(verifyAdmin);
+  const signInFn = useServerFn(signInAccount);
+  const signUpFn = useServerFn(signUpAccount);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
@@ -80,46 +83,42 @@ export function Login({
       setError("This account does not have administrator access.");
     }
   }
+  /** Signs in on the server (email or username) and keeps the session on this device. */
+  async function signInWith(login: string, pass: string) {
+    const session = await signInFn({ data: { login, password: pass } });
+    const { data, error: failed } = await supabase.auth.setSession(session);
+    if (failed || !data.user) throw new Error("Unable to sign in. Please try again.");
+    setAccount(data.user.email ?? null);
+  }
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError("");
-    const parsed = loginSchema.safeParse({ email, password });
-    if (!parsed.success) {
-      setError("Enter a valid email address and password.");
+    setNotice("");
+    if (mode === "signup") {
+      const parsed = accountSignUpSchema.safeParse({ email, password });
+      if (!parsed.success) {
+        setError(
+          password.length < 8
+            ? "Use a password with at least 8 characters."
+            : "Enter a valid email address and password.",
+        );
+        return;
+      }
+    } else if (!accountLoginSchema.safeParse({ login: email, password }).success) {
+      setError("Enter your username or email and your password.");
       return;
     }
     setBusy(true);
-    setNotice("");
     try {
-      if (mode === "signup") {
-        if (password.length < 8) {
-          setError("Use a password with at least 8 characters.");
-          return;
-        }
-        const { error: signUpError } = await supabase.auth.signUp({
-          ...parsed.data,
-          options: {
-            emailRedirectTo: `${window.location.origin}${adminOnly ? "/admin-login" : "/auth"}`,
-          },
-        });
-        if (signUpError) {
-          setError("Unable to create the account. Please try again.");
-          return;
-        }
-        setPassword("");
-        setMode("signin");
-        setNotice("Check your email to confirm your account, then sign in.");
-        return;
-      }
-      const { data, error: signInError } = await supabase.auth.signInWithPassword(parsed.data);
-      if (signInError || !data.user) {
-        setError("Unable to sign in. Check your email and password.");
-        return;
-      }
-      setAccount(data.user.email ?? null);
+      // New accounts can sign in at once: no confirmation email to wait for.
+      if (mode === "signup") await signUpFn({ data: { email: email.trim(), password } });
+      await signInWith(email.trim(), password);
+      setPassword("");
       await enter();
-    } catch {
-      setError("Sign-in is unavailable. Please try again.");
+    } catch (e) {
+      setError(
+        e instanceof Error && e.message ? e.message : "Sign-in is unavailable. Please try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -293,19 +292,24 @@ export function Login({
               </div>
               <form onSubmit={submit} noValidate>
                 <label className="kt-field">
-                  <span className="sr-only">{t("Email address")}</span>
+                  <span className="sr-only">
+                    {t(mode === "signup" ? "Email address" : "Email or username")}
+                  </span>
                   <span className="kt-input-icon">
-                    <Mail size={18} />
+                    {mode === "signup" ? <Mail size={18} /> : <AtSign size={18} />}
                     <input
                       id="email"
                       name="email"
-                      type="email"
+                      type={mode === "signup" ? "email" : "text"}
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
                       dir="ltr"
                       autoComplete="username"
                       maxLength={254}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder={t("Email address")}
+                      placeholder={t(mode === "signup" ? "Email address" : "Email or username")}
                       required
                     />
                   </span>

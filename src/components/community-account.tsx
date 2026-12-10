@@ -73,6 +73,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { VerifiedTick } from "./kt/verified";
 import { DisplayName } from "./kt/display-name";
 import { LiveReportsCard } from "./kt/live-report";
+import { PasswordCard } from "./kt/password-card";
 
 export function ProfilePage({ id }: { id: string }) {
   const { data } = useSuspenseQuery(directoryQuery());
@@ -1033,6 +1034,7 @@ export function AccountPage() {
             </div>
           </dl>
         </section>
+        <PasswordCard username={me.self.username} />
         <BalanceCard />
         <LiveReportsCard />
         <section className="kt-card">

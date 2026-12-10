@@ -3729,3 +3729,18 @@ html.kt-standalone input, html.kt-standalone textarea, html.kt-standalone [conte
 /* Profile header: a long name is shown whole (it wraps), never cut with "…". */
 .kt-profile-id h1 { flex-wrap: wrap; row-gap: 2px; }
 .kt-profile-id h1 .kt-name { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+/* Combo button: TikTok's compact size (58px phones, 52px computers), never over the gift banner. */
+.kt-room-combo { width: 58px; height: 58px; }
+.kt-room-combo > svg { inset: -3px; width: calc(100% + 6px); height: calc(100% + 6px); }
+.kt-room-combo-art { width: 30px; height: 30px; padding: 2px; margin-bottom: 0; }
+.kt-room-combo-art .gift-art, .kt-room-combo-art .gift-art svg, .kt-room-combo-art img { width: 24px !important; height: 24px !important; }
+.kt-room-combo b { font-size: 14px; }
+.kt-room-combo b i { font-size: 10px; }
+@media (min-width: 1100px) {
+  .kt-room-combo { width: 52px; height: 52px; }
+  .kt-room-combo-art { width: 26px; height: 26px; }
+  .kt-room-combo-art .gift-art, .kt-room-combo-art .gift-art svg, .kt-room-combo-art img { width: 21px !important; height: 21px !important; }
+  .kt-room-combo b { font-size: 13px; }
+  .kt-room.kt-room .kt-gift-banners { inset-inline-end: 78px; }
+  .kt-room .kt-gift-banners > * { max-width: 100%; }
+}

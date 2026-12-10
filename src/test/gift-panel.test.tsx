@@ -212,3 +212,30 @@ describe("Gift panel: TikTok-style select, Send, Combo", () => {
     expect(screen.getByRole("radio", { name: "×10" })).toBeInTheDocument();
   });
 });
+
+describe("Gift panel recipient chip", () => {
+  it("shows the host's own picture, not the default avatar", async () => {
+    api.mockReset();
+    api.mockImplementation((path: string) => {
+      if (path === "gifts") return Promise.resolve({ gifts });
+      if (path === "wallet") return Promise.resolve({ wallet: { balance: 5, unlimited: false } });
+      return new Promise(() => {});
+    });
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <GiftPanel
+          roomId="r1"
+          host="h1"
+          hostName="Host"
+          hostAvatar="https://example.test/host.jpg"
+          hosts={[]}
+          onSent={vi.fn()}
+          onTap={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("button", { name: "Rose" });
+    const img = container.querySelector('img[src="https://example.test/host.jpg"]');
+    expect(img).not.toBeNull();
+  });
+});

@@ -1,6 +1,7 @@
 import { canShareNatively, copyText, shareLink } from "@/lib/share";
 import { LiveCountdown } from "@/components/kt/live-countdown";
-import { beautySupported, setBeauty, useBeauty } from "@/lib/beauty";
+import { beautySupported, useBeauty } from "@/lib/beauty";
+import { CameraFilters } from "@/components/kt/camera-filters";
 import { isTiledLayout, type StageLayout } from "@/lib/stage-layout";
 import {
   useCallback,
@@ -2203,6 +2204,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             roomId={roomId}
             host={data.room.host_id}
             hostName={p.host_name || p.host_username || ""}
+            hostAvatar={p.host_avatar}
             hosts={
               p.is_host
                 ? guestMembers
@@ -2214,7 +2216,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                       avatar: m.avatar,
                       coins: extras.data?.received[m.id] ?? 0,
                     }))
-                : (battle?.participants ??
+                : (battle?.participants.map((h) => ({ ...h, avatar: h.avatar_url ?? null })) ??
                   (guestMembers.length
                     ? [hostMember, ...guestMembers]
                         .filter((m) => m.id !== selfId)
@@ -3861,6 +3863,7 @@ export function GiftPanel({
   roomId,
   host,
   hostName,
+  hostAvatar,
   hosts,
   initialRecipient,
   onSent,
@@ -3872,6 +3875,8 @@ export function GiftPanel({
   roomId: string;
   host: string;
   hostName: string;
+  /** The host's picture, for the chip when nobody else is on the stage. */
+  hostAvatar?: string | null;
   hosts: {
     user_id: string;
     room_id: string;
@@ -3940,7 +3945,7 @@ export function GiftPanel({
   const unlimited = wallet?.wallet.unlimited ?? false;
   const recipients: typeof hosts = hosts.length
     ? hosts
-    : [{ user_id: host, room_id: roomId, name: hostName }];
+    : [{ user_id: host, room_id: roomId, name: hostName, avatar: hostAvatar ?? null }];
   const chosen = recipients.find((h) => h.user_id === recipient);
   // When you stop tapping Send for a moment (and every tap has gone through), the combo ends and
   // the panel closes itself.
@@ -5137,18 +5142,22 @@ function ToolButton({
   );
 }
 
-/** The soft "beauty" look on your camera, remembered on this device. */
+/** Camera filters (beauty looks and fun masks), remembered on this device. */
 function BeautyTool({ disabled }: { disabled: boolean }) {
   const { t } = useI18n();
   const on = useBeauty();
+  const [open, setOpen] = useState(false);
   return (
-    <ToolButton
-      on={on}
-      label={t("Beauty")}
-      extra
-      icon={<Sparkles size={20} />}
-      disabled={disabled}
-      onClick={() => setBeauty(!on)}
-    />
+    <>
+      <ToolButton
+        on={on}
+        label={t("Filters")}
+        extra
+        icon={<Sparkles size={20} />}
+        disabled={disabled}
+        onClick={() => setOpen((v) => !v)}
+      />
+      {open && !disabled && <CameraFilters disabled={disabled} />}
+    </>
   );
 }

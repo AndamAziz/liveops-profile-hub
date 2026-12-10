@@ -3631,3 +3631,7 @@ button.kt-pk-chip{cursor:pointer}
 .kt-vgift.is-playing .kt-vgift-dim, .kt-vgift.is-playing .kt-vgift-shine { visibility: visible; }
 .kt-vgift:not(.is-playing) .kt-vgift-shine { animation: none; }
 .kt-vgift:not(.is-playing) .kt-vgift-canvas { visibility: hidden; }
+/* Video gifts fill only the lower band of the LIVE (40%–85%), so the host's face above stays clear. */
+.kt-vgift { inset: auto 0; top: 40%; height: 45%; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18%, #000 78%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 18%, #000 78%, transparent 100%); }
+.kt-vgift-video { -webkit-mask-image: none; mask-image: none; }
+.kt-vgift-stage { transform-origin: 50% 50%; }

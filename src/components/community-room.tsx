@@ -108,6 +108,7 @@ import { TeamMatchBar, TeamMatchPanel } from "./kt/team-match";
 import { useHiddenLevels, VerifiedTick } from "./kt/verified";
 import { DisplayName } from "./kt/display-name";
 import { FitName } from "./kt/fit-name";
+import { FitLine } from "./kt/fit-text";
 import { giftHeat } from "@/lib/gift-heat";
 import { flipStageCamera, setStageCamera, setStageMic, useStageState } from "@/lib/stage-control";
 import {
@@ -1839,14 +1840,15 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                     <button type="button" onClick={() => setProfile(b.senderId)}>
                       <Avatar src={b.avatar} name={b.sender} size={26} />
                     </button>
-                    <span className="kt-gift-banner-text" data-fit-row>
+                    {/* Name and "sent <gift>" shrink together to stay inside the pill. */}
+                    <FitLine className="kt-gift-banner-text" watch={`${b.sender}|${b.name}`}>
                       <strong>
-                        <FitName name={b.sender} />
+                        <DisplayName name={b.sender} />
                       </strong>
                       <small>
                         {t("sent")} {b.name}
                       </small>
-                    </span>
+                    </FitLine>
                     <span className="kt-gift-banner-art">
                       <GiftArt artKey={b.art} rarity="legendary" animate />
                     </span>

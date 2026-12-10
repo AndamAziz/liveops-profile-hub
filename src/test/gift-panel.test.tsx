@@ -204,19 +204,38 @@ describe("Gift panel: TikTok-style select, Send, Combo", () => {
     expect(sends[0]?.[1]).toMatchObject({ recipientId: "u2" });
   });
 
-  it("the Send bar under the gifts sends the chosen gift too", async () => {
-    const { onTap } = setup(100);
+  it("has one Send on the chosen gift (no second bar) and keeps the ×1/×10/×99 choices", async () => {
+    setup(100);
     fireEvent.click(await screen.findByRole("button", { name: "Rose" }));
-    fireEvent.click(screen.getByRole("button", { name: "Send Rose ×1" }));
-    expect(onTap).toHaveBeenCalledWith({
-      name: "Rose",
-      art: "rose",
-      type: "small",
-      quantity: 1,
-      coins: 1,
-      recipient: "h1",
+    expect(screen.getAllByRole("button", { name: /^Send Rose/ })).toHaveLength(1);
+    expect(screen.getByRole("radiogroup", { name: "Quantity" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "×10" })).toBeInTheDocument();
+  });
+});
+
+describe("Gift panel recipient chip", () => {
+  it("shows the host's own picture, not the default avatar", async () => {
+    api.mockReset();
+    api.mockImplementation((path: string) => {
+      if (path === "gifts") return Promise.resolve({ gifts });
+      if (path === "wallet") return Promise.resolve({ wallet: { balance: 5, unlimited: false } });
+      return new Promise(() => {});
     });
-    // While the combo runs, the bar shows the running count.
-    expect(screen.getByRole("button", { name: "Send Rose ×1" })).toHaveTextContent("×1");
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <GiftPanel
+          roomId="r1"
+          host="h1"
+          hostName="Host"
+          hostAvatar="https://example.test/host.jpg"
+          hosts={[]}
+          onSent={vi.fn()}
+          onTap={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("button", { name: "Rose" });
+    const img = container.querySelector('img[src="https://example.test/host.jpg"]');
+    expect(img).not.toBeNull();
   });
 });

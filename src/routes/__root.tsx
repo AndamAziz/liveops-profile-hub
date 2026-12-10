@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -12,14 +13,33 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { I18nProvider } from "@/lib/i18n";
 import { LevelInfoHost } from "@/components/kt/level-info-host";
 import { NetworkStatus } from "@/components/kt/network-status";
+import { IosInstallHint } from "@/components/kt/ios-install-hint";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { APP_LOGIN_INTERCEPT } from "@/lib/app-login";
+import { screenshotAllowed, useSecureScreen } from "@/lib/secure-screen";
+import { registerServiceWorker } from "@/lib/push";
 
 const NATIVE_SHELL_CLASS =
-  "if(window.KurdTikNative||/KurdTikAndroid\\//.test(navigator.userAgent))document.documentElement.classList.add('kt-native')";
+  "(function(){var c=document.documentElement.classList,n=navigator;if(window.KurdTikNative||/KurdTikAndroid\\//.test(n.userAgent))c.add('kt-native');if(/iP(hone|ad|od)/.test(n.userAgent)||(n.platform==='MacIntel'&&n.maxTouchPoints>1))c.add('kt-ios');if(n.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))c.add('kt-standalone')})()";
+
+/** CSS width, height and pixel ratio of each iPhone with a launch picture in public/splash. */
+const IPHONE_SPLASH: [number, number, number][] = [
+  [440, 956, 3],
+  [430, 932, 3],
+  [428, 926, 3],
+  [414, 896, 3],
+  [414, 896, 2],
+  [414, 736, 3],
+  [402, 874, 3],
+  [393, 852, 3],
+  [390, 844, 3],
+  [375, 812, 3],
+  [375, 667, 2],
+  [320, 568, 2],
+];
 
 function NotFoundComponent() {
   return (
@@ -135,6 +155,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "theme-color", content: "#0b0b10" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
+      { name: "apple-mobile-web-app-title", content: "Kurd Tik" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "format-detection", content: "telephone=no" },
       { title: "Kurd Tik" },
       {
         name: "description",
@@ -154,7 +177,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon.ico?v=2", type: "image/x-icon" },
       { rel: "icon", href: "/icon-192.png?v=2", type: "image/png", sizes: "192x192" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=2" },
-      { rel: "manifest", href: "/manifest.webmanifest?v=2" },
+      { rel: "manifest", href: "/manifest.webmanifest?v=3" },
+      // iPhone home-screen app: launch pictures (iOS shows a blank screen without one).
+      ...IPHONE_SPLASH.map(([w, h, d]) => ({
+        rel: "apple-touch-startup-image",
+        href: `/splash/iphone-${w * d}x${h * d}.png`,
+        media: `(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${d}) and (orientation: portrait)`,
+      })),
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
@@ -196,6 +225,19 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   const lastIdentity = useRef<string | null>(null);
+  // Screenshots and screen recording are blocked in the Android app everywhere but profiles.
+  const pathname = useRouterState({ select: (st) => st.location.pathname });
+  useSecureScreen(!screenshotAllowed(pathname));
+  // Browsers cannot block screenshots; at least videos and LIVE pictures refuse "Save video" there.
+  useEffect(() => {
+    const onMenu = (e: MouseEvent) => {
+      const el = e.target as Element | null;
+      if (el?.closest?.("video, .kt-room, .kt-live-pk") && !screenshotAllowed(location.pathname))
+        e.preventDefault();
+    };
+    document.addEventListener("contextmenu", onMenu);
+    return () => document.removeEventListener("contextmenu", onMenu);
+  }, []);
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY") {
@@ -219,6 +261,18 @@ function RootComponent() {
     });
     return () => data.subscription.unsubscribe();
   }, [router, queryClient]);
+  // Push notifications: the service worker shows them; a tapped one opens its page in this tab.
+  useEffect(() => {
+    registerServiceWorker();
+    if (!("serviceWorker" in navigator)) return;
+    const onMessage = (e: MessageEvent) => {
+      const d = e.data as { type?: string; url?: string } | null;
+      if (d?.type === "kt-open" && typeof d.url === "string" && d.url.startsWith("/"))
+        router.history.push(d.url);
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, [router]);
   // Vite reports a page file it could not preload (usually a deploy happened): load the new build.
   useEffect(() => {
     const onPreloadError = (e: Event) => {
@@ -235,6 +289,7 @@ function RootComponent() {
         <Outlet />
         <LevelInfoHost />
         <NetworkStatus />
+        <IosInstallHint pathname={pathname} />
       </I18nProvider>
     </QueryClientProvider>
   );

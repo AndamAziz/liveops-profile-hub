@@ -1,6 +1,7 @@
 import { canShareNatively, copyText, shareLink } from "@/lib/share";
 import { LiveCountdown } from "@/components/kt/live-countdown";
-import { beautySupported, setBeauty, useBeauty } from "@/lib/beauty";
+import { beautySupported, useBeauty } from "@/lib/beauty";
+import { CameraFilters } from "@/components/kt/camera-filters";
 import { isTiledLayout, type StageLayout } from "@/lib/stage-layout";
 import {
   useCallback,
@@ -151,6 +152,7 @@ import {
   type MatchDraft,
 } from "@/lib/pk-notice";
 import { useAway } from "@/hooks/use-away";
+import { useWakeLock } from "@/hooks/use-wake-lock";
 import { markWatched } from "@/lib/recent-lives";
 
 const catalogSchema = z.object({
@@ -723,6 +725,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   // a minute on the stage, so a picture picker or a quick app switch never ends it — and opening
   // it again joins and reconnects. A host away that long ends their LIVE on the server.
   const away = useAway(onAir ? 60000 : 15000);
+  // The screen stays on while watching or hosting, like TikTok LIVE.
+  useWakeLock(!away);
   useEffect(() => {
     if (away) return undefined;
     let gone = false;
@@ -2200,6 +2204,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             roomId={roomId}
             host={data.room.host_id}
             hostName={p.host_name || p.host_username || ""}
+            hostAvatar={p.host_avatar}
             hosts={
               p.is_host
                 ? guestMembers
@@ -2211,7 +2216,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                       avatar: m.avatar,
                       coins: extras.data?.received[m.id] ?? 0,
                     }))
-                : (battle?.participants ??
+                : (battle?.participants.map((h) => ({ ...h, avatar: h.avatar_url ?? null })) ??
                   (guestMembers.length
                     ? [hostMember, ...guestMembers]
                         .filter((m) => m.id !== selfId)
@@ -3858,6 +3863,7 @@ export function GiftPanel({
   roomId,
   host,
   hostName,
+  hostAvatar,
   hosts,
   initialRecipient,
   onSent,
@@ -3869,6 +3875,8 @@ export function GiftPanel({
   roomId: string;
   host: string;
   hostName: string;
+  /** The host's picture, for the chip when nobody else is on the stage. */
+  hostAvatar?: string | null;
   hosts: {
     user_id: string;
     room_id: string;
@@ -3935,10 +3943,9 @@ export function GiftPanel({
   const target = hosts.find((h) => h.user_id === recipient);
   const balance = wallet?.wallet.balance ?? 0;
   const unlimited = wallet?.wallet.unlimited ?? false;
-  const cost = (gift?.coin_cost ?? 0) * quantity;
   const recipients: typeof hosts = hosts.length
     ? hosts
-    : [{ user_id: host, room_id: roomId, name: hostName }];
+    : [{ user_id: host, room_id: roomId, name: hostName, avatar: hostAvatar ?? null }];
   const chosen = recipients.find((h) => h.user_id === recipient);
   // When you stop tapping Send for a moment (and every tap has gone through), the combo ends and
   // the panel closes itself.
@@ -4094,12 +4101,11 @@ export function GiftPanel({
                 }}
               >
                 <GiftArt artKey={g.art_key} rarity={g.rarity} animate={active} />
-                <span>{g.name}</span>
-                {!active && (
-                  <small>
-                    <Coins size={11} /> {g.coin_cost.toLocaleString()}
-                  </small>
-                )}
+                {/* TikTok: a chosen gift shows its price above Send instead of its name. */}
+                {!active && <span>{g.name}</span>}
+                <small>
+                  <Coins size={11} /> {g.coin_cost.toLocaleString()}
+                </small>
               </button>
               {active &&
                 (combo?.gift === g.id && comboable(g) ? (
@@ -4162,28 +4168,6 @@ export function GiftPanel({
           ))}
         </div>
       </div>
-      {/* Always-visible Send for the chosen gift, so it never hides below the scroll. */}
-      {gift && (
-        <button
-          type="button"
-          className={`kt-gift-sendbar ${combo?.gift === gift.id ? "is-combo" : ""}`}
-          aria-label={`${t("Send")} ${gift.name} ×${quantity}`}
-          onClick={() => sendGift(gift)}
-        >
-          <span className="kt-gift-sendbar-art">
-            <GiftArt artKey={gift.art_key} rarity={gift.rarity} />
-          </span>
-          <span className="kt-gift-sendbar-text">
-            <b>{gift.name}</b>
-            <small>
-              <Coins size={11} /> {cost.toLocaleString()}
-            </small>
-          </span>
-          <span className="kt-gift-sendbar-go" dir="ltr">
-            {combo?.gift === gift.id ? `×${combo.count}` : t("Send")}
-          </span>
-        </button>
-      )}
       {error && (
         <p className="kt-error" role="alert">
           {t(error)}
@@ -5158,18 +5142,22 @@ function ToolButton({
   );
 }
 
-/** The soft "beauty" look on your camera, remembered on this device. */
+/** Camera filters (beauty looks and fun masks), remembered on this device. */
 function BeautyTool({ disabled }: { disabled: boolean }) {
   const { t } = useI18n();
   const on = useBeauty();
+  const [open, setOpen] = useState(false);
   return (
-    <ToolButton
-      on={on}
-      label={t("Beauty")}
-      extra
-      icon={<Sparkles size={20} />}
-      disabled={disabled}
-      onClick={() => setBeauty(!on)}
-    />
+    <>
+      <ToolButton
+        on={on}
+        label={t("Filters")}
+        extra
+        icon={<Sparkles size={20} />}
+        disabled={disabled}
+        onClick={() => setOpen((v) => !v)}
+      />
+      {open && !disabled && <CameraFilters disabled={disabled} />}
+    </>
   );
 }

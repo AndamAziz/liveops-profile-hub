@@ -8,7 +8,13 @@ import { useI18n } from "@/lib/i18n";
 import { compactNumber } from "@/lib/video-queries";
 import { publishStage, registerStage } from "@/lib/stage-control";
 import { isTiledLayout, type StageLayout } from "@/lib/stage-layout";
-import { BEAUTY_PROCESSOR, beautySupported, createBeautyProcessor, useBeauty } from "@/lib/beauty";
+import {
+  BEAUTY_PROCESSOR,
+  beautySupported,
+  createBeautyProcessor,
+  getCameraLook,
+  useBeauty,
+} from "@/lib/beauty";
 import { Avatar } from "./avatar";
 
 export type StageMember = {
@@ -40,6 +46,24 @@ const lastErrors = new Map<string, string>();
 function describeError(e: unknown): string {
   if (e instanceof Error) return `${e.name}: ${e.message}`.slice(0, 280);
   return String(e).slice(0, 280);
+}
+
+/**
+ * Turns the camera on with the chosen filters already attached, so a mask covers the face from
+ * the very first frame. A mask never falls back to the plain camera; beauty alone does.
+ */
+async function enableCamera(r: Room | null | undefined) {
+  if (!r) return;
+  const look = getCameraLook();
+  if ((look.beauty !== "off" || look.mask !== "none") && beautySupported()) {
+    try {
+      await r.localParticipant.setCameraEnabled(true, { processor: createBeautyProcessor() });
+      return;
+    } catch {
+      if (look.mask !== "none") return;
+    }
+  }
+  await r.localParticipant.setCameraEnabled(true).catch(() => {});
 }
 
 export function LiveStage({
@@ -346,7 +370,7 @@ export function LiveStage({
       published.current.add(r);
       void (async () => {
         if (!hostMuted) await enableMic(r);
-        if (startCamera) await r.localParticipant.setCameraEnabled(true).catch(() => {});
+        if (startCamera) await enableCamera(r);
         bump();
       })();
     } else if (published.current.has(r)) {
@@ -437,7 +461,8 @@ export function LiveStage({
         bump();
       },
       camera: async (on) => {
-        await room.current?.localParticipant.setCameraEnabled(on).catch(() => {});
+        if (on) await enableCamera(room.current);
+        else await room.current?.localParticipant.setCameraEnabled(false).catch(() => {});
         bump();
       },
       flip: () => flipCamera(),
@@ -511,7 +536,10 @@ export function LiveStage({
     beautyBusy.current = true;
     void (on ? track.stopProcessor() : track.setProcessor(createBeautyProcessor()))
       // A failure is not retried in a loop: only a later change (camera, switch) tries again.
-      .then(bump, () => {})
+      // With a mask chosen the camera is paused instead, so the face is never sent.
+      .then(bump, () => {
+        if (getCameraLook().mask !== "none") void track.mute().then(bump, () => {});
+      })
       .finally(() => {
         beautyBusy.current = false;
       });

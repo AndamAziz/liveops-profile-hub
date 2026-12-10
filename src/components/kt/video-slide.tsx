@@ -9,7 +9,6 @@ import {
   Plus,
   Check,
   Play,
-  Volume2,
   VolumeX,
   Lock,
   Users,
@@ -268,14 +267,6 @@ export function VideoSlide({
           ))}
         </div>
         <div className="kt-shade" />
-        <button
-          type="button"
-          className="kt-mute"
-          aria-label={muted ? t("Unmute") : t("Mute")}
-          onClick={() => setMuted(!muted)}
-        >
-          {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-        </button>
 
         <div className="kt-meta">
           <Link to="/profile/$userId" params={{ userId: video.author.id }} className="kt-meta-name">
@@ -387,9 +378,26 @@ export function VideoSlide({
             </span>
             <span>{compactNumber(video.shares_count, locale)}</span>
           </button>
-          <span className={`kt-disc ${active && !paused ? "is-spinning" : ""}`} aria-hidden>
-            <Avatar src={video.author.avatar_url} name={name} size={28} />
-          </span>
+          {/* TikTok: while muted, a white speaker button takes the disc's place; tap to hear. */}
+          {muted ? (
+            <button
+              type="button"
+              className="kt-sound-btn"
+              aria-label={t("Unmute")}
+              onClick={() => setMuted(false)}
+            >
+              <VolumeX size={26} strokeWidth={2.4} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={`kt-disc ${active && !paused ? "is-spinning" : ""}`}
+              aria-label={t("Mute")}
+              onClick={() => setMuted(true)}
+            >
+              <Avatar src={video.author.avatar_url} name={name} size={28} />
+            </button>
+          )}
         </div>
 
         <div className="kt-progress" onPointerDown={seek} role="presentation">

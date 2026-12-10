@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { z } from "zod";
+import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { passwordResetSchema } from "@/lib/recovery-schemas";
+import { recoverAccount } from "@/lib/account-auth.functions";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -12,6 +13,7 @@ export function PasswordRecovery({ reset = false }: { reset?: boolean }) {
   const { t } = useI18n();
   const cache = useQueryClient();
   const navigate = useNavigate();
+  const recover = useServerFn(recoverAccount);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -37,6 +39,14 @@ export function PasswordRecovery({ reset = false }: { reset?: boolean }) {
     setBusy(true);
     try {
       if (reset) {
+        if (password.length < 8) {
+          setError(t("Use a password with at least 8 characters."));
+          return;
+        }
+        if (password !== confirmation) {
+          setError(t("The two passwords are not the same."));
+          return;
+        }
         if (!eligible || !passwordResetSchema.safeParse({ password, confirmation }).success) {
           setError(t("Try again"));
           return;
@@ -46,24 +56,27 @@ export function PasswordRecovery({ reset = false }: { reset?: boolean }) {
         const result = await supabase.auth.updateUser({ password });
         if (result.error) throw result.error;
         sessionStorage.removeItem("kurd-tik-recovery-at");
+        // The reset link already signed this device in: go straight into the app.
         await cache.cancelQueries();
         cache.clear();
-        await supabase.auth.signOut();
-        await navigate({ to: "/auth" });
+        await navigate({ to: "/home" });
       } else {
-        const parsed = z.email().safeParse(email.trim());
-        if (!parsed.success) {
-          setError(t("Try again"));
+        const login = email.trim();
+        if (login.length < 2) {
+          setError(t("Enter your username or email."));
           return;
         }
-        const result = await supabase.auth.resetPasswordForEmail(parsed.data, {
-          redirectTo: `${window.location.origin}/reset-password`,
+        await recover({
+          data: { login, redirectTo: `${window.location.origin}/reset-password` },
         });
-        if (result.error) throw result.error;
-        setNotice(t("Check your email"));
+        setNotice(
+          t(
+            "If this account exists, we sent a link to its email. Open it to choose a new password.",
+          ),
+        );
       }
-    } catch {
-      setError(t("Try again"));
+    } catch (e) {
+      setError(t(e instanceof Error && e.message ? e.message : "Try again"));
     } finally {
       setBusy(false);
     }
@@ -107,10 +120,14 @@ export function PasswordRecovery({ reset = false }: { reset?: boolean }) {
               </>
             ) : (
               <label className="block text-sm">
-                {t("Email address")}
+                {t("Email or username")}
                 <Input
-                  type="email"
-                  autoComplete="email"
+                  type="text"
+                  dir="ltr"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  autoComplete="username"
                   maxLength={254}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}

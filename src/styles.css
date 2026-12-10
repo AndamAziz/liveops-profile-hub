@@ -3648,3 +3648,72 @@ button.kt-pk-chip{cursor:pointer}
 .kt-gift-banners .kt-entrance.is-gift { position: relative; top: 52px; }
 /* On a computer the banners already sit at the bottom of the video (no chat under them), so the sender pill stays in its place. */
 @media (min-width: 1100px) { .kt-room .kt-gift-banners .kt-entrance.is-gift { top: 0; } }
+/* Settings → Password card (set or change; username login). */
+.kt-password-card form { margin-top: 12px; }
+.kt-password-card .kt-field { margin-bottom: 12px; }
+.kt-password-row { position: relative; display: block; }
+.kt-password-row input { padding-inline-end: 48px; }
+.kt-password-row .kt-input-eye { top: 50%; translate: 0 -50%; }
+.kt-password-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
+.kt-password-actions .kt-auth-forgot { margin: 0; }
+/* Feed sound, TikTok style: no speaker at the top; while muted a white round speaker button sits where the music disc is (bottom of the right rail), the disc comes back once sound is on. */
+.kt-sound-btn { width: 50px; height: 50px; margin-top: 4px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #161823; box-shadow: 0 2px 10px oklch(0 0 0 / .35); cursor: pointer; animation: kt-sound-in .25s ease-out; }
+.kt-sound-btn:active { transform: scale(.92); }
+button.kt-disc { padding: 0; cursor: pointer; }
+@keyframes kt-sound-in { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+/* TikTok default picture: people without a photo get a white head and shoulders on light grey, never a pink letter circle. */
+.kt-avatar.is-default { background: #d6d7da; overflow: hidden; box-shadow: none; }
+.kt-avatar.is-default .kt-avatar-default { width: 100%; height: 100%; border-radius: 50%; fill: #fff; }
+.kt-avatar-live.is-default { overflow: visible; }
+.kt-stage .kt-tile-avatar .kt-avatar.is-default { box-shadow: 0 0 0 6px oklch(1 0 0 / .06); }
+/* Unread notifications: a quiet grey row with the red dot, no pink tint. */
+.kt-note.is-unread { background: oklch(1 0 0 / .045); }
+/* Gift grid, TikTok style: no red frame and no coloured names; a chosen gift only gets a soft lighter tile, its price, and the red Send. */
+.kt-gift-item, .kt-gift-item.rarity-common, .kt-gift-item.rarity-rare, .kt-gift-item.rarity-epic, .kt-gift-item.rarity-legendary { color: #fff; border-color: transparent; }
+.kt-gift-item .kt-gift-pick > span:not(.gift-art) { color: oklch(0.86 0 0); font-weight: 600; }
+.kt-gift-item.is-active { border-color: transparent; background: oklch(1 0 0 / .09); }
+.kt-gift-item.is-active .kt-gift-pick small { font-size: 12px; margin-top: 2px; }
+.kt-gift-item .kt-gift-send { border-radius: 0 0 12px 12px; }
+/* No long-press save on videos (screenshot protection outside profiles) */
+video{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+/* iPhone: inputs at 16px so Safari never zooms on focus; the home-screen app does not rubber-band */
+html.kt-ios input:not([type=checkbox]):not([type=radio]):not([type=range]), html.kt-ios textarea, html.kt-ios select { font-size: max(16px, 1em) !important; }
+html.kt-standalone, html.kt-standalone body { overscroll-behavior: none; }
+html.kt-standalone body { -webkit-user-select: none; user-select: none; }
+html.kt-standalone input, html.kt-standalone textarea, html.kt-standalone [contenteditable] { -webkit-user-select: text; user-select: text; }
+.kt-ios-hint { position: fixed; z-index: 60; left: 12px; right: 12px; bottom: calc(var(--kt-tab-h, 56px) + var(--kt-safe-b, 0px) + 10px); display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-radius: 16px; background: #fff; color: #161823; box-shadow: 0 10px 30px oklch(0 0 0 / .45); animation: kt-sound-in .3s ease-out; }
+.kt-ios-hint img { width: 44px; height: 44px; border-radius: 11px; flex: none; }
+.kt-ios-hint-text { flex: 1; min-width: 0; display: grid; gap: 3px; font-size: 13px; line-height: 1.35; }
+.kt-ios-hint-text strong { font-size: 15px; }
+.kt-ios-hint-text span, .kt-ios-hint-text b { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.kt-ios-hint-text svg { color: #0a84ff; flex: none; }
+.kt-ios-hint button { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; color: #8a8b91; }
+@media (min-width: 900px) { .kt-ios-hint { left: auto; width: 360px; bottom: 20px; } }
+/* Push notifications: Settings row and the Inbox ask card */
+.kt-push-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0 12px; margin-bottom: 6px; border-bottom: 1px solid oklch(1 0 0 / .06); }
+.kt-push-row > span { display: grid; gap: 3px; min-width: 0; }
+.kt-push-row strong { display: inline-flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 700; }
+.kt-push-row small { font-size: 12.5px; opacity: .65; line-height: 1.45; }
+.kt-push-row small svg { display: inline; vertical-align: -2px; }
+.kt-push-row > button[role="switch"] { flex-shrink: 0; }
+.kt-push-ask { position: relative; display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; padding: 12px 34px 12px 14px; border-radius: 14px; background: oklch(1 0 0 / .05); }
+.kt-push-ask > svg { flex: none; color: var(--kt-crimson); }
+.kt-push-ask > span { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.kt-push-ask strong { font-size: 14.5px; font-weight: 700; }
+.kt-push-ask small { font-size: 12.5px; opacity: .65; }
+.kt-push-ask .kt-btn { flex: none; }
+.kt-push-ask-x { position: absolute; top: 6px; inset-inline-end: 6px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; color: var(--muted-foreground); }
+/* Camera filters panel (room Settings): beauty looks + fun masks, spans the tools grid */
+.kt-filters { grid-column: 1 / -1; display: grid; gap: 8px; padding: 10px 10px 8px; border-radius: 16px; background: oklch(1 0 0 / .05); }
+.kt-filters[aria-disabled] { opacity: .5; }
+.kt-filters-title { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; font-weight: 700; color: oklch(1 0 0 / .7); }
+.kt-filters-row { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.kt-filters-row::-webkit-scrollbar { display: none; }
+.kt-filter { flex: 0 0 auto; display: grid; justify-items: center; gap: 5px; min-width: 56px; font-size: 11px; font-weight: 600; color: oklch(1 0 0 / .78); touch-action: manipulation; }
+.kt-filter > i { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; overflow: hidden; background: oklch(1 0 0 / .08); box-shadow: inset 0 0 0 2px transparent; transition: box-shadow .15s, transform .1s; }
+.kt-filter > i canvas { width: 46px; height: 46px; }
+.kt-filter.is-special > i { color: #ffd76a; background: radial-gradient(circle at 50% 35%, rgb(255 215 106 / .28), oklch(1 0 0 / .06) 70%); }
+.kt-filter.is-on { color: #fff; }
+.kt-filter.is-on > i { box-shadow: inset 0 0 0 2px #fe2c55; background-color: rgb(254 44 85 / .14); }
+.kt-filter:active:not(:disabled) > i { transform: scale(.94); }
+.kt-filters-note { margin: 0; font-size: 11.5px; color: oklch(1 0 0 / .6); }

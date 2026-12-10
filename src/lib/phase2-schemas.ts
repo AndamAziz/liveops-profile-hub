@@ -39,6 +39,7 @@ export const artworkKeys = [
   "kings_crown",
   "golden_supercar",
   "dragon_king",
+  "golden_eagle",
   "kiss_heart",
   "cool_glasses",
   "top_hat",

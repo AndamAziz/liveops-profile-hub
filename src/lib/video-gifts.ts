@@ -172,6 +172,15 @@ export const VIDEO_GIFTS: Record<string, VideoGift> = {
     impacts: [3250, 6250],
     shipped: true,
   },
+  golden_eagle: {
+    key: "golden_eagle",
+    src: `${base}/golden-eagle.mp4`,
+    poster: `${base}/golden-eagle.jpg`,
+    duration: 8,
+    alpha: false,
+    impacts: [1250, 6500],
+    shipped: true,
+  },
 };
 
 /** Art keys whose clips have shipped; until then the gift uses the regular art and scene. */

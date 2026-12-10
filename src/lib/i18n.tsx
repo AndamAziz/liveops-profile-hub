@@ -312,6 +312,33 @@ const words: Record<string, [string, string]> = {
   "Try again": ["دووبارە هەوڵبدەوە", "حاول مجددًا"],
   "You're offline": ["ئینتەرنێت نییە", "أنت غير متصل"],
   "Back online": ["ئینتەرنێت گەڕایەوە", "عاد الاتصال"],
+  "Push notifications": ["ئاگادارکردنەوەی Push", "إشعارات الدفع"],
+  "Get LIVE, follower, like and comment notices on this device": [
+    "ئاگاداری لایڤ، فۆڵۆوەر، لایک و کۆمێنت لەسەر ئەم ئامێرە وەربگرە",
+    "احصل على إشعارات البث والمتابعين والإعجابات والتعليقات على هذا الجهاز",
+  ],
+  "On iPhone, add Kurd Tik to your Home Screen first:": [
+    "لە ئایفۆن، سەرەتا Kurd Tik زیاد بکە بۆ شاشەی سەرەکی:",
+    "على iPhone، أضف Kurd Tik إلى الشاشة الرئيسية أولاً:",
+  ],
+  "Notifications are blocked. Allow them for Kurd Tik in your phone's settings.": [
+    "ئاگادارکردنەوەکان داخراون. لە ڕێکخستنەکانی مۆبایلەکەت ڕێگە بە Kurd Tik بدە.",
+    "الإشعارات محظورة. اسمح بها لـ Kurd Tik من إعدادات هاتفك.",
+  ],
+  "Notifications are not available yet.": [
+    "ئاگادارکردنەوە هێشتا بەردەست نییە.",
+    "الإشعارات غير متاحة بعد.",
+  ],
+  "Turn on notifications": ["ئاگادارکردنەوە چالاک بکە", "فعّل الإشعارات"],
+  "Know when people you follow go LIVE": [
+    "بزانە کەی ئەوانەی فۆڵۆت کردوون لایڤ دەکەن",
+    "اعرف متى يبدأ من تتابعهم بثًا مباشرًا",
+  ],
+  "Turn on": ["چالاککردن", "تفعيل"],
+  "Unable to turn on notifications": [
+    "نەتوانرا ئاگادارکردنەوە چالاک بکرێت",
+    "تعذّر تفعيل الإشعارات",
+  ],
   "Install Kurd Tik": ["Kurd Tik دابمەزرێنە", "ثبّت Kurd Tik"],
   Tap: ["کرتە لە", "اضغط"],
   then: ["پاشان", "ثم"],

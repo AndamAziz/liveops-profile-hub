@@ -20,6 +20,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { APP_LOGIN_INTERCEPT } from "@/lib/app-login";
 import { screenshotAllowed, useSecureScreen } from "@/lib/secure-screen";
+import { registerServiceWorker } from "@/lib/push";
 
 const NATIVE_SHELL_CLASS =
   "(function(){var c=document.documentElement.classList,n=navigator;if(window.KurdTikNative||/KurdTikAndroid\\//.test(n.userAgent))c.add('kt-native');if(/iP(hone|ad|od)/.test(n.userAgent)||(n.platform==='MacIntel'&&n.maxTouchPoints>1))c.add('kt-ios');if(n.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))c.add('kt-standalone')})()";
@@ -260,6 +261,18 @@ function RootComponent() {
     });
     return () => data.subscription.unsubscribe();
   }, [router, queryClient]);
+  // Push notifications: the service worker shows them; a tapped one opens its page in this tab.
+  useEffect(() => {
+    registerServiceWorker();
+    if (!("serviceWorker" in navigator)) return;
+    const onMessage = (e: MessageEvent) => {
+      const d = e.data as { type?: string; url?: string } | null;
+      if (d?.type === "kt-open" && typeof d.url === "string" && d.url.startsWith("/"))
+        router.history.push(d.url);
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, [router]);
   // Vite reports a page file it could not preload (usually a deploy happened): load the new build.
   useEffect(() => {
     const onPreloadError = (e: Event) => {

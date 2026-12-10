@@ -6,6 +6,7 @@ import { ArrowRight, AtSign, LockKeyhole, Eye, EyeOff, LoaderCircle, Mail } from
 import { signInWithProvider } from "@/lib/oauth";
 import { appReturnUrl, nativeAuth, takeAppLogin } from "@/lib/app-login";
 import { supabase } from "@/integrations/supabase/client";
+import { forgetPushDevice } from "@/lib/push";
 import { verifyAdmin } from "@/lib/admin.functions";
 import { signInAccount, signUpAccount } from "@/lib/account-auth.functions";
 import { accountLoginSchema, accountSignUpSchema } from "@/lib/account-auth-schemas";
@@ -158,6 +159,7 @@ export function Login({
     setBusy(true);
     await queryClient.cancelQueries();
     queryClient.clear();
+    await forgetPushDevice();
     await supabase.auth.signOut({ scope: "local" });
     setAccount(null);
     setError("");

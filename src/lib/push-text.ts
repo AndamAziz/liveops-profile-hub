@@ -1,0 +1,91 @@
+/** What a push notification says and opens, in the language its device chose (en, ckb, ar). */
+export type PushLang = "en" | "ckb" | "ar";
+export type PushRow = {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  actor_id: string | null;
+  actor_name: string | null;
+};
+export type PushMessage = { title: string; body: string; url: string; tag: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const T = {
+  live: {
+    en: (n) => `${n} is LIVE`,
+    ckb: (n) => `${n} لایڤی دەست پێکرد`,
+    ar: (n) => `${n} في بث مباشر`,
+  },
+  liveBody: {
+    en: () => "Tap to watch now",
+    ckb: () => "کرتە بکە بۆ سەیرکردن",
+    ar: () => "اضغط للمشاهدة الآن",
+  },
+  follow: {
+    en: (n) => `${n} started following you`,
+    ckb: (n) => `${n} فۆڵۆی کردیت`,
+    ar: (n) => `${n} بدأ بمتابعتك`,
+  },
+  like: {
+    en: (n) => `${n} liked your video`,
+    ckb: (n) => `${n} ڤیدیۆکەتی بەدڵ بوو`,
+    ar: (n) => `${n} أعجب بالفيديو الخاص بك`,
+  },
+  comment: {
+    en: (n) => `${n} commented on your video`,
+    ckb: (n) => `${n} کۆمێنتی لە ڤیدیۆکەت کرد`,
+    ar: (n) => `${n} علّق على الفيديو الخاص بك`,
+  },
+  coins: {
+    en: () => "Coins were added to your wallet",
+    ckb: () => "کۆین زیاد کرا بۆ جزدانەکەت",
+    ar: () => "أضيفت عملات إلى محفظتك",
+  },
+  share: {
+    en: () => "LIVE host share (15%)",
+    ckb: () => "بەشی خاوەن لایڤ (15%)",
+    ar: () => "حصة مضيف البث (15%)",
+  },
+  pk: {
+    en: () => "PK match points",
+    ckb: () => "خاڵەکانی یاری PK",
+    ar: () => "نقاط مباراة PK",
+  },
+  someone: { en: () => "Someone", ckb: () => "کەسێک", ar: () => "شخص ما" },
+} satisfies Record<string, Record<PushLang, (name: string) => string>>;
+
+export function pushMessage(row: PushRow, lang: PushLang): PushMessage | null {
+  const name = row.actor_name?.trim() || T.someone[lang]();
+  const app = "Kurd Tik";
+  switch (row.kind) {
+    case "live_started":
+      if (!UUID.test(row.body)) return null;
+      return {
+        title: T.live[lang](name),
+        body: T.liveBody[lang](),
+        url: `/room/${row.body}`,
+        tag: `live:${row.actor_id ?? row.body}`,
+      };
+    case "follow":
+      return {
+        title: app,
+        body: T.follow[lang](name),
+        url: row.actor_id ? `/profile/${row.actor_id}` : "/notifications",
+        tag: `follow:${row.actor_id ?? row.id}`,
+      };
+    case "video_like":
+      return { title: app, body: T.like[lang](name), url: "/notifications", tag: "video_like" };
+    case "video_comment":
+      return { title: app, body: T.comment[lang](name), url: "/notifications", tag: `c:${row.id}` };
+    case "coins_received":
+      return { title: T.coins[lang](), body: row.body, url: "/wallet", tag: `n:${row.id}` };
+    case "host_share":
+      return { title: T.share[lang](), body: row.body, url: "/wallet", tag: `n:${row.id}` };
+    case "pk_points":
+      return { title: T.pk[lang](), body: row.body, url: "/notifications", tag: `n:${row.id}` };
+    default:
+      return { title: row.title || app, body: row.body, url: "/notifications", tag: `n:${row.id}` };
+  }
+}

@@ -74,6 +74,8 @@ import { VerifiedTick } from "./kt/verified";
 import { DisplayName } from "./kt/display-name";
 import { LiveReportsCard } from "./kt/live-report";
 import { PasswordCard } from "./kt/password-card";
+import { PushAsk, PushToggle } from "./kt/push-toggle";
+import { forgetPushDevice } from "@/lib/push";
 
 export function ProfilePage({ id }: { id: string }) {
   const { data } = useSuspenseQuery(directoryQuery());
@@ -681,6 +683,7 @@ export function NotificationsPage() {
             </button>
           )}
         </header>
+        <PushAsk />
         <StoriesBar
           self={{
             id: me.self.id,
@@ -1052,6 +1055,7 @@ export function AccountPage() {
           <h2 className="kt-card-title">
             <Bell size={18} /> {t("Notifications")}
           </h2>
+          <PushToggle />
           <div className="kt-toggle-row">
             <label htmlFor="notify-live">{t("Live notifications")}</label>
             <Switch id="notify-live" checked={live} onCheckedChange={setLive} />
@@ -1109,6 +1113,7 @@ export function AccountPage() {
             type="button"
             className="kt-btn kt-btn-ghost kt-btn-wide"
             onClick={async () => {
+              await forgetPushDevice();
               await cache.cancelQueries();
               cache.clear();
               await supabase.auth.signOut({ scope: "local" });
@@ -1139,6 +1144,7 @@ export function AccountPage() {
               setBusy(true);
               try {
                 await run({ data: { op: "close_account", confirmation: "DELETE" } });
+                await forgetPushDevice();
                 await cache.cancelQueries();
                 cache.clear();
                 await supabase.auth.signOut();

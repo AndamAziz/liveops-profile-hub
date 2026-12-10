@@ -8,6 +8,11 @@ type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
 
+// Push notifications: the node server sends queued pushes in the background (needs the VAPID keys).
+if (typeof process !== "undefined" && process.env?.["VAPID_PRIVATE_KEY"]) {
+  void import("./lib/push.server").then((m) => m.startPushSender()).catch(() => {});
+}
+
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 
 async function getServerEntry(): Promise<ServerEntry> {

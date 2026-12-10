@@ -19,6 +19,7 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 import { directoryQuery, notificationsQuery } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
+import { forgetPushDevice, refreshPush, type PushLang } from "@/lib/push";
 import { supabase } from "@/integrations/supabase/client";
 import { LanguagePicker } from "./language-picker";
 import { useLiveUpdates } from "@/hooks/use-live-updates";
@@ -38,7 +39,7 @@ export function UserShell({
   immersive?: boolean;
 }) {
   const { data } = useSuspenseQuery(directoryQuery());
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const cache = useQueryClient();
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -52,6 +53,20 @@ export function UserShell({
     if (latestTopUp) void cache.invalidateQueries({ queryKey: ["community-history"] });
   }, [latestTopUp, cache]);
   useLiveUpdates(`user:${data.self.id}`, "community");
+  // The home-screen app's icon carries the unread count (iPhone 16.4+, Android, desktop apps),
+  // and this device's push language follows the app's.
+  useEffect(() => {
+    const nav = navigator as Navigator & {
+      setAppBadge?: (n: number) => Promise<void>;
+      clearAppBadge?: () => Promise<void>;
+    };
+    if (!notifications.data) return;
+    if (unread > 0) void nav.setAppBadge?.(unread).catch(() => {});
+    else void nav.clearAppBadge?.().catch(() => {});
+  }, [unread, notifications.data]);
+  useEffect(() => {
+    void refreshPush(locale as PushLang);
+  }, [locale]);
   const selfPath = `/profile/${data.self.id}`;
   const homeFeed = path === "/home" ? String(search["feed"] ?? "for_you") : "";
   const side: { to: string; icon: ReactNode; label: string; active: boolean; search?: object }[] = [
@@ -98,6 +113,7 @@ export function UserShell({
     .sort((a, b) => Number(Boolean(b.live_room_id)) - Number(Boolean(a.live_room_id)))
     .slice(0, 8);
   const signOut = async () => {
+    await forgetPushDevice();
     await cache.cancelQueries();
     cache.clear();
     await supabase.auth.signOut({ scope: "local" });

@@ -17,6 +17,11 @@ NITRO_PRESET=node-server bun run build
 cp -an "$OLD_ASSETS/." .output/public/assets/ 2>/dev/null || true
 rm -rf "$OLD_ASSETS"
 chown -R www-data:www-data "$APP_DIR/.output"
+# Push notifications need one VAPID key pair, made once on this server and kept in /etc/kurdtik.env.
+if ! grep -q '^VAPID_PRIVATE_KEY=' /etc/kurdtik.env; then
+  { echo; node -e 'const c=require("crypto");const j=c.generateKeyPairSync("ec",{namedCurve:"prime256v1"}).privateKey.export({format:"jwk"});const pub=Buffer.concat([Buffer.from([4]),Buffer.from(j.x,"base64url"),Buffer.from(j.y,"base64url")]).toString("base64url");console.log("VAPID_PUBLIC_KEY="+pub+"\nVAPID_PRIVATE_KEY="+j.d+"\nVAPID_SUBJECT=https://tik.andam.uk")'; } >> /etc/kurdtik.env
+  echo "push notification keys added to /etc/kurdtik.env"
+fi
 systemctl restart kurdtik
 sleep 2
 curl -fsS -o /dev/null -w "local health: %{http_code}\n" http://127.0.0.1:3210/auth

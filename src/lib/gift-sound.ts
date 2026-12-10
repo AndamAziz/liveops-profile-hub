@@ -24,6 +24,21 @@ function audio() {
   return ctx;
 }
 
+/**
+ * Phones start Web Audio suspended until the person touches the page, so a gift arriving
+ * before any touch would stay silent. Every touch or key press (re)wakes the context; it is
+ * cheap and also brings sound back after Android suspended the page in the background.
+ */
+if (typeof window !== "undefined") {
+  const wake = () => {
+    if (!giftSoundEnabled()) return;
+    const c = audio();
+    if (c && c.state !== "running") void c.resume().catch(() => {});
+  };
+  for (const type of ["pointerdown", "touchend", "keydown"])
+    window.addEventListener(type, wake, { capture: true, passive: true });
+}
+
 // D Hijaz: D Eb F# G A Bb C D
 const HIJAZ = [293.66, 311.13, 369.99, 392.0, 440.0, 466.16, 523.25, 587.33, 622.25, 739.99];
 
@@ -152,7 +167,7 @@ export function playGiftSound(artKey: string, rarity = "common") {
   const c = audio();
   if (!c) return;
   const out = c.createGain();
-  out.gain.value = rarity === "legendary" ? 0.9 : 0.7;
+  out.gain.value = rarity === "legendary" ? 0.9 : 0.8;
   out.connect(c.destination);
   const t = c.currentTime + 0.02;
   switch (artKey) {
@@ -283,6 +298,8 @@ export function playGiftSound(artKey: string, rarity = "common") {
       chime(c, out, t + 0.9, [4, 7, 9]);
       break;
     default:
-      chime(c, out, t, rarity === "common" ? [4, 7] : [2, 4, 7]);
+      // Any other gift (including ones added later) still rings: a clear three-note chime.
+      chime(c, out, t, rarity === "common" ? [4, 7, 9] : [2, 4, 7, 9]);
+      tone(c, out, t, HIJAZ[4]!, 0.3, "triangle", 0.12);
   }
 }

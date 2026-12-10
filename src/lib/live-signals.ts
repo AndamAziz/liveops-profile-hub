@@ -56,6 +56,20 @@ export function giftSignal(payload: unknown) {
   };
 }
 
+/** `dice_rolled` signal: the stage dice game's roll, the same row the event pull returns later. */
+export function diceSignal(payload: unknown) {
+  if (!payload || typeof payload !== "object") return null;
+  const p = payload as Record<string, unknown>;
+  const id = Number(p["liveEventId"]);
+  if (!Number.isSafeInteger(id) || typeof p["roundId"] !== "string") return null;
+  return {
+    id,
+    event_type: "dice_rolled",
+    created_at: typeof p["createdAt"] === "string" ? p["createdAt"] : new Date().toISOString(),
+    payload: p,
+  };
+}
+
 const likesSignalSchema = z.object({
   likes: z.number().int().nonnegative(),
   n: z.number().int().positive(),

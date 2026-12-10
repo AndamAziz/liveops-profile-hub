@@ -132,6 +132,38 @@ describe("Gift panel: TikTok-style select, Send, Combo", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled(), { timeout: COMBO_MS + 1500 });
   });
 
+  it("hands a cheap gift's combo to the LIVE so the drawer can close at once", async () => {
+    api.mockImplementation((path: string) =>
+      path === "gifts"
+        ? Promise.resolve({ gifts })
+        : path === "wallet"
+          ? Promise.resolve({ wallet: { balance: 100, unlimited: false } })
+          : new Promise(() => {}),
+    );
+    const onCombo = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <GiftPanel
+          roomId="r1"
+          host="h1"
+          hostName="Host"
+          hosts={[]}
+          onSent={() => {}}
+          onCombo={onCombo}
+        />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Rose" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send Rose" }));
+    expect(onCombo).toHaveBeenCalledWith(
+      expect.objectContaining({ quantity: 1, recipient: "h1", roomId: "r1", count: 1 }),
+    );
+    expect(onCombo.mock.calls[0]?.[0].gift).toMatchObject({ id: "g1", art_key: "rose" });
+    // The drawer keeps no Combo button of its own.
+    expect(screen.queryByRole("button", { name: /Combo Rose/ })).toBeNull();
+    expect(api.mock.calls.filter(([p]) => p === "gifts/send")).toHaveLength(1);
+  });
+
   it("refuses a gift the balance cannot cover and offers Recharge", async () => {
     const { onTap } = setup(100);
     await screen.findByText("100");

@@ -57,6 +57,7 @@ import {
   VideoOff,
   Maximize2,
   Minimize2,
+  Dices,
 } from "lucide-react";
 import {
   authenticatedApi,
@@ -120,6 +121,8 @@ import {
 import { GiftScene, type SceneGift } from "./kt/gift-scene";
 import { VideoGiftScene } from "./kt/video-gift";
 import { FaceGiftScene } from "./kt/face-gift";
+import { DiceLayer, Die } from "./kt/dice-game";
+import { mergeDiceRound, diceWinners, type DiceRound } from "@/lib/dice-game";
 import { isFaceGift } from "@/lib/face-gifts";
 import { preloadVideoGifts, VIDEO_GIFT_KEYS, videoGift } from "@/lib/video-gifts";
 import { readLiveMode, type LiveMode } from "@/lib/live-mode";
@@ -130,7 +133,13 @@ import { battleSnapshotSchema, type LiveSnapshot } from "@/lib/phase3-schemas";
 import { OWN_POINTS_MS, withOwnGifts, type OwnPoints } from "@/lib/pk-own-points";
 import { teamSupporters } from "@/lib/pk-supporters";
 import { PkEmoji } from "./kt/pk-emoji";
-import { applyScoreSignal, giftSignal, newerOrSame, scoreSignal } from "@/lib/live-signals";
+import {
+  applyScoreSignal,
+  diceSignal,
+  giftSignal,
+  newerOrSame,
+  scoreSignal,
+} from "@/lib/live-signals";
 import {
   battlePlaces,
   matchRequest,
@@ -210,8 +219,6 @@ type ChatItem =
 
 /** Levels from which an entrance is announced, plays a chime, and gets the royal treatment. */
 const ENTRANCE_LEVEL = 11;
-const ENTRANCE_SOUND_LEVEL = 21;
-const ROYAL_LEVEL = 31;
 
 function str(v: unknown, fallback = "") {
   return typeof v === "string" ? v : fallback;
@@ -230,7 +237,8 @@ function num(v: unknown) {
 function roomSignalKeys(roomId: string | null) {
   return (event: string): QueryKey[] => {
     // PK scores and likes carry their own data: nothing to refetch.
-    if (["score_updated", "supporters_updated", "likes_updated"].includes(event)) return [];
+    if (["score_updated", "supporters_updated", "likes_updated", "dice_rolled"].includes(event))
+      return [];
     if (event === "gift_sent") return roomId ? [["community-room", roomId, "extras"]] : [];
     const room: QueryKey = roomId ? ["community-room", roomId] : ["community-room"];
     if (event === "changed") return [room, ["community-viewers"]];
@@ -403,7 +411,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           quantity: g.quantity,
         });
         setScene((current) => current ?? sceneQueue.current.shift() ?? null);
-      } else playGiftSound(g.art, "common");
+      }
+      // Small gifts (banner only) are silent; only big gifts' scenes make a sound.
     },
     [directory.self],
   );
@@ -421,6 +430,11 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const [entrance, setEntrance] = useState<Entrance | null>(null);
   const entranceQueue = useRef<Entrance[]>([]);
   const [levelUp, setLevelUp] = useState<LevelUp | null>(null);
+  /** The stage dice game's current round (host and mic guests roll, highest total wins). */
+  const [dice, setDice] = useState<DiceRound | null>(null);
+  const [diceBusy, setDiceBusy] = useState(false);
+  /** Server clock minus this device's, for events that do not carry their own serverTime. */
+  const offsetRef = useRef(0);
   const levelQueue = useRef<LevelUp[]>([]);
   const heartsRef = useRef<LikeHeartsHandle>(null);
   const chatBox = useRef<HTMLElement>(null);
@@ -651,6 +665,12 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       setServerLikes((l) => Math.max(l, like.likes));
       if (like.userId !== selfId) heartsRef.current?.float(like.n);
     }
+    if (event === "dice_rolled") {
+      // Someone on the stage rolled: their dice tumble at once, then the pull catches up.
+      const roll = diceSignal(payload);
+      if (roll) showEvents([roll]);
+      pullEvents.current();
+    }
     if (event === "gift_sent") {
       // So does the gift: its banner, scene and chat line show before the event pull returns.
       const gift = giftSignal(payload);
@@ -664,6 +684,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   // A host outside asking this host to let them join the PK (answered here, even mid-match).
   const joinAsk = p.is_host ? pkJoinInvite(inbox.data, now || Date.now(), "request") : undefined;
   const offset = Date.parse(data.serverTime) - query.dataUpdatedAt;
+  offsetRef.current = offset;
   // The server picks the mid-match boost's multiplier when its window opens and sends no signal
   // for it, so pull the battle right then (and once more just after) to show it at once.
   const boostAt =
@@ -850,6 +871,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           : videoGift(line.gift!.art)
             ? "video"
             : str(pl["animationType"], "small");
+        // Small gifts only get a banner and stay silent; big gifts play a scene with sound.
         if (type === "fullscreen" || type === "medium" || type === "video" || type === "face")
           sceneQueue.current.push({
             id: str(pl["eventId"], `e${e.id}`),
@@ -862,6 +884,25 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             level: hiddenRef.current?.has(line.userId) ? null : line.level,
             quantity: line.gift!.quantity,
           });
+        continue;
+      }
+      if (e.event_type === "dice_rolled") {
+        const d1 = num(pl["d1"]);
+        const d2 = num(pl["d2"]);
+        if (d1 === null || d2 === null) continue;
+        const serverTime = Date.parse(str(pl["serverTime"]));
+        const skew = Number.isFinite(serverTime) ? serverTime - Date.now() : offsetRef.current;
+        setDice((cur) => mergeDiceRound(cur, pl, Date.now(), skew));
+        lines.push({
+          id: `e${e.id}`,
+          kind: "dice",
+          at,
+          userId: str(pl["userId"]),
+          name: str(pl["name"]),
+          avatar: typeof pl["avatar"] === "string" ? pl["avatar"] : null,
+          level: num(pl["level"]),
+          dice: { d1, d2 },
+        });
         continue;
       }
       if (e.event_type === "level_up") {
@@ -958,7 +999,6 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       }
       return next.slice(-2);
     });
-    if (!sceneQueue.current.length) playGiftSound(gifts[0]!.gift!.art, "common");
     setScene((current) => current ?? sceneQueue.current.shift() ?? null);
   }
   useEffect(() => {
@@ -987,8 +1027,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   }, [scene]);
   useEffect(() => {
     if (!entrance) return;
-    if (entrance.level >= ROYAL_LEVEL) playGiftSound("entrance_royal", "legendary");
-    else if (entrance.level >= ENTRANCE_SOUND_LEVEL) playGiftSound("entrance", "epic");
+    // Entrances are silent (only the picture and banner); LEVEL UP keeps its sound.
     const timer = setTimeout(
       () => setEntrance(entranceQueue.current.shift() ?? null),
       badgeForLevel(entrance.level) === "legend" ? 4200 : 3000,
@@ -1305,7 +1344,6 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   function toggleSound() {
     setGiftSoundEnabled(!sound);
     setSound(!sound);
-    if (!sound) playGiftSound("entrance", "common");
   }
   useEffect(() => {
     if (!error) return;
@@ -1343,6 +1381,119 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   };
   /** Tapping someone's picture on the stage: their profile (member actions for managers);
    *  your own guest tile opens "My seat". */
+  /** The round Combo button in the corner of the LIVE, after a cheap gift was sent. */
+  const [giftCombo, setGiftCombo] = useState<GiftCombo | null>(null);
+  const comboSpent = useRef(0);
+  const comboFailed = useRef(false);
+  const giftTapped = (g: {
+    name: string;
+    art: string;
+    type: string;
+    quantity: number;
+    coins: number;
+    recipient: string;
+  }) => {
+    showOwnGift(g);
+    addOwnPoints(g.recipient, g.coins);
+  };
+  useEffect(() => {
+    if (!giftCombo) return undefined;
+    // Gone when the ring runs out without another tap.
+    const timer = setTimeout(() => setGiftCombo(null), COMBO_MS);
+    return () => clearTimeout(timer);
+  }, [giftCombo]);
+  /** One more of the combo's gift: shown at once, sent in the background. */
+  const comboTap = () => {
+    const c = giftCombo;
+    if (!c) return;
+    const price = c.gift.coin_cost * c.quantity;
+    const w = cache.getQueryData<{ wallet: { balance: number; unlimited: boolean } }>([
+      "community-wallet",
+    ]);
+    if (w && !w.wallet.unlimited && w.wallet.balance - comboSpent.current < price) {
+      setGiftCombo(null);
+      setError(t("Not enough coins"));
+      return;
+    }
+    giftTapped({
+      name: c.gift.name,
+      art: c.gift.art_key,
+      type: c.gift.animation_type,
+      quantity: c.quantity,
+      coins: price,
+      recipient: c.recipient,
+    });
+    setGiftCombo({ ...c, count: c.count + c.quantity, at: Date.now() });
+    comboSpent.current += price;
+    void postGift({
+      giftId: c.gift.id,
+      roomId: c.roomId,
+      recipientId: c.recipient,
+      quantity: c.quantity,
+      idempotencyKey: crypto.randomUUID(),
+    })
+      .then(() => {
+        pullBattle.current();
+        void query.refetch({ cancelRefetch: false });
+      })
+      .catch((e: unknown) => {
+        forgetOwnGift(c.gift.art_key);
+        setOwnPoints([]);
+        // One refusal ends the combo (no coins, match over) and says why.
+        if (!comboFailed.current) setError(t(e instanceof Error ? e.message : "Try again"));
+        comboFailed.current = true;
+        setGiftCombo(null);
+      })
+      .finally(() => {
+        void cache
+          .invalidateQueries({ queryKey: ["community-wallet"] })
+          .finally(() => (comboSpent.current -= price));
+        void cache.invalidateQueries({ queryKey: ["community-history"] });
+        void cache.invalidateQueries({ queryKey: ["community-directory"] });
+      });
+  };
+  /** The host and mic guests can play the stage dice game. */
+  const canDice = p.is_host || mySeat?.status === "active";
+  /** Rolls this person's two dice (the server throws them; everyone sees them at once). */
+  const rollDice = () => {
+    if (diceBusy) return;
+    setDiceBusy(true);
+    setError("");
+    void authenticatedApi("live/interactions", { op: "dice", roomId })
+      .then((raw) => {
+        const roll = diceSignal(raw);
+        if (roll) showEvents([roll]);
+      })
+      .catch((e: unknown) =>
+        setError(
+          t(
+            e instanceof Error && e.message === "reason:already_rolled"
+              ? "You already rolled this round"
+              : "Try again",
+          ),
+        ),
+      )
+      .finally(() => setDiceBusy(false));
+  };
+  const onDiceResult = useCallback((round: DiceRound) => {
+    const result = diceWinners(round);
+    if (!result) return;
+    const first = result.winners[0]!;
+    pushFeed([
+      {
+        id: `dice-${round.id}`,
+        kind: "dicewin",
+        at: Date.now(),
+        userId: first.userId,
+        name: result.winners.map((w) => w.name).join(" · "),
+        avatar: first.avatar,
+        level: null,
+        diceTop: result.top,
+        diceDraw: result.winners.length > 1,
+      },
+    ]);
+  }, []);
+  const onDiceDone = useCallback(() => setDice(null), []);
   const selectOnStage = (id: string) => {
     if (id && id === selfId && !p.is_host && mySeat?.status === "active") return setSheet("seat");
     if (!id || id === selfId) return;
@@ -1726,6 +1877,22 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
 
           <LikeHearts ref={heartsRef} />
 
+          {giftCombo && <GiftComboButton combo={giftCombo} onTap={comboTap} />}
+
+          {dice && (
+            <DiceLayer
+              key={dice.id}
+              round={dice}
+              hostId={hostMember.id}
+              canRoll={canDice}
+              selfId={selfId}
+              busy={diceBusy}
+              onRoll={rollDice}
+              onResult={onDiceResult}
+              onDone={onDiceDone}
+            />
+          )}
+
           <section
             ref={chatBox}
             className={`kt-room-chat ${typing ? "is-open" : ""}`}
@@ -2062,15 +2229,27 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               pullBattle.current();
               void query.refetch({ cancelRefetch: false });
             }}
-            onTap={(g) => {
-              showOwnGift(g);
-              addOwnPoints(g.recipient, g.coins);
-            }}
-            onFail={(art) => {
+            onTap={giftTapped}
+            onFail={(art, message) => {
               forgetOwnGift(art);
               setOwnPoints([]);
+              // The drawer may already be closed (its combo moved to the LIVE): say why here.
+              setGiftCombo((c) => {
+                if (!c || c.gift.art_key !== art) return c;
+                if (!comboFailed.current) setError(t(message));
+                comboFailed.current = true;
+                return null;
+              });
             }}
             onClose={() => {
+              setSheet("");
+              setGiftTo(null);
+            }}
+            onCombo={(c) => {
+              // TikTok style: the drawer closes at once and the round Combo button waits in
+              // the LIVE's corner for more taps.
+              comboFailed.current = false;
+              setGiftCombo(c);
               setSheet("");
               setGiftTo(null);
             }}
@@ -2249,6 +2428,14 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             background={p.background_url}
             onDone={() => void query.refetch()}
             onViewers={() => setSheet("viewers")}
+            {...(p.is_host
+              ? {
+                  onDice: () => {
+                    setSheet("");
+                    rollDice();
+                  },
+                }
+              : {})}
             onLeavePk={
               p.is_host &&
               battle &&
@@ -2291,7 +2478,21 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               void extras.refetch();
             }}
             onViewers={() => setSheet("viewers")}
+            onDice={() => {
+              setSheet("");
+              rollDice();
+            }}
             seatOnly
+            onLeaveSeat={
+              mySeat?.status === "active"
+                ? async () => {
+                    await seatAction(roomId, "leave");
+                    setSheet("");
+                    await cache.invalidateQueries({ queryKey: ["community-room", roomId] });
+                    void extras.refetch();
+                  }
+                : undefined
+            }
           />
         )}
       </Sheet>
@@ -2601,6 +2802,18 @@ function FeedRow({
         </span>
       </div>
     );
+  if (line.kind === "dicewin")
+    return (
+      <div className="kt-room-line is-match is-result is-dice">
+        <Dices size={14} />
+        <span>
+          {line.diceDraw
+            ? t("Dice game draw: {names}").replace("{names}", line.name)
+            : t("{name} won the dice game").replace("{name}", line.name)}
+          <b className="kt-room-line-mvp"> · {line.diceTop}</b>
+        </span>
+      </div>
+    );
   if (line.kind === "join" || line.kind === "like" || line.kind === "share")
     return (
       <div className={`kt-room-line is-quiet is-${line.kind}`}>
@@ -2635,6 +2848,13 @@ function FeedRow({
         </b>
         <VerifiedTick id={line.userId} size={13} />
       </button>
+      {line.kind === "dice" && line.dice && (
+        <span className="kt-room-line-dice">
+          {t("rolled")} <Die value={line.dice.d1} rolling={false} size={14} />
+          <Die value={line.dice.d2} rolling={false} size={14} />
+          <b>{line.dice.d1 + line.dice.d2}</b>
+        </span>
+      )}
       {line.kind === "level" && line.to !== undefined && (
         <span className="kt-room-line-level">
           {t("reached")} <LevelBadge level={line.to} />
@@ -3550,7 +3770,79 @@ export function BattleView({
   );
 }
 
+/**
+ * TikTok's round Combo button in the corner of the LIVE after a cheap gift: each tap sends one
+ * more, its ring counts COMBO_MS down, and it goes away by itself when the taps stop.
+ */
+function GiftComboButton({ combo, onTap }: { combo: GiftCombo; onTap: () => void }) {
+  const { t } = useI18n();
+  return (
+    <button
+      type="button"
+      className="kt-room-combo"
+      data-no-swipe
+      aria-label={`${t("Combo")} ${combo.gift.name} ×${combo.count}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        onTap();
+      }}
+    >
+      <svg key={combo.at} viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="29" />
+        <circle
+          className="kt-gift-combo-ring"
+          cx="32"
+          cy="32"
+          r="29"
+          pathLength="100"
+          style={{ animationDuration: `${COMBO_MS}ms` }}
+        />
+      </svg>
+      <span key={`a${combo.at}`} className="kt-room-combo-art">
+        <GiftArt artKey={combo.gift.art_key} rarity={combo.gift.rarity} />
+      </span>
+      <b key={`n${combo.at}`} dir="ltr">
+        <i>x</i>
+        {combo.count}
+      </b>
+    </button>
+  );
+}
+
 const QUANTITIES = [1, 10, 99];
+type CatalogGift = z.infer<typeof catalogSchema>["gifts"][number];
+/** A combo that left the gift drawer: the round button in the LIVE keeps sending this gift. */
+export type GiftCombo = {
+  gift: CatalogGift;
+  quantity: number;
+  recipient: string;
+  roomId: string;
+  count: number;
+  at: number;
+};
+/**
+ * Sends one gift tap. A busy moment (a PK's last seconds) or a dropped network is tried again
+ * with the same key, so the gift is sent once and only once; refusals (no coins, match over)
+ * are not.
+ */
+function postGift(body: {
+  giftId: string;
+  roomId: string;
+  recipientId: string;
+  quantity: number;
+  idempotencyKey: string;
+}) {
+  const send = (attempt: number): Promise<unknown> =>
+    authenticatedApi("gifts/send", body).catch((e: unknown) => {
+      const passing =
+        e instanceof Error && (e.message === BUSY_MESSAGE || e.message === OFFLINE_MESSAGE);
+      if (attempt >= 2 || !passing) throw e;
+      return new Promise((done) => setTimeout(done, attempt ? 1500 : 600)).then(() =>
+        send(attempt + 1),
+      );
+    });
+  return send(0);
+}
 /** How long the Combo button waits for the next tap (its ring counts this down). */
 export const COMBO_MS = 3000;
 /** Gifts from this price up (and video gifts) are sent once per Send, with no Combo button. */
@@ -3572,6 +3864,7 @@ export function GiftPanel({
   onTap,
   onFail,
   onClose,
+  onCombo,
 }: {
   roomId: string;
   host: string;
@@ -3597,10 +3890,15 @@ export function GiftPanel({
     coins: number;
     recipient: string;
   }) => void;
-  /** A tap the server refused (its room copy will never arrive). */
-  onFail?: (art: string) => void;
+  /** A tap the server refused (its room copy will never arrive), with the reason. */
+  onFail?: (art: string, message: string) => void;
   /** Called a moment after the last gift of a combo, so the panel gets out of the way. */
   onClose?: () => void;
+  /**
+   * TikTok style: a cheap gift's Send hands its combo to the LIVE (a round button in the
+   * corner keeps sending), so the drawer closes at once. Without it, the combo stays here.
+   */
+  onCombo?: (combo: GiftCombo) => void;
 }) {
   const { t, locale } = useI18n();
   const cache = useQueryClient();
@@ -3638,7 +3936,6 @@ export function GiftPanel({
   const balance = wallet?.wallet.balance ?? 0;
   const unlimited = wallet?.wallet.unlimited ?? false;
   const cost = (gift?.coin_cost ?? 0) * quantity;
-  type CatalogGift = NonNullable<typeof data>["gifts"][number];
   const recipients: typeof hosts = hosts.length
     ? hosts
     : [{ user_id: host, room_id: roomId, name: hostName }];
@@ -3688,37 +3985,29 @@ export function GiftPanel({
       coins: price,
       recipient,
     });
-    setCombo((c) =>
-      c && c.gift === sent.id
-        ? { gift: sent.id, count: c.count + sent.quantity, at: Date.now() }
-        : { gift: sent.id, count: sent.quantity, at: Date.now() },
-    );
+    const toRoom = target?.room_id ?? roomId;
+    const handOff = Boolean(onCombo && comboable(gift));
+    if (!handOff)
+      setCombo((c) =>
+        c && c.gift === sent.id
+          ? { gift: sent.id, count: c.count + sent.quantity, at: Date.now() }
+          : { gift: sent.id, count: sent.quantity, at: Date.now() },
+      );
     setSpent((x) => x + sent.price);
     inFlight.current += 1;
-    const body = {
+    postGift({
       giftId: sent.id,
-      roomId: target?.room_id ?? roomId,
+      roomId: toRoom,
       recipientId: recipient,
       quantity: sent.quantity,
       idempotencyKey: crypto.randomUUID(),
-    };
-    // A busy moment (a PK's last seconds) or a dropped network is tried again with the same
-    // key, so the gift is sent once and only once; refusals (no coins, match over) are not.
-    const send = (attempt: number): Promise<unknown> =>
-      authenticatedApi("gifts/send", body).catch((e: unknown) => {
-        const passing =
-          e instanceof Error && (e.message === BUSY_MESSAGE || e.message === OFFLINE_MESSAGE);
-        if (attempt >= 2 || !passing) throw e;
-        return new Promise((done) => setTimeout(done, attempt ? 1500 : 600)).then(() =>
-          send(attempt + 1),
-        );
-      });
-    send(0)
+    })
       .then(() => onSent())
       .catch((e: unknown) => {
         // Keep the panel open and say why; this tap is taken off the combo.
-        onFail?.(gift.art_key);
-        setError(e instanceof Error ? e.message : "Try again");
+        const message = e instanceof Error ? e.message : "Try again";
+        onFail?.(gift.art_key, message);
+        setError(message);
         setCombo(null);
       })
       .finally(() => {
@@ -3729,6 +4018,9 @@ export function GiftPanel({
         void cache.invalidateQueries({ queryKey: ["community-history"] });
         void cache.invalidateQueries({ queryKey: ["community-directory"] });
       });
+    // The drawer gets out of the way; the round Combo button in the LIVE takes over.
+    if (handOff)
+      onCombo?.({ gift, quantity, recipient, roomId: toRoom, count: quantity, at: Date.now() });
   }
 
   return (
@@ -4593,6 +4885,8 @@ function RoomSettings({
   onDone,
   onViewers,
   onLeavePk,
+  onLeaveSeat,
+  onDice,
   seatOnly = false,
 }: {
   roomId: string;
@@ -4613,6 +4907,10 @@ function RoomSettings({
   onViewers: () => void;
   /** Host in a PK connection (or its victory lap): leave it and go back to their own LIVE. */
   onLeavePk?: (() => Promise<void>) | undefined;
+  /** A guest on the mic: give the seat back and stay in the LIVE as a viewer. */
+  onLeaveSeat?: (() => Promise<void>) | undefined;
+  /** Host or mic guest: roll the stage dice game's two dice. */
+  onDice?: (() => void) | undefined;
 }) {
   const { t } = useI18n();
   const media = useStageState(roomId);
@@ -4675,6 +4973,42 @@ function RoomSettings({
           />
           {beautySupported() && <BeautyTool disabled={!media.camera} />}
         </div>
+      )}
+      {onDice && (
+        <button type="button" className="kt-dice-start" onClick={onDice}>
+          <span className="kt-dice-start-ico" aria-hidden="true">
+            <Dices size={22} strokeWidth={2.1} />
+          </span>
+          <span className="kt-dice-start-text">
+            <strong>{t("Dice game")}</strong>
+            <small>{t("Roll two dice · the highest total wins")}</small>
+          </span>
+          <b className="kt-dice-start-go">{t("Roll")}</b>
+        </button>
+      )}
+      {seatOnly && onLeaveSeat && (
+        <>
+          <button
+            type="button"
+            className="kt-btn kt-btn-ghost kt-settings-leavepk"
+            disabled={leaving}
+            onClick={() => {
+              setLeaving(true);
+              setError("");
+              void onLeaveSeat()
+                .catch(() => setError(t("Try again")))
+                .finally(() => setLeaving(false));
+            }}
+          >
+            {leaving ? <LoaderCircle className="spinner" size={16} /> : <LogOut size={16} />}
+            {t("Leave seat")}
+          </button>
+          {error && (
+            <p role="alert" className="kt-error">
+              {error}
+            </p>
+          )}
+        </>
       )}
       {!seatOnly && (
         <>

@@ -312,6 +312,10 @@ const words: Record<string, [string, string]> = {
   "Try again": ["دووبارە هەوڵبدەوە", "حاول مجددًا"],
   "You're offline": ["ئینتەرنێت نییە", "أنت غير متصل"],
   "Back online": ["ئینتەرنێت گەڕایەوە", "عاد الاتصال"],
+  "Install Kurd Tik": ["Kurd Tik دابمەزرێنە", "ثبّت Kurd Tik"],
+  Tap: ["کرتە لە", "اضغط"],
+  then: ["پاشان", "ثم"],
+  "Add to Home Screen": ["زیادکردن بۆ شاشەی سەرەکی", "إضافة إلى الشاشة الرئيسية"],
   "No internet connection": ["پەیوەندی ئینتەرنێت نییە", "لا يوجد اتصال بالإنترنت"],
   "The server is busy. Please try again.": [
     "سێرڤەر سەرقاڵە، دووبارە هەوڵبدەوە.",

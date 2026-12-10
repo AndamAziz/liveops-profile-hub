@@ -3676,3 +3676,16 @@ button.kt-disc { padding: 0; cursor: pointer; }
 .kt-gift-item .kt-gift-send { border-radius: 0 0 12px 12px; }
 /* No long-press save on videos (screenshot protection outside profiles) */
 video{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+/* iPhone: inputs at 16px so Safari never zooms on focus; the home-screen app does not rubber-band */
+html.kt-ios input:not([type=checkbox]):not([type=radio]):not([type=range]), html.kt-ios textarea, html.kt-ios select { font-size: max(16px, 1em) !important; }
+html.kt-standalone, html.kt-standalone body { overscroll-behavior: none; }
+html.kt-standalone body { -webkit-user-select: none; user-select: none; }
+html.kt-standalone input, html.kt-standalone textarea, html.kt-standalone [contenteditable] { -webkit-user-select: text; user-select: text; }
+.kt-ios-hint { position: fixed; z-index: 60; left: 12px; right: 12px; bottom: calc(var(--kt-tab-h, 56px) + var(--kt-safe-b, 0px) + 10px); display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-radius: 16px; background: #fff; color: #161823; box-shadow: 0 10px 30px oklch(0 0 0 / .45); animation: kt-sound-in .3s ease-out; }
+.kt-ios-hint img { width: 44px; height: 44px; border-radius: 11px; flex: none; }
+.kt-ios-hint-text { flex: 1; min-width: 0; display: grid; gap: 3px; font-size: 13px; line-height: 1.35; }
+.kt-ios-hint-text strong { font-size: 15px; }
+.kt-ios-hint-text span, .kt-ios-hint-text b { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.kt-ios-hint-text svg { color: #0a84ff; flex: none; }
+.kt-ios-hint button { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; color: #8a8b91; }
+@media (min-width: 900px) { .kt-ios-hint { left: auto; width: 360px; bottom: 20px; } }

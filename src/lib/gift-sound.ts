@@ -31,6 +31,16 @@ function audio() {
  */
 if (typeof window !== "undefined") {
   const wake = () => {
+    // iPhone: play LIVE and gift sound even with the ring/silent switch on, like other video apps
+    // (Safari 16.4+ audioSession; elsewhere the property does not exist).
+    const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+    if (session && session.type !== "playback") {
+      try {
+        session.type = "playback";
+      } catch {
+        /* not allowed here */
+      }
+    }
     if (!giftSoundEnabled()) return;
     const c = audio();
     if (c && c.state !== "running") void c.resume().catch(() => {});

@@ -151,6 +151,7 @@ import {
   type MatchDraft,
 } from "@/lib/pk-notice";
 import { useAway } from "@/hooks/use-away";
+import { useWakeLock } from "@/hooks/use-wake-lock";
 import { markWatched } from "@/lib/recent-lives";
 
 const catalogSchema = z.object({
@@ -723,6 +724,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   // a minute on the stage, so a picture picker or a quick app switch never ends it — and opening
   // it again joins and reconnects. A host away that long ends their LIVE on the server.
   const away = useAway(onAir ? 60000 : 15000);
+  // The screen stays on while watching or hosting, like TikTok LIVE.
+  useWakeLock(!away);
   useEffect(() => {
     if (away) return undefined;
     let gone = false;

@@ -3674,3 +3674,5 @@ button.kt-disc { padding: 0; cursor: pointer; }
 .kt-gift-item.is-active { border-color: transparent; background: oklch(1 0 0 / .09); }
 .kt-gift-item.is-active .kt-gift-pick small { font-size: 12px; margin-top: 2px; }
 .kt-gift-item .kt-gift-send { border-radius: 0 0 12px 12px; }
+/* No long-press save on videos (screenshot protection outside profiles) */
+video{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}

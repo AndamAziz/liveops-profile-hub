@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -17,6 +18,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { APP_LOGIN_INTERCEPT } from "@/lib/app-login";
+import { screenshotAllowed, useSecureScreen } from "@/lib/secure-screen";
 
 const NATIVE_SHELL_CLASS =
   "if(window.KurdTikNative||/KurdTikAndroid\\//.test(navigator.userAgent))document.documentElement.classList.add('kt-native')";
@@ -196,6 +198,19 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   const lastIdentity = useRef<string | null>(null);
+  // Screenshots and screen recording are blocked in the Android app everywhere but profiles.
+  const pathname = useRouterState({ select: (st) => st.location.pathname });
+  useSecureScreen(!screenshotAllowed(pathname));
+  // Browsers cannot block screenshots; at least videos and LIVE pictures refuse "Save video" there.
+  useEffect(() => {
+    const onMenu = (e: MouseEvent) => {
+      const el = e.target as Element | null;
+      if (el?.closest?.("video, .kt-room, .kt-live-pk") && !screenshotAllowed(location.pathname))
+        e.preventDefault();
+    };
+    document.addEventListener("contextmenu", onMenu);
+    return () => document.removeEventListener("contextmenu", onMenu);
+  }, []);
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY") {

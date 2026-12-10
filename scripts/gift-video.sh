@@ -45,8 +45,8 @@ else
 fi
 af="atrim=duration=$dur,afade=in:st=0:d=0.05,afade=out:st=$fade_out:d=0.6,loudnorm=I=-14:TP=-1.5:LRA=11"
 ffmpeg -v error -y -i "$src" "${audio[@]}" -filter_complex "$vf" -map "[v]" -map "$amap" \
-  -af "$af" -c:v libx264 -profile:v main -preset slow -crf 24 -movflags +faststart \
-  -c:a aac -b:a 128k -ar 44100 -ac 2 -shortest "$out/$name.mp4"
+  -af "$af" -c:v libx264 -profile:v main -preset slower -crf 26 -maxrate 2800k -bufsize 5600k -movflags +faststart \
+  -c:a aac -b:a 96k -ar 44100 -ac 2 -shortest "$out/$name.mp4"
 # Gift-panel picture: a square from the colour half (or the portrait frame).
 pf="crop=min(iw\,ih):min(iw\,ih)"
 [ "$alpha" = 1 ] && pf="crop=iw/2:ih:0:0,crop=min(iw\,ih):min(iw\,ih)"

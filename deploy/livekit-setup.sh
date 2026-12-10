@@ -100,7 +100,7 @@ LK_BIN=$(command -v livekit-server)
 systemctl daemon-reload
 systemctl enable --now livekit
 systemctl restart livekit
-for _ in $(seq 1 20); do curl -fsS -o /dev/null http://127.0.0.1:7880/ && break; sleep 1; done
+for _ in $(seq 1 20); do curl -fs -o /dev/null http://127.0.0.1:7880/ && break; sleep 1; done
 curl -fsS -o /dev/null http://127.0.0.1:7880/ || { journalctl -u livekit -n 30 --no-pager; fail "livekit did not start"; }
 echo "livekit is running"
 

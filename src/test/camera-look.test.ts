@@ -11,7 +11,7 @@ describe("camera look (beauty + masks)", () => {
 
   it("defaults to the natural look with no mask", async () => {
     const { getCameraLook } = await fresh();
-    expect(getCameraLook()).toEqual({ beauty: "natural", mask: "none" });
+    expect(getCameraLook()).toEqual({ beauty: "natural", mask: "none", filter: "none" });
   });
 
   it("reads the old on switch as natural and keeps off as off", async () => {
@@ -24,7 +24,7 @@ describe("camera look (beauty + masks)", () => {
   it("remembers glow and a mask, and ignores an unknown mask", async () => {
     const m = await fresh();
     m.setCameraLook({ beauty: "glow", mask: "panda" });
-    expect((await fresh()).getCameraLook()).toEqual({ beauty: "glow", mask: "panda" });
+    expect((await fresh()).getCameraLook()).toEqual({ beauty: "glow", mask: "panda", filter: "none" });
     localStorage.setItem("kt-mask", "nope");
     expect((await fresh()).getCameraLook().mask).toBe("none");
   });

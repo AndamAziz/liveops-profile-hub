@@ -49,3 +49,16 @@ export function setMicLive(key: string, on: boolean) {
 export function micLive() {
   return live.size > 0;
 }
+
+/**
+ * Call right before asking for the microphone: an iPhone in the "playback" session refuses or
+ * silences the microphone, so the session (and the Android app's call mode) switches first and
+ * stays switched for a moment after, until the stage reports its published mic track.
+ */
+export function armMic(key: string) {
+  const arm = `${key}#arm`;
+  setMicLive(arm, true);
+  return () => {
+    setTimeout(() => setMicLive(arm, false), 2500);
+  };
+}

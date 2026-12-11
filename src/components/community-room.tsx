@@ -447,6 +447,29 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const [levelUp, setLevelUp] = useState<LevelUp | null>(null);
   /** The stage dice game's current round (host and mic guests roll, highest total wins). */
   const [dice, setDice] = useState<DiceRound | null>(null);
+  // The gift each mic guest just received, shown small by their coins for 4s.
+  const [guestGifts, setGuestGifts] = useState<
+    Record<string, { art: string; key: string; at: number }>
+  >({});
+  const markGuestGift = (to: string, art: string) => {
+    if (!to || !art) return;
+    setGuestGifts((cur) => ({
+      ...cur,
+      [to]: { art, key: `${art}-${Date.now()}`, at: Date.now() },
+    }));
+  };
+  useEffect(() => {
+    const ats = Object.values(guestGifts).map((g) => g.at);
+    if (ats.length === 0) return undefined;
+    const timer = setTimeout(
+      () =>
+        setGuestGifts((cur) =>
+          Object.fromEntries(Object.entries(cur).filter(([, g]) => Date.now() - g.at < 3900)),
+        ),
+      Math.max(100, Math.min(...ats) + 4000 - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [guestGifts]);
   const [diceBusy, setDiceBusy] = useState(false);
   /** Server clock minus this device's, for events that do not carry their own serverTime. */
   const offsetRef = useRef(0);
@@ -876,6 +899,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           },
         };
         lines.push(line);
+        if (line.userId !== selfRef.current) markGuestGift(str(pl["recipientId"]), line.gift!.art);
         // Already shown on this phone the moment it was tapped: only the chat line is new.
         const shown = ownShown.current.get(line.gift!.art) ?? 0;
         if (line.userId === selfRef.current && shown > 0) {
@@ -1423,6 +1447,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     muted: s.host_muted,
     coins: extras.data?.received[s.user_id] ?? 0,
     background: s.background,
+    gift: guestGifts[s.user_id],
     followed: extras.data
       ? extras.data.followed.includes(s.user_id) || justFollowed.includes(s.user_id)
       : undefined,
@@ -1449,6 +1474,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   }) => {
     showOwnGift(g);
     addOwnPoints(g.recipient, g.coins);
+    markGuestGift(g.recipient, g.art);
   };
   useEffect(() => {
     if (!giftCombo) return undefined;
@@ -3220,35 +3246,23 @@ export function BattleView({
     (battle.phase === "active" &&
       Boolean(battle.starts_at) &&
       clock - Date.parse(battle.starts_at ?? "") < 2200);
-  // Each other host can be silenced on their own: muted here (this room's switch for them, or
-  // the old all-hosts switch), or they muted this room. Their sound never plays in this LIVE.
-  const mutedHere = (room: string) => opponentMuted || mutedRooms.includes(room);
-  const silent = (room: string) =>
-    room !== roomId && (mutedHere(room) || mutedMe.includes(room) || (!multi && mutedByOpponent));
+  // Each other host can be silenced on their own, in this LIVE only (this room's switch for
+  // them, or the old all-hosts switch). Muting is one-way, like TikTok: another host's switch
+  // never silences this LIVE, so everyone in a PK keeps hearing everyone unless this room chose
+  // otherwise. (mutedMe / mutedByOpponent stay in the API for older clients.)
+  void mutedMe;
+  void mutedByOpponent;
+  // No muting in a PK: every host and every mic guest of every room is always heard by all
+  // (the old per-host and all-hosts switches are ignored; their fields stay for older clients).
+  void opponentMuted;
+  void mutedRooms;
+  const silent = (_room: string) => false;
   async function guestMic(id: string, mute: boolean) {
     try {
       await seatAction(roomId, mute ? "mute" : "unmute", { targetId: id });
       await cache.invalidateQueries({ queryKey: ["community-room", roomId] });
     } catch {
       setFailed(t("Try again"));
-    }
-  }
-  async function toggleOpponent(room: string) {
-    setBusy(`mute:${room}`);
-    setFailed("");
-    try {
-      // The old all-hosts switch is turned off as a whole; otherwise only this host changes.
-      await authenticatedApi("live/interactions", {
-        op: "control",
-        roomId,
-        action: "opponent_mute",
-        ...(opponentMuted ? { enabled: false } : { targetId: room, enabled: !mutedHere(room) }),
-      });
-      await cache.invalidateQueries({ queryKey: ["community-room", roomId] });
-    } catch {
-      setFailed(t("Try again"));
-    } finally {
-      setBusy("");
     }
   }
 
@@ -3270,39 +3284,6 @@ export function BattleView({
       setBusy("");
     }
   }
-
-  const muteButton = (side: Side) => {
-    const room = side.room_id;
-    const off = silent(room);
-    const mine = mutedHere(room);
-    const label = t(mine ? "Unmute opponent" : "Mute opponent");
-    return canManage ? (
-      <button
-        type="button"
-        className={`kt-battle-mute ${off ? "is-muted" : ""}`}
-        aria-pressed={mine}
-        aria-label={`${label} · ${side.name}`}
-        title={!mine && off ? t("The other host muted the connection") : `${label} · ${side.name}`}
-        disabled={busy === `mute:${room}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          void toggleOpponent(room);
-        }}
-      >
-        {off ? <VolumeX size={15} /> : <Volume2 size={15} />}
-      </button>
-    ) : (
-      off && (
-        <span
-          className="kt-battle-mute is-muted is-static"
-          title={t("Opponent muted")}
-          aria-label={t("Opponent muted")}
-        >
-          <VolumeX size={14} />
-        </span>
-      )
-    );
-  };
 
   // A row of the top three gifters (MVP only once the match is over: the top gifter of a
   // winning side, both on a draw). Tapping it opens those hosts' contributors (ranks 1–10).
@@ -3495,7 +3476,6 @@ export function BattleView({
                 onGuestMic={mine && canManage ? (id, mute) => void guestMic(id, mute) : undefined}
               />
               {/* Your side is a like area; another host's side opens their profile (onStageTap). */}
-              {!mine && muteButton(side)}
               {multi && !connected && (
                 // 3–4 hosts: each side's own place and points, in the place (or team) colour.
                 <span className={`kt-pk-place ${teams ? tone(side) : ""}`}>
@@ -4943,7 +4923,7 @@ function RoomSettings({
   const { t } = useI18n();
   const media = useStageState(roomId);
   const [leaving, setLeaving] = useState(false);
-  const [muteOther, setMuteOther] = useState(opponentMuted);
+  void opponentMuted;
   const [filters, setFilters] = useState(keywords.join(", "));
   const [comments, setComments] = useState(enabled);
   const [target, setTarget] = useState("");
@@ -5069,23 +5049,6 @@ function RoomSettings({
               {leaving ? <LoaderCircle className="spinner" size={16} /> : <LogOut size={16} />}
               {t("Leave PK · back to my LIVE")}
             </button>
-          )}
-          {opponent && (
-            <label className="kt-settings-row" htmlFor="room-opponent">
-              <span>
-                <strong>
-                  {t("Mute")} {opponent}
-                </strong>
-              </span>
-              <Switch
-                id="room-opponent"
-                checked={muteOther}
-                onCheckedChange={(on) => {
-                  setMuteOther(on);
-                  void run("opponent_mute", { enabled: on });
-                }}
-              />
-            </label>
           )}
           {isHost && (
             <>

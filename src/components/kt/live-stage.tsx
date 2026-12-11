@@ -24,7 +24,7 @@ import { authenticatedApi } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
 import { compactNumber } from "@/lib/video-queries";
 import { publishStage, registerStage } from "@/lib/stage-control";
-import { setMicLive } from "@/lib/audio-mode";
+import { armMic, setMicLive } from "@/lib/audio-mode";
 import { androidAppBelow, createSoundWatch, deviceKind, mediaVolumeOff } from "@/lib/sound-check";
 import { isTiledLayout, type StageLayout } from "@/lib/stage-layout";
 import {
@@ -32,9 +32,12 @@ import {
   beautySupported,
   createBeautyProcessor,
   getCameraLook,
+  lookNeedsProcessor,
   useBeauty,
 } from "@/lib/beauty";
+import { flipLocalCamera, getFacing, setFacing, useFacing } from "@/lib/camera-facing";
 import { Avatar } from "./avatar";
+import { GiftArt } from "../gift-art";
 
 export type StageMember = {
   id: string;
@@ -47,6 +50,8 @@ export type StageMember = {
   background?: string | null;
   /** The viewer already follows this guest (false shows a small "+" by their name). */
   followed?: boolean | undefined;
+  /** A gift this guest just received: shown small next to their coins for a few seconds. */
+  gift?: { art: string; key: string } | undefined;
 };
 
 type Sdk = typeof import("livekit-client");
@@ -73,16 +78,30 @@ function describeError(e: unknown): string {
  */
 async function enableCamera(r: Room | null | undefined) {
   if (!r) return;
+  await startCamera(r);
+  // Keep the remembered side true to the camera that really opened (one-camera devices).
+  for (const pub of r.localParticipant.videoTrackPublications.values()) {
+    const f = (pub.track as LocalVideoTrack | undefined)?.getSourceTrackSettings?.().facingMode;
+    if ((f === "user" || f === "environment") && f !== getFacing()) setFacing(f);
+  }
+}
+
+async function startCamera(r: Room) {
   const look = getCameraLook();
-  if ((look.beauty !== "off" || look.mask !== "none") && beautySupported()) {
+  // The camera chosen last (Go LIVE preview or the flip button): front or back.
+  const facingMode = getFacing();
+  if (lookNeedsProcessor(look) && beautySupported()) {
     try {
-      await r.localParticipant.setCameraEnabled(true, { processor: createBeautyProcessor() });
+      await r.localParticipant.setCameraEnabled(true, {
+        facingMode,
+        processor: createBeautyProcessor(),
+      });
       return;
     } catch {
       if (look.mask !== "none") return;
     }
   }
-  await r.localParticipant.setCameraEnabled(true).catch(() => {});
+  await r.localParticipant.setCameraEnabled(true, { facingMode }).catch(() => {});
 }
 
 export function LiveStage({
@@ -169,6 +188,8 @@ export function LiveStage({
   const [micError, setMicError] = useState<string | null>(null);
   async function enableMic(r: Room | null) {
     if (!r) return;
+    // iPhone: leave the "playback" session first, or Safari refuses or silences the mic.
+    const release = armMic(roomId);
     try {
       await r.localParticipant.setMicrophoneEnabled(true);
       setMicError(null);
@@ -183,6 +204,8 @@ export function LiveStage({
               ? "Another app is using the microphone. Close it, then tap Try again."
               : "The microphone did not start. Tap Try again.",
       );
+    } finally {
+      release();
     }
   }
   // A reconnect we started on purpose (a new token, back from the background): no pill for it.
@@ -568,6 +591,10 @@ export function LiveStage({
     const startedAt = Date.now();
     let reported = false;
     let busy = false;
+    // The mics heard last time: a new or departed mic sends a fresh report once it has settled,
+    // so a guest who joins later is in the log too (and a long LIVE reports every 90s).
+    let micSet = "";
+    let settled = 0;
     const timer = setInterval(async () => {
       const r = room.current;
       const lk = sdk.current;
@@ -634,9 +661,19 @@ export function LiveStage({
         }
         // Repairs wait for the next report the server accepts (one per 20s per person).
         pendingActions.current.push(...done);
+        const ids = mics
+          .map((m) => m.id)
+          .sort()
+          .join(",");
+        if (ids !== micSet) {
+          micSet = ids;
+          settled = 0;
+        } else settled += 1;
         const due =
           pendingActions.current.length > 0 ||
-          (!reported && Date.now() - startedAt > 15000 && (mics.length > 0 || publishing));
+          (!reported && Date.now() - startedAt > 15000 && (mics.length > 0 || publishing)) ||
+          (reported && settled === 3 && mics.length > 0) ||
+          (mics.length > 0 && Date.now() - lastReport.current > 90000);
         if (due && Date.now() - lastReport.current > 21000) {
           reported = true;
           lastReport.current = Date.now();
@@ -669,6 +706,27 @@ export function LiveStage({
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, silent, roomId, publishing]);
+
+  // A side this LIVE muted (PK) plays nothing: say so once in the sound log, so a "can't hear
+  // that host" report shows it was a mute and not a broken connection.
+  useEffect(() => {
+    if (state !== "connected" || !silent) return undefined;
+    const timer = setTimeout(() => {
+      void authenticatedApi("live/interactions", {
+        op: "media_report",
+        roomId,
+        report: {
+          device: deviceKind(navigator.userAgent),
+          role: publishing ? (host.id === selfId ? "host" : "guest") : "viewer",
+          silent: true,
+          mics: [],
+          actions: [],
+        },
+      }).catch(() => {});
+    }, 5000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, silent, roomId]);
 
   // A host mute takes the microphone away at once (the server also revokes it in LiveKit).
   useEffect(() => {
@@ -709,6 +767,7 @@ export function LiveStage({
   const onStage = publishing && state === "connected";
   // Beauty look (Settings switch, remembered on this device) on the camera you publish.
   const beauty = useBeauty();
+  const facing = useFacing();
   const beautyBusy = useRef(false);
   useEffect(() => {
     const lkNow = sdk.current;
@@ -763,19 +822,10 @@ export function LiveStage({
       ? room.current?.localParticipant.getTrackPublication(sdkNow.Track.Source.Camera)
       : undefined;
     const track = pub?.track as LocalVideoTrack | undefined;
-    if (track)
-      await track
-        .restartTrack({
-          facingMode:
-            track.mediaStreamTrack.getSettings().facingMode === "user" ? "environment" : "user",
-        })
-        .catch(() => {});
+    if (track) await flipLocalCamera(track).catch(() => {});
+    bump();
   }
-  const unmuteSelf = () =>
-    void room.current?.localParticipant
-      .setMicrophoneEnabled(true)
-      .then(bump)
-      .catch(() => {});
+  const unmuteSelf = () => void enableMic(room.current).then(bump);
   // The host's own mic/camera switches live in the room's Settings; guests keep them on the stage.
   const guestTools = Boolean(onLeaveSeat);
   const hostP = participant(host.id);
@@ -800,7 +850,7 @@ export function LiveStage({
         video={screenOf(p) ?? videoOf(p)}
         pip={screenOf(p) ? videoOf(p) : undefined}
         screen={Boolean(screenOf(p))}
-        mirror={m.id === selfId}
+        mirror={m.id === selfId && facing === "user"}
         speaking={Boolean(p?.isSpeaking)}
         micOff={m.muted || (p ? !micOn(p) : false)}
         onUnmute={
@@ -812,10 +862,11 @@ export function LiveStage({
                 mic: selfMic,
                 locked: hostMuted,
                 onMic: () =>
-                  void room.current?.localParticipant
-                    .setMicrophoneEnabled(!selfMic)
-                    .then(bump)
-                    .catch(() => {}),
+                  void (
+                    selfMic
+                      ? room.current?.localParticipant.setMicrophoneEnabled(false).catch(() => {})
+                      : enableMic(room.current)
+                  )?.then(bump),
               }
             : undefined
         }
@@ -831,10 +882,11 @@ export function LiveStage({
               ? // Your own team tile: your mic switch (unless the host has taken it away).
                 !m.muted && onStage
                 ? () =>
-                    void room.current?.localParticipant
-                      .setMicrophoneEnabled(!micOn(p))
-                      .then(bump)
-                      .catch(() => {})
+                    void (
+                      micOn(p)
+                        ? room.current?.localParticipant.setMicrophoneEnabled(false).catch(() => {})
+                        : enableMic(room.current)
+                    )?.then(bump)
                 : undefined
               : onGuestMic && (team || !compact) && m.id !== selfId
                 ? () => onGuestMic(m.id, !m.muted)
@@ -1148,6 +1200,12 @@ function StageTile({
   onPoints?: ((id: string) => void) | undefined;
 }) {
   const { t } = useI18n();
+  // A gift just received: its art, small, in front of the coins (keyed so a new gift pops again).
+  const giftMark = member.gift ? (
+    <span key={member.gift.key} className="kt-tile-gift" aria-hidden="true">
+      <GiftArt artKey={member.gift.art} rarity="common" />
+    </span>
+  ) : null;
   const ref = useRef<HTMLVideoElement>(null);
   const pipRef = useRef<HTMLVideoElement>(null);
   useEffect(() => {
@@ -1291,11 +1349,13 @@ function StageTile({
               onPoints(member.id);
             }}
           >
+            {giftMark}
             <Coins size={10} strokeWidth={2.6} />
             {compactNumber(member.coins)}
           </button>
         ) : (
           <span className="kt-tile-points" title={t("Coins received")}>
+            {giftMark}
             <Coins size={10} strokeWidth={2.6} />
             {compactNumber(member.coins)}
           </span>

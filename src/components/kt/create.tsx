@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
+import { pickCamera, streamFacing } from "@/lib/camera-facing";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import {
@@ -389,11 +390,27 @@ function Recorder({ onDone }: { onDone: (blob: Blob | null) => void }) {
   useEffect(() => {
     let cancelled = false;
     setState("starting");
-    navigator.mediaDevices
-      ?.getUserMedia({
-        video: { facingMode: facing, width: { ideal: 1080 }, height: { ideal: 1920 } },
+    const size = { width: { ideal: 1080 }, height: { ideal: 1920 } };
+    const open = async () => {
+      const s = await navigator.mediaDevices.getUserMedia({
+        video: { ...size, facingMode: facing },
         audio: true,
-      })
+      });
+      // Some phones ignore the facingMode hint: then the other camera is picked by device.
+      if (streamFacing(s, facing) === facing) return s;
+      const id = pickCamera(
+        await navigator.mediaDevices.enumerateDevices().catch(() => []),
+        facing,
+        s.getVideoTracks()[0]?.getSettings().deviceId,
+      );
+      if (!id) return s;
+      s.getTracks().forEach((tr) => tr.stop());
+      return navigator.mediaDevices.getUserMedia({
+        video: { ...size, deviceId: { exact: id } },
+        audio: true,
+      });
+    };
+    open()
       .then((s) => {
         if (cancelled) return s.getTracks().forEach((tr) => tr.stop());
         stream.current = s;

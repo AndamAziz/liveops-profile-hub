@@ -244,6 +244,24 @@ export const VIDEO_GIFTS: Record<string, VideoGift> = {
     impacts: [4250, 7250],
     shipped: true,
   },
+  white_lion: {
+    key: "white_lion",
+    src: `${base}/white-lion.mp4`,
+    poster: `${base}/white-lion.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [3250, 8000],
+    shipped: true,
+  },
+  white_leopard: {
+    key: "white_leopard",
+    src: `${base}/white-leopard.mp4`,
+    poster: `${base}/white-leopard.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [7500],
+    shipped: true,
+  },
 };
 
 /** Art keys whose clips have shipped; until then the gift uses the regular art and scene. */

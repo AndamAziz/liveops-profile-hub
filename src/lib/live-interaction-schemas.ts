@@ -99,6 +99,16 @@ export const interactionSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("viewer_ranking"), roomId: id }).strict(),
   /** The stage dice game: the host or a mic guest rolls two dice (once per round). */
   z.object({ op: z.literal("dice"), roomId: id }).strict(),
+  /** A device's LIVE sound report (what it hears from each mic, how the phone plays it). */
+  z
+    .object({
+      op: z.literal("media_report"),
+      roomId: id,
+      report: z
+        .record(z.string().max(40), z.unknown())
+        .refine((r) => JSON.stringify(r).length <= 6000, "too large"),
+    })
+    .strict(),
   /** Who sent coins to one person on the stage in this LIVE (tap their points). */
   z.object({ op: z.literal("recipient_gifters"), roomId: id, userId: id }).strict(),
   /** Everyone who scored for one side of a PK match (tap the supporters row). */

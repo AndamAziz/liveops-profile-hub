@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import { createSoundWatch, deviceKind } from "@/lib/sound-check";
+
+describe("LIVE sound watch", () => {
+  it("leaves mics whose sound keeps arriving alone", () => {
+    const watch = createSoundWatch(3);
+    for (let i = 0; i < 10; i++)
+      expect(
+        watch([
+          { key: "a", bytes: i * 100 },
+          { key: "b", bytes: i * 50 },
+        ]),
+      ).toEqual([]);
+  });
+
+  it("resubscribes a mic that stays silent, and never reconnects for one person alone", () => {
+    const watch = createSoundWatch(3);
+    const actions = [];
+    for (let i = 0; i < 12; i++)
+      actions.push(
+        ...watch([
+          { key: "a", bytes: i * 100 },
+          { key: "b", bytes: 5 },
+        ]),
+      );
+    expect(actions.filter((a) => a.kind === "resubscribe")).toEqual([
+      { kind: "resubscribe", key: "b" },
+    ]);
+    expect(actions.some((a) => a.kind === "reconnect")).toBe(false);
+  });
+
+  it("reconnects when every mic stays silent even after resubscribing", () => {
+    const watch = createSoundWatch(3);
+    const actions = [];
+    for (let i = 0; i < 8; i++)
+      actions.push(
+        ...watch([
+          { key: "a", bytes: 10 },
+          { key: "b", bytes: 20 },
+        ]),
+      );
+    expect(actions.filter((a) => a.kind === "resubscribe")).toHaveLength(2);
+    expect(actions.filter((a) => a.kind === "reconnect")).toHaveLength(1);
+  });
+
+  it("never reconnects for a single silent mic (it could be that person's own problem)", () => {
+    const watch = createSoundWatch(3);
+    const actions = [];
+    for (let i = 0; i < 20; i++) actions.push(...watch([{ key: "a", bytes: 10 }]));
+    expect(actions).toEqual([{ kind: "resubscribe", key: "a" }]);
+  });
+
+  it("remembers a repaired mic while it is briefly missing (being resubscribed)", () => {
+    const watch = createSoundWatch(2);
+    const actions = [];
+    const both = [
+      { key: "a", bytes: 10 },
+      { key: "b", bytes: 20 },
+    ];
+    for (let i = 0; i < 3; i++) actions.push(...watch(both));
+    actions.push(...watch([{ key: "b", bytes: 20 }])); // "a" resubscribing
+    for (let i = 0; i < 3; i++) actions.push(...watch(both));
+    expect(actions.filter((a) => a.kind === "resubscribe")).toHaveLength(2);
+    expect(actions.filter((a) => a.kind === "reconnect")).toHaveLength(1);
+  });
+
+  it("forgets a stall once the sound comes back", () => {
+    const watch = createSoundWatch(2);
+    watch([{ key: "a", bytes: 1 }]);
+    watch([{ key: "a", bytes: 1 }]);
+    expect(watch([{ key: "a", bytes: 1 }])).toEqual([{ kind: "resubscribe", key: "a" }]);
+    expect(watch([{ key: "a", bytes: 9 }])).toEqual([]);
+    watch([{ key: "a", bytes: 9 }]);
+    expect(watch([{ key: "a", bytes: 9 }])).toEqual([{ kind: "resubscribe", key: "a" }]);
+  });
+
+  it("names the device", () => {
+    expect(deviceKind("Mozilla/5.0 (Linux; Android 17; wv) KurdTikAndroid/1.0.8")).toBe(
+      "android-app 1.0.8",
+    );
+    expect(deviceKind("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)")).toBe("ios");
+    expect(deviceKind("Mozilla/5.0 (Windows NT 10.0)")).toBe("computer");
+  });
+});
+
+describe("sound notices", () => {
+  it("finds Android app versions older than the sound fixes", async () => {
+    const { androidAppBelow } = await import("@/lib/sound-check");
+    expect(androidAppBelow("x KurdTikAndroid/1.0.6", "1.0.9")).toBe(true);
+    expect(androidAppBelow("x KurdTikAndroid/1.0.9", "1.0.9")).toBe(false);
+    expect(androidAppBelow("x KurdTikAndroid/1.0.10", "1.0.9")).toBe(false);
+    expect(androidAppBelow("x KurdTikAndroid/1.1", "1.0.9")).toBe(false);
+    expect(androidAppBelow("Mozilla/5.0 (Android 14) Chrome", "1.0.9")).toBe(false);
+  });
+
+  it("reads a media volume of 0 from the app's audio state", async () => {
+    const { mediaVolumeOff } = await import("@/lib/sound-check");
+    expect(mediaVolumeOff({ music: "0/15" })).toBe(true);
+    expect(mediaVolumeOff({ music: "10/15" })).toBe(false);
+    expect(mediaVolumeOff(null)).toBe(false);
+  });
+});

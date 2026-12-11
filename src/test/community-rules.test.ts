@@ -170,6 +170,25 @@ describe("Community and media boundaries", () => {
       .sign(new TextEncoder().encode(secret));
     expect((await verifiedMediaWebhook(body, token, config)).id).toBe("test-event");
     await expect(verifiedMediaWebhook(body + " ", token, config)).rejects.toThrow("mismatch");
+    // An audio track's event has no "type" (protobuf JSON drops AUDIO = 0): still accepted.
+    const audio = JSON.stringify({
+      id: "audio-event",
+      event: "track_published",
+      createdAt: Math.floor(Date.now() / 1000),
+      room: { name: "test-room", sid: "test-sid" },
+      participant: { identity: "guest" },
+      track: { sid: "TR_x", source: "MICROPHONE" },
+    });
+    const audioDigest = new Uint8Array(
+      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(audio)),
+    );
+    const audioToken = await new SignJWT({ sha256: btoa(String.fromCharCode(...audioDigest)) })
+      .setProtectedHeader({ alg: "HS256" })
+      .setIssuer(config.key)
+      .setIssuedAt()
+      .setExpirationTime("1m")
+      .sign(new TextEncoder().encode(secret));
+    expect((await verifiedMediaWebhook(audio, audioToken, config)).event).toBe("track_published");
   });
 });
 const url = process.env["SUPABASE_URL"],

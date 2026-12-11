@@ -1199,7 +1199,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     setUnread(0);
   }
 
-  // TikTok style: the comment shows at once, the box empties and the keyboard closes; the
+  // The comment shows at once and the box empties but keeps the cursor for the next one; the
   // server copy replaces it quietly, and a refused one comes back to the input to try again.
   function send(e?: FormEvent) {
     e?.preventDefault();
@@ -1208,7 +1208,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     const key = messageKey.current ?? crypto.randomUUID();
     messageKey.current = null;
     setMessage("");
-    input.current?.blur();
+    // Like every chat: the box stays ready for the next comment (keyboard and cursor stay).
+    input.current?.focus();
     postComment(body, key);
   }
   /**

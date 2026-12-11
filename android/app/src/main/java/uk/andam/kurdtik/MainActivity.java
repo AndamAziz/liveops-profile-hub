@@ -12,9 +12,14 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Color;
+import android.media.AudioDeviceCallback;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Base64;
 import android.view.View;
 import android.view.ViewGroup;
@@ -57,6 +62,10 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingPermission;
     private View fullscreenView;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
+    /** The page sends its microphone to a LIVE (KurdTikNative.audio("call")). */
+    private boolean callAudio;
+    private AudioDeviceCallback audioDevices;
+    private final Handler ui = new Handler(Looper.getMainLooper());
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -234,6 +243,17 @@ public class MainActivity extends Activity {
             });
         }
 
+        /**
+         * "call" while the page sends its microphone to a LIVE, "media" once it gives it up:
+         * WebView then runs in call mode, where Android may play the LIVE quietly through the
+         * earpiece and the volume keys change another stream. The sound goes to the loudspeaker
+         * (or a connected headset) and the volume keys follow it.
+         */
+        @JavascriptInterface
+        public void audio(String mode) {
+            runOnUiThread(() -> setCallAudio("call".equals(mode)));
+        }
+
         @JavascriptInterface
         public void openAuth(String provider) {
             if (!"google".equals(provider)) return;
@@ -268,11 +288,79 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void setCallAudio(boolean on) {
+        AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        if (am == null || on == callAudio) return;
+        callAudio = on;
+        if (on) {
+            routeCallAudio(am);
+            // WebView may switch to call mode a moment after the microphone starts.
+            ui.postDelayed(() -> { if (callAudio) routeCallAudio(am); }, 700);
+            audioDevices = new AudioDeviceCallback() {
+                @Override
+                public void onAudioDevicesAdded(AudioDeviceInfo[] added) {
+                    if (callAudio) routeCallAudio(am);
+                }
+
+                @Override
+                public void onAudioDevicesRemoved(AudioDeviceInfo[] removed) {
+                    if (callAudio) routeCallAudio(am);
+                }
+            };
+            am.registerAudioDeviceCallback(audioDevices, ui);
+        } else {
+            setVolumeControlStream(AudioManager.USE_DEFAULT_STREAM_TYPE);
+            if (audioDevices != null) am.unregisterAudioDeviceCallback(audioDevices);
+            audioDevices = null;
+            try {
+                if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice();
+                else if (am.isSpeakerphoneOn()) am.setSpeakerphoneOn(false);
+            } catch (RuntimeException ignored) {
+                // Audio routing is best effort.
+            }
+        }
+    }
+
+    private static boolean isHeadset(int type) {
+        return type == AudioDeviceInfo.TYPE_WIRED_HEADSET
+                || type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+                || type == AudioDeviceInfo.TYPE_USB_HEADSET
+                || type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                || type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+                || (Build.VERSION.SDK_INT >= 31 && type == AudioDeviceInfo.TYPE_BLE_HEADSET);
+    }
+
+    /** Loudspeaker unless a headset is connected; volume keys on the stream that is playing. */
+    private void routeCallAudio(AudioManager am) {
+        boolean call = am.getMode() == AudioManager.MODE_IN_COMMUNICATION;
+        setVolumeControlStream(call ? AudioManager.STREAM_VOICE_CALL : AudioManager.USE_DEFAULT_STREAM_TYPE);
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                AudioDeviceInfo speaker = null;
+                AudioDeviceInfo headset = null;
+                for (AudioDeviceInfo d : am.getAvailableCommunicationDevices()) {
+                    if (d.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) speaker = d;
+                    else if (isHeadset(d.getType()) && headset == null) headset = d;
+                }
+                AudioDeviceInfo pick = headset != null ? headset : speaker;
+                if (pick != null) am.setCommunicationDevice(pick);
+            } else {
+                boolean headset = false;
+                for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS))
+                    if (isHeadset(d.getType())) headset = true;
+                am.setSpeakerphoneOn(!headset);
+            }
+        } catch (RuntimeException ignored) {
+            // Audio routing is best effort.
+        }
+    }
+
     private class ShellClient extends WebViewClient {
         @Override
         public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
-            // A fresh page load never keeps the story screenshot block on.
+            // A fresh page load never keeps the story screenshot block on, nor the call audio.
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            setCallAudio(false);
             super.onPageStarted(view, url, favicon);
         }
 
@@ -472,6 +560,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        setCallAudio(false);
         root.removeAllViews();
         web.destroy();
         super.onDestroy();

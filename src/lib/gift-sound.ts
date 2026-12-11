@@ -2,6 +2,8 @@
  * Gift and entrance sounds, synthesised with Web Audio so no recorded audio ships with the app.
  * Melodies use a Kurdish-flavoured Hijaz scale; drums imitate a daf "doum / tek" pattern.
  */
+import { micLive } from "./audio-mode";
+
 const KEY = "kt-gift-sound";
 let ctx: AudioContext | null = null;
 
@@ -33,8 +35,9 @@ if (typeof window !== "undefined") {
   const wake = () => {
     // iPhone: play LIVE and gift sound even with the ring/silent switch on, like other video apps
     // (Safari 16.4+ audioSession; elsewhere the property does not exist).
+    // Not while the microphone is live: that needs "play-and-record" (src/lib/audio-mode.ts).
     const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
-    if (session && session.type !== "playback") {
+    if (session && !micLive() && session.type !== "playback") {
       try {
         session.type = "playback";
       } catch {

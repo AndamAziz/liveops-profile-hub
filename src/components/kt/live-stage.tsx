@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Room, Participant, VideoTrack, LocalVideoTrack } from "livekit-client";
 import { Mic, MicOff, RefreshCw, Volume2, Crown, Plus, ScreenShareOff, Coins } from "lucide-react";
 import { ScreenShareIcon } from "./room-icons";
@@ -7,6 +7,7 @@ import { authenticatedApi } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
 import { compactNumber } from "@/lib/video-queries";
 import { publishStage, registerStage } from "@/lib/stage-control";
+import { setMicLive } from "@/lib/audio-mode";
 import { isTiledLayout, type StageLayout } from "@/lib/stage-layout";
 import {
   BEAUTY_PROCESSOR,
@@ -195,6 +196,7 @@ export function LiveStage({
     setState("connecting");
     // Away (the app closed or in the background): no connection until the page is visible again.
     if (away) {
+      setMicLive(key, false);
       const kept = parked.get(key);
       if (kept) {
         parked.delete(key);
@@ -345,10 +347,14 @@ export function LiveStage({
           sdk: lk,
           timer: setTimeout(() => {
             parked.delete(key);
+            setMicLive(key, false);
             void r.disconnect();
           }, 4000),
         });
-      } else void r.disconnect();
+      } else {
+        setMicLive(key, false);
+        void r.disconnect();
+      }
     };
   }, [roomId, retry, away]);
 
@@ -379,6 +385,10 @@ export function LiveStage({
         await r.localParticipant.setScreenShareEnabled(false).catch(() => {});
         await r.localParticipant.setCameraEnabled(false).catch(() => {});
         await r.localParticipant.setMicrophoneEnabled(false).catch(() => {});
+        // A muted track keeps the microphone open (and the phone in call mode): give the
+        // tracks back entirely, so a viewer again hears the LIVE with normal media sound.
+        for (const pub of [...r.localParticipant.trackPublications.values()])
+          if (pub.track) await r.localParticipant.unpublishTrack(pub.track, true).catch(() => {});
         bump();
       })();
     }
@@ -484,6 +494,36 @@ export function LiveStage({
     }, 10000);
     return () => clearTimeout(timer);
   }, [publishing, state, hostMuted, version]);
+
+  // While this stage sends a microphone track the phone is in call mode: the Android app puts
+  // the sound on the loudspeaker and the volume keys on it, iPhone keeps "play-and-record".
+  useEffect(() => {
+    const r = room.current;
+    const lk = sdk.current;
+    const mic =
+      !!r &&
+      !!lk &&
+      state === "connected" &&
+      !!r.localParticipant.getTrackPublication(lk.Track.Source.Microphone)?.track;
+    setMicLive(roomId, mic);
+  }, [roomId, state, version]);
+
+  // A browser that blocked autoplay plays the LIVE's sound at the next tap anywhere (a tap is
+  // the gesture it waits for), not only on the "Tap to hear" button.
+  useEffect(() => {
+    if (!blocked) return undefined;
+    const unlock = () =>
+      void room.current
+        ?.startAudio()
+        .then(() => setBlocked(!room.current?.canPlaybackAudio))
+        .catch(() => {});
+    for (const type of ["pointerdown", "touchend", "keydown"])
+      window.addEventListener(type, unlock, { capture: true, passive: true });
+    return () => {
+      for (const type of ["pointerdown", "touchend", "keydown"])
+        window.removeEventListener(type, unlock, { capture: true });
+    };
+  }, [blocked]);
 
   // A host mute takes the microphone away at once (the server also revokes it in LiveKit).
   useEffect(() => {
@@ -689,6 +729,16 @@ export function LiveStage({
   const sideGuests =
     layout === "full" ? rest.filter((g) => g.id === selfId || (feat && g.id === host.id)) : rest;
   const round = layout === "roundtable" && !hostScreen;
+  // The side column always fits everyone on the mic (up to ten): one column up to four tiles,
+  // then two, each tile as big as the column's height allows (styles: .kt-stage-side.is-fit).
+  const sideFit = (n: number) => {
+    const cols = n > 4 ? 2 : 1;
+    return {
+      "--cols": cols,
+      "--rows": Math.max(1, Math.ceil(n / cols)),
+      "--thmax": cols > 1 ? "88px" : "112px",
+    };
+  };
   const sideTile = (g: StageMember) => tile(g, rest.indexOf(g) + 1);
   const emptySeat = (i: number) =>
     onRequest || onInvite ? (
@@ -738,7 +788,10 @@ export function LiveStage({
           </>
         ) : (
           (sideGuests.length > 0 || request) && (
-            <div className="kt-stage-side">
+            <div
+              className={`kt-stage-side is-fit${sideGuests.length + (request ? 1 : 0) > 4 ? " is-two" : ""}`}
+              style={sideFit(sideGuests.length + (request ? 1 : 0)) as CSSProperties}
+            >
               {request}
               {sideGuests.map(sideTile)}
             </div>

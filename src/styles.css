@@ -3756,3 +3756,5 @@ html.kt-standalone input, html.kt-standalone textarea, html.kt-standalone [conte
 .kt-gift-banner .kt-fit-line.is-wrap strong, .kt-gift-banner .kt-fit-line.is-wrap small, .kt-gift-banner .kt-fit-line.is-wrap strong .kt-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 /* LIVE typing on phones: the chat sits right above the comment box (it left a 66px gap). */
 @media (max-width: 1099px) { .kt-room.kt-room.is-typing .kt-room-chat { bottom: calc(max(10px, var(--kt-safe-b)) + 58px) !important; } }
+/* LIVE comments keep the spaces people typed (two or more in a row used to show as one). */
+.kt-room-msg p, .kt-room-pin p { white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -7,7 +7,17 @@ import type {
   RemoteAudioTrack,
   RemoteTrackPublication,
 } from "livekit-client";
-import { Mic, MicOff, RefreshCw, Volume2, Crown, Plus, ScreenShareOff, Coins } from "lucide-react";
+import {
+  Mic,
+  MicOff,
+  RefreshCw,
+  Volume2,
+  VolumeX,
+  Crown,
+  Plus,
+  ScreenShareOff,
+  Coins,
+} from "lucide-react";
 import { ScreenShareIcon } from "./room-icons";
 import { z } from "zod";
 import { authenticatedApi } from "@/lib/community-queries";
@@ -15,7 +25,7 @@ import { useI18n } from "@/lib/i18n";
 import { compactNumber } from "@/lib/video-queries";
 import { publishStage, registerStage } from "@/lib/stage-control";
 import { setMicLive } from "@/lib/audio-mode";
-import { createSoundWatch, deviceKind } from "@/lib/sound-check";
+import { androidAppBelow, createSoundWatch, deviceKind, mediaVolumeOff } from "@/lib/sound-check";
 import { isTiledLayout, type StageLayout } from "@/lib/stage-layout";
 import {
   BEAUTY_PROCESSOR,
@@ -539,6 +549,16 @@ export function LiveStage({
   // from each mic, how the phone plays it) goes to the server once per connection and after
   // each repair, so a "can't hear" case can be traced to its cause.
   const repairedAt = useRef(0);
+  // The phone's media volume is off while there is a LIVE to hear (Android app 1.0.8+).
+  const [mediaOff, setMediaOff] = useState(false);
+  // Android app older than the sound fixes: on the mic it may hear nobody (volume keys, earpiece).
+  const [oldApp, setOldApp] = useState(false);
+  useEffect(() => {
+    if (!publishing || typeof navigator === "undefined") return;
+    if (!androidAppBelow(navigator.userAgent, "1.0.9")) return;
+    if (sessionStorage.getItem("kt-old-app-note")) return;
+    setOldApp(true);
+  }, [publishing]);
   // Kept across reconnects, so the repair that caused a reconnect is still reported after it.
   const pendingActions = useRef<string[]>([]);
   const lastReport = useRef(0);
@@ -589,6 +609,15 @@ export function LiveStage({
             el: !el ? "none" : el.muted ? "muted" : el.paused ? "paused" : "playing",
           });
         }
+        const bridge = (window as unknown as { KurdTikNative?: { audioState?: () => string } })
+          .KurdTikNative;
+        let phone: unknown = null;
+        try {
+          phone = bridge?.audioState ? JSON.parse(bridge.audioState()) : null;
+        } catch {
+          phone = null;
+        }
+        setMediaOff(mics.length > 0 && mediaVolumeOff(phone));
         const actions = watch(mics.map(({ key, bytes }) => ({ key, bytes })));
         const done: string[] = [];
         for (const a of actions) {
@@ -612,14 +641,6 @@ export function LiveStage({
           reported = true;
           lastReport.current = Date.now();
           const actions = pendingActions.current.splice(0);
-          const bridge = (window as unknown as { KurdTikNative?: { audioState?: () => string } })
-            .KurdTikNative;
-          let phone: unknown = null;
-          try {
-            phone = bridge?.audioState ? JSON.parse(bridge.audioState()) : null;
-          } catch {
-            phone = null;
-          }
           const local = r.localParticipant.getTrackPublication(lk.Track.Source.Microphone);
           void authenticatedApi("live/interactions", {
             op: "media_report",
@@ -990,6 +1011,34 @@ export function LiveStage({
         </div>
       )}
       {screenError && <p className="kt-stage-screen-error">{screenError}</p>}
+      {mediaOff && !(onStage && micError && !hostMuted) && (
+        <div className="kt-stage-micerror is-sound" role="alert">
+          <VolumeX size={18} />
+          <span>
+            <strong>{t("Your media volume is off")}</strong>
+            <small>{t("Turn it up with the volume buttons to hear the LIVE.")}</small>
+          </span>
+        </div>
+      )}
+      {oldApp && onStage && !mediaOff && !(micError && !hostMuted) && (
+        <div className="kt-stage-micerror is-sound" role="status">
+          <Volume2 size={18} />
+          <span>
+            <strong>{t("Update the Kurd Tik app")}</strong>
+            <small>{t("The newest version makes sure you hear everyone on the mic.")}</small>
+          </span>
+          <button
+            type="button"
+            aria-label={t("Close")}
+            onClick={() => {
+              sessionStorage.setItem("kt-old-app-note", "1");
+              setOldApp(false);
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
       {onStage && micError && !hostMuted && (
         <div className="kt-stage-micerror" role="alert">
           <MicOff size={18} />

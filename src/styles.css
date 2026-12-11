@@ -3770,3 +3770,7 @@ html.kt-standalone input, html.kt-standalone textarea, html.kt-standalone [conte
 .kt-stage-side.is-fit.is-two .kt-tile-mute{bottom:auto;top:3px;inset-inline-end:3px;width:17px;height:17px}
 .kt-stage-side.is-fit.is-two .kt-tile-own{bottom:3px}
 .kt-stage-side.is-fit.is-two .kt-tile:has(.kt-tile-own) .kt-tile-avatar{margin-bottom:14px}
+/* Sound notices (media volume off, old app) reuse the mic warning card, in a calmer blue rim. */
+.kt-stage-micerror.is-sound{border-color:oklch(0.7 0.12 240 / .45)}
+.kt-stage-micerror.is-sound>svg{color:#8ab4ff}
+.kt-stage-micerror.is-sound>button{flex-shrink:0;width:28px;height:28px;border-radius:50%;color:#fff;background:oklch(1 0 0 / .12)}

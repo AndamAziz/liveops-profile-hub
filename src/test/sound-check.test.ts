@@ -82,3 +82,21 @@ describe("LIVE sound watch", () => {
     expect(deviceKind("Mozilla/5.0 (Windows NT 10.0)")).toBe("computer");
   });
 });
+
+describe("sound notices", () => {
+  it("finds Android app versions older than the sound fixes", async () => {
+    const { androidAppBelow } = await import("@/lib/sound-check");
+    expect(androidAppBelow("x KurdTikAndroid/1.0.6", "1.0.9")).toBe(true);
+    expect(androidAppBelow("x KurdTikAndroid/1.0.9", "1.0.9")).toBe(false);
+    expect(androidAppBelow("x KurdTikAndroid/1.0.10", "1.0.9")).toBe(false);
+    expect(androidAppBelow("x KurdTikAndroid/1.1", "1.0.9")).toBe(false);
+    expect(androidAppBelow("Mozilla/5.0 (Android 14) Chrome", "1.0.9")).toBe(false);
+  });
+
+  it("reads a media volume of 0 from the app's audio state", async () => {
+    const { mediaVolumeOff } = await import("@/lib/sound-check");
+    expect(mediaVolumeOff({ music: "0/15" })).toBe(true);
+    expect(mediaVolumeOff({ music: "10/15" })).toBe(false);
+    expect(mediaVolumeOff(null)).toBe(false);
+  });
+});

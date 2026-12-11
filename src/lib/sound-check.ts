@@ -62,3 +62,22 @@ export function deviceKind(ua: string) {
   if (/Android/.test(ua)) return "android-web";
   return "computer";
 }
+
+/** True for the Kurd Tik Android app older than `min` (e.g. "1.0.9"); false for browsers. */
+export function androidAppBelow(ua: string, min: string) {
+  const app = /KurdTikAndroid\/([0-9.]+)/.exec(ua);
+  if (!app) return false;
+  const a = (app[1] ?? "").split(".").map(Number);
+  const b = min.split(".").map(Number);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const d = (a[i] ?? 0) - (b[i] ?? 0);
+    if (d !== 0) return d < 0;
+  }
+  return false;
+}
+
+/** The Android app's media volume is off (from KurdTikNative.audioState, 1.0.8+). */
+export function mediaVolumeOff(phone: unknown) {
+  const music = (phone as { music?: unknown } | null)?.music;
+  return typeof music === "string" && /^0\//.test(music);
+}

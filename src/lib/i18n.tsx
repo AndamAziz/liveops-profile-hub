@@ -222,6 +222,16 @@ const words: Record<string, [string, string]> = {
     "ئەم کۆمێنتە ئێستا نانێردرێت",
     "لا يمكن إرسال هذا التعليق الآن",
   ],
+  "Your media volume is off": ["دەنگی میدیای مۆبایلەکەت کوژاوەتەوە", "صوت الوسائط في هاتفك مغلق"],
+  "Turn it up with the volume buttons to hear the LIVE.": [
+    "بە دوگمەکانی دەنگ بەرزی بکەرەوە بۆ ئەوەی گوێت لە لایڤەکە بێت.",
+    "ارفعه بأزرار الصوت لتسمع البث المباشر.",
+  ],
+  "Update the Kurd Tik app": ["ئەپی کورد تیک نوێ بکەرەوە", "حدّث تطبيق كورد تيك"],
+  "The newest version makes sure you hear everyone on the mic.": [
+    "نوێترین وەشان دڵنیات دەکاتەوە کە گوێت لە هەموو ئەوانە دەبێت کە لەسەر مایکن.",
+    "أحدث إصدار يضمن أن تسمع كل من على الميكروفون.",
+  ],
   "Video unavailable": ["ڤیدیۆکە بەردەست نییە", "الفيديو غير متاح"],
   "File is too large": ["فایلەکە زۆر گەورەیە", "الملف كبير جدًا"],
   "Enter a valid email address and password.": [

@@ -1,4 +1,5 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { AppBadges } from "./kt/app-badges";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import {
   Home,
@@ -245,6 +246,9 @@ export function UserShell({
             )}
           </section>
         )}
+        <footer className="kt-side-apps">
+          <AppBadges compact />
+        </footer>
       </aside>
       <main className="kt-main">{children}</main>
       <nav className="kt-tabbar" aria-label={t("Community")}>

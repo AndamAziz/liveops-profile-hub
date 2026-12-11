@@ -119,6 +119,8 @@ export const presentationSchema = z.object({
 /** A 503: the server was busy (or a provider is not set up); the request can be tried again. */
 export const BUSY_MESSAGE = "The server is busy. Please try again.";
 export const OFFLINE_MESSAGE = "No internet connection";
+/** A 429: the rolling comment limit; the same comment can be sent again a moment later. */
+export const RATE_MESSAGE = "Please wait before sending another message";
 export async function authenticatedApi(path: string, body?: unknown) {
   const { supabase } = await import("@/integrations/supabase/client");
   const session = await supabase.auth.getSession();
@@ -150,11 +152,7 @@ export async function authenticatedApi(path: string, body?: unknown) {
   if (!r.ok && reason && r.status !== 503) throw new Error(`reason:${reason}`);
   if (!r.ok)
     throw new Error(
-      r.status === 429
-        ? "Please wait before sending another message"
-        : r.status >= 500
-          ? BUSY_MESSAGE
-          : "Action not permitted",
+      r.status === 429 ? RATE_MESSAGE : r.status >= 500 ? BUSY_MESSAGE : "Action not permitted",
     );
   return data;
 }

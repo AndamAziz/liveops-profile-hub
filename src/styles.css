@@ -3742,5 +3742,17 @@ html.kt-standalone input, html.kt-standalone textarea, html.kt-standalone [conte
   .kt-room-combo-art .gift-art, .kt-room-combo-art .gift-art svg, .kt-room-combo-art img { width: 21px !important; height: 21px !important; }
   .kt-room-combo b { font-size: 13px; }
   .kt-room.kt-room .kt-gift-banners { inset-inline-end: 78px; }
-  .kt-room .kt-gift-banners > * { max-width: 100%; }
+  .kt-room .kt-gift-banners > * { max-width: min(310px, 100%); }
 }
+/* Gift banner text fits its pill by itself (FitLine, kt/fit-text.tsx): name and "sent <gift>"
+   scale together through --fit; too long for one line even then, they stack in two lines. */
+.kt-gift-banner > .kt-fit-line { display: flex; align-items: baseline; gap: .4em; min-width: 0; flex: 0 1 auto; overflow: hidden; white-space: nowrap; line-height: 1.1; }
+.kt-gift-banner .kt-fit-line strong { flex: 0 0 auto; min-width: 0; max-width: none; overflow: visible; text-overflow: clip; white-space: nowrap; font-size: calc(13px * var(--fit, 1)); font-weight: 750; text-shadow: 0 1px 2px oklch(0 0 0 / .45); }
+.kt-gift-banner .kt-fit-line strong .kt-name { display: inline; max-width: none; overflow: visible; text-overflow: clip; white-space: nowrap; }
+.kt-gift-banner .kt-fit-line small { flex: 0 0 auto; max-width: none; overflow: visible; text-overflow: clip; font-size: calc(12.5px * var(--fit, 1)); }
+.kt-gift-banner .kt-fit-line.is-stack { display: grid; gap: 1px; align-content: center; line-height: 1.05; }
+.kt-gift-banner .kt-fit-line.is-stack strong { font-size: calc(12px * var(--fit, 1)); }
+.kt-gift-banner .kt-fit-line.is-stack small { font-size: calc(11px * var(--fit, 1)); }
+.kt-gift-banner .kt-fit-line.is-wrap strong, .kt-gift-banner .kt-fit-line.is-wrap small, .kt-gift-banner .kt-fit-line.is-wrap strong .kt-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+/* LIVE typing on phones: the chat sits right above the comment box (it left a 66px gap). */
+@media (max-width: 1099px) { .kt-room.kt-room.is-typing .kt-room-chat { bottom: calc(max(10px, var(--kt-safe-b)) + 58px) !important; } }

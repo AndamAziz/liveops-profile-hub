@@ -108,6 +108,7 @@ import { TeamMatchBar, TeamMatchPanel } from "./kt/team-match";
 import { useHiddenLevels, VerifiedTick } from "./kt/verified";
 import { DisplayName } from "./kt/display-name";
 import { FitName } from "./kt/fit-name";
+import { FitLine } from "./kt/fit-text";
 import { giftHeat } from "@/lib/gift-heat";
 import { flipStageCamera, setStageCamera, setStageMic, useStageState } from "@/lib/stage-control";
 import {
@@ -154,6 +155,12 @@ import {
 import { useAway } from "@/hooks/use-away";
 import { useWakeLock } from "@/hooks/use-wake-lock";
 import { markWatched } from "@/lib/recent-lives";
+import { createChatSender } from "@/lib/chat-send";
+
+/** What a refused comment tells its writer (the server's 403/409 are muted, off or filtered). */
+function chatError(message: string) {
+  return message === "Action not permitted" ? "This comment can't be sent right now" : message;
+}
 
 const catalogSchema = z.object({
   gifts: z.array(
@@ -328,6 +335,12 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
    * a failed one is taken back and its text returns to the input.
    */
   const [ownPending, setOwnPending] = useState<(RoomMessage & { serverId?: string })[]>([]);
+  /** One sender per room: comments leave in order and never faster than the server allows. */
+  const [sendChat] = useState(() =>
+    createChatSender((body, key) =>
+      authenticatedApi("live/interactions", { op: "chat", roomId, body, idempotencyKey: key }),
+    ),
+  );
   const [now, setNow] = useState(0);
   const [followBusy, setFollowBusy] = useState(false);
   /** Guests followed from their tile's "+" (hidden at once, before the server confirms). */
@@ -1117,6 +1130,15 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     [roomId],
   );
 
+  // Own comments leave the pending list once the server's copy is in the room.
+  useEffect(() => {
+    setOwnPending((list) => {
+      const next = list.filter(
+        (m) => !m.serverId || !data.messages.some((x) => x.id === m.serverId),
+      );
+      return next.length === list.length ? list : next;
+    });
+  }, [data.messages]);
   const chatItems = useMemo<ChatItem[]>(
     () =>
       [
@@ -1143,6 +1165,27 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     if (stuck.current) box.scrollTop = box.scrollHeight;
     else setUnread((n) => n + 1);
   }, [lastKey]);
+  // Opening the keyboard (or any resize of the chat box) keeps the newest comments in view.
+  useEffect(() => {
+    const box = chatBox.current;
+    if (!box) return;
+    if (typing) {
+      stuck.current = true;
+      setUnread(0);
+    }
+    const toBottom = () => {
+      if (stuck.current) box.scrollTop = box.scrollHeight;
+    };
+    toBottom();
+    const frame = requestAnimationFrame(toBottom);
+    if (typeof ResizeObserver === "undefined") return () => cancelAnimationFrame(frame);
+    const watch = new ResizeObserver(toBottom);
+    watch.observe(box);
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+    };
+  }, [typing]);
   function onChatScroll() {
     const box = chatBox.current;
     if (!box) return;
@@ -1162,9 +1205,19 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     e?.preventDefault();
     const body = message.trim();
     if (!body || !p.comments_enabled) return;
-    setError("");
     const key = messageKey.current ?? crypto.randomUUID();
     messageKey.current = null;
+    setMessage("");
+    input.current?.blur();
+    postComment(body, key);
+  }
+  /**
+   * Shows the comment at once and posts it through the room's sender (in order, spaced to the
+   * server's rate limit, a passing refusal retried with the same key), so quick comments in a
+   * row all arrive instead of the second one bouncing back.
+   */
+  function postComment(body: string, key: string = crypto.randomUUID()) {
+    setError("");
     const me = directory.self;
     const local = {
       id: `local-${key}`,
@@ -1178,15 +1231,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       created_at: new Date().toISOString(),
     };
     setOwnPending((list) => [...list.slice(-9), local]);
-    setMessage("");
     stuck.current = true;
-    input.current?.blur();
-    void authenticatedApi("live/interactions", {
-      op: "chat",
-      roomId,
-      body,
-      idempotencyKey: key,
-    })
+    void sendChat(body, key)
       .then((raw) => {
         const id = z.object({ id: z.string().nullish() }).safeParse(raw);
         const serverId = id.success ? (id.data.id ?? undefined) : undefined;
@@ -1196,14 +1242,17 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             : list.filter((m) => m.id !== local.id),
         );
         void query.refetch({ cancelRefetch: false });
-        // Drop it after a while either way: the server copy is in the room by then.
-        setTimeout(() => setOwnPending((list) => list.filter((m) => m.id !== local.id)), 20000);
+        // The copy goes once the server's is in the room (effect below); this is a last resort.
+        setTimeout(() => setOwnPending((list) => list.filter((m) => m.id !== local.id)), 120000);
       })
       .catch((err: unknown) => {
         setOwnPending((list) => list.filter((m) => m.id !== local.id));
-        setMessage((cur) => cur || body);
-        messageKey.current = key;
-        setError(err instanceof Error ? t(err.message) : t("Try again"));
+        setMessage((cur) => {
+          if (cur) return cur;
+          messageKey.current = key;
+          return body;
+        });
+        setError(err instanceof Error ? t(chatError(err.message)) : t("Try again"));
       });
   }
   async function control(action: string, extra: Record<string, unknown> = {}) {
@@ -1540,14 +1589,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   }
   /** "+1 Copy to send": post the same words as your own comment. */
   async function sendCopy(m: RoomMessage) {
-    await authenticatedApi("live/interactions", {
-      op: "chat",
-      roomId,
-      body: m.body,
-      idempotencyKey: crypto.randomUUID(),
-    });
-    stuck.current = true;
-    await query.refetch();
+    postComment(m.body);
   }
   const openMessage = (m: RoomMessage) => {
     if (!p.can_moderate) return setProfile(m.user_id);
@@ -1839,14 +1881,15 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                     <button type="button" onClick={() => setProfile(b.senderId)}>
                       <Avatar src={b.avatar} name={b.sender} size={26} />
                     </button>
-                    <span className="kt-gift-banner-text" data-fit-row>
+                    {/* Name and "sent <gift>" shrink together to stay inside the pill. */}
+                    <FitLine className="kt-gift-banner-text" watch={`${b.sender}|${b.name}`}>
                       <strong>
-                        <FitName name={b.sender} />
+                        <DisplayName name={b.sender} />
                       </strong>
                       <small>
                         {t("sent")} {b.name}
                       </small>
-                    </span>
+                    </FitLine>
                     <span className="kt-gift-banner-art">
                       <GiftArt artKey={b.art} rarity="legendary" animate />
                     </span>

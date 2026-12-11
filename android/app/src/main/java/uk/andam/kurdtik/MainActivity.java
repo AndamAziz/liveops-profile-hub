@@ -21,6 +21,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Base64;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -303,6 +304,7 @@ public class MainActivity extends Activity {
         if (am == null || on == callAudio) return;
         callAudio = on;
         if (on) {
+            ensureAudible(am);
             routeCallAudio(am);
             // WebView switches to call mode (and may pick its own output) a moment after the
             // microphone starts, and again when the first guest's sound arrives: check again.
@@ -381,6 +383,47 @@ public class MainActivity extends Activity {
         } catch (RuntimeException ignored) {
             // Audio routing is best effort.
         }
+    }
+
+    /**
+     * WebView may play the LIVE on the media stream even in call mode: a media volume of 0 would
+     * leave the host hearing nobody while everyone hears them. Raise it to half when it is off.
+     */
+    private void ensureAudible(AudioManager am) {
+        try {
+            for (int stream : new int[] {AudioManager.STREAM_MUSIC, AudioManager.STREAM_VOICE_CALL}) {
+                int max = am.getStreamMaxVolume(stream);
+                if (max > 0 && am.getStreamVolume(stream) == 0)
+                    am.setStreamVolume(stream, Math.max(1, max / 2), AudioManager.FLAG_SHOW_UI);
+            }
+        } catch (RuntimeException ignored) {
+            // Do Not Disturb can refuse volume changes; nothing else to do.
+        }
+    }
+
+    /**
+     * While the microphone is live the volume keys change both the call and the media volume,
+     * since WebView may play the LIVE on either: one key press always changes what you hear.
+     */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        int code = event.getKeyCode();
+        if (callAudio && (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                if (am != null) {
+                    int dir = code == KeyEvent.KEYCODE_VOLUME_UP ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER;
+                    try {
+                        am.adjustStreamVolume(AudioManager.STREAM_VOICE_CALL, dir, 0);
+                        am.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, AudioManager.FLAG_SHOW_UI);
+                    } catch (RuntimeException ignored) {
+                        // Do Not Disturb can refuse volume changes.
+                    }
+                }
+            }
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     private static String streamVolume(AudioManager am, int stream) {

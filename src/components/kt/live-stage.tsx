@@ -32,8 +32,10 @@ import {
   beautySupported,
   createBeautyProcessor,
   getCameraLook,
+  lookNeedsProcessor,
   useBeauty,
 } from "@/lib/beauty";
+import { flipLocalCamera, getFacing, setFacing, useFacing } from "@/lib/camera-facing";
 import { Avatar } from "./avatar";
 import { GiftArt } from "../gift-art";
 
@@ -76,16 +78,30 @@ function describeError(e: unknown): string {
  */
 async function enableCamera(r: Room | null | undefined) {
   if (!r) return;
+  await startCamera(r);
+  // Keep the remembered side true to the camera that really opened (one-camera devices).
+  for (const pub of r.localParticipant.videoTrackPublications.values()) {
+    const f = (pub.track as LocalVideoTrack | undefined)?.getSourceTrackSettings?.().facingMode;
+    if ((f === "user" || f === "environment") && f !== getFacing()) setFacing(f);
+  }
+}
+
+async function startCamera(r: Room) {
   const look = getCameraLook();
-  if ((look.beauty !== "off" || look.mask !== "none") && beautySupported()) {
+  // The camera chosen last (Go LIVE preview or the flip button): front or back.
+  const facingMode = getFacing();
+  if (lookNeedsProcessor(look) && beautySupported()) {
     try {
-      await r.localParticipant.setCameraEnabled(true, { processor: createBeautyProcessor() });
+      await r.localParticipant.setCameraEnabled(true, {
+        facingMode,
+        processor: createBeautyProcessor(),
+      });
       return;
     } catch {
       if (look.mask !== "none") return;
     }
   }
-  await r.localParticipant.setCameraEnabled(true).catch(() => {});
+  await r.localParticipant.setCameraEnabled(true, { facingMode }).catch(() => {});
 }
 
 export function LiveStage({
@@ -751,6 +767,7 @@ export function LiveStage({
   const onStage = publishing && state === "connected";
   // Beauty look (Settings switch, remembered on this device) on the camera you publish.
   const beauty = useBeauty();
+  const facing = useFacing();
   const beautyBusy = useRef(false);
   useEffect(() => {
     const lkNow = sdk.current;
@@ -805,13 +822,8 @@ export function LiveStage({
       ? room.current?.localParticipant.getTrackPublication(sdkNow.Track.Source.Camera)
       : undefined;
     const track = pub?.track as LocalVideoTrack | undefined;
-    if (track)
-      await track
-        .restartTrack({
-          facingMode:
-            track.mediaStreamTrack.getSettings().facingMode === "user" ? "environment" : "user",
-        })
-        .catch(() => {});
+    if (track) await flipLocalCamera(track).catch(() => {});
+    bump();
   }
   const unmuteSelf = () => void enableMic(room.current).then(bump);
   // The host's own mic/camera switches live in the room's Settings; guests keep them on the stage.
@@ -838,7 +850,7 @@ export function LiveStage({
         video={screenOf(p) ?? videoOf(p)}
         pip={screenOf(p) ? videoOf(p) : undefined}
         screen={Boolean(screenOf(p))}
-        mirror={m.id === selfId}
+        mirror={m.id === selfId && facing === "user"}
         speaking={Boolean(p?.isSpeaking)}
         micOff={m.muted || (p ? !micOn(p) : false)}
         onUnmute={

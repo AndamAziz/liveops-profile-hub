@@ -12,6 +12,7 @@ import {
   setRoomBackground,
 } from "@/lib/live-background";
 import { BackgroundPicker } from "./kt/background-picker";
+import { GoLivePreview } from "./kt/golive-preview";
 import { LiveElsewhere } from "./kt/live-elsewhere";
 import { isLiveHere, markCountdown, markLiveHere } from "@/lib/live-device";
 import { authenticatedApi } from "@/lib/community-queries";
@@ -71,7 +72,17 @@ export function CommunityStudio({ extra }: { extra?: ReactNode } = {}) {
   const [background, setBackground] = useState<string | null>(() => lastLiveBackground());
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // While the LIVE is being created the preview lets go of the camera, so the room can open it.
+  const [starting, setStarting] = useState(false);
   const room = query.data?.rooms[0];
+  const chooseBackground = (url: string | null) => {
+    setBackground(url);
+    // The picture is seen while the camera is off: start without the camera.
+    if (url && mode === "camera") setMode("voice");
+    rememberLiveBackground(url);
+    // Only the chosen picture is kept in storage.
+    if (query.data) void cleanupLiveBackgrounds(query.data.userId, [url]);
+  };
   // A remembered picture may have been replaced on another device; drop it if it is gone.
   useEffect(() => {
     const saved = lastLiveBackground();
@@ -152,6 +163,8 @@ export function CommunityStudio({ extra }: { extra?: ReactNode } = {}) {
                 onSubmit={async (e) => {
                   e.preventDefault();
                   setBusy(true);
+                  setStarting(true);
+                  let left = false;
                   try {
                     const r = z
                       .object({ roomId: z.string() })
@@ -166,15 +179,24 @@ export function CommunityStudio({ extra }: { extra?: ReactNode } = {}) {
                         .catch(() => setRoomBackground(r.roomId, background))
                         .catch(() => {});
                     await navigate({ to: "/room/$roomId", params: { roomId: r.roomId } });
+                    left = true;
                   } catch (e) {
                     setError(e instanceof Error ? e.message : t("Try again"));
                     // Refused because this account went LIVE elsewhere meanwhile: show that LIVE.
                     void query.refetch();
                   } finally {
                     setBusy(false);
+                    if (!left) setStarting(false);
                   }
                 }}
               >
+                <GoLivePreview
+                  mode={mode}
+                  active={!starting}
+                  background={background}
+                  userId={query.data?.userId}
+                  onBackground={chooseBackground}
+                />
                 <div className="kt-golive-modes" role="radiogroup" aria-label={t("LIVE type")}>
                   {(
                     [
@@ -217,14 +239,7 @@ export function CommunityStudio({ extra }: { extra?: ReactNode } = {}) {
                   <BackgroundPicker
                     userId={query.data.userId}
                     value={background}
-                    onChange={(url) => {
-                      setBackground(url);
-                      // The picture is seen while the camera is off: start without the camera.
-                      if (url && mode === "camera") setMode("voice");
-                      rememberLiveBackground(url);
-                      // Only the chosen picture is kept in storage.
-                      if (query.data) void cleanupLiveBackgrounds(query.data.userId, [url]);
-                    }}
+                    onChange={chooseBackground}
                   />
                 )}
                 <label className="kt-golive-title">

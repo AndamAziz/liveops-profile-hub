@@ -3800,3 +3800,40 @@ html.kt-standalone input, html.kt-standalone textarea, html.kt-standalone [conte
   .kt-feed-top { height: calc(64px + var(--kt-safe-t)); padding-top: var(--kt-safe-t); }
 }
 .kt-story-top { padding-top: calc(10px + var(--kt-safe-t)); }
+/* Go LIVE preview (TikTok style): own camera with tools on the right, filters in a bottom panel. */
+.kt-glp { position: relative; overflow: hidden; width: 100%; max-width: 420px; justify-self: center; aspect-ratio: 9 / 16; max-height: min(62svh, 640px); border-radius: 16px; background: #0b0b10; color: #fff; isolation: isolate; }
+.kt-glp.is-voice, .kt-glp.is-screen { aspect-ratio: 9 / 12; }
+.kt-glp-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
+.kt-glp-video.is-mirror { transform: scaleX(-1); }
+.kt-glp-bg { position: absolute; inset: 0; background: var(--bg) center / contain no-repeat; }
+.kt-glp-bg::before { content: ""; position: absolute; inset: -20px; z-index: -1; background: var(--bg) center / cover no-repeat; filter: blur(18px) brightness(.6); }
+.kt-glp-center { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; color: oklch(1 0 0 / .8); }
+.kt-glp-center.is-plain small { font-size: 13px; opacity: .7; }
+.kt-glp-center.is-error { background: oklch(0 0 0 / .55); }
+.kt-glp-center.is-error p { margin: 0; font-size: 14px; line-height: 1.45; max-width: 260px; }
+.kt-glp-center.is-error button { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 16px; border-radius: 99px; background: #fe2c55; color: #fff; font-weight: 700; font-size: 14px; }
+.kt-glp-tools { position: absolute; z-index: 2; top: 12px; inset-inline-end: 8px; display: grid; gap: 12px; }
+.kt-glp-tools button { display: grid; justify-items: center; gap: 3px; width: 56px; color: #fff; touch-action: manipulation; }
+.kt-glp-tools button i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: oklch(0 0 0 / .38); }
+.kt-glp-tools button.is-on i { background: #fe2c55; }
+.kt-glp-tools button:active i { transform: scale(.92); }
+.kt-glp-tools button span { font-size: 11px; font-weight: 650; text-shadow: 0 1px 2px oklch(0 0 0 / .7); line-height: 1.15; }
+.kt-glp-tools button:disabled { opacity: .7; }
+.kt-glp-panel { position: absolute; z-index: 3; inset-inline: 0; bottom: 0; padding: 10px 6px 8px; background: linear-gradient(to top, oklch(0 0 0 / .86), oklch(0 0 0 / .62) 70%, transparent); }
+.kt-glp-panel .kt-filters { background: none; padding: 4px 6px 2px; }
+.kt-glp-panel-close { position: absolute; top: 8px; inset-inline-end: 10px; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: oklch(1 0 0 / .14); color: #fff; }
+.kt-glp-flash { position: absolute; inset: 0; z-index: 4; background: #fff; pointer-events: none; animation: kt-glp-flash .5s ease-out forwards; }
+@keyframes kt-glp-flash { from { opacity: .9; } to { opacity: 0; } }
+.kt-glp-toast { position: absolute; z-index: 4; inset-inline: 12px; bottom: 12px; margin: 0; padding: 8px 12px; border-radius: 10px; font-size: 13px; background: oklch(0 0 0 / .75); }
+/* Colour filter swatches: one sample picture each, tinted like the filter. */
+.kt-color-swatch { width: 100%; height: 100%; display: grid; place-items: center; background: linear-gradient(160deg, #f4c7a8 0 38%, #6aa7d8 38% 64%, #5a8f4e 64%); color: #fff; }
+.kt-color-swatch.is-none { background: none; }
+.kt-color-swatch.is-warm { filter: sepia(.35) saturate(1.3) hue-rotate(-10deg); }
+.kt-color-swatch.is-cool { filter: hue-rotate(18deg) saturate(1.1) brightness(1.02); }
+.kt-color-swatch.is-vivid { filter: saturate(1.7) contrast(1.15); }
+.kt-color-swatch.is-pink { filter: sepia(.2) hue-rotate(-35deg) saturate(1.4) brightness(1.05); }
+.kt-color-swatch.is-fresh { filter: hue-rotate(-12deg) saturate(1.1) brightness(1.1); }
+.kt-color-swatch.is-vintage { filter: sepia(.65) contrast(.95); }
+.kt-color-swatch.is-moody { filter: saturate(.7) brightness(.8) hue-rotate(10deg); }
+.kt-color-swatch.is-bw { filter: grayscale(1) contrast(1.1); }
+.kt-glp.is-voice, .kt-glp.is-screen { max-height: min(40svh, 420px); }

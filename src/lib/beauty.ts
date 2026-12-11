@@ -24,26 +24,48 @@ import { loadFaceLandmarker, nextStamp } from "./face-track";
  */
 const KEY = "kt-beauty";
 const MASK_KEY = "kt-mask";
+const COLOR_KEY = "kt-color";
 export const BEAUTY_PROCESSOR = "kt-beauty";
 
 /** Beauty level: `natural` (the default look), `glow` (the special face look) or off. */
 export const BEAUTY_LEVELS = ["off", "natural", "glow"] as const;
 export type BeautyLevel = (typeof BEAUTY_LEVELS)[number];
-export type CameraLook = { beauty: BeautyLevel; mask: CameraMask };
+/**
+ * Colour filters (TikTok's "Filters" row), painted with canvas blend modes only (no ctx.filter,
+ * which Safari lacks), so they look the same on every phone.
+ */
+export const COLOR_FILTERS = [
+  "none",
+  "warm",
+  "cool",
+  "vivid",
+  "pink",
+  "fresh",
+  "vintage",
+  "moody",
+  "bw",
+] as const;
+export type ColorFilter = (typeof COLOR_FILTERS)[number];
+export type CameraLook = { beauty: BeautyLevel; mask: CameraMask; filter: ColorFilter };
 
 const listeners = new Set<() => void>();
 let current: CameraLook | undefined;
 
 function read(): CameraLook {
-  if (typeof window === "undefined") return { beauty: "off", mask: "none" };
+  if (typeof window === "undefined") return { beauty: "off", mask: "none", filter: "none" };
   try {
     const b = localStorage.getItem(KEY);
     // Natural is on by default; "1" is how the old on/off switch remembered it.
     const beauty: BeautyLevel = b === "off" ? "off" : b === "glow" ? "glow" : "natural";
     const m = localStorage.getItem(MASK_KEY) as CameraMask | null;
-    return { beauty, mask: m && CAMERA_MASKS.includes(m) ? m : "none" };
+    const c = localStorage.getItem(COLOR_KEY) as ColorFilter | null;
+    return {
+      beauty,
+      mask: m && CAMERA_MASKS.includes(m) ? m : "none",
+      filter: c && COLOR_FILTERS.includes(c) ? c : "none",
+    };
   } catch {
-    return { beauty: "natural", mask: "none" };
+    return { beauty: "natural", mask: "none", filter: "none" };
   }
 }
 
@@ -57,6 +79,8 @@ export function setCameraLook(next: Partial<CameraLook>) {
     localStorage.setItem(KEY, look.beauty);
     if (look.mask === "none") localStorage.removeItem(MASK_KEY);
     else localStorage.setItem(MASK_KEY, look.mask);
+    if (look.filter === "none") localStorage.removeItem(COLOR_KEY);
+    else localStorage.setItem(COLOR_KEY, look.filter);
   } catch {
     /* not remembered, still applied for this visit */
   }
@@ -76,16 +100,20 @@ function subscribe(l: () => void) {
   };
 }
 
-const OFF: CameraLook = { beauty: "off", mask: "none" };
+const OFF: CameraLook = { beauty: "off", mask: "none", filter: "none" };
 
 export function useCameraLook(): CameraLook {
   return useSyncExternalStore(subscribe, getCameraLook, () => OFF);
 }
 
-/** True while any camera filter (beauty or a mask) is on, so the processor runs. */
+/** True when the look needs the processor (beauty, a colour filter or a mask). */
+export function lookNeedsProcessor(look: CameraLook): boolean {
+  return look.beauty !== "off" || look.mask !== "none" || look.filter !== "none";
+}
+
+/** True while any camera filter (beauty, colour or a mask) is on, so the processor runs. */
 export function useBeauty(): boolean {
-  const look = useCameraLook();
-  return look.beauty !== "off" || look.mask !== "none";
+  return lookNeedsProcessor(useCameraLook());
 }
 
 /** Canvas capture is needed; old WebViews without it simply keep the plain camera. */
@@ -144,6 +172,58 @@ export function paintBeauty(
   ctx.globalCompositeOperation = "soft-light";
   ctx.fillStyle = GLOW_COLOR;
   ctx.fillRect(0, 0, w, h);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+}
+
+function blend(ctx: Ctx2D, op: GlobalCompositeOperation, color: string, alpha: number) {
+  ctx.globalAlpha = alpha;
+  ctx.globalCompositeOperation = op;
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+}
+
+/** Paints a colour filter over the frame already on `ctx` (blend modes only). */
+export function paintColor(ctx: Ctx2D, kind: ColorFilter, w: number, h: number) {
+  if (kind === "none") return;
+  const c = ctx.canvas;
+  switch (kind) {
+    case "warm":
+      blend(ctx, "soft-light", "rgb(255, 170, 90)", 0.32);
+      break;
+    case "cool":
+      blend(ctx, "soft-light", "rgb(90, 160, 255)", 0.32);
+      break;
+    case "vivid":
+      // The frame over itself through overlay: more contrast and colour.
+      ctx.globalAlpha = 0.35;
+      ctx.globalCompositeOperation = "overlay";
+      ctx.drawImage(c, 0, 0, w, h);
+      break;
+    case "pink":
+      blend(ctx, "soft-light", "rgb(255, 120, 170)", 0.34);
+      blend(ctx, "screen", "rgb(255, 225, 235)", 0.06);
+      break;
+    case "fresh":
+      blend(ctx, "soft-light", "rgb(150, 255, 220)", 0.22);
+      blend(ctx, "screen", "rgb(235, 255, 250)", 0.08);
+      break;
+    case "vintage":
+      blend(ctx, "saturation", "rgb(128, 128, 128)", 0.45);
+      blend(ctx, "color", "rgb(170, 120, 60)", 0.22);
+      blend(ctx, "screen", "rgb(60, 40, 20)", 0.12);
+      break;
+    case "moody":
+      blend(ctx, "saturation", "rgb(128, 128, 128)", 0.3);
+      blend(ctx, "soft-light", "rgb(20, 40, 70)", 0.4);
+      break;
+    case "bw":
+      blend(ctx, "saturation", "rgb(128, 128, 128)", 1);
+      ctx.globalAlpha = 0.2;
+      ctx.globalCompositeOperation = "overlay";
+      ctx.drawImage(c, 0, 0, w, h);
+      break;
+  }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "source-over";
 }
@@ -296,6 +376,7 @@ export function createBeautyProcessor(): TrackProcessor<Track.Kind.Video> {
       ctx.drawImage(v, 0, 0, w, h);
     } else paintBeauty(ctx, softCtx, v, w, h);
     if (look.beauty === "glow" && featherCtx) paintGlow(ctx, featherCtx, softCtx, v, w, h, face);
+    paintColor(ctx, look.filter, w, h);
     if (look.mask === "none" || !tinyCtx) return;
     // A mask never lets a face through: until a face is found (or without face tracking),
     // the whole picture stays blurred.

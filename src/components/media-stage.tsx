@@ -124,13 +124,10 @@ export function MediaStage({ roomId, host }: { roomId: string; host: boolean }) 
               const track = active.current?.localParticipant.getTrackPublication(
                 sdk.Track.Source.Camera,
               )?.videoTrack;
-              if (track)
-                await track.restartTrack({
-                  facingMode:
-                    track.mediaStreamTrack.getSettings().facingMode === "user"
-                      ? "environment"
-                      : "user",
-                });
+              if (track) {
+                const { flipLocalCamera } = await import("@/lib/camera-facing");
+                await flipLocalCamera(track).catch(() => {});
+              }
             }}
           >
             <SwitchCamera />

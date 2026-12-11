@@ -45,4 +45,26 @@ describe("audio mode while the microphone is live", () => {
     expect(() => setMicLive("x", true)).not.toThrow();
     setMicLive("x", false);
   });
+
+  it("switches an iPhone to play-and-record before asking for the mic, and holds it until the track is up", async () => {
+    vi.useFakeTimers();
+    const session = { type: "playback" };
+    (navigator as unknown as { audioSession: unknown }).audioSession = session;
+    const { armMic, setMicLive, micLive } = await import("@/lib/audio-mode");
+    const release = armMic("room");
+    expect(session.type).toBe("play-and-record");
+    // Counted as live, so a tap while the permission prompt is open keeps the session (gift-sound).
+    expect(micLive()).toBe(true);
+    release();
+    setMicLive("room", true);
+    vi.advanceTimersByTime(3000);
+    expect(session.type).toBe("play-and-record");
+    // A mic that never started gives the session back.
+    setMicLive("room", false);
+    const again = armMic("room");
+    again();
+    vi.advanceTimersByTime(3000);
+    expect(session.type).toBe("playback");
+    vi.useRealTimers();
+  });
 });

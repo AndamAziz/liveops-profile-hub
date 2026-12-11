@@ -3170,13 +3170,6 @@ export function BattleView({
       })()
     : [...bySeat].sort(mineFirst);
   const [left, right] = sides;
-  // A first tap on a speaker only asks; muting needs a second tap within 3s (no muting by accident).
-  const [askMute, setAskMute] = useState("");
-  useEffect(() => {
-    if (!askMute) return undefined;
-    const timer = setTimeout(() => setAskMute(""), 3000);
-    return () => clearTimeout(timer);
-  }, [askMute]);
   if (!left || !right) return null;
   const places = battlePlaces(battle);
   const iAmHost = battle.participants.some((x) => x.user_id === selfId);
@@ -3259,32 +3252,17 @@ export function BattleView({
   // otherwise. (mutedMe / mutedByOpponent stay in the API for older clients.)
   void mutedMe;
   void mutedByOpponent;
-  const mutedHere = (room: string) => opponentMuted || mutedRooms.includes(room);
-  const silent = (room: string) => room !== roomId && mutedHere(room);
+  // No muting in a PK: every host and every mic guest of every room is always heard by all
+  // (the old per-host and all-hosts switches are ignored; their fields stay for older clients).
+  void opponentMuted;
+  void mutedRooms;
+  const silent = (_room: string) => false;
   async function guestMic(id: string, mute: boolean) {
     try {
       await seatAction(roomId, mute ? "mute" : "unmute", { targetId: id });
       await cache.invalidateQueries({ queryKey: ["community-room", roomId] });
     } catch {
       setFailed(t("Try again"));
-    }
-  }
-  async function toggleOpponent(room: string) {
-    setBusy(`mute:${room}`);
-    setFailed("");
-    try {
-      // The old all-hosts switch is turned off as a whole; otherwise only this host changes.
-      await authenticatedApi("live/interactions", {
-        op: "control",
-        roomId,
-        action: "opponent_mute",
-        ...(opponentMuted ? { enabled: false } : { targetId: room, enabled: !mutedHere(room) }),
-      });
-      await cache.invalidateQueries({ queryKey: ["community-room", roomId] });
-    } catch {
-      setFailed(t("Try again"));
-    } finally {
-      setBusy("");
     }
   }
 
@@ -3306,46 +3284,6 @@ export function BattleView({
       setBusy("");
     }
   }
-
-  const muteButton = (side: Side) => {
-    const room = side.room_id;
-    const off = silent(room);
-    const mine = mutedHere(room);
-    const label = t(mine ? "Unmute opponent" : "Mute opponent");
-    const asking = askMute === room;
-    return canManage ? (
-      <button
-        type="button"
-        className={`kt-battle-mute ${off ? "is-muted" : ""} ${asking ? "is-asking" : ""}`}
-        aria-pressed={mine}
-        aria-label={`${label} · ${side.name}`}
-        title={`${label} · ${side.name}`}
-        disabled={busy === `mute:${room}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          if (!mine && !asking) {
-            setAskMute(room);
-            return;
-          }
-          setAskMute("");
-          void toggleOpponent(room);
-        }}
-      >
-        {off ? <VolumeX size={15} /> : <Volume2 size={15} />}
-        {asking && <span>{t("Mute?")}</span>}
-      </button>
-    ) : (
-      off && (
-        <span
-          className="kt-battle-mute is-muted is-static"
-          title={t("Opponent muted")}
-          aria-label={t("Opponent muted")}
-        >
-          <VolumeX size={14} />
-        </span>
-      )
-    );
-  };
 
   // A row of the top three gifters (MVP only once the match is over: the top gifter of a
   // winning side, both on a draw). Tapping it opens those hosts' contributors (ranks 1–10).
@@ -3538,7 +3476,6 @@ export function BattleView({
                 onGuestMic={mine && canManage ? (id, mute) => void guestMic(id, mute) : undefined}
               />
               {/* Your side is a like area; another host's side opens their profile (onStageTap). */}
-              {!mine && muteButton(side)}
               {multi && !connected && (
                 // 3–4 hosts: each side's own place and points, in the place (or team) colour.
                 <span className={`kt-pk-place ${teams ? tone(side) : ""}`}>
@@ -4986,7 +4923,7 @@ function RoomSettings({
   const { t } = useI18n();
   const media = useStageState(roomId);
   const [leaving, setLeaving] = useState(false);
-  const [muteOther, setMuteOther] = useState(opponentMuted);
+  void opponentMuted;
   const [filters, setFilters] = useState(keywords.join(", "));
   const [comments, setComments] = useState(enabled);
   const [target, setTarget] = useState("");
@@ -5112,23 +5049,6 @@ function RoomSettings({
               {leaving ? <LoaderCircle className="spinner" size={16} /> : <LogOut size={16} />}
               {t("Leave PK · back to my LIVE")}
             </button>
-          )}
-          {opponent && (
-            <label className="kt-settings-row" htmlFor="room-opponent">
-              <span>
-                <strong>
-                  {t("Mute")} {opponent}
-                </strong>
-              </span>
-              <Switch
-                id="room-opponent"
-                checked={muteOther}
-                onCheckedChange={(on) => {
-                  setMuteOther(on);
-                  void run("opponent_mute", { enabled: on });
-                }}
-              />
-            </label>
           )}
           {isHost && (
             <>

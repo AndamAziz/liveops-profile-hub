@@ -24,7 +24,7 @@ import { authenticatedApi } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
 import { compactNumber } from "@/lib/video-queries";
 import { publishStage, registerStage } from "@/lib/stage-control";
-import { setMicLive } from "@/lib/audio-mode";
+import { armMic, setMicLive } from "@/lib/audio-mode";
 import { androidAppBelow, createSoundWatch, deviceKind, mediaVolumeOff } from "@/lib/sound-check";
 import { isTiledLayout, type StageLayout } from "@/lib/stage-layout";
 import {
@@ -172,6 +172,8 @@ export function LiveStage({
   const [micError, setMicError] = useState<string | null>(null);
   async function enableMic(r: Room | null) {
     if (!r) return;
+    // iPhone: leave the "playback" session first, or Safari refuses or silences the mic.
+    const release = armMic(roomId);
     try {
       await r.localParticipant.setMicrophoneEnabled(true);
       setMicError(null);
@@ -186,6 +188,8 @@ export function LiveStage({
               ? "Another app is using the microphone. Close it, then tap Try again."
               : "The microphone did not start. Tap Try again.",
       );
+    } finally {
+      release();
     }
   }
   // A reconnect we started on purpose (a new token, back from the background): no pill for it.
@@ -809,11 +813,7 @@ export function LiveStage({
         })
         .catch(() => {});
   }
-  const unmuteSelf = () =>
-    void room.current?.localParticipant
-      .setMicrophoneEnabled(true)
-      .then(bump)
-      .catch(() => {});
+  const unmuteSelf = () => void enableMic(room.current).then(bump);
   // The host's own mic/camera switches live in the room's Settings; guests keep them on the stage.
   const guestTools = Boolean(onLeaveSeat);
   const hostP = participant(host.id);
@@ -850,10 +850,11 @@ export function LiveStage({
                 mic: selfMic,
                 locked: hostMuted,
                 onMic: () =>
-                  void room.current?.localParticipant
-                    .setMicrophoneEnabled(!selfMic)
-                    .then(bump)
-                    .catch(() => {}),
+                  void (
+                    selfMic
+                      ? room.current?.localParticipant.setMicrophoneEnabled(false).catch(() => {})
+                      : enableMic(room.current)
+                  )?.then(bump),
               }
             : undefined
         }
@@ -869,10 +870,11 @@ export function LiveStage({
               ? // Your own team tile: your mic switch (unless the host has taken it away).
                 !m.muted && onStage
                 ? () =>
-                    void room.current?.localParticipant
-                      .setMicrophoneEnabled(!micOn(p))
-                      .then(bump)
-                      .catch(() => {})
+                    void (
+                      micOn(p)
+                        ? room.current?.localParticipant.setMicrophoneEnabled(false).catch(() => {})
+                        : enableMic(room.current)
+                    )?.then(bump)
                 : undefined
               : onGuestMic && (team || !compact) && m.id !== selfId
                 ? () => onGuestMic(m.id, !m.muted)

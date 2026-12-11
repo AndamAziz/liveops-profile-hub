@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Room, Participant, VideoTrack, LocalVideoTrack } from "livekit-client";
 import { Mic, MicOff, RefreshCw, Volume2, Crown, Plus, ScreenShareOff, Coins } from "lucide-react";
 import { ScreenShareIcon } from "./room-icons";
@@ -689,6 +689,16 @@ export function LiveStage({
   const sideGuests =
     layout === "full" ? rest.filter((g) => g.id === selfId || (feat && g.id === host.id)) : rest;
   const round = layout === "roundtable" && !hostScreen;
+  // The side column always fits everyone on the mic (up to ten): one column up to four tiles,
+  // then two, each tile as big as the column's height allows (styles: .kt-stage-side.is-fit).
+  const sideFit = (n: number) => {
+    const cols = n > 4 ? 2 : 1;
+    return {
+      "--cols": cols,
+      "--rows": Math.max(1, Math.ceil(n / cols)),
+      "--thmax": cols > 1 ? "88px" : "112px",
+    };
+  };
   const sideTile = (g: StageMember) => tile(g, rest.indexOf(g) + 1);
   const emptySeat = (i: number) =>
     onRequest || onInvite ? (
@@ -738,7 +748,10 @@ export function LiveStage({
           </>
         ) : (
           (sideGuests.length > 0 || request) && (
-            <div className="kt-stage-side">
+            <div
+              className={`kt-stage-side is-fit${sideGuests.length + (request ? 1 : 0) > 4 ? " is-two" : ""}`}
+              style={sideFit(sideGuests.length + (request ? 1 : 0)) as CSSProperties}
+            >
               {request}
               {sideGuests.map(sideTile)}
             </div>

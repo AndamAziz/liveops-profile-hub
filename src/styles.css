@@ -3758,3 +3758,15 @@ html.kt-standalone input, html.kt-standalone textarea, html.kt-standalone [conte
 @media (max-width: 1099px) { .kt-room.kt-room.is-typing .kt-room-chat { bottom: calc(max(10px, var(--kt-safe-b)) + 58px) !important; } }
 /* LIVE comments keep the spaces people typed (two or more in a row used to show as one). */
 .kt-room-msg p, .kt-room-pin p { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* LIVE side column (panel layout): every mic guest fits, tiles shrink as more join (two columns from five). */
+.kt-stage:not(.has-screen):has(> .kt-stage-side.is-fit) { container-type: size; }
+.kt-stage:not(.has-screen) > .kt-stage-side.is-fit { --gap: 5px; --th: clamp(64px, calc((100cqh - 330px - (var(--rows) - 1) * var(--gap)) / var(--rows)), var(--thmax, 112px)); --tw: calc(var(--th) * .75); height: calc(100cqh - 330px); max-height: none; width: auto; display: grid; grid-template-columns: repeat(var(--cols), var(--tw)); grid-auto-rows: var(--th); align-content: start; gap: var(--gap); overflow-y: auto; }
+.kt-stage:not(.has-screen) > .kt-stage-side.is-fit .kt-tile { width: var(--tw); height: var(--th); aspect-ratio: auto; }
+.kt-stage:not(.has-screen) > .kt-stage-side.is-fit .kt-tile-avatar .kt-avatar { width: min(42px, calc(var(--th) * .42)) !important; height: min(42px, calc(var(--th) * .42)) !important; }
+/* Two columns of small guest tiles: coins and mic on top, the name gets the whole bottom line. */
+.kt-stage-side.is-fit.is-two .kt-tile-label{bottom:3px;left:3px;right:3px;inset-inline-start:3px;translate:none;max-width:none;height:15px;padding:0 3px;font-size:9.5px;justify-content:center}
+.kt-stage-side.is-fit.is-two .kt-tile-label>*{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kt-stage-side.is-fit.is-two .kt-tile-points{top:3px;left:3px;inset-inline-start:3px;right:auto;translate:none;height:15px;padding:0 4px;font-size:9px}
+.kt-stage-side.is-fit.is-two .kt-tile-mute{bottom:auto;top:3px;inset-inline-end:3px;width:17px;height:17px}
+.kt-stage-side.is-fit.is-two .kt-tile-own{bottom:3px}
+.kt-stage-side.is-fit.is-two .kt-tile:has(.kt-tile-own) .kt-tile-avatar{margin-bottom:14px}

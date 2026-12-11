@@ -126,8 +126,9 @@ export function startPushSender() {
       if (quietErrors++ < 3) console.warn("[push] sender:", e instanceof Error ? e.message : e);
       next = 15000;
     }
-    setTimeout(() => void tick(), next);
+    // unref: the sender never keeps the process alive, so a restart is not held up by it.
+    setTimeout(() => void tick(), next).unref?.();
   };
-  setTimeout(() => void tick(), 3000);
+  setTimeout(() => void tick(), 3000).unref?.();
   console.log("[push] sender started");
 }

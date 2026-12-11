@@ -13,6 +13,14 @@ if (typeof process !== "undefined" && process.env?.["VAPID_PRIVATE_KEY"]) {
   void import("./lib/push.server").then((m) => m.startPushSender()).catch(() => {});
 }
 
+// A restart must never wait on open connections or timers: the server's own graceful
+// shutdown gets 5s, then the process exits (systemd would otherwise wait 90s with the site down).
+if (typeof process !== "undefined" && typeof process.once === "function") {
+  process.once("SIGTERM", () => {
+    setTimeout(() => process.exit(0), 6000).unref?.();
+  });
+}
+
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 
 async function getServerEntry(): Promise<ServerEntry> {

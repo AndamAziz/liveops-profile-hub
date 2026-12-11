@@ -65,6 +65,10 @@ public class MainActivity extends Activity {
     /** The page sends its microphone to a LIVE (KurdTikNative.audio("call")). */
     private boolean callAudio;
     private AudioDeviceCallback audioDevices;
+    /** We moved call sound off the earpiece (and put it back when the mic is given up). */
+    private boolean movedToSpeaker;
+    private AudioManager.OnModeChangedListener modeListener;
+    private AudioManager.OnCommunicationDeviceChangedListener deviceListener;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -254,6 +258,12 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> setCallAudio("call".equals(mode)));
         }
 
+        /** JSON: audio mode, output device and volumes, for the LIVE's sound report. */
+        @JavascriptInterface
+        public String audioState() {
+            return MainActivity.this.audioState();
+        }
+
         @JavascriptInterface
         public void openAuth(String provider) {
             if (!"google".equals(provider)) return;
@@ -294,8 +304,10 @@ public class MainActivity extends Activity {
         callAudio = on;
         if (on) {
             routeCallAudio(am);
-            // WebView may switch to call mode a moment after the microphone starts.
-            ui.postDelayed(() -> { if (callAudio) routeCallAudio(am); }, 700);
+            // WebView switches to call mode (and may pick its own output) a moment after the
+            // microphone starts, and again when the first guest's sound arrives: check again.
+            for (long ms : new long[] {700, 2000, 5000, 10000})
+                ui.postDelayed(() -> { if (callAudio) routeCallAudio(am); }, ms);
             audioDevices = new AudioDeviceCallback() {
                 @Override
                 public void onAudioDevicesAdded(AudioDeviceInfo[] added) {
@@ -308,16 +320,28 @@ public class MainActivity extends Activity {
                 }
             };
             am.registerAudioDeviceCallback(audioDevices, ui);
+            if (Build.VERSION.SDK_INT >= 31) {
+                modeListener = mode -> { if (callAudio) routeCallAudio(am); };
+                deviceListener = device -> { if (callAudio) routeCallAudio(am); };
+                am.addOnModeChangedListener(getMainExecutor(), modeListener);
+                am.addOnCommunicationDeviceChangedListener(getMainExecutor(), deviceListener);
+            }
         } else {
             setVolumeControlStream(AudioManager.USE_DEFAULT_STREAM_TYPE);
             if (audioDevices != null) am.unregisterAudioDeviceCallback(audioDevices);
             audioDevices = null;
             try {
-                if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice();
-                else if (am.isSpeakerphoneOn()) am.setSpeakerphoneOn(false);
+                if (Build.VERSION.SDK_INT >= 31) {
+                    if (modeListener != null) am.removeOnModeChangedListener(modeListener);
+                    if (deviceListener != null) am.removeOnCommunicationDeviceChangedListener(deviceListener);
+                    modeListener = null;
+                    deviceListener = null;
+                    if (movedToSpeaker) am.clearCommunicationDevice();
+                } else if (movedToSpeaker && am.isSpeakerphoneOn()) am.setSpeakerphoneOn(false);
             } catch (RuntimeException ignored) {
                 // Audio routing is best effort.
             }
+            movedToSpeaker = false;
         }
     }
 
@@ -330,29 +354,63 @@ public class MainActivity extends Activity {
                 || (Build.VERSION.SDK_INT >= 31 && type == AudioDeviceInfo.TYPE_BLE_HEADSET);
     }
 
-    /** Loudspeaker unless a headset is connected; volume keys on the stream that is playing. */
+    /**
+     * Only ever moves call sound from the earpiece to the loudspeaker: a headset, earbuds, a car
+     * or a watch that Android (or WebView) chose stays as it is, since picking a Bluetooth
+     * device ourselves could send the LIVE to a watch or earbuds lying in their case.
+     * The volume keys follow the stream that is playing.
+     */
     private void routeCallAudio(AudioManager am) {
         boolean call = am.getMode() == AudioManager.MODE_IN_COMMUNICATION;
         setVolumeControlStream(call ? AudioManager.STREAM_VOICE_CALL : AudioManager.USE_DEFAULT_STREAM_TYPE);
         try {
             if (Build.VERSION.SDK_INT >= 31) {
-                AudioDeviceInfo speaker = null;
-                AudioDeviceInfo headset = null;
-                for (AudioDeviceInfo d : am.getAvailableCommunicationDevices()) {
-                    if (d.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) speaker = d;
-                    else if (isHeadset(d.getType()) && headset == null) headset = d;
-                }
-                AudioDeviceInfo pick = headset != null ? headset : speaker;
-                if (pick != null) am.setCommunicationDevice(pick);
-            } else {
-                boolean headset = false;
+                AudioDeviceInfo now = am.getCommunicationDevice();
+                if (now != null && now.getType() != AudioDeviceInfo.TYPE_BUILTIN_EARPIECE) return;
+                for (AudioDeviceInfo d : am.getAvailableCommunicationDevices())
+                    if (d.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) {
+                        movedToSpeaker = am.setCommunicationDevice(d) || movedToSpeaker;
+                        return;
+                    }
+            } else if (call && !am.isSpeakerphoneOn()) {
                 for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS))
-                    if (isHeadset(d.getType())) headset = true;
-                am.setSpeakerphoneOn(!headset);
+                    if (isHeadset(d.getType())) return;
+                am.setSpeakerphoneOn(true);
+                movedToSpeaker = true;
             }
         } catch (RuntimeException ignored) {
             // Audio routing is best effort.
         }
+    }
+
+    private static String streamVolume(AudioManager am, int stream) {
+        return am.getStreamVolume(stream) + "/" + am.getStreamMaxVolume(stream);
+    }
+
+    /** What Android does with the sound right now, for the LIVE's sound report. */
+    private String audioState() {
+        AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        if (am == null) return "{}";
+        StringBuilder outs = new StringBuilder();
+        for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+            if (outs.length() > 0) outs.append(',');
+            outs.append(d.getType());
+        }
+        String device = "";
+        if (Build.VERSION.SDK_INT >= 31) {
+            AudioDeviceInfo now = am.getCommunicationDevice();
+            device = now == null ? "none" : String.valueOf(now.getType());
+        }
+        return "{\"mode\":" + am.getMode()
+                + ",\"call\":" + callAudio
+                + ",\"speaker\":" + am.isSpeakerphoneOn()
+                + ",\"moved\":" + movedToSpeaker
+                + ",\"device\":\"" + device + "\""
+                + ",\"outputs\":\"" + outs + "\""
+                + ",\"voice\":\"" + streamVolume(am, AudioManager.STREAM_VOICE_CALL) + "\""
+                + ",\"music\":\"" + streamVolume(am, AudioManager.STREAM_MUSIC) + "\""
+                + ",\"micMuted\":" + am.isMicrophoneMute()
+                + ",\"sdk\":" + Build.VERSION.SDK_INT + "}";
     }
 
     private class ShellClient extends WebViewClient {

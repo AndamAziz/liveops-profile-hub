@@ -137,7 +137,8 @@ export async function verifiedMediaWebhook(
       createdAt: z.coerce.number().int().positive(),
       room: z.object({ name: z.string(), sid: z.string() }),
       participant: z.object({ identity: z.string() }).optional(),
-      track: z.object({ type: z.union([z.number(), z.string()]) }).optional(),
+      // Protobuf JSON leaves out default values: an audio track (type AUDIO = 0) has no "type".
+      track: z.object({ type: z.union([z.number(), z.string()]).optional() }).optional(),
     })
     .parse(JSON.parse(body));
 }

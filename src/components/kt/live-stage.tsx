@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import type { Room, Participant, VideoTrack, LocalVideoTrack } from "livekit-client";
+import type {
+  Room,
+  Participant,
+  VideoTrack,
+  LocalVideoTrack,
+  RemoteAudioTrack,
+  RemoteTrackPublication,
+} from "livekit-client";
 import { Mic, MicOff, RefreshCw, Volume2, Crown, Plus, ScreenShareOff, Coins } from "lucide-react";
 import { ScreenShareIcon } from "./room-icons";
 import { z } from "zod";
@@ -8,6 +15,7 @@ import { useI18n } from "@/lib/i18n";
 import { compactNumber } from "@/lib/video-queries";
 import { publishStage, registerStage } from "@/lib/stage-control";
 import { setMicLive } from "@/lib/audio-mode";
+import { createSoundWatch, deviceKind } from "@/lib/sound-check";
 import { isTiledLayout, type StageLayout } from "@/lib/stage-layout";
 import {
   BEAUTY_PROCESSOR,
@@ -524,6 +532,122 @@ export function LiveStage({
         window.removeEventListener(type, unlock, { capture: true });
     };
   }, [blocked]);
+
+  // Every unmuted microphone on the stage must really be heard here: each 4s the received
+  // sound is checked (a stuck subscription is renewed, a dead connection reconnected at most
+  // every 2 minutes) and a paused player is started again. A short sound report (what arrives
+  // from each mic, how the phone plays it) goes to the server once per connection and after
+  // each repair, so a "can't hear" case can be traced to its cause.
+  const repairedAt = useRef(0);
+  // Kept across reconnects, so the repair that caused a reconnect is still reported after it.
+  const pendingActions = useRef<string[]>([]);
+  const lastReport = useRef(0);
+  useEffect(() => {
+    if (state !== "connected" || silent) return undefined;
+    const watch = createSoundWatch(3);
+    const startedAt = Date.now();
+    let reported = false;
+    let busy = false;
+    const timer = setInterval(async () => {
+      const r = room.current;
+      const lk = sdk.current;
+      if (busy || !r || !lk || document.visibilityState === "hidden") return;
+      busy = true;
+      try {
+        const mics: {
+          key: string;
+          pub: RemoteTrackPublication;
+          id: string;
+          bytes: number;
+          level: number;
+          el: string;
+        }[] = [];
+        for (const p of r.remoteParticipants.values()) {
+          const pub = p.getTrackPublication(lk.Track.Source.Microphone) as
+            RemoteTrackPublication | undefined;
+          if (!pub || pub.isMuted) continue;
+          // A mic not subscribed (or without its track yet) still counts, as silent.
+          if (!pub.isSubscribed) pub.setSubscribed(true);
+          const track = pub.isSubscribed ? (pub.track as RemoteAudioTrack | undefined) : undefined;
+          let bytes = 0;
+          let level = 0;
+          const stats = await track?.receiver?.getStats().catch(() => undefined);
+          stats?.forEach((st) => {
+            if (st.type === "inbound-rtp") {
+              bytes = Number(st.bytesReceived ?? 0);
+              level = Number(st.audioLevel ?? 0);
+            }
+          });
+          const el = track?.attachedElements[0] as HTMLMediaElement | undefined;
+          if (el && el.paused && !el.muted) void el.play().catch(() => setBlocked(true));
+          mics.push({
+            key: `${p.identity}:${pub.trackSid}`,
+            pub,
+            id: p.identity.slice(0, 8),
+            bytes,
+            level: Math.round(level * 1000) / 1000,
+            el: !el ? "none" : el.muted ? "muted" : el.paused ? "paused" : "playing",
+          });
+        }
+        const actions = watch(mics.map(({ key, bytes }) => ({ key, bytes })));
+        const done: string[] = [];
+        for (const a of actions) {
+          if (a.kind === "resubscribe") {
+            const m = mics.find((x) => x.key === a.key);
+            if (!m) continue;
+            m.pub.setSubscribed(false);
+            setTimeout(() => m.pub.setSubscribed(true), 400);
+            done.push(`resubscribe:${m.id}`);
+          } else if (Date.now() - repairedAt.current > 120000) {
+            repairedAt.current = Date.now();
+            done.push("reconnect");
+          }
+        }
+        // Repairs wait for the next report the server accepts (one per 20s per person).
+        pendingActions.current.push(...done);
+        const due =
+          pendingActions.current.length > 0 ||
+          (!reported && Date.now() - startedAt > 15000 && (mics.length > 0 || publishing));
+        if (due && Date.now() - lastReport.current > 21000) {
+          reported = true;
+          lastReport.current = Date.now();
+          const actions = pendingActions.current.splice(0);
+          const bridge = (window as unknown as { KurdTikNative?: { audioState?: () => string } })
+            .KurdTikNative;
+          let phone: unknown = null;
+          try {
+            phone = bridge?.audioState ? JSON.parse(bridge.audioState()) : null;
+          } catch {
+            phone = null;
+          }
+          const local = r.localParticipant.getTrackPublication(lk.Track.Source.Microphone);
+          void authenticatedApi("live/interactions", {
+            op: "media_report",
+            roomId,
+            report: {
+              device: deviceKind(navigator.userAgent),
+              role: publishing ? (host.id === selfId ? "host" : "guest") : "viewer",
+              canPlay: r.canPlaybackAudio,
+              blocked,
+              myMic: !local?.track ? "none" : local.isMuted ? "muted" : "on",
+              mics: mics.map(({ id, bytes, level, el }) => ({ id, bytes, level, el })),
+              speakers: r.remoteParticipants.size,
+              actions,
+              phone,
+            },
+          }).catch(() => {});
+        }
+        if (done.includes("reconnect")) {
+          setQuiet(true);
+          setRetry((x) => x + 1);
+        }
+      } finally {
+        busy = false;
+      }
+    }, 4000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, silent, roomId, publishing]);
 
   // A host mute takes the microphone away at once (the server also revokes it in LiveKit).
   useEffect(() => {

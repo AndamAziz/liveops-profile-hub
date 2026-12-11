@@ -3774,3 +3774,29 @@ html.kt-standalone input, html.kt-standalone textarea, html.kt-standalone [conte
 .kt-stage-micerror.is-sound{border-color:oklch(0.7 0.12 240 / .45)}
 .kt-stage-micerror.is-sound>svg{color:#8ab4ff}
 .kt-stage-micerror.is-sound>button{flex-shrink:0;width:28px;height:28px;border-radius:50%;color:#fff;background:oklch(1 0 0 / .12)}
+/* PK mute asks first: the speaker widens into a "Mute?" pill for 3s, a second tap mutes. */
+.kt-battle-mute.is-asking{width:auto;padding:0 10px 0 8px;gap:4px;display:flex;align-items:center;font-size:12px;font-weight:700;background:#fe2c55;border-color:transparent}
+/* iPhone home-screen app (status bar over the page): the LIVE room starts under the status bar,
+   so the close button and the header are never under the clock/notch, where taps are lost. */
+@media (max-width: 899px) { .kt-room { padding-top: var(--kt-safe-t); } .kt-dice-board { top: 112px; } }
+/* A guest's just-received gift: its art, small, in front of their coins for 4s (pops in, fades out). */
+.kt-tile-gift{display:inline-grid;place-items:center;width:15px;height:15px;margin-inline-end:1px;flex:none;animation:kt-tile-gift 4s ease both;pointer-events:none}
+.kt-tile-gift .gift-art{width:15px;height:15px}
+.kt-tile-gift .gift-art svg,.kt-tile-gift .gift-art img{width:15px!important;height:15px!important;color:inherit;animation:none}
+.kt-tile-points .kt-tile-gift svg{color:var(--rarity-color,#fe2c55)}
+.kt-stage.is-compact .kt-tile-gift,.kt-stage.is-compact .kt-tile-gift .gift-art,.kt-stage.is-compact .kt-tile-gift svg{width:13px!important;height:13px!important}
+@keyframes kt-tile-gift{0%{transform:scale(.2);opacity:0}12%{transform:scale(1.35);opacity:1}22%,85%{transform:scale(1);opacity:1}100%{transform:scale(.8);opacity:0}}
+/* 10 guests in two columns: the tiles are narrow, so the coins pill drops its coin icon and keeps
+   clear of the mic switch; a just-received gift hangs right under the pill instead of widening it. */
+.kt-stage-side.is-fit.is-two .kt-tile-points{max-width:calc(100% - 26px);gap:1px;padding:0 4px;font-size:8.5px;overflow:visible}
+.kt-stage-side.is-fit.is-two .kt-tile-points>svg{display:none}
+.kt-stage-side.is-fit.is-two .kt-tile-mute{width:16px;height:16px}
+.kt-stage-side.is-fit.is-two .kt-tile-mute svg{width:10px;height:10px}
+.kt-stage-side.is-fit.is-two .kt-tile-gift{position:absolute;top:calc(100% + 2px);left:1px}
+/* iPhone home-screen app: the status bar sits over the page, and taps under it are lost. Every
+   page, the feed's top tabs and the story viewer start below it (0 in browsers and the Android app). */
+@media (max-width: 899px) {
+  .kt-app:not(.kt-immersive) .kt-main { padding-top: var(--kt-safe-t); }
+  .kt-feed-top { height: calc(64px + var(--kt-safe-t)); padding-top: var(--kt-safe-t); }
+}
+.kt-story-top { padding-top: calc(10px + var(--kt-safe-t)); }

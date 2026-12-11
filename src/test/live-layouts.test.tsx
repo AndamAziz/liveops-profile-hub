@@ -50,6 +50,23 @@ describe("LIVE stage layouts", () => {
     ).toBe(false);
   });
 
+  it("shows a gift a guest just received, small, in front of their coins", () => {
+    const list = guests.map((g, i) =>
+      i === 1 ? { ...g, coins: 250, gift: { art: "rose", key: "rose-1" } } : g,
+    );
+    // "full" shows the host alone to viewers, so there is no guest tile to mark.
+    for (const layout of STAGE_LAYOUTS.filter((l) => l !== "full")) {
+      const el = stage(layout, "viewer", list);
+      const marks = el.querySelectorAll(".kt-tile-points .kt-tile-gift");
+      expect(marks.length, layout).toBe(1);
+      const pill = marks[0]!.closest(".kt-tile-points")!;
+      expect(pill.firstElementChild).toBe(marks[0]);
+      expect(pill.textContent).toContain("250");
+      expect(marks[0]!.querySelector('[data-art="rose"], svg')).not.toBeNull();
+      document.body.innerHTML = "";
+    }
+  });
+
   it("shows no picture in the middle when the host fills the stage", () => {
     const el = stage("panel", "viewer", []);
     expect(el.querySelector(".kt-tile.is-host .kt-tile-avatar")).toBeNull();

@@ -447,6 +447,29 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const [levelUp, setLevelUp] = useState<LevelUp | null>(null);
   /** The stage dice game's current round (host and mic guests roll, highest total wins). */
   const [dice, setDice] = useState<DiceRound | null>(null);
+  // The gift each mic guest just received, shown small by their coins for 4s.
+  const [guestGifts, setGuestGifts] = useState<
+    Record<string, { art: string; key: string; at: number }>
+  >({});
+  const markGuestGift = (to: string, art: string) => {
+    if (!to || !art) return;
+    setGuestGifts((cur) => ({
+      ...cur,
+      [to]: { art, key: `${art}-${Date.now()}`, at: Date.now() },
+    }));
+  };
+  useEffect(() => {
+    const ats = Object.values(guestGifts).map((g) => g.at);
+    if (ats.length === 0) return undefined;
+    const timer = setTimeout(
+      () =>
+        setGuestGifts((cur) =>
+          Object.fromEntries(Object.entries(cur).filter(([, g]) => Date.now() - g.at < 3900)),
+        ),
+      Math.max(100, Math.min(...ats) + 4000 - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [guestGifts]);
   const [diceBusy, setDiceBusy] = useState(false);
   /** Server clock minus this device's, for events that do not carry their own serverTime. */
   const offsetRef = useRef(0);
@@ -876,6 +899,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           },
         };
         lines.push(line);
+        if (line.userId !== selfRef.current) markGuestGift(str(pl["recipientId"]), line.gift!.art);
         // Already shown on this phone the moment it was tapped: only the chat line is new.
         const shown = ownShown.current.get(line.gift!.art) ?? 0;
         if (line.userId === selfRef.current && shown > 0) {
@@ -1423,6 +1447,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     muted: s.host_muted,
     coins: extras.data?.received[s.user_id] ?? 0,
     background: s.background,
+    gift: guestGifts[s.user_id],
     followed: extras.data
       ? extras.data.followed.includes(s.user_id) || justFollowed.includes(s.user_id)
       : undefined,
@@ -1449,6 +1474,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   }) => {
     showOwnGift(g);
     addOwnPoints(g.recipient, g.coins);
+    markGuestGift(g.recipient, g.art);
   };
   useEffect(() => {
     if (!giftCombo) return undefined;
@@ -3144,6 +3170,13 @@ export function BattleView({
       })()
     : [...bySeat].sort(mineFirst);
   const [left, right] = sides;
+  // A first tap on a speaker only asks; muting needs a second tap within 3s (no muting by accident).
+  const [askMute, setAskMute] = useState("");
+  useEffect(() => {
+    if (!askMute) return undefined;
+    const timer = setTimeout(() => setAskMute(""), 3000);
+    return () => clearTimeout(timer);
+  }, [askMute]);
   if (!left || !right) return null;
   const places = battlePlaces(battle);
   const iAmHost = battle.participants.some((x) => x.user_id === selfId);
@@ -3220,11 +3253,14 @@ export function BattleView({
     (battle.phase === "active" &&
       Boolean(battle.starts_at) &&
       clock - Date.parse(battle.starts_at ?? "") < 2200);
-  // Each other host can be silenced on their own: muted here (this room's switch for them, or
-  // the old all-hosts switch), or they muted this room. Their sound never plays in this LIVE.
+  // Each other host can be silenced on their own, in this LIVE only (this room's switch for
+  // them, or the old all-hosts switch). Muting is one-way, like TikTok: another host's switch
+  // never silences this LIVE, so everyone in a PK keeps hearing everyone unless this room chose
+  // otherwise. (mutedMe / mutedByOpponent stay in the API for older clients.)
+  void mutedMe;
+  void mutedByOpponent;
   const mutedHere = (room: string) => opponentMuted || mutedRooms.includes(room);
-  const silent = (room: string) =>
-    room !== roomId && (mutedHere(room) || mutedMe.includes(room) || (!multi && mutedByOpponent));
+  const silent = (room: string) => room !== roomId && mutedHere(room);
   async function guestMic(id: string, mute: boolean) {
     try {
       await seatAction(roomId, mute ? "mute" : "unmute", { targetId: id });
@@ -3276,20 +3312,27 @@ export function BattleView({
     const off = silent(room);
     const mine = mutedHere(room);
     const label = t(mine ? "Unmute opponent" : "Mute opponent");
+    const asking = askMute === room;
     return canManage ? (
       <button
         type="button"
-        className={`kt-battle-mute ${off ? "is-muted" : ""}`}
+        className={`kt-battle-mute ${off ? "is-muted" : ""} ${asking ? "is-asking" : ""}`}
         aria-pressed={mine}
         aria-label={`${label} · ${side.name}`}
-        title={!mine && off ? t("The other host muted the connection") : `${label} · ${side.name}`}
+        title={`${label} · ${side.name}`}
         disabled={busy === `mute:${room}`}
         onClick={(e) => {
           e.stopPropagation();
+          if (!mine && !asking) {
+            setAskMute(room);
+            return;
+          }
+          setAskMute("");
           void toggleOpponent(room);
         }}
       >
         {off ? <VolumeX size={15} /> : <Volume2 size={15} />}
+        {asking && <span>{t("Mute?")}</span>}
       </button>
     ) : (
       off && (

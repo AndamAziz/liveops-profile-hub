@@ -35,6 +35,7 @@ import {
   useBeauty,
 } from "@/lib/beauty";
 import { Avatar } from "./avatar";
+import { GiftArt } from "../gift-art";
 
 export type StageMember = {
   id: string;
@@ -47,6 +48,8 @@ export type StageMember = {
   background?: string | null;
   /** The viewer already follows this guest (false shows a small "+" by their name). */
   followed?: boolean | undefined;
+  /** A gift this guest just received: shown small next to their coins for a few seconds. */
+  gift?: { art: string; key: string } | undefined;
 };
 
 type Sdk = typeof import("livekit-client");
@@ -568,6 +571,10 @@ export function LiveStage({
     const startedAt = Date.now();
     let reported = false;
     let busy = false;
+    // The mics heard last time: a new or departed mic sends a fresh report once it has settled,
+    // so a guest who joins later is in the log too (and a long LIVE reports every 90s).
+    let micSet = "";
+    let settled = 0;
     const timer = setInterval(async () => {
       const r = room.current;
       const lk = sdk.current;
@@ -634,9 +641,19 @@ export function LiveStage({
         }
         // Repairs wait for the next report the server accepts (one per 20s per person).
         pendingActions.current.push(...done);
+        const ids = mics
+          .map((m) => m.id)
+          .sort()
+          .join(",");
+        if (ids !== micSet) {
+          micSet = ids;
+          settled = 0;
+        } else settled += 1;
         const due =
           pendingActions.current.length > 0 ||
-          (!reported && Date.now() - startedAt > 15000 && (mics.length > 0 || publishing));
+          (!reported && Date.now() - startedAt > 15000 && (mics.length > 0 || publishing)) ||
+          (reported && settled === 3 && mics.length > 0) ||
+          (mics.length > 0 && Date.now() - lastReport.current > 90000);
         if (due && Date.now() - lastReport.current > 21000) {
           reported = true;
           lastReport.current = Date.now();
@@ -669,6 +686,27 @@ export function LiveStage({
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, silent, roomId, publishing]);
+
+  // A side this LIVE muted (PK) plays nothing: say so once in the sound log, so a "can't hear
+  // that host" report shows it was a mute and not a broken connection.
+  useEffect(() => {
+    if (state !== "connected" || !silent) return undefined;
+    const timer = setTimeout(() => {
+      void authenticatedApi("live/interactions", {
+        op: "media_report",
+        roomId,
+        report: {
+          device: deviceKind(navigator.userAgent),
+          role: publishing ? (host.id === selfId ? "host" : "guest") : "viewer",
+          silent: true,
+          mics: [],
+          actions: [],
+        },
+      }).catch(() => {});
+    }, 5000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, silent, roomId]);
 
   // A host mute takes the microphone away at once (the server also revokes it in LiveKit).
   useEffect(() => {
@@ -1148,6 +1186,12 @@ function StageTile({
   onPoints?: ((id: string) => void) | undefined;
 }) {
   const { t } = useI18n();
+  // A gift just received: its art, small, in front of the coins (keyed so a new gift pops again).
+  const giftMark = member.gift ? (
+    <span key={member.gift.key} className="kt-tile-gift" aria-hidden="true">
+      <GiftArt artKey={member.gift.art} rarity="common" />
+    </span>
+  ) : null;
   const ref = useRef<HTMLVideoElement>(null);
   const pipRef = useRef<HTMLVideoElement>(null);
   useEffect(() => {
@@ -1291,11 +1335,13 @@ function StageTile({
               onPoints(member.id);
             }}
           >
+            {giftMark}
             <Coins size={10} strokeWidth={2.6} />
             {compactNumber(member.coins)}
           </button>
         ) : (
           <span className="kt-tile-points" title={t("Coins received")}>
+            {giftMark}
             <Coins size={10} strokeWidth={2.6} />
             {compactNumber(member.coins)}
           </span>

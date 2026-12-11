@@ -218,6 +218,10 @@ const words: Record<string, [string, string]> = {
     "يرجى الانتظار قبل إرسال رسالة أخرى",
   ],
   "Action not permitted": ["ئەم کردارە ڕێگەپێدراو نییە", "الإجراء غير مسموح"],
+  "This comment can't be sent right now": [
+    "ئەم کۆمێنتە ئێستا نانێردرێت",
+    "لا يمكن إرسال هذا التعليق الآن",
+  ],
   "Video unavailable": ["ڤیدیۆکە بەردەست نییە", "الفيديو غير متاح"],
   "File is too large": ["فایلەکە زۆر گەورەیە", "الملف كبير جدًا"],
   "Enter a valid email address and password.": [

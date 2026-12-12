@@ -293,6 +293,10 @@ const words: Record<string, [string, string]> = {
   "Display name": ["ناوی پیشاندراو", "الاسم الظاهر"],
   Username: ["ناوی بەکارهێنەر", "اسم المستخدم"],
   Biography: ["دەربارەی من", "نبذة"],
+  Links: ["لینکەکان", "الروابط"],
+  Open: ["کردنەوە", "فتح"],
+  Website: ["ماڵپەڕ", "الموقع"],
+  "Check this link": ["ئەم لینکە ڕاست نییە، بیپشکنە", "تحقق من هذا الرابط"],
   "You can edit your bio any time.": ["هەر کاتێک دەتوانیت دەربارەی خۆت بگۆڕیت.", "يمكنك تعديل نبذتك في أي وقت."],
   "Write a short description about who you are or what your account is about": [
     "کورتەیەک بنووسە دەربارەی خۆت یان ئەکاونتەکەت",

@@ -3892,3 +3892,32 @@ span.kt-tile-sound{cursor:default}
 .kt-bio-count{align-self:flex-end;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted-foreground)}
 .kt-bio-count.is-over{color:var(--primary)}
 html.kt-ios .kt-bio-input{font-size:16px}
+/* Profile: website + social links under the bio (TikTok style); the bio shows up to 6 lines */
+.kt-profile-head.is-split .kt-profile-bio{-webkit-line-clamp:6}
+.kt-profile-links{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:2px;min-width:0;max-width:100%}
+.kt-profile-site{display:inline-flex;align-items:center;gap:6px;max-width:100%;font-size:14px;font-weight:700;color:#fff;text-decoration:none;min-width:0}
+.kt-profile-site svg{flex-shrink:0;color:oklch(0.85 0.01 285)}
+.kt-profile-site span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kt-profile-site:hover span{text-decoration:underline}
+.kt-profile-socials{display:flex;flex-wrap:wrap;gap:8px}
+.kt-social{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;color:#fff;background:oklch(1 0 0 / .1);border:1px solid oklch(1 0 0 / .12);transition:transform .15s,background .15s}
+.kt-social:active{transform:scale(.92)}
+.kt-social.is-instagram{background:radial-gradient(circle at 30% 107%,#fdf497 0%,#fd5949 45%,#d6249f 60%,#285aeb 90%);border-color:transparent}
+.kt-social.is-snapchat{background:#fffc00;color:#111;border-color:transparent}
+.kt-social.is-facebook{background:#1877f2;border-color:transparent}
+.kt-social.is-tiktok{background:#111;border-color:oklch(1 0 0 / .18);color:#fff;filter:drop-shadow(1px 1px 0 #fe2c55) drop-shadow(-1px -1px 0 #25f4ee)}
+/* Edit profile: links */
+.kt-links-edit{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;border:0;min-width:0}
+.kt-links-edit legend{padding:0;margin-bottom:6px;font-size:14px}
+.kt-links-edit:disabled{opacity:.55}
+.kt-link-field{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:14px;border:1px solid var(--border);background:oklch(1 0 0 / .04);transition:border-color .15s}
+.kt-link-field:focus-within{border-color:var(--primary)}
+.kt-link-field.is-bad{border-color:var(--primary);background:oklch(0.63 0.24 15 / .08)}
+.kt-link-icon{display:grid;place-items:center;flex-shrink:0;width:32px;height:32px;border-radius:50%;background:oklch(1 0 0 / .08);color:#fff}
+.kt-link-body{display:flex;flex-direction:column;min-width:0;flex:1}
+.kt-link-name{font-size:11.5px;color:var(--muted-foreground);line-height:1.2}
+.kt-link-body input{width:100%;min-width:0;padding:2px 0;border:0;background:transparent;color:inherit;font:inherit;font-size:15px;outline:none}
+.kt-link-body input::placeholder{color:var(--muted-foreground);opacity:.7}
+.kt-link-body small{font-size:11.5px;color:var(--primary)}
+html.kt-ios .kt-link-body input{font-size:16px}
+.kt-edit-dialog{max-height:calc(100svh - 24px - var(--kt-safe-t, 0px) - var(--kt-safe-b, 0px));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}.kt-edit-dialog::-webkit-scrollbar{display:none}

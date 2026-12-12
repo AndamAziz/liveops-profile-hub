@@ -3,6 +3,7 @@ import { community } from "./community.functions";
 import { directorySchema } from "./community-schemas";
 import { z } from "zod";
 import { STAGE_LAYOUTS } from "./stage-layout";
+import { profileLinksSchema } from "./profile-links";
 export const directoryQuery = (
   q = "",
   feed: "recommended" | "popular" | "following" | "pk" | "followers" | "followed" = "recommended",
@@ -24,6 +25,15 @@ export const profileQuery = (target: string) =>
     queryKey: ["community-profile", target],
     queryFn: async () =>
       directorySchema.parse(await community({ data: { op: "profile", target } })),
+  });
+export const profileLinksQuery = (target: string) =>
+  queryOptions({
+    queryKey: ["profile-links", target],
+    queryFn: async () => {
+      const r = await community({ data: { op: "links", target } });
+      return profileLinksSchema.parse("links" in r ? r.links : {});
+    },
+    staleTime: 60_000,
   });
 export const historyQuery = (page = 0) =>
   queryOptions({

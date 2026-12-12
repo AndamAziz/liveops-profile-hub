@@ -5,6 +5,7 @@ import type { Database } from "@/integrations/supabase/types";
 import type { CommunityRequest } from "./community-schemas";
 import { directorySchema, liveReportRowSchema, liveReportSchema } from "./community-schemas";
 import { liveSnapshotSchema } from "./phase3-schemas";
+import { cleanLinks, profileLinksSchema } from "./profile-links";
 
 /**
  * Every community op used to read the caller's profile first (the busiest query on the
@@ -157,6 +158,29 @@ export async function communityOperation(
     });
     if (r.error) throw new Error("Unable to save privacy settings");
     return { private_account: data.private };
+  }
+  if (data.op === "links") {
+    // Website and social links under a bio (service-only profile_links; blocked people see none).
+    const r = await (db as unknown as SupabaseClient).rpc("get_profile_links", {
+      _actor: actor,
+      _target: data.target,
+    });
+    if (r.error) throw new Error("Unable to load links");
+    return { links: profileLinksSchema.parse(r.data ?? {}) };
+  }
+  if (data.op === "save_links") {
+    const c = cleanLinks(data.links);
+    if (!c.ok) throw new Error(`invalid_link:${c.field}`);
+    const r = await (db as unknown as SupabaseClient).rpc("set_profile_links", {
+      _actor: actor,
+      _website: c.links.website,
+      _instagram: c.links.instagram,
+      _snapchat: c.links.snapchat,
+      _facebook: c.links.facebook,
+      _tiktok: c.links.tiktok,
+    });
+    if (r.error) throw new Error("Unable to save links");
+    return { links: profileLinksSchema.parse(r.data ?? {}) };
   }
   if (data.op === "hide_level") {
     // Settings switch: hide my level badge everywhere (presentation only).

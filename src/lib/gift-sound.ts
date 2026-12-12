@@ -21,10 +21,24 @@ function audio() {
     window.AudioContext ??
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctor) return null;
-  ctx ??= new Ctor();
-  if (ctx.state === "suspended") void ctx.resume().catch(() => {});
+  if (ctx?.state === "closed") ctx = null;
+  if (!ctx) {
+    ctx = new Ctor();
+    // iPhone puts the context in "interrupted" when the audio session changes (the mic going
+    // live, a call, another app): wake it again as soon as that is allowed.
+    ctx.addEventListener?.("statechange", () => {
+      if (ctx && ctx.state !== "running" && ctx.state !== "closed" && !document.hidden)
+        void ctx.resume().catch(() => {});
+    });
+  }
+  // "suspended" (no touch yet / background) and "interrupted" (iPhone) both need a resume.
+  if (ctx.state !== "running") void ctx.resume().catch(() => {});
   return ctx;
 }
+
+/** A gift sound that could not play yet; the next touch plays it if it comes soon. */
+let pending: { artKey: string; rarity: string; at: number } | null = null;
+const PENDING_MS = 5000;
 
 /**
  * Phones start Web Audio suspended until the person touches the page, so a gift arriving
@@ -47,16 +61,24 @@ if (typeof window !== "undefined") {
     if (!giftSoundEnabled()) return;
     const c = audio();
     if (c && c.state !== "running") void c.resume().catch(() => {});
+    const p = pending;
+    pending = null;
+    if (p && Date.now() - p.at < PENDING_MS) playGiftSound(p.artKey, p.rarity);
   };
   for (const type of ["pointerdown", "touchend", "keydown"])
     window.addEventListener(type, wake, { capture: true, passive: true });
+  // Coming back to the page also wakes it (Android suspends audio in the background).
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && ctx && ctx.state !== "running" && ctx.state !== "closed")
+      void ctx.resume().catch(() => {});
+  });
 }
 
 // D Hijaz: D Eb F# G A Bb C D
 const HIJAZ = [293.66, 311.13, 369.99, 392.0, 440.0, 466.16, 523.25, 587.33, 622.25, 739.99];
 
 function tone(
-  c: AudioContext,
+  c: BaseAudioContext,
   out: AudioNode,
   at: number,
   freq: number,
@@ -87,7 +109,7 @@ function tone(
 }
 
 function noise(
-  c: AudioContext,
+  c: BaseAudioContext,
   out: AudioNode,
   at: number,
   dur: number,
@@ -114,7 +136,7 @@ function noise(
   src.stop(at + dur + 0.05);
 }
 
-function daf(c: AudioContext, out: AudioNode, at: number, bars = 2) {
+function daf(c: BaseAudioContext, out: AudioNode, at: number, bars = 2) {
   // doum . tek tek doum . tek .
   const pattern = [1, 0, 2, 2, 1, 0, 2, 0];
   const step = 0.16;
@@ -132,7 +154,7 @@ function daf(c: AudioContext, out: AudioNode, at: number, bars = 2) {
     });
 }
 
-function pluck(c: AudioContext, out: AudioNode, at: number, notes: number[], step = 0.18) {
+function pluck(c: BaseAudioContext, out: AudioNode, at: number, notes: number[], step = 0.18) {
   notes.forEach((n, i) => {
     const f = HIJAZ[n % HIJAZ.length]!;
     tone(c, out, at + i * step, f, 0.5, "triangle", 0.16);
@@ -140,14 +162,14 @@ function pluck(c: AudioContext, out: AudioNode, at: number, notes: number[], ste
   });
 }
 
-function chime(c: AudioContext, out: AudioNode, at: number, notes = [4, 6, 9]) {
+function chime(c: BaseAudioContext, out: AudioNode, at: number, notes = [4, 6, 9]) {
   notes.forEach((n, i) => {
     const f = HIJAZ[n % HIJAZ.length]! * 2;
     tone(c, out, at + i * 0.07, f, 0.6, "sine", 0.12);
   });
 }
 
-function fanfare(c: AudioContext, out: AudioNode, at: number) {
+function fanfare(c: BaseAudioContext, out: AudioNode, at: number) {
   const chords = [
     [0, 4, 7],
     [3, 5, 9],
@@ -174,15 +196,112 @@ function fanfare(c: AudioContext, out: AudioNode, at: number) {
   tone(c, out, at, 73.4, 1.6, "sine", 0.35);
 }
 
-/** Plays the sound that belongs to a gift (or entrance) once, if sound is on. */
+/**
+ * Plays the sound that belongs to a gift (or entrance) once, if sound is on.
+ * It never silently disappears: a sound engine that is not running (no touch yet, iPhone's
+ * "interrupted" after the mic went live, a page back from the background) is woken first; if it
+ * still will not run, the same sound is rendered offline and played through an <audio> element
+ * (media playback has its own permission, e.g. the Android app allows it without a touch); and
+ * as a last resort the next touch within a few seconds plays it.
+ */
 export function playGiftSound(artKey: string, rarity = "common") {
   if (!giftSoundEnabled()) return;
   const c = audio();
-  if (!c) return;
+  if (c?.state === "running") {
+    playLive(c, artKey, rarity);
+    return;
+  }
+  void (async () => {
+    if (c) {
+      await Promise.race([c.resume().catch(() => {}), wait(450)]);
+      if (c.state === "running") {
+        playLive(c, artKey, rarity);
+        return;
+      }
+    }
+    if (await playRendered(artKey, rarity)) return;
+    pending = { artKey, rarity, at: Date.now() };
+  })();
+}
+
+function wait(ms: number) {
+  return new Promise<void>((r) => setTimeout(r, ms));
+}
+
+function gainFor(rarity: string) {
+  return rarity === "legendary" ? 0.9 : 0.8;
+}
+
+function playLive(c: AudioContext, artKey: string, rarity: string) {
   const out = c.createGain();
-  out.gain.value = rarity === "legendary" ? 0.9 : 0.8;
+  out.gain.value = gainFor(rarity);
   out.connect(c.destination);
-  const t = c.currentTime + 0.02;
+  compose(c, out, c.currentTime + 0.02, artKey, rarity);
+}
+
+/** Longest gift sound, in seconds (the offline render's length). */
+const RENDER_SECONDS = 4.5;
+const RENDER_RATE = 24000;
+
+/** Renders the gift sound without a live sound engine and plays it as a WAV in <audio>. */
+async function playRendered(artKey: string, rarity: string): Promise<boolean> {
+  const Off =
+    window.OfflineAudioContext ??
+    (window as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext })
+      .webkitOfflineAudioContext;
+  if (!Off || typeof Audio === "undefined") return false;
+  let url = "";
+  try {
+    const oc = new Off(1, Math.round(RENDER_RATE * RENDER_SECONDS), RENDER_RATE);
+    const out = oc.createGain();
+    out.gain.value = gainFor(rarity);
+    out.connect(oc.destination);
+    compose(oc, out, 0.02, artKey, rarity);
+    const buffer = await oc.startRendering();
+    url = URL.createObjectURL(encodeWav(buffer.getChannelData(0), buffer.sampleRate));
+    const el = new Audio(url);
+    const free = () => URL.revokeObjectURL(url);
+    el.addEventListener("ended", free, { once: true });
+    setTimeout(free, (RENDER_SECONDS + 4) * 1000);
+    await el.play();
+    return true;
+  } catch {
+    if (url) URL.revokeObjectURL(url);
+    return false;
+  }
+}
+
+/** 16-bit mono PCM WAV of the samples, with the silent tail cut off. */
+export function encodeWav(samples: Float32Array, rate: number): Blob {
+  let end = samples.length;
+  while (end > 1 && Math.abs(samples[end - 1]!) < 1e-4) end--;
+  const n = Math.max(1, end);
+  const view = new DataView(new ArrayBuffer(44 + n * 2));
+  const text = (at: number, str: string) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(at + i, str.charCodeAt(i));
+  };
+  text(0, "RIFF");
+  view.setUint32(4, 36 + n * 2, true);
+  text(8, "WAVE");
+  text(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  text(36, "data");
+  view.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    const v = Math.max(-1, Math.min(1, samples[i]!));
+    view.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+  }
+  return new Blob([view], { type: "audio/wav" });
+}
+
+/** Schedules one gift's sound on any context (live or offline) from time `t`. */
+function compose(c: BaseAudioContext, out: AudioNode, t: number, artKey: string, rarity: string) {
   switch (artKey) {
     case "daf":
       daf(c, out, t, 2);

@@ -59,12 +59,22 @@ export function VideoGiftScene({ video, onDone }: { video: VideoGift; onDone: ()
     v.src = videoGiftSource(video);
     v.addEventListener("ended", finish);
     v.addEventListener("error", finish);
+    // The browser refused sound (no touch on this page yet): play silently, and turn the sound
+    // on with the next touch while the clip is still playing, instead of staying mute.
+    const unmute = () => {
+      if (!finished && giftSoundEnabled()) v.muted = false;
+    };
+    const listen = (on: boolean) => {
+      for (const type of ["pointerdown", "touchend", "keydown"])
+        (on ? window.addEventListener : window.removeEventListener)(type, unmute, true);
+    };
     v.play().catch(() => {
-      // No sound before the viewer has touched the page: play silently instead.
       v.muted = true;
+      listen(true);
       v.play().catch(finish);
     });
     return () => {
+      listen(false);
       window.clearTimeout(safety);
       cancelAnimationFrame(raf);
       v.removeEventListener("playing", started);

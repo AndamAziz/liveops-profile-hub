@@ -14,6 +14,7 @@ export const artworkKeys = [
   "castle",
   "nergiz",
   "tea",
+  "mota",
   "kew",
   "waterfall",
   "halgurd",

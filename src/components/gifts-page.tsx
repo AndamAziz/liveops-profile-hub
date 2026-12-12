@@ -34,6 +34,7 @@ const artworkLabels: Record<string, string> = {
   castle: "Erbil Citadel",
   nergiz: "Nêrgiz flower",
   tea: "Kurdish tea",
+  mota: "Mota ice cream",
   kew: "Kew partridge",
   waterfall: "Gelî Elî Beg waterfall",
   halgurd: "Halgurd mountain",

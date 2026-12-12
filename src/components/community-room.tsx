@@ -3252,11 +3252,31 @@ export function BattleView({
   // otherwise. (mutedMe / mutedByOpponent stay in the API for older clients.)
   void mutedMe;
   void mutedByOpponent;
-  // No muting in a PK: every host and every mic guest of every room is always heard by all
-  // (the old per-host and all-hosts switches are ignored; their fields stay for older clients).
-  void opponentMuted;
-  void mutedRooms;
-  const silent = (_room: string) => false;
+  // This room's host (or LIVE admin) can mute another host's side here, TikTok style: a small
+  // speaker by that host's name (room_control opponent_mute with that room). One-way: it only
+  // silences that side in this LIVE; the switch resets with every new PK connection.
+  // (opponentMuted, the old all-hosts switch, still counts for older clients.)
+  const [soundWish, setSoundWish] = useState<Record<string, boolean>>({});
+  const silent = (room: string) =>
+    room !== roomId && (soundWish[room] ?? (opponentMuted || mutedRooms.includes(room)));
+  async function toggleSound(room: string) {
+    const mute = !silent(room);
+    setSoundWish((w) => ({ ...w, [room]: mute }));
+    try {
+      await authenticatedApi("live/interactions", {
+        op: "control",
+        roomId,
+        action: "opponent_mute",
+        targetId: room,
+        enabled: mute,
+      });
+      await cache.invalidateQueries({ queryKey: ["community-room", roomId] });
+    } catch {
+      setFailed(t("Try again"));
+    } finally {
+      setSoundWish(({ [room]: _done, ...rest }) => rest);
+    }
+  }
   async function guestMic(id: string, mute: boolean) {
     try {
       await seatAction(roomId, mute ? "mute" : "unmute", { targetId: id });
@@ -3470,6 +3490,14 @@ export function BattleView({
                 away={own.away}
                 compact
                 labelHost={!mine || multi}
+                hostSound={
+                  mine
+                    ? undefined
+                    : {
+                        muted: silent(side.room_id),
+                        onToggle: canManage ? () => void toggleSound(side.room_id) : undefined,
+                      }
+                }
                 onSelect={mine ? onSelectOwn : onProfile}
                 onGift={mine ? onGiftOwn : undefined}
                 onPoints={mine ? onPoints : undefined}

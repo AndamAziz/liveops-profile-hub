@@ -128,6 +128,7 @@ export function LiveStage({
   onPoints,
   away = false,
   labelHost = false,
+  hostSound,
   featured = null,
 }: {
   roomId: string;
@@ -167,6 +168,9 @@ export function LiveStage({
   away?: boolean;
   /** Show the host's name on their tile too (the other side of a PK). */
   labelHost?: boolean;
+  /** A small speaker by the host's name (the other side of a PK): shown while muted, and always
+   *  with onToggle for this room's host / LIVE admin, who mutes or unmutes that host here. */
+  hostSound?: { muted: boolean; onToggle?: (() => void) | undefined } | undefined;
   /** A mic guest the host made big: they take the host's big place and the host moves to theirs. */
   featured?: string | null;
 }) {
@@ -875,6 +879,7 @@ export function LiveStage({
               }
             : undefined
         }
+        sound={isHost ? hostSound : undefined}
         showLabel={compact ? i > 0 || labelHost : panel ? i > 0 || !isHost : members.length > 1}
         bare={i === 0 && isHost && !compact && !tiktokGrid}
         onSelect={onSelect}
@@ -1170,6 +1175,7 @@ function StageTile({
   onUnmute,
   own,
   showLabel,
+  sound,
   bare = false,
   onSelect,
   onPoints,
@@ -1202,6 +1208,7 @@ function StageTile({
       }
     | undefined;
   showLabel: boolean;
+  sound?: { muted: boolean; onToggle?: (() => void) | undefined } | undefined;
   /** The host filling the whole stage: only the soft backdrop, no picture in the middle. */
   bare?: boolean;
   onSelect: ((id: string) => void) | undefined;
@@ -1321,6 +1328,28 @@ function StageTile({
       )}
       {showLabel && (
         <span className="kt-tile-label">
+          {sound &&
+            (sound.onToggle ? (
+              <button
+                type="button"
+                className={`kt-tile-sound ${sound.muted ? "is-off" : ""}`}
+                aria-pressed={sound.muted ? "true" : "false"}
+                title={t(sound.muted ? "Unmute" : "Mute")}
+                aria-label={`${t(sound.muted ? "Unmute" : "Mute")} · ${member.name}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  sound.onToggle?.();
+                }}
+              >
+                {sound.muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
+              </button>
+            ) : (
+              sound.muted && (
+                <span className="kt-tile-sound is-off" title={t("Muted")}>
+                  <VolumeX size={13} />
+                </span>
+              )
+            ))}
           <button
             type="button"
             className="kt-tile-name"

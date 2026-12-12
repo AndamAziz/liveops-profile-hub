@@ -3878,3 +3878,7 @@ html.kt-standalone .kt-appbadge.is-iphone { display: none; }
 .kt-stage-hostmute > * svg { color: #fe2c55; }
 .kt-stage-hostmute button { background: #fe2c55; }
 .kt-stage-hostmute button svg { color: #fff; }
+/* PK: small speaker by the other host's name (mute that side here) */
+.kt-tile-label .kt-tile-sound{display:grid;place-items:center;flex-shrink:0;width:18px;height:18px;margin-inline-end:2px;padding:0;border:0;border-radius:50%;background:transparent;color:#fff;opacity:.92;pointer-events:auto;cursor:pointer}
+.kt-tile-label .kt-tile-sound.is-off{color:#fff;opacity:1}
+span.kt-tile-sound{cursor:default}

@@ -18,6 +18,7 @@ import {
   MAX_LEVEL,
   bandIndex,
   coinsFor,
+  levelColors,
   levelProgress,
   stepCost,
 } from "@/lib/levels";
@@ -99,18 +100,35 @@ export function GiftLevelStrip({
             </button>
           )}
         </span>
-        <span
-          className="kt-glv-bar"
-          role="progressbar"
-          aria-valuenow={Math.round(p.pct)}
-          aria-valuemin={0}
-          aria-valuemax={100}
-        >
-          <i style={{ width: `${owner ? 100 : Math.max(p.pct, 0)}%` }} />
-        </span>
+        <LevelBar
+          pct={owner || p.next === null ? 100 : p.overall}
+          level={p.next ?? MAX_LEVEL}
+        />
+        {!owner && p.next !== null && (
+          <small className="kt-glv-nums" dir="ltr">
+            {fmt(p.sent)} / {fmt(p.to)}
+          </small>
+        )}
       </span>
       <ChevronRight size={20} className="kt-glv-go" />
     </div>
+  );
+}
+
+/** A thin bar that fills in the badge colours of the level it leads to. */
+function LevelBar({ pct, level }: { pct: number; level: number }) {
+  const [c1, c2] = levelColors(level);
+  return (
+    <span
+      className="kt-glv-bar"
+      role="progressbar"
+      aria-valuenow={Math.round(pct)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      style={{ "--bar1": c1, "--bar2": c2 } as React.CSSProperties}
+    >
+      <i style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
+    </span>
   );
 }
 
@@ -204,11 +222,22 @@ export function GifterLevelSheet({
   useEffect(() => {
     if (!open) return;
     setActive(mine);
-    const id = requestAnimationFrame(() => {
-      const el = track.current?.children[mine] as HTMLElement | undefined;
-      el?.scrollIntoView?.({ block: "nearest", inline: "center", behavior: "instant" as ScrollBehavior });
-    });
-    return () => cancelAnimationFrame(id);
+    // Scroll the track itself (scrollIntoView could also move the sheet and ran before the
+    // drawer had its size); again once the drawer has slid in.
+    const place = () => {
+      const el = track.current;
+      const card = el?.children[mine] as HTMLElement | undefined;
+      if (!el || !card) return;
+      const left = card.offsetLeft - (el.clientWidth - card.offsetWidth) / 2;
+      const rtl = getComputedStyle(el).direction === "rtl";
+      el.scrollLeft = rtl ? left - (el.scrollWidth - el.clientWidth) : left;
+    };
+    const id = requestAnimationFrame(place);
+    const late = window.setTimeout(place, 420);
+    return () => {
+      cancelAnimationFrame(id);
+      window.clearTimeout(late);
+    };
   }, [open, mine]);
 
   // Read the scroll once per frame and re-render only when the centred card changes,
@@ -288,9 +317,10 @@ export function GifterLevelSheet({
               </div>
               {here && p.next !== null ? (
                 <div className="kt-glp-progress">
-                  <span className="kt-glv-bar">
-                    <i style={{ width: `${p.pct}%` }} />
+                  <span className="kt-glp-nums" dir="ltr">
+                    <b>{fmt(p.sent)}</b>/{fmt(p.to)}
                   </span>
+                  <LevelBar pct={p.overall} level={p.next} />
                   <small>
                     <b dir="ltr">{fmt(p.need)}</b> {t("coins to level")} {p.next}
                   </small>
@@ -302,10 +332,16 @@ export function GifterLevelSheet({
                       <Sparkles size={13} /> {t("Unlocked")}
                     </>
                   ) : (
-                    <>
-                      <Lock size={12} /> <span dir="ltr">{fmt(coinsFor(b.from))}</span>{" "}
-                      {t("coins sent in gifts")}
-                    </>
+                    <span className="kt-glp-progress is-locked">
+                      <span className="kt-glp-nums" dir="ltr">
+                        <b>{fmt(me.total)}</b>/{fmt(coinsFor(b.from))}
+                      </span>
+                      <LevelBar pct={(me.total / coinsFor(b.from)) * 100} level={b.from} />
+                      <span className="kt-glp-lock">
+                        <Lock size={12} /> <b dir="ltr">{fmt(Math.max(0, coinsFor(b.from) - me.total))}</b>{" "}
+                        {t("coins to level")} {b.from}
+                      </span>
+                    </span>
                   )}
                 </small>
               )}

@@ -92,6 +92,8 @@ import {
   type Seat,
 } from "@/lib/live-room";
 import { useLiveUpdates } from "@/hooks/use-live-updates";
+import { GiftLevelStrip, GifterLevelSheet, type GifterMe } from "./kt/gifter-level";
+import { levelForCoins } from "@/lib/levels";
 import { useI18n } from "@/lib/i18n";
 import { giftSoundEnabled, playGiftSound, setGiftSoundEnabled } from "@/lib/gift-sound";
 import { badgeForLevel } from "@/lib/phase2-schemas";
@@ -264,6 +266,21 @@ function HostChannel({ selfId }: { selfId: string }) {
 export function CommunityRoom({ roomId }: { roomId: string }) {
   const query = useSuspenseQuery(roomQuery(roomId));
   const { data: directory } = useSuspenseQuery(directoryQuery());
+  // Coins you sent here since your profile was last read: the gift drawer's level line moves
+  // at once, and a fresh read (a few seconds after the last gift) takes over.
+  const [sentHere, setSentHere] = useState(0);
+  const sentTotal = directory.self.total_coins_sent;
+  useEffect(() => setSentHere(0), [sentTotal]);
+  const levelRefresh = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const me: GifterMe = {
+    level: Math.max(
+      directory.self.level ?? 1,
+      levelForCoins(directory.self.total_coins_sent + sentHere),
+    ),
+    total: directory.self.total_coins_sent + sentHere,
+    name: directory.self.display_name || directory.self.username || "",
+    avatar: directory.self.avatar_url,
+  };
   const data = query.data;
   const p = presentationSchema.parse(data.presentation);
   const selfId = directory.self.id;
@@ -303,6 +320,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     | "settings"
     | "admins"
     | "seat"
+    | "level"
   >("");
   const [error, setError] = useState("");
   const [typing, setTyping] = useState(false);
@@ -1472,6 +1490,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     coins: number;
     recipient: string;
   }) => {
+    setSentHere((n) => n + g.coins);
     showOwnGift(g);
     addOwnPoints(g.recipient, g.coins);
     markGuestGift(g.recipient, g.art);
@@ -2260,6 +2279,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
         currentRoom={roomId}
         room={battle?.participants.find((x) => x.user_id === profile)?.room_id ?? null}
       />
+      <GifterLevelSheet open={sheet === "level"} onClose={() => setSheet("gift")} me={me} />
       <Sheet
         open={sheet === "gift"}
         onOpenChange={(o) => {
@@ -2303,7 +2323,14 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             onSent={() => {
               pullBattle.current();
               void query.refetch({ cancelRefetch: false });
+              if (levelRefresh.current) clearTimeout(levelRefresh.current);
+              levelRefresh.current = setTimeout(
+                () => void cache.invalidateQueries({ queryKey: directoryQuery().queryKey }),
+                5000,
+              );
             }}
+            me={me}
+            onLevel={() => setSheet("level")}
             onTap={giftTapped}
             onFail={(art, message) => {
               forgetOwnGift(art);
@@ -3923,6 +3950,8 @@ export function GiftPanel({
   onFail,
   onClose,
   onCombo,
+  me,
+  onLevel,
 }: {
   roomId: string;
   host: string;
@@ -3959,6 +3988,10 @@ export function GiftPanel({
    * corner keeps sending), so the drawer closes at once. Without it, the combo stays here.
    */
   onCombo?: (combo: GiftCombo) => void;
+  /** Your gifter level and coins sent, for TikTok's level line at the top of the drawer. */
+  me?: GifterMe;
+  /** Opens the gifter level programme (a sibling sheet, never nested in this drawer). */
+  onLevel?: () => void;
 }) {
   const { t, locale } = useI18n();
   const cache = useQueryClient();
@@ -4084,6 +4117,7 @@ export function GiftPanel({
 
   return (
     <div className="kt-gift-panel">
+      {me && onLevel && <GiftLevelStrip me={me} onOpen={onLevel} />}
       {/* TikTok style: one chip with the person the gift goes to (the host unless you
           picked someone); ⇄ opens everyone on the stage to choose from. */}
       <div className="kt-gift-to">

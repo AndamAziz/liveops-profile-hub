@@ -262,6 +262,15 @@ export const VIDEO_GIFTS: Record<string, VideoGift> = {
     impacts: [7500],
     shipped: true,
   },
+  sky_ship: {
+    key: "sky_ship",
+    src: `${base}/spaceship.mp4`,
+    poster: `${base}/spaceship.jpg`,
+    duration: 10,
+    alpha: false,
+    impacts: [2500, 4500],
+    shipped: true,
+  },
 };
 
 /** Art keys whose clips have shipped; until then the gift uses the regular art and scene. */

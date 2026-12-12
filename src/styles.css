@@ -3872,3 +3872,9 @@ html.kt-standalone .kt-appbadge.is-iphone { display: none; }
 .kt-appbadge small, .kt-appbadge strong { white-space: nowrap; }
 .kt-appbadges-steps ol { list-style: decimal; }
 .kt-appbadges-steps li::marker { color: #fe2c55; font-weight: 700; }
+/* Host mic off: a small round mic icon under the header (no big red "Muted" pill). */
+.kt-stage-hostmute { top: 108px; left: auto; transform: none; inset-inline-start: 12px; }
+.kt-stage-hostmute > * { width: 30px; height: 30px; padding: 0; gap: 0; justify-content: center; border-radius: 50%; background: oklch(0 0 0 / .45); box-shadow: none; }
+.kt-stage-hostmute > * svg { color: #fe2c55; }
+.kt-stage-hostmute button { background: #fe2c55; }
+.kt-stage-hostmute button svg { color: #fff; }

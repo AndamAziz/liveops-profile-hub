@@ -129,7 +129,7 @@ describe("gift sounds never get lost", () => {
     let wake = false;
     const { Ctx, made } = fakeContext("suspended", false);
     class Late extends Ctx {
-      resume() {
+      override resume() {
         if (wake) this.state = this.rec.state = "running";
         return Promise.resolve();
       }

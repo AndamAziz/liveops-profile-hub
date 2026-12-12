@@ -853,8 +853,13 @@ export function LiveStage({
         mirror={m.id === selfId && facing === "user"}
         speaking={Boolean(p?.isSpeaking)}
         micOff={m.muted || (p ? !micOn(p) : false)}
+        // The host's own mic-off icon sits on their tile in tiled layouts (like the guests');
+        // full-screen layouts show it as the small icon under the header instead.
+        showMic={!isHost || tiled}
         onUnmute={
-          m.id === selfId && !m.muted && !hostMuted && onStage && !isHost ? unmuteSelf : undefined
+          m.id === selfId && !m.muted && onStage && (isHost ? tiled : !hostMuted)
+            ? unmuteSelf
+            : undefined
         }
         own={
           m.id === selfId && !isHost && onStage && !compact && guestTools
@@ -1112,17 +1117,21 @@ export function LiveStage({
           </button>
         </div>
       )}
-      {!compact && hostMicOff && (
+      {/* Host mic off: a small round icon (tiled layouts show it on the host's own tile). */}
+      {!compact && !tiled && hostMicOff && (
         <div className="kt-stage-hostmute">
           {hostIsSelf && onStage ? (
-            <button type="button" onClick={unmuteSelf} title={t("Unmute")}>
-              <MicOff size={13} strokeWidth={2.5} />
-              {t("Tap to unmute")}
+            <button
+              type="button"
+              onClick={unmuteSelf}
+              title={t("Tap to unmute")}
+              aria-label={t("Tap to unmute")}
+            >
+              <MicOff size={15} strokeWidth={2.5} />
             </button>
           ) : (
-            <span role="status">
-              <MicOff size={13} strokeWidth={2.5} />
-              {t("Muted")}
+            <span role="status" title={t("Muted")} aria-label={t("Muted")}>
+              <MicOff size={15} strokeWidth={2.5} />
             </span>
           )}
         </div>
@@ -1150,6 +1159,7 @@ export function LiveStage({
 function StageTile({
   member,
   index,
+  showMic = true,
   big,
   video,
   pip,
@@ -1170,6 +1180,8 @@ function StageTile({
   member: StageMember;
   /** 0 for the host, above 0 for a mic guest. */
   index: number;
+  /** Shows the small mic-off icon on this tile (the host's only in tiled layouts). */
+  showMic?: boolean;
   /** In the big place (the host, or a guest the host made big). */
   big: boolean;
   video: VideoTrack | undefined;
@@ -1391,7 +1403,7 @@ function StageTile({
           {micOff ? <MicOff size={12} strokeWidth={2.6} /> : <Mic size={12} strokeWidth={2.6} />}
         </button>
       ) : (
-        index > 0 &&
+        showMic &&
         !own &&
         micOff &&
         (onUnmute ? (

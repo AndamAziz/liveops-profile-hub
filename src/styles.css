@@ -3977,3 +3977,10 @@ html.kt-ios .kt-link-body input{font-size:16px}
 .kt-glp-faq{display:grid;gap:4px;padding-bottom:8px}
 .kt-glp-faq h3{font-size:15px;margin:8px 0 2px}
 .kt-glp-faq p{font-size:13.5px;line-height:1.6;color:var(--muted-foreground)}
+/* Gifter level: the sheet body is a fixed-height scroller, so its blocks keep their own height (a grid squeezed the swipe cards flat); ⓘ by the level */
+.kt-glp-sheet .kt-sheet-body{display:flex;flex-direction:column;gap:16px}
+.kt-glp-sheet .kt-sheet-body>*{flex-shrink:0}
+.kt-glv-text{gap:4px}
+.kt-glv-to{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:oklch(1 0 0 / .78)}
+.kt-glv-info{flex-shrink:0;color:oklch(1 0 0 / .55)}
+.kt-glv-face .level-badge{bottom:-6px}

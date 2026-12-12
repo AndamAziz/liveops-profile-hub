@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Coins, Crown, Lock, Sparkles } from "lucide-react";
+import { ChevronRight, Coins, Crown, Info, Lock, Sparkles } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import {
   LEVEL_BANDS,
@@ -45,7 +45,11 @@ export function GiftLevelStrip({ me, onOpen }: { me: GifterMe; onOpen: () => voi
             </>
           ) : (
             <>
-              <b dir="ltr">{fmt(p.need)}</b> {t("coins to level")} {p.next}
+              <b dir="ltr">{fmt(p.need)}</b>
+              <span className="kt-glv-to">
+                {t("coins to level")} {p.next}
+              </span>
+              <Info size={13} className="kt-glv-info" aria-hidden="true" />
             </>
           )}
         </span>

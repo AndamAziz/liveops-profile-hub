@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Json } from "@/integrations/supabase/types";
 import { adminAccess } from "./admin-data.functions";
 import { adminCommunitySchema } from "./community-schemas";
 
@@ -9,9 +10,13 @@ export const adminCommunity = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     if (data.op === "analytics") {
-      const r = await db.rpc("admin_community_metrics", { _actor: context.userId });
+      const [r, revenue] = await Promise.all([
+        db.rpc("admin_community_metrics", { _actor: context.userId }),
+        // The app's 25% of every gift (service-only, admin-checked).
+        db.rpc("app_revenue_report" as never, { _actor: context.userId, _days: 30 } as never),
+      ]);
       if (r.error) throw new Error("Unable to load metrics");
-      return { metrics: r.data };
+      return { metrics: r.data, revenue: revenue.error ? null : (revenue.data as Json) };
     }
     if (data.op === "integrations")
       return {

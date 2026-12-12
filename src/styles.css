@@ -3984,3 +3984,39 @@ html.kt-ios .kt-link-body input{font-size:16px}
 .kt-glv-to{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:oklch(1 0 0 / .78)}
 .kt-glv-info{flex-shrink:0;color:oklch(1 0 0 / .55)}
 .kt-glv-face .level-badge{bottom:-6px}
+/* Gifter level v3: ⓘ opens the rules alone; cards keep gems beside the title; smooth on phones */
+.kt-glv{position:relative;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.kt-glv:active{opacity:.85}
+.kt-glv-info{flex-shrink:0;display:grid;place-items:center;width:24px;height:24px;margin:-5px -4px -5px -2px;border:0;border-radius:50%;background:none;color:oklch(1 0 0 / .6);cursor:pointer;touch-action:manipulation}
+.kt-glv-info:active{background:oklch(1 0 0 / .12);color:#fff}
+.kt-glp-card{flex-basis:84%;min-height:0;contain:layout paint}
+.kt-glp-title{flex-wrap:wrap;align-items:center;gap:6px 12px}
+.kt-glp-title span{flex:1;min-width:0}
+.kt-glp-gems{position:static;display:flex;gap:6px;margin-inline-start:auto}
+.kt-glp-gems .level-badge{height:24px;min-width:48px;font-size:12.5px}
+.kt-glp-gems .level-badge svg{width:13px;height:13px}
+.kt-glp-sheet .kt-sheet-body,.kt-glr-sheet .kt-sheet-body{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.kt-glr{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.kt-glr li{display:flex;gap:12px;align-items:flex-start;padding:13px 14px;border-radius:16px;background:oklch(1 0 0 / .05);border:1px solid oklch(1 0 0 / .06)}
+.kt-glr-ico{flex-shrink:0;display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#fe2c55,#ff5c8a);color:#fff}
+.kt-glr li div{min-width:0;display:grid;gap:3px}
+.kt-glr strong{display:flex;align-items:center;gap:7px;font-size:14.5px;font-weight:800}
+.kt-glr strong small{display:grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:99px;font-size:10.5px;font-weight:800;background:oklch(1 0 0 / .12);color:oklch(1 0 0 / .8)}
+.kt-glr p{margin:0;font-size:13px;line-height:1.55;color:var(--muted-foreground)}
+/* Phones: badges in sheets stand still (their moving shine repaints every frame and made the drawer stutter) */
+@media (pointer: coarse){.kt-sheet .level-badge{animation:none!important}}
+/* Level bars fill in the badge colours of the level ahead, with TikTok's small "sent / needed" */
+.kt-glv-bar i{background:linear-gradient(90deg,var(--bar1,#fe2c55),var(--bar2,#ff5c8a));box-shadow:0 0 6px -1px var(--bar2,#ff5c8a)}
+.kt-glv-body{gap:5px}
+.kt-glv-nums{font-size:10.5px;font-weight:600;line-height:1;color:oklch(1 0 0 / .5);font-variant-numeric:tabular-nums;text-align:start}
+.kt-glp-progress{display:grid;gap:6px;margin-top:auto;width:100%}
+.kt-glp-progress .kt-glv-bar{height:5px;background:oklch(0 0 0 / .32)}
+.kt-glp-progress .kt-glv-bar i{background:linear-gradient(90deg,var(--bar1),var(--bar2))}
+.kt-glp-nums{font-size:12px;font-weight:600;color:oklch(1 0 0 / .62);font-variant-numeric:tabular-nums;text-align:start}
+.kt-glp-nums b{font-size:17px;font-weight:850;color:#fff}
+.kt-glp-need>.kt-glp-progress{flex:1 1 100%}
+.kt-glp-lock{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:12px;color:oklch(1 0 0 / .78)}
+.kt-glp-lock b{font-weight:800;color:#fff}
+/* LIVE report: the app's 25% and what reached the wallet */
+.kt-report-fee{display:grid;gap:2px;margin-top:4px;font-style:normal;font-size:12.5px;color:oklch(1 0 0 / .6)}
+.kt-report-fee b{font-size:13.5px;font-weight:800;color:oklch(0.85 0.16 85)}

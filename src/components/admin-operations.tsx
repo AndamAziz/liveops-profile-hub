@@ -70,6 +70,7 @@ export function AdminOperations({
   const count = "count" in data ? data.count : 0;
   const metrics = "metrics" in data ? z.record(z.string(), z.unknown()).parse(data.metrics) : null;
   const integrations = "integrations" in data ? data.integrations : null;
+  const revenue = revenueSchema.safeParse("revenue" in data ? data.revenue : null).data ?? null;
   const columns =
     op === "reports"
       ? ["reason", "reported_user_id", "status", "created_at"]
@@ -114,6 +115,7 @@ export function AdminOperations({
                 <strong className="block text-3xl font-semibold mt-2">{display(value)}</strong>
               </div>
             ))}
+          {revenue && <RevenuePanel revenue={revenue} />}
         </div>
       ) : integrations ? (
         <div className="divide-y divide-border border-y border-border">
@@ -306,5 +308,90 @@ export function AdminOperations({
         </DialogContent>
       </Dialog>
     </main>
+  );
+}
+
+const coinCount = z.coerce.number();
+const revenueSchema = z.object({
+  rate: coinCount,
+  total: coinCount,
+  today: coinCount,
+  period: coinCount,
+  gift_coins: coinCount,
+  days: z.array(z.object({ day: z.string(), fee: coinCount, coins: coinCount, gifts: coinCount })),
+  top_receivers: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string().nullable(),
+      username: z.string().nullable(),
+      fee: coinCount,
+      coins: coinCount,
+    }),
+  ),
+});
+
+/** App profit: the app's share of every gift sent in a LIVE. */
+function RevenuePanel({ revenue }: { revenue: z.infer<typeof revenueSchema> }) {
+  const { t } = useI18n();
+  const f = (n: number) => n.toLocaleString("en");
+  return (
+    <section className="col-span-full grid gap-5 border-t border-border pt-6">
+      <h2 className="text-lg font-semibold">
+        {t("App profit")} ({revenue.rate}%)
+      </h2>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
+        {(
+          [
+            ["Today", revenue.today],
+            ["Last 30 days", revenue.period],
+            ["All time", revenue.total],
+            ["Gift coins (30 days)", revenue.gift_coins],
+          ] as const
+        ).map(([label, value]) => (
+          <div key={label}>
+            <p className="text-xs text-muted-foreground">{t(label)}</p>
+            <strong className="block text-3xl font-semibold mt-2">{f(value)}</strong>
+          </div>
+        ))}
+      </div>
+      {revenue.days.length > 0 && (
+        <table className="w-full text-sm">
+          <thead className="text-muted-foreground text-left">
+            <tr>
+              <th className="py-2">{t("Day")}</th>
+              <th>{t("Gifts")}</th>
+              <th>{t("Gift coins")}</th>
+              <th>{t("App profit")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {revenue.days.map((d) => (
+              <tr key={d.day} className="border-t border-border">
+                <td className="py-2">{d.day}</td>
+                <td>{f(d.gifts)}</td>
+                <td>{f(d.coins)}</td>
+                <td className="font-semibold">{f(d.fee)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {revenue.top_receivers.length > 0 && (
+        <div className="grid gap-2">
+          <h3 className="font-semibold">{t("Top receivers (30 days)")}</h3>
+          {revenue.top_receivers.map((r) => (
+            <div key={r.id} className="flex justify-between gap-4 border-t border-border py-2 text-sm">
+              <span>
+                {r.name ?? r.username ?? r.id}
+                {r.username && <span className="text-muted-foreground"> @{r.username}</span>}
+              </span>
+              <span>
+                {f(r.coins)} → <strong>{f(r.fee)}</strong>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

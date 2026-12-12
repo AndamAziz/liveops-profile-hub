@@ -44,7 +44,32 @@ export function levelProgress(level: number | null, total: number) {
   const to = coinsFor(current + 1);
   // A level kept from before a curve change can sit above what the coins earn: the bar starts at 0.
   const pct = Math.min(100, Math.max(0, ((total - from) / (to - from)) * 100));
-  return { current, next: current + 1, need: Math.max(0, to - total), pct };
+  // TikTok's "sent / needed": lifetime coins against the next level's total, which also
+  // reads right for a level kept from before a curve change.
+  const sent = Math.max(0, total);
+  const overall = Math.min(100, Math.max(0, (sent / to) * 100));
+  return { current, next: current + 1, need: Math.max(0, to - total), pct, sent, to, overall };
+}
+
+/**
+ * The two colours of a level's badge (LevelBadge: lb-s1…lb-s8 every five levels, lb-tt for
+ * 40–49, black and gold at 50), so a progress bar can fill in the colour of the level ahead.
+ */
+export function levelColors(level: number): [string, string] {
+  const v = Math.max(1, Math.floor(level));
+  if (v >= 50) return ["#e7b53a", "#ffd24a"];
+  if (v >= 40) return ["#8b3dff", "#c08bff"];
+  const shades: [string, string][] = [
+    ["#1a9255", "#34c77b"],
+    ["#0b8a86", "#1cc2b0"],
+    ["#1f5fe0", "#4b9bff"],
+    ["#4636d6", "#7c7bff"],
+    ["#7a22d0", "#b46cff"],
+    ["#c81a72", "#ff5fae"],
+    ["#c01c2c", "#ff5a5a"],
+    ["#d9480f", "#ff9a3c"],
+  ];
+  return shades[Math.min(shades.length, Math.ceil(v / 5)) - 1] ?? shades[0]!;
 }
 
 /** The band (I–V) a level belongs to, 0-based. */

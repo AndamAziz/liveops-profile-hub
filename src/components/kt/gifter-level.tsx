@@ -1,5 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Coins, Crown, Info, Lock, Sparkles } from "lucide-react";
+import {
+  ChevronRight,
+  Coins,
+  Crown,
+  EyeOff,
+  Heart,
+  Info,
+  Layers,
+  Lock,
+  Palette,
+  Sparkles,
+  TrendingUp,
+} from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import {
   LEVEL_BANDS,
@@ -24,15 +36,36 @@ export type GifterMe = {
 
 /**
  * TikTok's line at the top of the gift drawer: your picture with your level, how many coins
- * are left to the next level and a progress bar; tapping it opens the level programme.
+ * are left to the next level and a progress bar. The row opens the level programme; the small
+ * ⓘ by the level opens the rules alone.
  */
-export function GiftLevelStrip({ me, onOpen }: { me: GifterMe; onOpen: () => void }) {
+export function GiftLevelStrip({
+  me,
+  onOpen,
+  onRules,
+}: {
+  me: GifterMe;
+  onOpen: () => void;
+  onRules?: (() => void) | undefined;
+}) {
   const { t, locale } = useI18n();
   const fmt = (n: number) => n.toLocaleString(locale === "ckb" ? "en" : locale);
   const p = levelProgress(me.level, me.total);
   const owner = (me.level ?? 1) > MAX_LEVEL;
   return (
-    <button type="button" className="kt-glv" onClick={onOpen} data-no-swipe>
+    <div
+      role="button"
+      tabIndex={0}
+      className="kt-glv"
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+      data-no-swipe
+    >
       <span className="kt-glv-face">
         <Avatar src={me.avatar} size={34} />
         <LevelBadge level={me.level ?? 1} />
@@ -41,7 +74,7 @@ export function GiftLevelStrip({ me, onOpen }: { me: GifterMe; onOpen: () => voi
         <span className="kt-glv-text">
           {owner || p.next === null ? (
             <>
-              <Sparkles size={13} /> {t("Highest level reached")}
+              <Sparkles size={13} /> <span className="kt-glv-to">{t("Highest level reached")}</span>
             </>
           ) : (
             <>
@@ -49,8 +82,21 @@ export function GiftLevelStrip({ me, onOpen }: { me: GifterMe; onOpen: () => voi
               <span className="kt-glv-to">
                 {t("coins to level")} {p.next}
               </span>
-              <Info size={13} className="kt-glv-info" aria-hidden="true" />
             </>
+          )}
+          {onRules && (
+            <button
+              type="button"
+              className="kt-glv-info"
+              aria-label={t("Level rules")}
+              onClick={(e) => {
+                e.stopPropagation();
+                onRules();
+              }}
+              onKeyDown={(e) => e.stopPropagation()}
+            >
+              <Info size={14} aria-hidden="true" />
+            </button>
           )}
         </span>
         <span
@@ -60,11 +106,78 @@ export function GiftLevelStrip({ me, onOpen }: { me: GifterMe; onOpen: () => voi
           aria-valuemin={0}
           aria-valuemax={100}
         >
-          <i style={{ width: `${owner ? 100 : p.pct}%` }} />
+          <i style={{ width: `${owner ? 100 : Math.max(p.pct, 0)}%` }} />
         </span>
       </span>
       <ChevronRight size={20} className="kt-glv-go" />
-    </button>
+    </div>
+  );
+}
+
+const RULES: { icon: typeof Coins; title: string; text: string }[] = [
+  {
+    icon: Coins,
+    title: "1 coin = 1 point",
+    text: "Every coin you send as a gift in a LIVE adds one point to your gifter level.",
+  },
+  {
+    icon: TrendingUp,
+    title: "Your level only goes up",
+    text: "Your level rises by itself from all the coins you have ever sent, and it never drops.",
+  },
+  {
+    icon: Layers,
+    title: "Each level costs more",
+    text: "Every level needs more coins than the one before, and the cost doubles every 10 levels.",
+  },
+  {
+    icon: Palette,
+    title: "New colours and perks",
+    text: "Your badge changes colour every 5 levels; its shape and your LIVE perks change every 10 levels.",
+  },
+  {
+    icon: Crown,
+    title: "Level 50 is the top",
+    text: "Levels above 50 are honorary and only the Kurd Tik owner can have them.",
+  },
+  {
+    icon: Heart,
+    title: "Only gifts count",
+    text: "Likes, comments and PK boost points do not raise your level.",
+  },
+  {
+    icon: EyeOff,
+    title: "Hide your level",
+    text: 'Turn off "Show my level" in Settings → Privacy. Your level keeps counting, only the badge is hidden from others.',
+  },
+];
+
+/** The gifter level rules on their own, opened by the ⓘ in the gift drawer. */
+export function GifterRulesSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useI18n();
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={(o) => !o && onClose()}
+      title={t("Level rules")}
+      className="kt-glr-sheet"
+    >
+      <ol className="kt-glr">
+        {RULES.map((r, i) => (
+          <li key={r.title}>
+            <span className="kt-glr-ico" aria-hidden="true">
+              <r.icon size={17} />
+            </span>
+            <div>
+              <strong>
+                <small dir="ltr">{i + 1}</small> {t(r.title)}
+              </strong>
+              <p>{t(r.text)}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </Sheet>
   );
 }
 
@@ -98,15 +211,24 @@ export function GifterLevelSheet({
     return () => cancelAnimationFrame(id);
   }, [open, mine]);
 
+  // Read the scroll once per frame and re-render only when the centred card changes,
+  // so swiping never re-renders the sheet on every scroll event.
+  const frame = useRef(0);
+  const shown = useRef(mine);
+  shown.current = active;
   function onScroll() {
-    const el = track.current;
-    if (!el) return;
-    const card = el.children[0] as HTMLElement | undefined;
-    if (!card) return;
-    const step = card.offsetWidth + 12;
-    const i = Math.round(Math.abs(el.scrollLeft) / step);
-    setActive(Math.min(LEVEL_BANDS.length - 1, Math.max(0, i)));
+    if (frame.current) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      const el = track.current;
+      const card = el?.children[0] as HTMLElement | undefined;
+      if (!el || !card) return;
+      const step = card.offsetWidth + 12;
+      const i = Math.min(LEVEL_BANDS.length - 1, Math.max(0, Math.round(Math.abs(el.scrollLeft) / step)));
+      if (i !== shown.current) setActive(i);
+    });
   }
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
   function go(i: number) {
     setActive(i);
     const el = track.current?.children[i] as HTMLElement | undefined;
@@ -159,10 +281,10 @@ export function GifterLevelSheet({
                 <span dir="ltr">
                   Lv.{b.from} – Lv.{b.to}
                 </span>
-              </div>
-              <div className="kt-glp-gems" aria-hidden="true">
-                <LevelBadge level={b.from} />
-                <LevelBadge level={b.to === MAX_LEVEL ? MAX_LEVEL : b.from + 5} />
+                <div className="kt-glp-gems" aria-hidden="true">
+                  <LevelBadge level={b.from} />
+                  <LevelBadge level={b.to === MAX_LEVEL ? MAX_LEVEL : b.from + 5} />
+                </div>
               </div>
               {here && p.next !== null ? (
                 <div className="kt-glp-progress">
@@ -224,26 +346,6 @@ export function GifterLevelSheet({
         )}
       </section>
 
-      <section className="kt-glp-faq">
-        <h3>{t("What is the gifter level programme?")}</h3>
-        <p>
-          {t(
-            "Every coin you spend on gifts in a LIVE counts. The more coins you send, the higher your gifter level, and higher levels unlock a brighter badge and bigger entrances in LIVE rooms.",
-          )}
-        </p>
-        <h3>{t("How do I level up?")}</h3>
-        <p>
-          {t(
-            "Each coin you send as a gift is one point. Open the gift drawer in any LIVE to see how many coins you need for the next level; every level costs more than the one before, and the cost doubles every 10 levels.",
-          )}
-        </p>
-        <h3>{t("Can I hide my level?")}</h3>
-        <p>
-          {t(
-            'Yes. Turn off "Show my level" in Settings → Privacy. Your level keeps counting, only the badge is hidden from others.',
-          )}
-        </p>
-      </section>
     </Sheet>
   );
 }

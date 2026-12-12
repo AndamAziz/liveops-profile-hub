@@ -92,7 +92,7 @@ import {
   type Seat,
 } from "@/lib/live-room";
 import { useLiveUpdates } from "@/hooks/use-live-updates";
-import { GiftLevelStrip, GifterLevelSheet, type GifterMe } from "./kt/gifter-level";
+import { GiftLevelStrip, GifterLevelSheet, GifterRulesSheet, type GifterMe } from "./kt/gifter-level";
 import { levelForCoins } from "@/lib/levels";
 import { useI18n } from "@/lib/i18n";
 import { giftSoundEnabled, playGiftSound, setGiftSoundEnabled } from "@/lib/gift-sound";
@@ -321,6 +321,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     | "admins"
     | "seat"
     | "level"
+    | "rules"
   >("");
   const [error, setError] = useState("");
   const [typing, setTyping] = useState(false);
@@ -2280,6 +2281,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
         room={battle?.participants.find((x) => x.user_id === profile)?.room_id ?? null}
       />
       <GifterLevelSheet open={sheet === "level"} onClose={() => setSheet("gift")} me={me} />
+      <GifterRulesSheet open={sheet === "rules"} onClose={() => setSheet("gift")} />
       <Sheet
         open={sheet === "gift"}
         onOpenChange={(o) => {
@@ -2331,6 +2333,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             }}
             me={me}
             onLevel={() => setSheet("level")}
+            onRules={() => setSheet("rules")}
             onTap={giftTapped}
             onFail={(art, message) => {
               forgetOwnGift(art);
@@ -3952,6 +3955,7 @@ export function GiftPanel({
   onCombo,
   me,
   onLevel,
+  onRules,
 }: {
   roomId: string;
   host: string;
@@ -3992,6 +3996,7 @@ export function GiftPanel({
   me?: GifterMe;
   /** Opens the gifter level programme (a sibling sheet, never nested in this drawer). */
   onLevel?: () => void;
+  onRules?: () => void;
 }) {
   const { t, locale } = useI18n();
   const cache = useQueryClient();
@@ -4117,7 +4122,7 @@ export function GiftPanel({
 
   return (
     <div className="kt-gift-panel">
-      {me && onLevel && <GiftLevelStrip me={me} onOpen={onLevel} />}
+      {me && onLevel && <GiftLevelStrip me={me} onOpen={onLevel} onRules={onRules} />}
       {/* TikTok style: one chip with the person the gift goes to (the host unless you
           picked someone); ⇄ opens everyone on the stage to choose from. */}
       <div className="kt-gift-to">

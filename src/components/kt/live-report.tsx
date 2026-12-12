@@ -95,6 +95,14 @@ export function LiveReportPage({ roomId }: { roomId: string }) {
                     .replace("{n}", n(r.gifts))
                     .replace("{m}", n(r.gifters))}
                 </em>
+                {r.app_fee > 0 && (
+                  <em className="kt-report-fee">
+                    −{n(r.app_fee)} · {t("App share (25%)")}
+                    <b>
+                      {n(r.coins_kept ?? r.coins - r.app_fee)} {t("coins to your wallet")}
+                    </b>
+                  </em>
+                )}
                 {r.guest_share > 0 && (
                   <em className="kt-report-share">
                     +{n(r.guest_share)} · {t("15% from your mic guests")}

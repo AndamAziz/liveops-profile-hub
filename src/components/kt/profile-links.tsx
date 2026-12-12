@@ -1,0 +1,96 @@
+import { Link2 } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
+import {
+  SOCIALS,
+  socialUrl,
+  websiteLabel,
+  type ProfileLinks as Links,
+  type Social,
+} from "@/lib/profile-links";
+
+export const SOCIAL_NAMES: Record<Social, string> = {
+  instagram: "Instagram",
+  snapchat: "Snapchat",
+  facebook: "Facebook",
+  tiktok: "TikTok",
+};
+
+/** Simple monochrome marks of our own for each network (they follow currentColor). */
+export function SocialMark({ social, size = 18 }: { social: Social; size?: number }) {
+  const common = {
+    width: size,
+    height: size,
+    viewBox: "0 0 24 24",
+    "aria-hidden": true,
+    focusable: false,
+  } as const;
+  switch (social) {
+    case "instagram":
+      return (
+        <svg {...common} fill="none" stroke="currentColor" strokeWidth="2">
+          <rect x="3" y="3" width="18" height="18" rx="5.5" />
+          <circle cx="12" cy="12" r="4.2" />
+          <circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case "snapchat":
+      return (
+        <svg {...common} fill="currentColor">
+          <path d="M12 2.6c3.1 0 5.3 2.4 5.3 5.5v2.4c.5.2 1.1.1 1.6-.2.6-.3 1.3.4.9 1-.5.7-1.4 1.1-2.2 1.4.6 2 2 3.2 3.9 3.7.5.1.6.8.1 1-1 .5-2 .6-2.6.8-.2.5-.2 1.2-.8 1.2-.8 0-1.6-.3-2.6.1-1 .4-1.9 1.6-3.6 1.6s-2.6-1.2-3.6-1.6c-1-.4-1.8-.1-2.6-.1-.6 0-.6-.7-.8-1.2-.6-.2-1.6-.3-2.6-.8-.5-.2-.4-.9.1-1 1.9-.5 3.3-1.7 3.9-3.7-.8-.3-1.7-.7-2.2-1.4-.4-.6.3-1.3.9-1 .5.3 1.1.4 1.6.2V8.1c0-3.1 2.2-5.5 5.3-5.5Z" />
+        </svg>
+      );
+    case "facebook":
+      return (
+        <svg {...common} fill="currentColor">
+          <path d="M13.6 21v-7.6h2.6l.4-3h-3V8.5c0-.9.3-1.5 1.5-1.5h1.6V4.3c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H8v3h2.5V21h3.1Z" />
+        </svg>
+      );
+    case "tiktok":
+      return (
+        <svg {...common} fill="currentColor">
+          <path d="M16.2 3c.3 2.2 1.6 3.6 3.8 3.8v3.1c-1.4 0-2.7-.4-3.8-1.1v6.1c0 3.2-2.4 5.6-5.6 5.6S5 18.1 5 15s2.6-5.6 5.9-5.5v3.2c-1.5-.3-2.8.8-2.8 2.3 0 1.3 1 2.4 2.4 2.4s2.5-1 2.5-2.6V3h3.2Z" />
+        </svg>
+      );
+  }
+}
+
+/** Website and social links under a bio, TikTok style: the site as text, the networks as icons. */
+export function ProfileLinksRow({ links }: { links: Links | undefined }) {
+  const { t } = useI18n();
+  if (!links) return null;
+  const socials = SOCIALS.filter((s) => links[s]);
+  if (!links.website && socials.length === 0) return null;
+  return (
+    <div className="kt-profile-links">
+      {links.website && (
+        <a
+          className="kt-profile-site"
+          href={links.website}
+          target="_blank"
+          rel="noopener noreferrer nofollow ugc"
+          dir="ltr"
+        >
+          <Link2 size={15} strokeWidth={2.4} />
+          <span>{websiteLabel(links.website)}</span>
+        </a>
+      )}
+      {socials.length > 0 && (
+        <div className="kt-profile-socials">
+          {socials.map((s) => (
+            <a
+              key={s}
+              className={`kt-social is-${s}`}
+              href={socialUrl(s, links[s] ?? "")}
+              target="_blank"
+              rel="noopener noreferrer nofollow ugc"
+              title={`${SOCIAL_NAMES[s]} · @${links[s]}`}
+              aria-label={`${t("Open")} ${SOCIAL_NAMES[s]} @${links[s]}`}
+            >
+              <SocialMark social={s} size={17} />
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { saveLinksSchema } from "./profile-links";
 
 const id = z.uuid();
 export const communityProfileSchema = z
@@ -63,6 +64,8 @@ export const communityRequestSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("notification_read"), id }).strict(),
   z.object({ op: z.literal("room"), room: id }).strict(),
   z.object({ op: z.literal("verified") }).strict(),
+  z.object({ op: z.literal("links"), target: id }).strict(),
+  z.object({ op: z.literal("save_links"), links: saveLinksSchema }).strict(),
   z.object({ op: z.literal("live_report"), room: id }).strict(),
   z.object({ op: z.literal("live_reports") }).strict(),
 ]);

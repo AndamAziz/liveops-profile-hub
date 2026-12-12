@@ -1,6 +1,6 @@
 import { canShareNatively, copyText, shareLink } from "@/lib/share";
 import { AppBadges } from "./kt/app-badges";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   useInfiniteQuery,
   useQuery,
@@ -43,6 +43,7 @@ import {
   ChevronDown,
   History,
   Swords,
+  Link2,
 } from "lucide-react";
 import { community } from "@/lib/community.functions";
 import {
@@ -50,8 +51,11 @@ import {
   directoryQuery,
   historyQuery,
   notificationsQuery,
+  profileLinksQuery,
   profileQuery,
 } from "@/lib/community-queries";
+import { cleanLinks, SOCIALS, type ProfileLinks, type Social } from "@/lib/profile-links";
+import { ProfileLinksRow, SOCIAL_NAMES, SocialMark } from "./kt/profile-links";
 import { compactNumber, creatorStatsQuery, timeAgo, videoFeedQuery } from "@/lib/video-queries";
 import { pkPoints } from "@/lib/pk-notice";
 import { useI18n } from "@/lib/i18n";
@@ -81,6 +85,7 @@ import { forgetPushDevice } from "@/lib/push";
 export function ProfilePage({ id }: { id: string }) {
   const { data } = useSuspenseQuery(directoryQuery());
   const person = useQuery(profileQuery(id));
+  const links = useQuery(profileLinksQuery(id));
   const stats = useQuery(creatorStatsQuery(id));
   const { t, locale } = useI18n();
   const cache = useQueryClient();
@@ -170,6 +175,7 @@ export function ProfilePage({ id }: { id: string }) {
                 {bio}
               </p>
             )}
+            <ProfileLinksRow links={links.data} />
           </div>
           {live ? (
             <Link to="/room/$roomId" params={{ roomId: live.id }} className="kt-profile-avatar">
@@ -337,7 +343,7 @@ export function ProfilePage({ id }: { id: string }) {
       />
       <ProfilePreview id={more} onClose={() => setMore(null)} />
       <Dialog open={edit} onOpenChange={setEdit}>
-        <DialogContent className="kt-dialog">
+        <DialogContent className="kt-dialog kt-edit-dialog">
           <DialogHeader>
             <DialogTitle>{t("Edit profile")}</DialogTitle>
             <DialogDescription>Kurd Tik</DialogDescription>
@@ -359,6 +365,48 @@ function fitBio(next: string, prev: string) {
     ? next
     : chars.slice(0, Math.max(BIO_MAX, Math.min(before, chars.length))).join("");
 }
+function LinkField({
+  icon,
+  label,
+  placeholder,
+  value,
+  bad,
+  inputMode,
+  onChange,
+}: {
+  icon: ReactNode;
+  label: string;
+  placeholder: string;
+  value: string;
+  bad: boolean;
+  inputMode?: "url";
+  onChange: (v: string) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <label className={`kt-link-field ${bad ? "is-bad" : ""}`}>
+      <span className="kt-link-icon" aria-hidden="true">
+        {icon}
+      </span>
+      <span className="kt-link-body">
+        <span className="kt-link-name">{label}</span>
+        <input
+          dir="ltr"
+          value={value}
+          placeholder={placeholder}
+          inputMode={inputMode}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          maxLength={240}
+          aria-invalid={bad || undefined}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        {bad && <small role="alert">{t("Check this link")}</small>}
+      </span>
+    </label>
+  );
+}
 function ProfileEditor({ onDone }: { onDone: () => void }) {
   const { data } = useSuspenseQuery(directoryQuery());
   const { t } = useI18n();
@@ -370,14 +418,38 @@ function ProfileEditor({ onDone }: { onDone: () => void }) {
     username: data.self.username ?? "",
     avatar_url: data.self.avatar_url,
   });
+  const saved = useQuery(profileLinksQuery(data.self.id));
+  const [links, setLinks] = useState<Record<keyof ProfileLinks, string> | null>(null);
+  const [badLink, setBadLink] = useState<keyof ProfileLinks | null>(null);
+  useEffect(() => {
+    if (links || !saved.data) return;
+    const d = saved.data;
+    setLinks({
+      website: d.website ?? "",
+      instagram: d.instagram ?? "",
+      snapchat: d.snapchat ?? "",
+      facebook: d.facebook ?? "",
+      tiktok: d.tiktok ?? "",
+    });
+  }, [saved.data, links]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function save(e: FormEvent) {
     e.preventDefault();
-    setBusy(true);
     setError("");
+    setBadLink(null);
+    const cleaned = links ? cleanLinks(links) : null;
+    if (cleaned && !cleaned.ok) {
+      setBadLink(cleaned.field);
+      return;
+    }
+    setBusy(true);
     try {
       await run({ data: { op: "save_profile", profile: p } });
+      if (cleaned?.ok) {
+        await run({ data: { op: "save_links", links: cleaned.links } });
+        await cache.invalidateQueries({ queryKey: ["profile-links"] });
+      }
       await cache.invalidateQueries({ queryKey: ["community-directory"] });
       await cache.invalidateQueries({ queryKey: ["community-profile"] });
       onDone();
@@ -430,6 +502,29 @@ function ProfileEditor({ onDone }: { onDone: () => void }) {
           {Array.from(p.bio).length}/{BIO_MAX}
         </span>
       </label>
+      <fieldset className="kt-links-edit" disabled={!links}>
+        <legend>{t("Links")}</legend>
+        <LinkField
+          icon={<Link2 size={17} />}
+          label={t("Website")}
+          placeholder="example.com"
+          value={links?.website ?? ""}
+          bad={badLink === "website"}
+          inputMode="url"
+          onChange={(v) => setLinks((l) => (l ? { ...l, website: v } : l))}
+        />
+        {SOCIALS.map((s: Social) => (
+          <LinkField
+            key={s}
+            icon={<SocialMark social={s} size={17} />}
+            label={SOCIAL_NAMES[s]}
+            placeholder="@username"
+            value={links?.[s] ?? ""}
+            bad={badLink === s}
+            onChange={(v) => setLinks((l) => (l ? { ...l, [s]: v } : l))}
+          />
+        ))}
+      </fieldset>
       <label className="block text-sm">
         <span className="flex gap-2 items-center mb-2">
           <Upload size={15} />

@@ -128,6 +128,7 @@ export function LiveStage({
   onPoints,
   away = false,
   labelHost = false,
+  hostSound,
   featured = null,
 }: {
   roomId: string;
@@ -167,6 +168,9 @@ export function LiveStage({
   away?: boolean;
   /** Show the host's name on their tile too (the other side of a PK). */
   labelHost?: boolean;
+  /** A small speaker by the host's name (the other side of a PK): shown while muted, and always
+   *  with onToggle for this room's host / LIVE admin, who mutes or unmutes that host here. */
+  hostSound?: { muted: boolean; onToggle?: (() => void) | undefined } | undefined;
   /** A mic guest the host made big: they take the host's big place and the host moves to theirs. */
   featured?: string | null;
 }) {
@@ -853,8 +857,13 @@ export function LiveStage({
         mirror={m.id === selfId && facing === "user"}
         speaking={Boolean(p?.isSpeaking)}
         micOff={m.muted || (p ? !micOn(p) : false)}
+        // The host's own mic-off icon sits on their tile in tiled layouts (like the guests');
+        // full-screen layouts show it as the small icon under the header instead.
+        showMic={!isHost || tiled}
         onUnmute={
-          m.id === selfId && !m.muted && !hostMuted && onStage && !isHost ? unmuteSelf : undefined
+          m.id === selfId && !m.muted && onStage && (isHost ? tiled : !hostMuted)
+            ? unmuteSelf
+            : undefined
         }
         own={
           m.id === selfId && !isHost && onStage && !compact && guestTools
@@ -870,6 +879,7 @@ export function LiveStage({
               }
             : undefined
         }
+        sound={isHost ? hostSound : undefined}
         showLabel={compact ? i > 0 || labelHost : panel ? i > 0 || !isHost : members.length > 1}
         bare={i === 0 && isHost && !compact && !tiktokGrid}
         onSelect={onSelect}
@@ -1112,17 +1122,21 @@ export function LiveStage({
           </button>
         </div>
       )}
-      {!compact && hostMicOff && (
+      {/* Host mic off: a small round icon (tiled layouts show it on the host's own tile). */}
+      {!compact && !tiled && hostMicOff && (
         <div className="kt-stage-hostmute">
           {hostIsSelf && onStage ? (
-            <button type="button" onClick={unmuteSelf} title={t("Unmute")}>
-              <MicOff size={13} strokeWidth={2.5} />
-              {t("Tap to unmute")}
+            <button
+              type="button"
+              onClick={unmuteSelf}
+              title={t("Tap to unmute")}
+              aria-label={t("Tap to unmute")}
+            >
+              <MicOff size={15} strokeWidth={2.5} />
             </button>
           ) : (
-            <span role="status">
-              <MicOff size={13} strokeWidth={2.5} />
-              {t("Muted")}
+            <span role="status" title={t("Muted")} aria-label={t("Muted")}>
+              <MicOff size={15} strokeWidth={2.5} />
             </span>
           )}
         </div>
@@ -1150,6 +1164,7 @@ export function LiveStage({
 function StageTile({
   member,
   index,
+  showMic = true,
   big,
   video,
   pip,
@@ -1160,6 +1175,7 @@ function StageTile({
   onUnmute,
   own,
   showLabel,
+  sound,
   bare = false,
   onSelect,
   onPoints,
@@ -1170,6 +1186,8 @@ function StageTile({
   member: StageMember;
   /** 0 for the host, above 0 for a mic guest. */
   index: number;
+  /** Shows the small mic-off icon on this tile (the host's only in tiled layouts). */
+  showMic?: boolean;
   /** In the big place (the host, or a guest the host made big). */
   big: boolean;
   video: VideoTrack | undefined;
@@ -1190,6 +1208,7 @@ function StageTile({
       }
     | undefined;
   showLabel: boolean;
+  sound?: { muted: boolean; onToggle?: (() => void) | undefined } | undefined;
   /** The host filling the whole stage: only the soft backdrop, no picture in the middle. */
   bare?: boolean;
   onSelect: ((id: string) => void) | undefined;
@@ -1309,6 +1328,28 @@ function StageTile({
       )}
       {showLabel && (
         <span className="kt-tile-label">
+          {sound &&
+            (sound.onToggle ? (
+              <button
+                type="button"
+                className={`kt-tile-sound ${sound.muted ? "is-off" : ""}`}
+                aria-pressed={sound.muted ? "true" : "false"}
+                title={t(sound.muted ? "Unmute" : "Mute")}
+                aria-label={`${t(sound.muted ? "Unmute" : "Mute")} · ${member.name}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  sound.onToggle?.();
+                }}
+              >
+                {sound.muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
+              </button>
+            ) : (
+              sound.muted && (
+                <span className="kt-tile-sound is-off" title={t("Muted")}>
+                  <VolumeX size={13} />
+                </span>
+              )
+            ))}
           <button
             type="button"
             className="kt-tile-name"
@@ -1391,7 +1432,7 @@ function StageTile({
           {micOff ? <MicOff size={12} strokeWidth={2.6} /> : <Mic size={12} strokeWidth={2.6} />}
         </button>
       ) : (
-        index > 0 &&
+        showMic &&
         !own &&
         micOff &&
         (onUnmute ? (

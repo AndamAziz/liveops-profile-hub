@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { AppBadges } from "./kt/app-badges";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
@@ -380,6 +381,11 @@ export function Login({
           <p className="kt-auth-legal">
             {t("By continuing you agree to the Kurd Tik community guidelines.")}
           </p>
+        )}
+        {!adminOnly && (
+          <footer className="kt-auth-apps">
+            <AppBadges />
+          </footer>
         )}
       </main>
     </div>

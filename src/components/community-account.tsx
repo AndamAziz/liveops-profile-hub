@@ -1,4 +1,5 @@
 import { canShareNatively, copyText, shareLink } from "@/lib/share";
+import { AppBadges } from "./kt/app-badges";
 import { useState, type FormEvent, type ReactNode } from "react";
 import {
   useInfiniteQuery,
@@ -1048,6 +1049,9 @@ export function AccountPage() {
             {t("Choose the language of the app. English is the default.")}
           </p>
           <LanguagePicker wide />
+        </section>
+        <section className="kt-card kt-apps-card">
+          <AppBadges />
         </section>
         <AdminEntry />
         {account.data && <FollowPrivacy initial={account.data} />}

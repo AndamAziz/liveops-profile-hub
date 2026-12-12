@@ -348,6 +348,17 @@ export function ProfilePage({ id }: { id: string }) {
     </UserShell>
   );
 }
+/** Bios hold up to 200 characters (counted like the database: an emoji is one), TikTok's 160 + more. */
+const BIO_MAX = 200;
+function fitBio(next: string, prev: string) {
+  const chars = Array.from(next);
+  if (chars.length <= BIO_MAX) return next;
+  // An older, longer bio may still be shortened, never grown.
+  const before = Array.from(prev).length;
+  return before > BIO_MAX && chars.length <= before
+    ? next
+    : chars.slice(0, Math.max(BIO_MAX, Math.min(before, chars.length))).join("");
+}
 function ProfileEditor({ onDone }: { onDone: () => void }) {
   const { data } = useSuspenseQuery(directoryQuery());
   const { t } = useI18n();
@@ -397,13 +408,27 @@ function ProfileEditor({ onDone }: { onDone: () => void }) {
           onChange={(e) => setP({ ...p, username: e.target.value.toLowerCase() })}
         />
       </label>
-      <label className="block text-sm">
-        {t("Biography")}
-        <Input
+      <label className="kt-bio-field block text-sm">
+        <span className="kt-bio-head">
+          {t("Biography")}
+          <small>{t("You can edit your bio any time.")}</small>
+        </span>
+        <textarea
+          className="kt-bio-input"
+          dir="auto"
+          rows={4}
           value={p.bio}
-          maxLength={500}
-          onChange={(e) => setP({ ...p, bio: e.target.value })}
+          placeholder={t(
+            "Write a short description about who you are or what your account is about",
+          )}
+          onChange={(e) => setP({ ...p, bio: fitBio(e.target.value, p.bio) })}
         />
+        <span
+          className={`kt-bio-count ${Array.from(p.bio).length > BIO_MAX ? "is-over" : ""}`}
+          aria-live="polite"
+        >
+          {Array.from(p.bio).length}/{BIO_MAX}
+        </span>
       </label>
       <label className="block text-sm">
         <span className="flex gap-2 items-center mb-2">

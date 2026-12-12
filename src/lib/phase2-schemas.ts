@@ -48,6 +48,7 @@ export const artworkKeys = [
   "moon_wolf",
   "white_lion",
   "white_leopard",
+  "sky_ship",
   "kiss_heart",
   "cool_glasses",
   "top_hat",

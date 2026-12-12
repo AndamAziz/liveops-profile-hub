@@ -3882,3 +3882,13 @@ html.kt-standalone .kt-appbadge.is-iphone { display: none; }
 .kt-tile-label .kt-tile-sound{display:grid;place-items:center;flex-shrink:0;width:18px;height:18px;margin-inline-end:2px;padding:0;border:0;border-radius:50%;background:transparent;color:#fff;opacity:.92;pointer-events:auto;cursor:pointer}
 .kt-tile-label .kt-tile-sound.is-off{color:#fff;opacity:1}
 span.kt-tile-sound{cursor:default}
+/* Edit profile: roomy bio box with a 0/200 counter (TikTok style) */
+.kt-bio-field{display:flex;flex-direction:column;gap:6px}
+.kt-bio-head{display:flex;flex-direction:column;gap:2px}
+.kt-bio-head small{font-size:12px;color:var(--muted-foreground)}
+.kt-bio-input{width:100%;min-height:118px;max-height:40svh;padding:12px 14px;border-radius:14px;border:1px solid var(--border);background:oklch(1 0 0 / .05);color:inherit;font:inherit;font-size:15px;line-height:1.5;resize:vertical;field-sizing:content;white-space:pre-wrap;overflow-wrap:anywhere;outline:none;caret-color:var(--primary);transition:border-color .15s,background .15s}
+.kt-bio-input::placeholder{color:var(--muted-foreground);opacity:.8}
+.kt-bio-input:focus{border-color:var(--primary);background:oklch(1 0 0 / .07)}
+.kt-bio-count{align-self:flex-end;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted-foreground)}
+.kt-bio-count.is-over{color:var(--primary)}
+html.kt-ios .kt-bio-input{font-size:16px}

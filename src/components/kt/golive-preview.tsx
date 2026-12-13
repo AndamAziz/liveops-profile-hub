@@ -21,7 +21,6 @@ import {
   streamFacing,
   useCameraChoice,
 } from "@/lib/camera-facing";
-import { CameraSidePick } from "./camera-side";
 import { backgroundErrorKey, uploadLiveBackground } from "@/lib/live-background";
 import type { LiveMode } from "@/lib/live-mode";
 import { useI18n } from "@/lib/i18n";
@@ -194,7 +193,7 @@ export function GoLivePreview({
   const tools: { id: string; icon: typeof Camera; label: string; run: () => void; on?: boolean }[] =
     mode === "camera" && state === "on"
       ? [
-          ...(twoCams
+          ...(chooseSide
             ? [
                 {
                   id: "flip",
@@ -248,17 +247,6 @@ export function GoLivePreview({
             autoPlay
             aria-label={t("Camera preview")}
           />
-          {chooseSide && state !== "error" && (
-            <CameraSidePick
-              className="kt-glp-side"
-              value={want}
-              onPick={(f) => {
-                setPart(null);
-                setFacing(f);
-                setWant(f);
-              }}
-            />
-          )}
           {state === "starting" && (
             <span className="kt-glp-center" aria-live="polite">
               <LoaderCircle className="spinner" size={28} />

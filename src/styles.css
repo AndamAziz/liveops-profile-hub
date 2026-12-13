@@ -4037,7 +4037,5 @@ html.kt-ios .kt-link-body input{font-size:16px}
 .kt-camside{display:flex;gap:6px;padding:3px;border-radius:99px;background:oklch(0 0 0 / .42)}
 .kt-camside button{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 12px;border-radius:99px;font-size:12.5px;font-weight:700;color:oklch(1 0 0 / .8);touch-action:manipulation;white-space:nowrap}
 .kt-camside button.is-on{background:#fff;color:#111}
-.kt-glp-side{position:absolute;z-index:2;top:12px;inset-inline-start:10px;max-width:calc(100% - 84px)}
-.kt-glp-side button{padding:0 10px;font-size:12px}
 .kt-camside.is-tools{grid-column:1 / -1;background:oklch(1 0 0 / .07)}
 .kt-camside.is-join{margin:-2px 0 2px;background:oklch(1 0 0 / .07)}

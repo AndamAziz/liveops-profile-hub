@@ -13,7 +13,15 @@ import {
   X,
 } from "lucide-react";
 import { beautySupported, createBeautyProcessor } from "@/lib/beauty";
-import { getFacing, hasTwoCameras, openCamera, setFacing, streamFacing } from "@/lib/camera-facing";
+import {
+  getFacing,
+  hasTwoCameras,
+  openCamera,
+  setFacing,
+  streamFacing,
+  useCameraChoice,
+} from "@/lib/camera-facing";
+import { CameraSidePick } from "./camera-side";
 import { backgroundErrorKey, uploadLiveBackground } from "@/lib/live-background";
 import type { LiveMode } from "@/lib/live-mode";
 import { useI18n } from "@/lib/i18n";
@@ -58,6 +66,7 @@ export function GoLivePreview({
   const [shot, setShot] = useState<"idle" | "busy" | "done">("idle");
   const [shotError, setShotError] = useState("");
   const filters = beautySupported();
+  const chooseSide = useCameraChoice() || twoCams;
   const camera = mode === "camera" && active && visible;
 
   useEffect(() => {
@@ -239,6 +248,17 @@ export function GoLivePreview({
             autoPlay
             aria-label={t("Camera preview")}
           />
+          {chooseSide && state !== "error" && (
+            <CameraSidePick
+              className="kt-glp-side"
+              value={want}
+              onPick={(f) => {
+                setPart(null);
+                setFacing(f);
+                setWant(f);
+              }}
+            />
+          )}
           {state === "starting" && (
             <span className="kt-glp-center" aria-live="polite">
               <LoaderCircle className="spinner" size={28} />

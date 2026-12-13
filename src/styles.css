@@ -4020,3 +4020,24 @@ html.kt-ios .kt-link-body input{font-size:16px}
 /* LIVE report: the app's 25% and what reached the wallet */
 .kt-report-fee{display:grid;gap:2px;margin-top:4px;font-style:normal;font-size:12.5px;color:oklch(1 0 0 / .6)}
 .kt-report-fee b{font-size:13.5px;font-weight:800;color:oklch(0.85 0.16 85)}
+/* Filters: TikTok groups, previews, sliders; front/back camera choice */
+.kt-filter-tabs{display:flex;gap:18px;overflow-x:auto;scrollbar-width:none;padding:0 2px 2px}
+.kt-filter-tabs::-webkit-scrollbar{display:none}
+.kt-filter-tabs button{flex:0 0 auto;padding:4px 0;font-size:13px;font-weight:700;color:oklch(1 0 0 / .55);border-bottom:2px solid transparent;touch-action:manipulation}
+.kt-filter-tabs button.is-on{color:#fff;border-bottom-color:#fff}
+.kt-filters-row.is-colors .kt-filter > i canvas{width:100%;height:100%;display:block}
+.kt-filters-row.is-fx .kt-filter > i{color:#fff}
+.kt-filter-sliders{display:grid;gap:6px;padding:2px 2px 0}
+.kt-filter-slider{display:grid;grid-template-columns:auto minmax(0,1fr) 28px;align-items:center;gap:10px;font-size:12px;font-weight:650;color:oklch(1 0 0 / .8)}
+.kt-filter-slider span{max-width:96px;overflow-wrap:anywhere}
+.kt-filter-slider b{font-size:12px;text-align:end;color:#fff;font-variant-numeric:tabular-nums}
+.kt-filter-slider input{appearance:none;-webkit-appearance:none;height:4px;border-radius:99px;background:linear-gradient(to right,#fff var(--v),oklch(1 0 0 / .22) var(--v));outline:none;touch-action:none}
+.kt-filter-slider input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 4px oklch(0 0 0 / .4)}
+.kt-filter-slider input::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff}
+.kt-camside{display:flex;gap:6px;padding:3px;border-radius:99px;background:oklch(0 0 0 / .42)}
+.kt-camside button{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 12px;border-radius:99px;font-size:12.5px;font-weight:700;color:oklch(1 0 0 / .8);touch-action:manipulation;white-space:nowrap}
+.kt-camside button.is-on{background:#fff;color:#111}
+.kt-glp-side{position:absolute;z-index:2;top:12px;inset-inline-start:10px;max-width:calc(100% - 84px)}
+.kt-glp-side button{padding:0 10px;font-size:12px}
+.kt-camside.is-tools{grid-column:1 / -1;background:oklch(1 0 0 / .07)}
+.kt-camside.is-join{margin:-2px 0 2px;background:oklch(1 0 0 / .07)}

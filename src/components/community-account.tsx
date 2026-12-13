@@ -234,7 +234,15 @@ export function ProfilePage({ id }: { id: string }) {
                   }}
                 >
                   {isFollowing ? <Check size={16} /> : <UserPlus size={16} />}
-                  {t(isFollowing ? "Following" : "Follow")}
+                  {t(
+                    isFollowing
+                      ? p?.follows_you
+                        ? "Friends"
+                        : "Following"
+                      : p?.follows_you
+                        ? "Follow back"
+                        : "Follow",
+                  )}
                 </button>
                 <button
                   type="button"

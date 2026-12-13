@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { LocalVideoTrack } from "livekit-client";
 
 /**
@@ -254,4 +254,27 @@ export async function openCamera(want: Facing, currentId?: string): Promise<Medi
 export function streamFacing(stream: MediaStream, asked: Facing): Facing {
   const t = stream.getVideoTracks()[0];
   return t ? facingOf(t.getSettings(), t.label, asked) : asked;
+}
+
+/**
+ * Whether to offer the front/back choice before a camera opens: phones always have both
+ * (their camera list is often hidden until permission is given), computers only when they
+ * really have a second camera.
+ */
+export function useCameraChoice(): boolean {
+  const [two, setTwo] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(pointer: coarse)").matches,
+  );
+  useEffect(() => {
+    if (two) return;
+    let live = true;
+    void hasTwoCameras().then((v) => live && v && setTwo(true));
+    return () => {
+      live = false;
+    };
+  }, [two]);
+  return two;
 }

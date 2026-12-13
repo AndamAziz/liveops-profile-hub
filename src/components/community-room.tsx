@@ -113,6 +113,8 @@ import { FitName } from "./kt/fit-name";
 import { FitLine } from "./kt/fit-text";
 import { giftHeat } from "@/lib/gift-heat";
 import { flipStageCamera, setStageCamera, setStageMic, useStageState } from "@/lib/stage-control";
+import { setFacing, useCameraChoice, useFacing } from "@/lib/camera-facing";
+import { CameraSidePick } from "./kt/camera-side";
 import {
   PkIncoming,
   PkJoinIncoming,
@@ -1819,10 +1821,10 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                   className="kt-room-follow"
                   disabled={followBusy}
                   onClick={() => void follow()}
-                  aria-label={t("Follow")}
+                  aria-label={t(extras.data?.follows_you ? "Follow back" : "Follow")}
                 >
                   {followBusy ? <LoaderCircle className="spinner" size={14} /> : <Plus size={15} />}
-                  <span>{t("Follow")}</span>
+                  <span>{t(extras.data?.follows_you ? "Follow back" : "Follow")}</span>
                 </button>
               )}
               {!p.is_host && extras.data?.following && (
@@ -4994,6 +4996,10 @@ function RoomSettings({
   const { t } = useI18n();
   const media = useStageState(roomId);
   const [leaving, setLeaving] = useState(false);
+  /** Front or back is asked before the camera opens (phones, or two cameras). */
+  const chooseSide = useCameraChoice();
+  const facing = useFacing();
+  const [sidePick, setSidePick] = useState(false);
   void opponentMuted;
   const [filters, setFilters] = useState(keywords.join(", "));
   const [comments, setComments] = useState(enabled);
@@ -5035,7 +5041,13 @@ function RoomSettings({
             on={media.camera}
             label={t("Camera")}
             icon={media.camera ? <Video size={20} /> : <VideoOff size={20} />}
-            onClick={() => void setStageCamera(roomId, !media.camera)}
+            onClick={() => {
+              if (!media.camera && chooseSide) setSidePick((v) => !v);
+              else {
+                setSidePick(false);
+                void setStageCamera(roomId, !media.camera);
+              }
+            }}
           />
           <ToolButton
             label={t("Flip")}
@@ -5051,6 +5063,17 @@ function RoomSettings({
             onClick={() => void setStageMic(roomId, !media.mic)}
           />
           {beautySupported() && <BeautyTool disabled={!media.camera} />}
+          {sidePick && !media.camera && (
+            <CameraSidePick
+              className="is-tools"
+              value={facing}
+              onPick={(f) => {
+                setFacing(f);
+                setSidePick(false);
+                void setStageCamera(roomId, true);
+              }}
+            />
+          )}
         </div>
       )}
       {onDice && (

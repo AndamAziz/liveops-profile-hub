@@ -289,6 +289,15 @@ export const VIDEO_GIFTS: Record<string, VideoGift> = {
     impacts: [1000, 6500],
     shipped: true,
   },
+  royal_trend: {
+    key: "royal_trend",
+    src: `${base}/royal-trend.mp4`,
+    poster: `${base}/royal-trend.jpg`,
+    duration: 15,
+    alpha: false,
+    impacts: [600, 7500, 13000],
+    shipped: true,
+  },
 };
 
 /** Art keys whose clips have shipped; until then the gift uses the regular art and scene. */

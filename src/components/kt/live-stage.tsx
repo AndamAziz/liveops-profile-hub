@@ -36,7 +36,15 @@ import {
   lookNeedsProcessor,
   useBeauty,
 } from "@/lib/beauty";
-import { flipLocalCamera, getFacing, setFacing, useFacing } from "@/lib/camera-facing";
+import {
+  CAMERA_RESOLUTION,
+  flipLocalCamera,
+  getFacing,
+  setFacing,
+  sourceTrack,
+  tuneCamera,
+  useFacing,
+} from "@/lib/camera-facing";
 import { Avatar } from "./avatar";
 import { GiftArt } from "../gift-art";
 
@@ -87,22 +95,42 @@ async function enableCamera(r: Room | null | undefined) {
   }
 }
 
+// A clear 720p picture at 30 fps for everyone (LiveKit's own default sends 720p at ~1.7 Mbps);
+// viewers on small tiles still receive a lower simulcast layer.
+const CAMERA_PUBLISH = {
+  videoEncoding: { maxBitrate: 2_500_000, maxFramerate: 30 },
+} as const;
+
 async function startCamera(r: Room) {
   const look = getCameraLook();
-  // The camera chosen last (Go LIVE preview or the flip button): front or back.
+  // The camera chosen last (Go LIVE preview or the flip button): front or back, always opened
+  // at the full LIVE size (never the browser's 640x480 default, which looked zoomed and soft).
   const facingMode = getFacing();
+  const capture = { facingMode, resolution: CAMERA_RESOLUTION };
   if (lookNeedsProcessor(look) && beautySupported()) {
     try {
-      await r.localParticipant.setCameraEnabled(true, {
-        facingMode,
-        processor: createBeautyProcessor(),
-      });
+      await r.localParticipant.setCameraEnabled(
+        true,
+        { ...capture, processor: createBeautyProcessor() },
+        CAMERA_PUBLISH,
+      );
+      await tunePublishedCamera(r);
       return;
     } catch {
       if (look.mask !== "none") return;
     }
   }
-  await r.localParticipant.setCameraEnabled(true, { facingMode }).catch(() => {});
+  await r.localParticipant.setCameraEnabled(true, capture, CAMERA_PUBLISH).catch(() => {});
+  await tunePublishedCamera(r);
+}
+
+/** Continuous focus/exposure and the main lens's plain zoom on the camera just started. */
+async function tunePublishedCamera(r: Room) {
+  for (const pub of r.localParticipant.videoTrackPublications.values()) {
+    if (pub.source !== "camera") continue;
+    const track = pub.track as LocalVideoTrack | undefined;
+    if (track) await tuneCamera(sourceTrack(track)).catch(() => {});
+  }
 }
 
 export function LiveStage({
@@ -473,7 +501,7 @@ export function LiveStage({
       }
       if (paused && cam) {
         paused = false;
-        if (cam.mediaStreamTrack.readyState === "ended") await cam.restartTrack().catch(() => {});
+        if (sourceTrack(cam)?.readyState === "ended") await cam.restartTrack().catch(() => {});
         await cam.unmute().catch(() => {});
         bump();
       }

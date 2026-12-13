@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
-import { pickCamera, streamFacing } from "@/lib/camera-facing";
+import { isSideLens, pickCamera, streamFacing, tuneCamera } from "@/lib/camera-facing";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import {
@@ -390,25 +390,37 @@ function Recorder({ onDone }: { onDone: (blob: Blob | null) => void }) {
   useEffect(() => {
     let cancelled = false;
     setState("starting");
-    const size = { width: { ideal: 1080 }, height: { ideal: 1920 } };
+    // In the camera's own (landscape) terms: phones turn it into 1080x1920 in portrait.
+    const size = { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } };
     const open = async () => {
       const s = await navigator.mediaDevices.getUserMedia({
         video: { ...size, facingMode: facing },
         audio: true,
       });
-      // Some phones ignore the facingMode hint: then the other camera is picked by device.
-      if (streamFacing(s, facing) === facing) return s;
+      const video = s.getVideoTracks()[0];
+      // Some phones ignore the facingMode hint, or pick a telephoto / ultra-wide lens for
+      // "back": then the main camera on that side is picked by device.
+      const sideLens = isSideLens(video?.label ?? "");
+      if (streamFacing(s, facing) === facing && !sideLens) {
+        await tuneCamera(video);
+        return s;
+      }
       const id = pickCamera(
         await navigator.mediaDevices.enumerateDevices().catch(() => []),
         facing,
-        s.getVideoTracks()[0]?.getSettings().deviceId,
+        sideLens ? undefined : video?.getSettings().deviceId,
       );
-      if (!id) return s;
+      if (!id || id === video?.getSettings().deviceId) {
+        await tuneCamera(video);
+        return s;
+      }
       s.getTracks().forEach((tr) => tr.stop());
-      return navigator.mediaDevices.getUserMedia({
+      const next = await navigator.mediaDevices.getUserMedia({
         video: { ...size, deviceId: { exact: id } },
         audio: true,
       });
+      await tuneCamera(next.getVideoTracks()[0]);
+      return next;
     };
     open()
       .then((s) => {

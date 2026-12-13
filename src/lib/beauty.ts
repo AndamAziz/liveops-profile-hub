@@ -137,7 +137,7 @@ const SOFT_SCALE = 4;
 /** Extra softening of the small copy, in its own pixels (about 6px on a 720p frame). */
 const SOFT_BLUR = 1.5;
 /** How much of the soft copy is mixed in through `lighten` (smooths dark spots and lines). */
-const SMOOTH = 0.62;
+const SMOOTH = 0.5;
 /** A warm white laid over with `soft-light`: brighter, fresher skin without washing out. */
 const GLOW = 0.16;
 const GLOW_COLOR = "rgb(255, 238, 228)";

@@ -1235,12 +1235,56 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       watch.disconnect();
     };
   }, [typing]);
+  // Only the viewer's own finger or wheel unpins the chat. Lines growing (a gift count, a name
+  // fitting, a picture loading), the chat box resizing under the stage or lines leaving at the
+  // top also fire scroll events, and those used to leave it stuck above with "New comments".
+  const handled = useRef(0);
+  function onChatHand() {
+    handled.current = Date.now();
+  }
   function onChatScroll() {
     const box = chatBox.current;
     if (!box) return;
-    stuck.current = box.scrollHeight - box.scrollTop - box.clientHeight < 36;
-    if (stuck.current) setUnread(0);
+    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 48;
+    if (atBottom) {
+      stuck.current = true;
+      setUnread(0);
+    } else if (Date.now() - handled.current < 1200) stuck.current = false;
+    else if (stuck.current) box.scrollTop = box.scrollHeight;
   }
+  // Keep following the newest line through every change inside the chat while pinned.
+  useEffect(() => {
+    const box = chatBox.current;
+    if (!box || typeof MutationObserver === "undefined") return;
+    let frame = 0;
+    const follow = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (stuck.current) box.scrollTop = box.scrollHeight;
+      });
+    };
+    const watch = new MutationObserver(follow);
+    watch.observe(box, { childList: true, subtree: true, characterData: true });
+    box.addEventListener("load", follow, true);
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+      box.removeEventListener("load", follow, true);
+    };
+  }, []);
+  // Someone who scrolled up to read comes back to the newest comments after 8s without
+  // touching the chat, like TikTok.
+  useEffect(() => {
+    if (unread === 0) return;
+    const timer = setTimeout(() => {
+      if (Date.now() - handled.current < 7000) return;
+      const box = chatBox.current;
+      stuck.current = true;
+      if (box) box.scrollTop = box.scrollHeight;
+      setUnread(0);
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [unread]);
   function toLatest() {
     const box = chatBox.current;
     if (box) box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
@@ -1994,6 +2038,11 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             className={`kt-room-chat ${typing ? "is-open" : ""}`}
             aria-label={t("Comments")}
             onScroll={onChatScroll}
+            onTouchStart={onChatHand}
+            onTouchMove={onChatHand}
+            onWheel={onChatHand}
+            onPointerDown={onChatHand}
+            onKeyDown={onChatHand}
             onClick={onChatTap}
           >
             {/* A pinned comment sits right above the chat and stays there while it scrolls. */}

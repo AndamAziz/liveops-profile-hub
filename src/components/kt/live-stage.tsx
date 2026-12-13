@@ -97,8 +97,11 @@ async function enableCamera(r: Room | null | undefined) {
 
 // A clear 720p picture at 30 fps for everyone (LiveKit's own default sends 720p at ~1.7 Mbps);
 // viewers on small tiles still receive a lower simulcast layer.
+// When the phone or the network is short, keep the picture sharp and drop frames instead
+// (WebRTC's "balanced" default lowers the resolution first, which looks blurry).
 const CAMERA_PUBLISH = {
   videoEncoding: { maxBitrate: 2_500_000, maxFramerate: 30 },
+  degradationPreference: "maintain-resolution",
 } as const;
 
 async function startCamera(r: Room) {
@@ -374,7 +377,9 @@ export function LiveStage({
           .parse(raw);
         if (disposed) return;
         sdk.current = lk;
-        current = new lk.Room({ adaptiveStream: true, dynacast: true });
+        // Viewers get the layer that matches their real screen pixels (LiveKit's default counts
+        // only 1x on 2x screens, so many phones and computers received the soft 360p layer).
+        current = new lk.Room({ adaptiveStream: { pixelDensity: "screen" }, dynacast: true });
         room.current = current;
         wire(current, lk);
         // A stuck network attempt gives up sooner (LiveKit waits 15s) so the retry comes quicker.
@@ -614,7 +619,7 @@ export function LiveStage({
   const [oldApp, setOldApp] = useState(false);
   useEffect(() => {
     if (!publishing || typeof navigator === "undefined") return;
-    if (!androidAppBelow(navigator.userAgent, "1.0.9")) return;
+    if (!androidAppBelow(navigator.userAgent, "1.0.10")) return;
     if (sessionStorage.getItem("kt-old-app-note")) return;
     setOldApp(true);
   }, [publishing]);

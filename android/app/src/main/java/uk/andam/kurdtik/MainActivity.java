@@ -68,6 +68,9 @@ public class MainActivity extends Activity {
     private AudioDeviceCallback audioDevices;
     /** We moved call sound off the earpiece (and put it back when the mic is given up). */
     private boolean movedToSpeaker;
+    /** The call sound was put on the headset (Android 12+) or Bluetooth SCO was started (older). */
+    private boolean routedToHeadset;
+    private boolean scoStarted;
     private AudioManager.OnModeChangedListener modeListener;
     private AudioManager.OnCommunicationDeviceChangedListener deviceListener;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -338,29 +341,70 @@ public class MainActivity extends Activity {
                     if (deviceListener != null) am.removeOnCommunicationDeviceChangedListener(deviceListener);
                     modeListener = null;
                     deviceListener = null;
-                    if (movedToSpeaker) am.clearCommunicationDevice();
-                } else if (movedToSpeaker && am.isSpeakerphoneOn()) am.setSpeakerphoneOn(false);
+                    if (movedToSpeaker || routedToHeadset) am.clearCommunicationDevice();
+                } else {
+                    if (movedToSpeaker && am.isSpeakerphoneOn()) am.setSpeakerphoneOn(false);
+                    if (scoStarted) {
+                        am.setBluetoothScoOn(false);
+                        am.stopBluetoothSco();
+                    }
+                }
             } catch (RuntimeException ignored) {
                 // Audio routing is best effort.
             }
             movedToSpeaker = false;
+            routedToHeadset = false;
+            scoStarted = false;
         }
     }
 
-    private static boolean isHeadset(int type) {
+    private static boolean isWired(int type) {
         return type == AudioDeviceInfo.TYPE_WIRED_HEADSET
                 || type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
-                || type == AudioDeviceInfo.TYPE_USB_HEADSET
-                || type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
-                || type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+                || type == AudioDeviceInfo.TYPE_USB_HEADSET;
+    }
+
+    /** Bluetooth headphones playing media (music profile or LE Audio), not a watch or car kit. */
+    private static boolean isBluetoothMedia(int type) {
+        return type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
                 || (Build.VERSION.SDK_INT >= 31 && type == AudioDeviceInfo.TYPE_BLE_HEADSET);
     }
 
     /**
-     * Only ever moves call sound from the earpiece to the loudspeaker: a headset, earbuds, a car
-     * or a watch that Android (or WebView) chose stays as it is, since picking a Bluetooth
-     * device ourselves could send the LIVE to a watch or earbuds lying in their case.
-     * The volume keys follow the stream that is playing.
+     * The headset the call sound and microphone belong on, or null for none (Android 12+): a
+     * wired or USB headset, else the Bluetooth headphones that were playing the media (same
+     * address). A Bluetooth device that only carries calls (a watch, earbuds' other half) is
+     * never chosen, and the loudspeaker stays the choice without headphones.
+     */
+    private static AudioDeviceInfo headsetFor(AudioManager am) {
+        java.util.List<AudioDeviceInfo> comm = am.getAvailableCommunicationDevices();
+        for (AudioDeviceInfo d : comm) if (isWired(d.getType())) return d;
+        java.util.Set<String> media = new java.util.HashSet<>();
+        boolean anyMedia = false;
+        for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS))
+            if (isBluetoothMedia(d.getType())) {
+                anyMedia = true;
+                if (d.getAddress() != null && !d.getAddress().isEmpty()) media.add(d.getAddress());
+            }
+        if (!anyMedia) return null;
+        AudioDeviceInfo only = null;
+        int bluetooth = 0;
+        for (AudioDeviceInfo d : comm) {
+            int t = d.getType();
+            if (t != AudioDeviceInfo.TYPE_BLUETOOTH_SCO && t != AudioDeviceInfo.TYPE_BLE_HEADSET) continue;
+            if (media.contains(d.getAddress())) return d;
+            bluetooth++;
+            only = d;
+        }
+        // Addresses hidden: one Bluetooth call device next to playing headphones is them.
+        return media.isEmpty() && bluetooth == 1 ? only : null;
+    }
+
+    /**
+     * Keeps the LIVE on the headphones you were listening with (wired, USB or Bluetooth: sound
+     * and microphone both), otherwise moves call sound from the quiet earpiece to the
+     * loudspeaker. A Bluetooth device you were not listening with (a watch, a car, earbuds in
+     * their case) is never picked. The volume keys follow the stream that is playing.
      */
     private void routeCallAudio(AudioManager am) {
         boolean call = am.getMode() == AudioManager.MODE_IN_COMMUNICATION;
@@ -368,17 +412,56 @@ public class MainActivity extends Activity {
         try {
             if (Build.VERSION.SDK_INT >= 31) {
                 AudioDeviceInfo now = am.getCommunicationDevice();
-                if (now != null && now.getType() != AudioDeviceInfo.TYPE_BUILTIN_EARPIECE) return;
+                AudioDeviceInfo headset = headsetFor(am);
+                if (headset != null) {
+                    if (now == null || now.getId() != headset.getId())
+                        routedToHeadset = am.setCommunicationDevice(headset) || routedToHeadset;
+                    return;
+                }
+                if (now != null && now.getType() != AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+                        && now.getType() != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) {
+                    // A headset we put the sound on is gone: let Android choose again.
+                    if (routedToHeadset && !isWired(now.getType())) {
+                        am.clearCommunicationDevice();
+                        routedToHeadset = false;
+                        now = am.getCommunicationDevice();
+                    } else return;
+                }
+                if (now != null && now.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) return;
                 for (AudioDeviceInfo d : am.getAvailableCommunicationDevices())
                     if (d.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) {
                         movedToSpeaker = am.setCommunicationDevice(d) || movedToSpeaker;
                         return;
                     }
-            } else if (call && !am.isSpeakerphoneOn()) {
-                for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS))
-                    if (isHeadset(d.getType())) return;
-                am.setSpeakerphoneOn(true);
-                movedToSpeaker = true;
+            } else if (call) {
+                boolean wired = false;
+                boolean btMedia = false;
+                for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+                    if (isWired(d.getType())) wired = true;
+                    if (isBluetoothMedia(d.getType())) btMedia = true;
+                }
+                // Android routes a wired headset by itself.
+                if (wired) return;
+                if (btMedia && am.isBluetoothScoAvailableOffCall()) {
+                    if (!scoStarted) {
+                        if (am.isSpeakerphoneOn() && movedToSpeaker) am.setSpeakerphoneOn(false);
+                        movedToSpeaker = false;
+                        am.startBluetoothSco();
+                        am.setBluetoothScoOn(true);
+                        scoStarted = true;
+                    }
+                    return;
+                }
+                if (scoStarted) {
+                    // The headphones went away: back to the loudspeaker.
+                    am.setBluetoothScoOn(false);
+                    am.stopBluetoothSco();
+                    scoStarted = false;
+                }
+                if (!am.isSpeakerphoneOn()) {
+                    am.setSpeakerphoneOn(true);
+                    movedToSpeaker = true;
+                }
             }
         } catch (RuntimeException ignored) {
             // Audio routing is best effort.
@@ -448,6 +531,7 @@ public class MainActivity extends Activity {
                 + ",\"call\":" + callAudio
                 + ",\"speaker\":" + am.isSpeakerphoneOn()
                 + ",\"moved\":" + movedToSpeaker
+                + ",\"headset\":" + (routedToHeadset || scoStarted)
                 + ",\"device\":\"" + device + "\""
                 + ",\"outputs\":\"" + outs + "\""
                 + ",\"voice\":\"" + streamVolume(am, AudioManager.STREAM_VOICE_CALL) + "\""

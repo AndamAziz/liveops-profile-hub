@@ -13,7 +13,14 @@ import {
   X,
 } from "lucide-react";
 import { beautySupported, createBeautyProcessor } from "@/lib/beauty";
-import { getFacing, hasTwoCameras, openCamera, setFacing, streamFacing } from "@/lib/camera-facing";
+import {
+  getFacing,
+  hasTwoCameras,
+  openCamera,
+  setFacing,
+  streamFacing,
+  useCameraChoice,
+} from "@/lib/camera-facing";
 import { backgroundErrorKey, uploadLiveBackground } from "@/lib/live-background";
 import type { LiveMode } from "@/lib/live-mode";
 import { useI18n } from "@/lib/i18n";
@@ -58,6 +65,7 @@ export function GoLivePreview({
   const [shot, setShot] = useState<"idle" | "busy" | "done">("idle");
   const [shotError, setShotError] = useState("");
   const filters = beautySupported();
+  const chooseSide = useCameraChoice() || twoCams;
   const camera = mode === "camera" && active && visible;
 
   useEffect(() => {
@@ -185,7 +193,7 @@ export function GoLivePreview({
   const tools: { id: string; icon: typeof Camera; label: string; run: () => void; on?: boolean }[] =
     mode === "camera" && state === "on"
       ? [
-          ...(twoCams
+          ...(chooseSide
             ? [
                 {
                   id: "flip",

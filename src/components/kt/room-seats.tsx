@@ -18,6 +18,8 @@ import {
 import { authenticatedApi } from "@/lib/community-queries";
 import { seatAction, SEAT_CAPACITY, type Seat, type SeatAction } from "@/lib/live-room";
 import { useI18n } from "@/lib/i18n";
+import { setFacing, useCameraChoice, useFacing } from "@/lib/camera-facing";
+import { CameraSidePick } from "./camera-side";
 import { Avatar } from "./avatar";
 import { LevelBadge } from "../level-badge";
 
@@ -96,6 +98,8 @@ export function ViewerSeatPanel({
   const run = (action: SeatAction, extra?: { media?: "audio" | "video" }) =>
     void runSeat(action, extra).then((ok) => ok && onDone?.());
   const [camera, setCamera] = useState(false);
+  const chooseSide = useCameraChoice();
+  const facing = useFacing();
   const full = active.length >= SEAT_CAPACITY;
   return (
     <div className="kt-join">
@@ -164,6 +168,9 @@ export function ViewerSeatPanel({
               aria-label={t("Camera")}
             />
           </label>
+          {camera && chooseSide && (
+            <CameraSidePick className="is-join" value={facing} onPick={setFacing} />
+          )}
           <small className="kt-join-note">
             {t("Gifts sent to you while you are a guest are yours.")}
           </small>
@@ -448,7 +455,8 @@ function SeatRow({
         <Avatar src={seat.avatar_url} name={seat.name || seat.username} size={42} />
         <span>
           <strong>
-            {seat.name || seat.username || "—"} <LevelBadge level={seat.level ?? 1} userId={seat.user_id} />
+            {seat.name || seat.username || "—"}{" "}
+            <LevelBadge level={seat.level ?? 1} userId={seat.user_id} />
           </strong>
           <small>
             {seat.media === "audio" ? <Mic size={12} /> : <Video size={12} />}

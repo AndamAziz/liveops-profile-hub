@@ -99,6 +99,60 @@ const art: Record<string, Draw> = {
       <circle cx="32" cy="26" r="2.2" fill="#ffd43b" />
     </>
   ),
+  mota: (id) => (
+    <>
+      <defs>
+        <linearGradient id={id("cone")} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#f2b765" />
+          <stop offset="1" stopColor="#c47a2c" />
+        </linearGradient>
+        <radialGradient id={id("pista")} cx=".35" cy=".3" r=".8">
+          <stop offset="0" stopColor="#d3f2b0" />
+          <stop offset="1" stopColor="#7fbf4a" />
+        </radialGradient>
+        <radialGradient id={id("berry")} cx=".35" cy=".3" r=".8">
+          <stop offset="0" stopColor="#ffd1e0" />
+          <stop offset="1" stopColor="#f2709c" />
+        </radialGradient>
+      </defs>
+      {/* Cone with a waffle pattern */}
+      <path d="M19 33h26L33.6 60.5a1.8 1.8 0 0 1-3.2 0Z" fill={`url(#${id("cone")})`} />
+      <path
+        d="M22 37l15 15M27 34l14 14M33 34l10 10M42 37L27 52M37 34L23 48M31 34l-8 8"
+        stroke="#9a5a1c"
+        strokeWidth="1.1"
+        opacity=".55"
+      />
+      {/* Pistachio scoop with a drip */}
+      <circle cx="32" cy="29" r="13" fill={`url(#${id("pista")})`} />
+      <path
+        d="M19.5 32c2 3 4 2 5 0 1 4 4 4 5 1 1 3 4 3 5 0 1 2 3 3 5 1 1 2 3 2 4 0"
+        fill="none"
+        stroke="#7fbf4a"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      {/* Rose-water strawberry scoop on top */}
+      <circle cx="32" cy="17" r="10" fill={`url(#${id("berry")})`} />
+      <circle cx="28" cy="13.5" r="2.4" fill="#fff" opacity=".55" />
+      {/* Pistachio crumbs and a cherry */}
+      <path
+        d="M26 24l1.5-1M37 22l1.2 1.2M30 25.5l1.6.4M34.5 26l.6-1.4"
+        stroke="#4f8f2a"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
+      <path
+        d="M33 7.5c1-2.5 3-4 5.5-4.5"
+        stroke="#3b7a2a"
+        strokeWidth="1.4"
+        fill="none"
+        strokeLinecap="round"
+      />
+      <circle cx="32.5" cy="8.5" r="3.4" fill="#e0192f" />
+      <circle cx="31.4" cy="7.4" r="1" fill="#fff" opacity=".7" />
+    </>
+  ),
   tea: (id) => (
     <>
       <defs>

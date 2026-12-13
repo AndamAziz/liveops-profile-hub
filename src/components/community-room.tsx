@@ -113,6 +113,8 @@ import { FitName } from "./kt/fit-name";
 import { FitLine } from "./kt/fit-text";
 import { giftHeat } from "@/lib/gift-heat";
 import { flipStageCamera, setStageCamera, setStageMic, useStageState } from "@/lib/stage-control";
+import { setFacing, useCameraChoice, useFacing } from "@/lib/camera-facing";
+import { CameraSidePick } from "./kt/camera-side";
 import {
   PkIncoming,
   PkJoinIncoming,
@@ -155,6 +157,7 @@ import {
   type MatchDraft,
 } from "@/lib/pk-notice";
 import { useAway } from "@/hooks/use-away";
+import { useSharingScreen } from "@/lib/screen-share";
 import { useWakeLock } from "@/hooks/use-wake-lock";
 import { markWatched } from "@/lib/recent-lives";
 import { createChatSender } from "@/lib/chat-send";
@@ -779,7 +782,10 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   // Closing the app (or leaving it in the background) takes you out of the LIVE after a grace —
   // a minute on the stage, so a picture picker or a quick app switch never ends it — and opening
   // it again joins and reconnects. A host away that long ends their LIVE on the server.
-  const away = useAway(onAir ? 60000 : 15000);
+  // Sharing the screen hides this page on purpose (the host looks at another window), so it
+  // never counts as away while the share runs.
+  const sharingScreen = useSharingScreen();
+  const away = useAway(onAir ? 60000 : 15000, sharingScreen);
   // The screen stays on while watching or hosting, like TikTok LIVE.
   useWakeLock(!away);
   useEffect(() => {
@@ -1652,8 +1658,6 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const gifters = extras.data?.gifters ?? [];
   // The header shows only top gifters who are still in the LIVE (chat ranks stay LIVE-wide).
   const giftersHere = extras.data?.gifters_here ?? [];
-  /** Coins the host has received in this LIVE: updates as soon as a gift lands. */
-  const hostCoins = extras.data?.received[data.room.host_id] ?? 0;
   const giftCounts = extras.data?.gift_counts ?? {};
   /** The three biggest gifters of this LIVE are "Top 1–3"; everyone else shows a gift count. */
   const topRank = new Map(gifters.slice(0, 3).map((g, i) => [g.user_id, i + 1]));
@@ -1800,10 +1804,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                     <VerifiedTick id={data.room.host_id} size={15} />
                   </strong>
                   <small>
-                    <span className="kt-room-host-coins" title={t("Coins received")}>
-                      <Coins size={11} /> {compactNumber(hostCoins, locale)}
-                    </span>
-                    <span>
+                    {/* TikTok shows the LIVE's likes under the host's name, never their coins. */}
+                    <span className="kt-room-host-likes" title={t("Likes")}>
                       <Heart size={10} fill="currentColor" /> {compactNumber(likes, locale)}
                     </span>
                   </small>
@@ -1815,10 +1817,10 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                   className="kt-room-follow"
                   disabled={followBusy}
                   onClick={() => void follow()}
-                  aria-label={t("Follow")}
+                  aria-label={t(extras.data?.follows_you ? "Follow back" : "Follow")}
                 >
                   {followBusy ? <LoaderCircle className="spinner" size={14} /> : <Plus size={15} />}
-                  <span>{t("Follow")}</span>
+                  <span>{t(extras.data?.follows_you ? "Follow back" : "Follow")}</span>
                 </button>
               )}
               {!p.is_host && extras.data?.following && (
@@ -4990,6 +4992,10 @@ function RoomSettings({
   const { t } = useI18n();
   const media = useStageState(roomId);
   const [leaving, setLeaving] = useState(false);
+  /** Front or back is asked before the camera opens (phones, or two cameras). */
+  const chooseSide = useCameraChoice();
+  const facing = useFacing();
+  const [sidePick, setSidePick] = useState(false);
   void opponentMuted;
   const [filters, setFilters] = useState(keywords.join(", "));
   const [comments, setComments] = useState(enabled);
@@ -5031,7 +5037,13 @@ function RoomSettings({
             on={media.camera}
             label={t("Camera")}
             icon={media.camera ? <Video size={20} /> : <VideoOff size={20} />}
-            onClick={() => void setStageCamera(roomId, !media.camera)}
+            onClick={() => {
+              if (!media.camera && chooseSide) setSidePick((v) => !v);
+              else {
+                setSidePick(false);
+                void setStageCamera(roomId, !media.camera);
+              }
+            }}
           />
           <ToolButton
             label={t("Flip")}
@@ -5047,6 +5059,17 @@ function RoomSettings({
             onClick={() => void setStageMic(roomId, !media.mic)}
           />
           {beautySupported() && <BeautyTool disabled={!media.camera} />}
+          {sidePick && !media.camera && (
+            <CameraSidePick
+              className="is-tools"
+              value={facing}
+              onPick={(f) => {
+                setFacing(f);
+                setSidePick(false);
+                void setStageCamera(roomId, true);
+              }}
+            />
+          )}
         </div>
       )}
       {onDice && (

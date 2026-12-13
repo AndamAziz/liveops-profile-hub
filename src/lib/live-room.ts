@@ -36,6 +36,8 @@ const gifterSchema = z.object({
 export const roomExtrasSchema = z.object({
   capacity: z.number(),
   following: z.boolean(),
+  /** The host follows the viewer (Follow back). */
+  follows_you: z.boolean().default(false),
   seats: z.array(seatSchema),
   /** Gifts each person has sent in this LIVE, keyed by user id. */
   gift_counts: z.record(z.string(), z.number()).default({}),

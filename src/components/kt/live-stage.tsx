@@ -19,6 +19,7 @@ import {
   Coins,
 } from "lucide-react";
 import { ScreenShareIcon } from "./room-icons";
+import { holdScreenShare, isSharingScreen } from "@/lib/screen-share";
 import { z } from "zod";
 import { authenticatedApi } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
@@ -35,7 +36,15 @@ import {
   lookNeedsProcessor,
   useBeauty,
 } from "@/lib/beauty";
-import { flipLocalCamera, getFacing, setFacing, useFacing } from "@/lib/camera-facing";
+import {
+  CAMERA_RESOLUTION,
+  flipLocalCamera,
+  getFacing,
+  setFacing,
+  sourceTrack,
+  tuneCamera,
+  useFacing,
+} from "@/lib/camera-facing";
 import { Avatar } from "./avatar";
 import { GiftArt } from "../gift-art";
 
@@ -86,22 +95,59 @@ async function enableCamera(r: Room | null | undefined) {
   }
 }
 
+// A clear 720p picture at 30 fps for everyone (LiveKit's own default sends 720p at ~1.7 Mbps);
+// viewers on small tiles still receive a lower simulcast layer.
+// When the phone or the network is short, keep the picture sharp and drop frames instead
+// (WebRTC's "balanced" default lowers the resolution first, which looks blurry).
+const CAMERA_PUBLISH = {
+  videoEncoding: { maxBitrate: 2_500_000, maxFramerate: 30 },
+  degradationPreference: "maintain-resolution",
+} as const;
+
 async function startCamera(r: Room) {
   const look = getCameraLook();
-  // The camera chosen last (Go LIVE preview or the flip button): front or back.
+  // The camera chosen last (Go LIVE preview or the flip button): front or back, always opened
+  // at the full LIVE size (never the browser's 640x480 default, which looked zoomed and soft).
   const facingMode = getFacing();
+  const capture = { facingMode, resolution: CAMERA_RESOLUTION };
   if (lookNeedsProcessor(look) && beautySupported()) {
     try {
-      await r.localParticipant.setCameraEnabled(true, {
-        facingMode,
-        processor: createBeautyProcessor(),
-      });
+      await r.localParticipant.setCameraEnabled(
+        true,
+        { ...capture, processor: createBeautyProcessor() },
+        CAMERA_PUBLISH,
+      );
+      await tunePublishedCamera(r);
       return;
     } catch {
       if (look.mask !== "none") return;
     }
   }
-  await r.localParticipant.setCameraEnabled(true, { facingMode }).catch(() => {});
+  await r.localParticipant.setCameraEnabled(true, capture, CAMERA_PUBLISH).catch(() => {});
+  await tunePublishedCamera(r);
+}
+
+/**
+ * How sharp a layer viewers ask for: the screen's real density, but at most 2x on phones.
+ * A 3x phone asking 3x for every tile decodes far more video than its eye can see (and runs
+ * hot); 2x still gets the full 720p layer for a host filling the screen.
+ */
+function videoPixelDensity(): number {
+  const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
+  const phone =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(pointer: coarse)").matches;
+  return phone ? Math.min(dpr, 2) : dpr;
+}
+
+/** Continuous focus/exposure and the main lens's plain zoom on the camera just started. */
+async function tunePublishedCamera(r: Room) {
+  for (const pub of r.localParticipant.videoTrackPublications.values()) {
+    if (pub.source !== "camera") continue;
+    const track = pub.track as LocalVideoTrack | undefined;
+    if (track) await tuneCamera(sourceTrack(track)).catch(() => {});
+  }
 }
 
 export function LiveStage({
@@ -345,7 +391,12 @@ export function LiveStage({
           .parse(raw);
         if (disposed) return;
         sdk.current = lk;
-        current = new lk.Room({ adaptiveStream: true, dynacast: true });
+        // Viewers get the layer that matches their real screen pixels (LiveKit's default counts
+        // only 1x on 2x screens, so many phones and computers received the soft 360p layer).
+        current = new lk.Room({
+          adaptiveStream: { pixelDensity: videoPixelDensity() },
+          dynacast: true,
+        });
         room.current = current;
         wire(current, lk);
         // A stuck network attempt gives up sooner (LiveKit waits 15s) so the retry comes quicker.
@@ -454,7 +505,10 @@ export function LiveStage({
       const cam = r?.localParticipant.getTrackPublication(lk.Track.Source.Camera)?.track as
         LocalVideoTrack | undefined;
       if (document.visibilityState === "hidden") {
-        if (cam && !cam.isMuted) {
+        // Only phones stop the camera in the background; a computer keeps it running, and
+        // while sharing the screen the page is hidden on purpose.
+        const phone = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+        if (phone && !isSharingScreen() && cam && !cam.isMuted) {
           paused = true;
           await cam.mute().catch(() => {});
           bump();
@@ -469,7 +523,7 @@ export function LiveStage({
       }
       if (paused && cam) {
         paused = false;
-        if (cam.mediaStreamTrack.readyState === "ended") await cam.restartTrack().catch(() => {});
+        if (sourceTrack(cam)?.readyState === "ended") await cam.restartTrack().catch(() => {});
         await cam.unmute().catch(() => {});
         bump();
       }
@@ -582,7 +636,7 @@ export function LiveStage({
   const [oldApp, setOldApp] = useState(false);
   useEffect(() => {
     if (!publishing || typeof navigator === "undefined") return;
-    if (!androidAppBelow(navigator.userAgent, "1.0.9")) return;
+    if (!androidAppBelow(navigator.userAgent, "1.0.10")) return;
     if (sessionStorage.getItem("kt-old-app-note")) return;
     setOldApp(true);
   }, [publishing]);
@@ -768,6 +822,8 @@ export function LiveStage({
   const selfCamera = Boolean(videoOf(self));
   const selfMic = micOn(self);
   const selfScreen = Boolean(screenOf(self));
+  // While this page shares its screen, the room never counts as away (see community-room).
+  useEffect(() => (selfScreen ? holdScreenShare() : undefined), [selfScreen]);
   const onStage = publishing && state === "connected";
   // Beauty look (Settings switch, remembered on this device) on the camera you publish.
   const beauty = useBeauty();

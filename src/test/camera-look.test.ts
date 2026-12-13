@@ -11,7 +11,15 @@ describe("camera look (beauty + masks)", () => {
 
   it("defaults to the natural look with no mask", async () => {
     const { getCameraLook } = await fresh();
-    expect(getCameraLook()).toEqual({ beauty: "natural", mask: "none", filter: "none" });
+    expect(getCameraLook()).toEqual({
+      beauty: "natural",
+      mask: "none",
+      filter: "none",
+      intensity: 80,
+      smooth: 60,
+      bright: 40,
+      fx: "none",
+    });
   });
 
   it("reads the old on switch as natural and keeps off as off", async () => {
@@ -24,9 +32,42 @@ describe("camera look (beauty + masks)", () => {
   it("remembers glow and a mask, and ignores an unknown mask", async () => {
     const m = await fresh();
     m.setCameraLook({ beauty: "glow", mask: "panda" });
-    expect((await fresh()).getCameraLook()).toEqual({ beauty: "glow", mask: "panda", filter: "none" });
+    expect((await fresh()).getCameraLook()).toMatchObject({
+      beauty: "glow",
+      mask: "panda",
+      filter: "none",
+    });
     localStorage.setItem("kt-mask", "nope");
     expect((await fresh()).getCameraLook().mask).toBe("none");
+  });
+});
+
+describe("filters, sliders and effects", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("remembers a filter, its intensity, the beauty sliders and an effect", async () => {
+    const m = await fresh();
+    m.setCameraLook({ filter: "cinema", intensity: 55, smooth: 90, bright: 10, fx: "hearts" });
+    const look = (await fresh()).getCameraLook();
+    expect(look).toMatchObject({
+      filter: "cinema",
+      intensity: 55,
+      smooth: 90,
+      bright: 10,
+      fx: "hearts",
+    });
+    expect(m.lookNeedsProcessor({ ...look, beauty: "off", filter: "none", mask: "none" })).toBe(
+      true,
+    );
+  });
+
+  it("ignores unknown or broken stored values", async () => {
+    localStorage.setItem("kt-color", "nope");
+    localStorage.setItem("kt-fx", "boom");
+    localStorage.setItem("kt-color-level", "abc");
+    localStorage.setItem("kt-smooth", "400");
+    const look = (await fresh()).getCameraLook();
+    expect(look).toMatchObject({ filter: "none", fx: "none", intensity: 80, smooth: 100 });
   });
 });
 

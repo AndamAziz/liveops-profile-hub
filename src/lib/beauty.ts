@@ -11,6 +11,10 @@ import {
 } from "./camera-masks";
 import { blendFace, faceFromLandmarks, type Face } from "./face-gifts";
 import { loadFaceLandmarker, nextStamp } from "./face-track";
+import { COLOR_FILTERS, DEFAULT_INTENSITY, paintColor, type ColorFilter } from "./color-filters";
+import { CAMERA_FX, createFxPainter, type CameraFx } from "./camera-fx";
+
+export { COLOR_FILTERS, paintColor, type ColorFilter };
 
 /**
  * A light "beauty" look for the publisher's camera: the picture is mixed with a soft copy of
@@ -30,42 +34,61 @@ export const BEAUTY_PROCESSOR = "kt-beauty";
 /** Beauty level: `natural` (the default look), `glow` (the special face look) or off. */
 export const BEAUTY_LEVELS = ["off", "natural", "glow"] as const;
 export type BeautyLevel = (typeof BEAUTY_LEVELS)[number];
-/**
- * Colour filters (TikTok's "Filters" row), painted with canvas blend modes only (no ctx.filter,
- * which Safari lacks), so they look the same on every phone.
- */
-export const COLOR_FILTERS = [
-  "none",
-  "warm",
-  "cool",
-  "vivid",
-  "pink",
-  "fresh",
-  "vintage",
-  "moody",
-  "bw",
-] as const;
-export type ColorFilter = (typeof COLOR_FILTERS)[number];
-export type CameraLook = { beauty: BeautyLevel; mask: CameraMask; filter: ColorFilter };
+export type CameraLook = {
+  beauty: BeautyLevel;
+  mask: CameraMask;
+  filter: ColorFilter;
+  /** Filter intensity, TikTok's 0-100 slider (80 = as designed). */
+  intensity: number;
+  /** Beauty sliders, 0-100: skin smoothing and brightening. */
+  smooth: number;
+  bright: number;
+  /** A moving effect drawn over the picture. */
+  fx: CameraFx;
+};
+const FX_KEY = "kt-fx";
+const LEVEL_KEY = "kt-color-level";
+const SMOOTH_KEY = "kt-smooth";
+const BRIGHT_KEY = "kt-bright";
+export const DEFAULT_SMOOTH = 60;
+export const DEFAULT_BRIGHT = 40;
+
+function num(v: string | null, fallback: number): number {
+  const n = v === null ? NaN : Number(v);
+  return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : fallback;
+}
 
 const listeners = new Set<() => void>();
 let current: CameraLook | undefined;
 
+const BASE = {
+  intensity: DEFAULT_INTENSITY,
+  smooth: DEFAULT_SMOOTH,
+  bright: DEFAULT_BRIGHT,
+  fx: "none" as CameraFx,
+};
+
 function read(): CameraLook {
-  if (typeof window === "undefined") return { beauty: "off", mask: "none", filter: "none" };
+  if (typeof window === "undefined")
+    return { beauty: "off", mask: "none", filter: "none", ...BASE };
   try {
     const b = localStorage.getItem(KEY);
     // Natural is on by default; "1" is how the old on/off switch remembered it.
     const beauty: BeautyLevel = b === "off" ? "off" : b === "glow" ? "glow" : "natural";
     const m = localStorage.getItem(MASK_KEY) as CameraMask | null;
     const c = localStorage.getItem(COLOR_KEY) as ColorFilter | null;
+    const fx = localStorage.getItem(FX_KEY) as CameraFx | null;
     return {
       beauty,
       mask: m && CAMERA_MASKS.includes(m) ? m : "none",
       filter: c && COLOR_FILTERS.includes(c) ? c : "none",
+      intensity: num(localStorage.getItem(LEVEL_KEY), DEFAULT_INTENSITY),
+      smooth: num(localStorage.getItem(SMOOTH_KEY), DEFAULT_SMOOTH),
+      bright: num(localStorage.getItem(BRIGHT_KEY), DEFAULT_BRIGHT),
+      fx: fx && CAMERA_FX.includes(fx) ? fx : "none",
     };
   } catch {
-    return { beauty: "natural", mask: "none", filter: "none" };
+    return { beauty: "natural", mask: "none", filter: "none", ...BASE };
   }
 }
 
@@ -81,6 +104,11 @@ export function setCameraLook(next: Partial<CameraLook>) {
     else localStorage.setItem(MASK_KEY, look.mask);
     if (look.filter === "none") localStorage.removeItem(COLOR_KEY);
     else localStorage.setItem(COLOR_KEY, look.filter);
+    if (look.fx === "none") localStorage.removeItem(FX_KEY);
+    else localStorage.setItem(FX_KEY, look.fx);
+    localStorage.setItem(LEVEL_KEY, String(look.intensity));
+    localStorage.setItem(SMOOTH_KEY, String(look.smooth));
+    localStorage.setItem(BRIGHT_KEY, String(look.bright));
   } catch {
     /* not remembered, still applied for this visit */
   }
@@ -100,7 +128,7 @@ function subscribe(l: () => void) {
   };
 }
 
-const OFF: CameraLook = { beauty: "off", mask: "none", filter: "none" };
+const OFF: CameraLook = { beauty: "off", mask: "none", filter: "none", ...BASE };
 
 export function useCameraLook(): CameraLook {
   return useSyncExternalStore(subscribe, getCameraLook, () => OFF);
@@ -108,7 +136,9 @@ export function useCameraLook(): CameraLook {
 
 /** True when the look needs the processor (beauty, a colour filter or a mask). */
 export function lookNeedsProcessor(look: CameraLook): boolean {
-  return look.beauty !== "off" || look.mask !== "none" || look.filter !== "none";
+  return (
+    look.beauty !== "off" || look.mask !== "none" || look.filter !== "none" || look.fx !== "none"
+  );
 }
 
 /** True while any camera filter (beauty, colour or a mask) is on, so the processor runs. */
@@ -137,7 +167,7 @@ const SOFT_SCALE = 4;
 /** Extra softening of the small copy, in its own pixels (about 6px on a 720p frame). */
 const SOFT_BLUR = 1.5;
 /** How much of the soft copy is mixed in through `lighten` (smooths dark spots and lines). */
-const SMOOTH = 0.62;
+const SMOOTH = 0.5;
 /** A warm white laid over with `soft-light`: brighter, fresher skin without washing out. */
 const GLOW = 0.16;
 const GLOW_COLOR = "rgb(255, 238, 228)";
@@ -155,75 +185,31 @@ export function paintBeauty(
   source: CanvasImageSource,
   w: number,
   h: number,
+  smooth = DEFAULT_SMOOTH,
+  bright = DEFAULT_BRIGHT,
+  /** Re-blur the soft copy this frame (the processor does it every other frame: skin moves
+   * slowly, and the blur is the costly part on phones). */
+  refreshSoft = true,
 ) {
   const soft = softCtx.canvas;
-  softCtx.filter = `blur(${SOFT_BLUR}px)`;
-  softCtx.drawImage(source, 0, 0, soft.width, soft.height);
-  softCtx.filter = "none";
+  if (refreshSoft) {
+    softCtx.filter = `blur(${SOFT_BLUR}px)`;
+    softCtx.drawImage(source, 0, 0, soft.width, soft.height);
+    softCtx.filter = "none";
+  }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "source-over";
   ctx.drawImage(source, 0, 0, w, h);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
-  ctx.globalAlpha = SMOOTH;
+  // The sliders scale the designed amounts (60 smoothing = 0.5, 40 brightening = 0.16).
+  ctx.globalAlpha = Math.min(0.85, (SMOOTH * smooth) / DEFAULT_SMOOTH);
   ctx.globalCompositeOperation = "lighten";
   ctx.drawImage(soft, 0, 0, w, h);
-  ctx.globalAlpha = GLOW;
+  ctx.globalAlpha = Math.min(0.42, (GLOW * bright) / DEFAULT_BRIGHT);
   ctx.globalCompositeOperation = "soft-light";
   ctx.fillStyle = GLOW_COLOR;
   ctx.fillRect(0, 0, w, h);
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = "source-over";
-}
-
-function blend(ctx: Ctx2D, op: GlobalCompositeOperation, color: string, alpha: number) {
-  ctx.globalAlpha = alpha;
-  ctx.globalCompositeOperation = op;
-  ctx.fillStyle = color;
-  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-}
-
-/** Paints a colour filter over the frame already on `ctx` (blend modes only). */
-export function paintColor(ctx: Ctx2D, kind: ColorFilter, w: number, h: number) {
-  if (kind === "none") return;
-  const c = ctx.canvas;
-  switch (kind) {
-    case "warm":
-      blend(ctx, "soft-light", "rgb(255, 170, 90)", 0.32);
-      break;
-    case "cool":
-      blend(ctx, "soft-light", "rgb(90, 160, 255)", 0.32);
-      break;
-    case "vivid":
-      // The frame over itself through overlay: more contrast and colour.
-      ctx.globalAlpha = 0.35;
-      ctx.globalCompositeOperation = "overlay";
-      ctx.drawImage(c, 0, 0, w, h);
-      break;
-    case "pink":
-      blend(ctx, "soft-light", "rgb(255, 120, 170)", 0.34);
-      blend(ctx, "screen", "rgb(255, 225, 235)", 0.06);
-      break;
-    case "fresh":
-      blend(ctx, "soft-light", "rgb(150, 255, 220)", 0.22);
-      blend(ctx, "screen", "rgb(235, 255, 250)", 0.08);
-      break;
-    case "vintage":
-      blend(ctx, "saturation", "rgb(128, 128, 128)", 0.45);
-      blend(ctx, "color", "rgb(170, 120, 60)", 0.22);
-      blend(ctx, "screen", "rgb(60, 40, 20)", 0.12);
-      break;
-    case "moody":
-      blend(ctx, "saturation", "rgb(128, 128, 128)", 0.3);
-      blend(ctx, "soft-light", "rgb(20, 40, 70)", 0.4);
-      break;
-    case "bw":
-      blend(ctx, "saturation", "rgb(128, 128, 128)", 1);
-      ctx.globalAlpha = 0.2;
-      ctx.globalCompositeOperation = "overlay";
-      ctx.drawImage(c, 0, 0, w, h);
-      break;
-  }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "source-over";
 }
@@ -308,6 +294,8 @@ export function createBeautyProcessor(): TrackProcessor<Track.Kind.Video> {
   const featherCtx = feather.getContext("2d");
   const tinyCtx = document.createElement("canvas").getContext("2d");
   const output = canvas.captureStream(30);
+  const fx = createFxPainter();
+  let tick = 0;
   // Face tracking, only while the glow look or a mask needs it.
   let model: FaceLandmarker | null = null;
   let modelState: "idle" | "loading" | "ready" | "failed" = "idle";
@@ -374,19 +362,21 @@ export function createBeautyProcessor(): TrackProcessor<Track.Kind.Video> {
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
       ctx.drawImage(v, 0, 0, w, h);
-    } else paintBeauty(ctx, softCtx, v, w, h);
+    } else paintBeauty(ctx, softCtx, v, w, h, look.smooth, look.bright, (tick++ & 1) === 0);
     if (look.beauty === "glow" && featherCtx) paintGlow(ctx, featherCtx, softCtx, v, w, h, face);
-    paintColor(ctx, look.filter, w, h);
-    if (look.mask === "none" || !tinyCtx) return;
-    // A mask never lets a face through: until a face is found (or without face tracking),
-    // the whole picture stays blurred.
-    if (!face) {
-      drawHidden(ctx, tinyCtx, v, w, h);
-      return;
+    paintColor(ctx, look.filter, w, h, look.intensity);
+    if (look.mask !== "none" && tinyCtx) {
+      // A mask never lets a face through: until a face is found (or without face tracking),
+      // the whole picture stays blurred.
+      if (!face) drawHidden(ctx, tinyCtx, v, w, h);
+      else {
+        const pose = maskPose(face);
+        if (look.mask === "blur") drawMosaic(ctx, tinyCtx, v, pose);
+        else drawMask(ctx, look.mask, pose);
+      }
     }
-    const pose = maskPose(face);
-    if (look.mask === "blur") drawMosaic(ctx, tinyCtx, v, pose);
-    else drawMask(ctx, look.mask, pose);
+    // Effects come last, so a mirror only ever copies the masked picture.
+    fx.paint(ctx, look.fx, w, h, now);
   }
 
   function loop() {

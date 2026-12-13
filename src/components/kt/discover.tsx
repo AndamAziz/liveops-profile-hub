@@ -191,6 +191,7 @@ type Person = {
   avatar_url: string | null;
   level: number | null;
   following: boolean;
+  follows_you?: boolean;
   followers_count: number;
 };
 
@@ -241,7 +242,15 @@ function CreatorCard({ person }: { person: Person }) {
         }}
       >
         {following ? <Check size={14} /> : <UserPlus size={14} />}
-        {t(following ? "Following" : "Follow")}
+        {t(
+          following
+            ? person.follows_you
+              ? "Friends"
+              : "Following"
+            : person.follows_you
+              ? "Follow back"
+              : "Follow",
+        )}
       </button>
     </div>
   );

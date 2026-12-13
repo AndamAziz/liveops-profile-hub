@@ -153,7 +153,7 @@ export function PersonDetails({
               onClick={() => action(p.following ? "unfollow" : "follow")}
             >
               {p.following ? <UserCheck /> : <UserPlus />}
-              {t(p.following ? "Unfollow" : "Follow")}
+              {t(p.following ? "Unfollow" : p.follows_you ? "Follow back" : "Follow")}
             </Button>
           )}
         </div>

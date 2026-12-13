@@ -155,6 +155,7 @@ import {
   type MatchDraft,
 } from "@/lib/pk-notice";
 import { useAway } from "@/hooks/use-away";
+import { useSharingScreen } from "@/lib/screen-share";
 import { useWakeLock } from "@/hooks/use-wake-lock";
 import { markWatched } from "@/lib/recent-lives";
 import { createChatSender } from "@/lib/chat-send";
@@ -779,7 +780,10 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   // Closing the app (or leaving it in the background) takes you out of the LIVE after a grace —
   // a minute on the stage, so a picture picker or a quick app switch never ends it — and opening
   // it again joins and reconnects. A host away that long ends their LIVE on the server.
-  const away = useAway(onAir ? 60000 : 15000);
+  // Sharing the screen hides this page on purpose (the host looks at another window), so it
+  // never counts as away while the share runs.
+  const sharingScreen = useSharingScreen();
+  const away = useAway(onAir ? 60000 : 15000, sharingScreen);
   // The screen stays on while watching or hosting, like TikTok LIVE.
   useWakeLock(!away);
   useEffect(() => {

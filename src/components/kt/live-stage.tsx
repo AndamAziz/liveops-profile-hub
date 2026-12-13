@@ -19,6 +19,7 @@ import {
   Coins,
 } from "lucide-react";
 import { ScreenShareIcon } from "./room-icons";
+import { holdScreenShare, isSharingScreen } from "@/lib/screen-share";
 import { z } from "zod";
 import { authenticatedApi } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
@@ -454,7 +455,10 @@ export function LiveStage({
       const cam = r?.localParticipant.getTrackPublication(lk.Track.Source.Camera)?.track as
         LocalVideoTrack | undefined;
       if (document.visibilityState === "hidden") {
-        if (cam && !cam.isMuted) {
+        // Only phones stop the camera in the background; a computer keeps it running, and
+        // while sharing the screen the page is hidden on purpose.
+        const phone = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+        if (phone && !isSharingScreen() && cam && !cam.isMuted) {
           paused = true;
           await cam.mute().catch(() => {});
           bump();
@@ -768,6 +772,8 @@ export function LiveStage({
   const selfCamera = Boolean(videoOf(self));
   const selfMic = micOn(self);
   const selfScreen = Boolean(screenOf(self));
+  // While this page shares its screen, the room never counts as away (see community-room).
+  useEffect(() => (selfScreen ? holdScreenShare() : undefined), [selfScreen]);
   const onStage = publishing && state === "connected";
   // Beauty look (Settings switch, remembered on this device) on the camera you publish.
   const beauty = useBeauty();

@@ -41,4 +41,18 @@ describe("useAway", () => {
     act(() => void vi.advanceTimersByTime(60000));
     expect(result.current).toBe(false);
   });
+
+  it("never turns away while the screen is being shared, and counts again after", () => {
+    const { result, rerender } = renderHook(({ hold }) => useAway(60000, hold), {
+      initialProps: { hold: true },
+    });
+    setVisibility("hidden");
+    act(() => void vi.advanceTimersByTime(10 * 60000));
+    expect(result.current).toBe(false);
+    rerender({ hold: false });
+    act(() => void vi.advanceTimersByTime(59000));
+    expect(result.current).toBe(false);
+    act(() => void vi.advanceTimersByTime(2000));
+    expect(result.current).toBe(true);
+  });
 });

@@ -127,6 +127,20 @@ async function startCamera(r: Room) {
   await tunePublishedCamera(r);
 }
 
+/**
+ * How sharp a layer viewers ask for: the screen's real density, but at most 2x on phones.
+ * A 3x phone asking 3x for every tile decodes far more video than its eye can see (and runs
+ * hot); 2x still gets the full 720p layer for a host filling the screen.
+ */
+function videoPixelDensity(): number {
+  const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
+  const phone =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(pointer: coarse)").matches;
+  return phone ? Math.min(dpr, 2) : dpr;
+}
+
 /** Continuous focus/exposure and the main lens's plain zoom on the camera just started. */
 async function tunePublishedCamera(r: Room) {
   for (const pub of r.localParticipant.videoTrackPublications.values()) {
@@ -379,7 +393,10 @@ export function LiveStage({
         sdk.current = lk;
         // Viewers get the layer that matches their real screen pixels (LiveKit's default counts
         // only 1x on 2x screens, so many phones and computers received the soft 360p layer).
-        current = new lk.Room({ adaptiveStream: { pixelDensity: "screen" }, dynacast: true });
+        current = new lk.Room({
+          adaptiveStream: { pixelDensity: videoPixelDensity() },
+          dynacast: true,
+        });
         room.current = current;
         wire(current, lk);
         // A stuck network attempt gives up sooner (LiveKit waits 15s) so the retry comes quicker.

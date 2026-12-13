@@ -1658,8 +1658,6 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const gifters = extras.data?.gifters ?? [];
   // The header shows only top gifters who are still in the LIVE (chat ranks stay LIVE-wide).
   const giftersHere = extras.data?.gifters_here ?? [];
-  /** Coins the host has received in this LIVE: updates as soon as a gift lands. */
-  const hostCoins = extras.data?.received[data.room.host_id] ?? 0;
   const giftCounts = extras.data?.gift_counts ?? {};
   /** The three biggest gifters of this LIVE are "Top 1–3"; everyone else shows a gift count. */
   const topRank = new Map(gifters.slice(0, 3).map((g, i) => [g.user_id, i + 1]));
@@ -1806,10 +1804,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                     <VerifiedTick id={data.room.host_id} size={15} />
                   </strong>
                   <small>
-                    <span className="kt-room-host-coins" title={t("Coins received")}>
-                      <Coins size={11} /> {compactNumber(hostCoins, locale)}
-                    </span>
-                    <span>
+                    {/* TikTok shows the LIVE's likes under the host's name, never their coins. */}
+                    <span className="kt-room-host-likes" title={t("Likes")}>
                       <Heart size={10} fill="currentColor" /> {compactNumber(likes, locale)}
                     </span>
                   </small>

@@ -187,11 +187,16 @@ export function paintBeauty(
   h: number,
   smooth = DEFAULT_SMOOTH,
   bright = DEFAULT_BRIGHT,
+  /** Re-blur the soft copy this frame (the processor does it every other frame: skin moves
+   * slowly, and the blur is the costly part on phones). */
+  refreshSoft = true,
 ) {
   const soft = softCtx.canvas;
-  softCtx.filter = `blur(${SOFT_BLUR}px)`;
-  softCtx.drawImage(source, 0, 0, soft.width, soft.height);
-  softCtx.filter = "none";
+  if (refreshSoft) {
+    softCtx.filter = `blur(${SOFT_BLUR}px)`;
+    softCtx.drawImage(source, 0, 0, soft.width, soft.height);
+    softCtx.filter = "none";
+  }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "source-over";
   ctx.drawImage(source, 0, 0, w, h);
@@ -290,6 +295,7 @@ export function createBeautyProcessor(): TrackProcessor<Track.Kind.Video> {
   const tinyCtx = document.createElement("canvas").getContext("2d");
   const output = canvas.captureStream(30);
   const fx = createFxPainter();
+  let tick = 0;
   // Face tracking, only while the glow look or a mask needs it.
   let model: FaceLandmarker | null = null;
   let modelState: "idle" | "loading" | "ready" | "failed" = "idle";
@@ -356,7 +362,7 @@ export function createBeautyProcessor(): TrackProcessor<Track.Kind.Video> {
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
       ctx.drawImage(v, 0, 0, w, h);
-    } else paintBeauty(ctx, softCtx, v, w, h, look.smooth, look.bright);
+    } else paintBeauty(ctx, softCtx, v, w, h, look.smooth, look.bright, (tick++ & 1) === 0);
     if (look.beauty === "glow" && featherCtx) paintGlow(ctx, featherCtx, softCtx, v, w, h, face);
     paintColor(ctx, look.filter, w, h, look.intensity);
     if (look.mask !== "none" && tinyCtx) {

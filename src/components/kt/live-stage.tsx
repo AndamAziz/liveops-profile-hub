@@ -18,6 +18,7 @@ import {
   Plus,
   ScreenShareOff,
   Coins,
+  Maximize,
 } from "lucide-react";
 import { ScreenShareIcon } from "./room-icons";
 import { holdScreenShare, isSharingScreen } from "@/lib/screen-share";
@@ -191,6 +192,8 @@ export function LiveStage({
   labelHost = false,
   hostSound,
   featured = null,
+  onFullscreen,
+  onHostScreen,
 }: {
   roomId: string;
   host: StageMember;
@@ -200,6 +203,10 @@ export function LiveStage({
   startCamera: boolean;
   /** Gaming mode: offer screen sharing first (browsers only allow it after a tap). */
   startScreen?: boolean;
+  /** Watching a shared screen: the button that turns it into the landscape full screen. */
+  onFullscreen?: (() => void) | undefined;
+  /** Whether the host's shared screen fills the top band (gaming), for the room. */
+  onHostScreen?: ((on: boolean) => void) | undefined;
   hostMuted?: boolean;
   compact?: boolean;
   /** Mutes this stage's audio for the local viewer (a host muting the PK opponent). */
@@ -1055,6 +1062,12 @@ export function LiveStage({
   const panel = !tiled && !compact;
   // The host's shared screen gets its own 16:9 band at the top with the mic guests in a row below.
   const hostScreen = panel && !compact && Boolean(screenOf(participant(lead.id)));
+  const screenReport = useRef(onHostScreen);
+  screenReport.current = onHostScreen;
+  useEffect(() => {
+    screenReport.current?.(hostScreen);
+  }, [hostScreen]);
+  useEffect(() => () => screenReport.current?.(false), []);
   // i is the tile's place (0: the big one); host-only behaviour follows the person, not the place.
   const tile = (m: StageMember, i: number) => {
     const p = participant(m.id);
@@ -1384,6 +1397,20 @@ export function LiveStage({
             {selfScreen ? <ScreenShareOff size={20} /> : <ScreenShareIcon size={20} />}
           </button>
         </div>
+      )}
+      {hostScreen && onFullscreen && (
+        <button
+          type="button"
+          className="kt-stage-full"
+          title={t("Full screen")}
+          aria-label={t("Full screen")}
+          onClick={(e) => {
+            e.stopPropagation();
+            onFullscreen();
+          }}
+        >
+          <Maximize size={18} strokeWidth={2.4} />
+        </button>
       )}
     </section>
   );

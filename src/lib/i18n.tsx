@@ -204,12 +204,21 @@ const words: Record<string, [string, string]> = {
     "مرحبًا بك في بث Kurd Tik! كن لطيفًا واحترم إرشادات المجتمع.",
   ],
   "Who can watch this video": ["کێ دەتوانێت سەیری ئەم ڤیدیۆیە بکات", "من يمكنه مشاهدة هذا الفيديو"],
-  "No videos from friends yet": ["هێشتا هاوڕێکانت ڤیدیۆیان نییە", "لا توجد فيديوهات من الأصدقاء بعد"],
-  "Friends are people you follow who follow you back. Find them in Discover.": ["هاوڕێکانت ئەو کەسانەن کە فۆڵۆیان دەکەیت و ئەوانیش فۆڵۆت دەکەنەوە. لە دیسکەڤەر بیاندۆزەرەوە.", "الأصدقاء هم من تتابعهم ويتابعونك. ابحث عنهم في الاستكشاف."],
+  "No videos from friends yet": [
+    "هێشتا هاوڕێکانت ڤیدیۆیان نییە",
+    "لا توجد فيديوهات من الأصدقاء بعد",
+  ],
+  "Friends are people you follow who follow you back. Find them in Discover.": [
+    "هاوڕێکانت ئەو کەسانەن کە فۆڵۆیان دەکەیت و ئەوانیش فۆڵۆت دەکەنەوە. لە دیسکەڤەر بیاندۆزەرەوە.",
+    "الأصدقاء هم من تتابعهم ويتابعونك. ابحث عنهم في الاستكشاف.",
+  ],
   Suggestions: ["پێشنیارەکان", "اقتراحات"],
   "Recent searches": ["گەڕانەکانی پێشوو", "عمليات البحث الأخيرة"],
   "Clear all": ["سڕینەوەی هەموو", "مسح الكل"],
-  "No people or hashtags match. Tap Search to look in videos.": ["هیچ کەس یان هاشتاگێک نەدۆزرایەوە. دوگمەی گەڕان دابگرە بۆ گەڕان لە ڤیدیۆکاندا.", "لا يوجد أشخاص أو وسوم مطابقة. اضغط بحث للبحث في الفيديوهات."],
+  "No people or hashtags match. Tap Search to look in videos.": [
+    "هیچ کەس یان هاشتاگێک نەدۆزرایەوە. دوگمەی گەڕان دابگرە بۆ گەڕان لە ڤیدیۆکاندا.",
+    "لا يوجد أشخاص أو وسوم مطابقة. اضغط بحث للبحث في الفيديوهات.",
+  ],
   "Watch LIVE now": ["ئێستا لایڤ ببینە", "شاهد البث المباشر الآن"],
   "You're all caught up": ["هەمووت بینی", "لقد شاهدت كل شيء"],
   "Your stage.": ["شانۆی تۆ.", "مسرحك."],
@@ -723,7 +732,10 @@ const words: Record<string, [string, string]> = {
   "You are on stage": ["تۆ لەسەر مایکیت", "أنت على المسرح"],
   "wants to battle you": ["دەیەوێت بەتڵت لەگەڵ بکات", "يريد معركة معك"],
   "Share a moment": ["ساتێک هاوبەش بکە", "شارك لحظة"],
-  "Your followers see it for 24 hours": ["فۆڵۆوەرەکانت ٢٤ کاتژمێر دەیبینن", "يراها متابعوك لمدة 24 ساعة"],
+  "Your followers see it for 24 hours": [
+    "فۆڵۆوەرەکانت ٢٤ کاتژمێر دەیبینن",
+    "يراها متابعوك لمدة 24 ساعة",
+  ],
   Video: ["ڤیدیۆ", "فيديو"],
   "up to 60s": ["تا ٦٠ چرکە", "حتى 60 ثانية"],
   "Write a caption…": ["شتێک بنووسە…", "اكتب تعليقًا…"],
@@ -1211,6 +1223,11 @@ const words: Record<string, [string, string]> = {
   "Blue team won": ["تیمی شین بردیەوە", "الفريق الأزرق فاز"],
   Winners: ["براوەکان", "الفائزون"],
   "Red team": ["تیمی سوور", "الفريق الأحمر"],
+  "Lock screen": ["قوفڵکردنی شاشە", "قفل الشاشة"],
+  "Unlock screen": ["کردنەوەی شاشە", "فتح الشاشة"],
+  "Hide comments": ["شاردنەوەی کۆمێنتەکان", "إخفاء التعليقات"],
+  "Show comments": ["پیشاندانی کۆمێنتەکان", "إظهار التعليقات"],
+  Back: ["گەڕانەوە", "رجوع"],
   "Blue team": ["تیمی شین", "الفريق الأزرق"],
   "This browser cannot share the screen. Use a computer browser (Chrome, Edge or Firefox) to stream PC games. Phone games such as PUBG MOBILE need the Kurd Tik app.":
     [

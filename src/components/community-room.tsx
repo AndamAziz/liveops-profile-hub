@@ -59,6 +59,11 @@ import {
   Maximize2,
   Minimize2,
   Dices,
+  ChevronLeft,
+  Lock,
+  LockOpen,
+  MessageCircle,
+  MessageCircleOff,
 } from "lucide-react";
 import {
   authenticatedApi,
@@ -139,6 +144,7 @@ import { isFaceGift } from "@/lib/face-gifts";
 import { preloadVideoGifts, VIDEO_GIFT_KEYS, videoGift } from "@/lib/video-gifts";
 import { readLiveMode, type LiveMode } from "@/lib/live-mode";
 import { mergeFeed, type FeedLine } from "@/lib/chat-feed";
+import { enterLandscape, exitLandscape, onFullscreenLeft } from "@/lib/landscape";
 import { GiftBoxIcon, GuestsIcon, MatchIcon, ShareArrowIcon, WaveIcon } from "./kt/room-icons";
 import { compactNumber } from "@/lib/video-queries";
 import { battleSnapshotSchema, type LiveSnapshot } from "@/lib/phase3-schemas";
@@ -656,9 +662,33 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const onAir = p.is_host || mySeat?.status === "active";
   const ending = useRef(false);
   // A sheet, card or menu is open: the phone's Back closes it (TikTok style) instead of leaving.
-  const overlayOpen = Boolean(sheet || profile || actionsFor || menuFor || pointsFor || teamFor);
+  // Gaming LIVE watched in landscape full screen (TikTok style), see src/lib/landscape.ts.
+  const [hostScreen, setHostScreen] = useState(false);
+  const [land, setLand] = useState(false);
+  const [landChat, setLandChat] = useState(false);
+  const [landLocked, setLandLocked] = useState(false);
+  const landOn = land && hostScreen && !data.battle;
+  useEffect(() => {
+    if (!landOn) return undefined;
+    void enterLandscape();
+    const off = onFullscreenLeft(() => setLand(false));
+    return () => {
+      off();
+      exitLandscape();
+    };
+  }, [landOn]);
+  useEffect(() => {
+    if (!land) {
+      setLandChat(false);
+      setLandLocked(false);
+    }
+  }, [land]);
+  const overlayOpen = Boolean(
+    sheet || profile || actionsFor || menuFor || pointsFor || teamFor || landOn,
+  );
   const dismissOnly = useRef(false);
   function closeOverlays() {
+    setLand(false);
     setSheet("");
     setProfile(null);
     setActionsFor(null);
@@ -1845,9 +1875,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       {p.is_host && <HostChannel selfId={selfId} />}
       <div
         ref={roomEl}
-        className={`kt-room ${battle ? "has-battle" : ""} ${clean ? "is-clean" : ""} ${typing ? "is-typing" : ""}`}
-        onTouchStart={onSwipeStart}
-        onTouchEnd={onSwipeEnd}
+        className={`kt-room ${battle ? "has-battle" : ""} ${clean && !landOn ? "is-clean" : ""} ${typing ? "is-typing" : ""} ${landOn ? "is-land" : ""} ${landOn && landChat ? "is-land-chat" : ""} ${landOn && landLocked ? "is-land-locked" : ""}`}
+        onTouchStart={landOn ? undefined : onSwipeStart}
+        onTouchEnd={landOn ? undefined : onSwipeEnd}
       >
         <div className="kt-room-stage" ref={stageRef}>
           <div
@@ -1892,6 +1922,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 publishing={publishing}
                 startCamera={p.is_host ? hostCamera : mySeat?.media === "video"}
                 startScreen={p.is_host && liveMode === "screen"}
+                onHostScreen={setHostScreen}
+                onFullscreen={!p.is_host && !landOn ? () => setLand(true) : undefined}
                 hostMuted={!p.is_host && Boolean(mySeat?.host_muted)}
                 away={away}
                 onPoints={setPointsFor}
@@ -1935,6 +1967,47 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             {p.is_host && <LiveCountdown roomId={roomId} />}
           </div>
           <div className="kt-room-shade" />
+          {landOn && (
+            <div className="kt-land-ui">
+              <button
+                type="button"
+                className="kt-land-back"
+                aria-label={t("Back")}
+                onClick={() => setLand(false)}
+              >
+                <ChevronLeft size={26} />
+              </button>
+              <button
+                type="button"
+                className={`kt-land-lock ${landLocked ? "is-on" : ""}`}
+                aria-label={t(landLocked ? "Unlock screen" : "Lock screen")}
+                title={t(landLocked ? "Unlock screen" : "Lock screen")}
+                onClick={() => setLandLocked((v) => !v)}
+              >
+                {landLocked ? <Lock size={22} /> : <LockOpen size={22} />}
+              </button>
+              <div className="kt-land-actions">
+                <button
+                  type="button"
+                  className="kt-room-round kt-room-gift"
+                  aria-label={t("Gift")}
+                  title={t("Gift")}
+                  onClick={() => setSheet("gift")}
+                >
+                  <GiftBoxIcon size={25} />
+                </button>
+                <button
+                  type="button"
+                  className={`kt-room-round kt-land-chat ${landChat ? "is-on" : ""}`}
+                  aria-label={t(landChat ? "Hide comments" : "Show comments")}
+                  title={t(landChat ? "Hide comments" : "Show comments")}
+                  onClick={() => setLandChat((v) => !v)}
+                >
+                  {landChat ? <MessageCircleOff size={22} /> : <MessageCircle size={22} />}
+                </button>
+              </div>
+            </div>
+          )}
 
           <header className="kt-room-top">
             {milestone && (

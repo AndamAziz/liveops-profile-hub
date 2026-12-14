@@ -4359,3 +4359,5 @@ html.kt-pip .kt-room { --pk-top: 0px !important; --pk-h: calc(100dvh - 30px) !im
 @keyframes kt-tw-spin{to{transform:rotate(360deg)}}
 @keyframes kt-tw-fall{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(460px) rotate(540deg)}}
 @media (pointer:coarse){.kt-team-win-rays{animation-duration:18s}}
+.kt-team-more{display:grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:999px;font-size:10px;font-weight:800;color:#fff;background:oklch(0.2 0.01 285/.8)}
+.kt-team-win-people{max-height:46vh;overflow-y:auto;scrollbar-width:none;padding-top:12px}

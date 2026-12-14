@@ -41,7 +41,7 @@ export function TeamMatchBar({
           : "lose";
   const faces = (list: typeof a, side: 1 | 2) => (
     <div className={`kt-team-faces is-${side === 1 ? "red" : "blue"}`}>
-      {list.slice(0, 5).map((m) => (
+      {list.slice(0, 6).map((m) => (
         <button
           key={m.user_id}
           type="button"
@@ -51,6 +51,7 @@ export function TeamMatchBar({
           <Avatar src={m.avatar_url} name={m.name} size={22} />
         </button>
       ))}
+      {list.length > 6 && <span className="kt-team-more">+{list.length - 6}</span>}
       {verdict(side) && (
         <span className={`kt-team-verdict is-${verdict(side)}`}>
           {verdict(side) === "win" ? (
@@ -137,7 +138,7 @@ export function TeamWinCelebration({ team }: { team: Team }) {
         </span>
         <small className="kt-team-win-label">{t("Winners")}</small>
         <ul className="kt-team-win-people">
-          {winners.slice(0, 6).map((m, i) => (
+          {winners.map((m, i) => (
             <li key={m.user_id} style={{ animationDelay: `${0.5 + i * 0.12}s` }}>
               <span className="kt-team-win-face">
                 <Crown size={16} className="kt-team-win-mini" aria-hidden="true" />

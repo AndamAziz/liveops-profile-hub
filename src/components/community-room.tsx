@@ -918,6 +918,32 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     return () => clearInterval(timer);
   }, [query]);
 
+  // A finished red / blue team match gets a chat line too: "Red team won the match · MVP".
+  const teamAnnounced = useRef(new Set<string>());
+  const finishedTeam = p.team?.phase === "ended" && p.team.winner_team ? p.team : null;
+  useEffect(() => {
+    if (!finishedTeam || teamAnnounced.current.has(finishedTeam.id)) return;
+    teamAnnounced.current.add(finishedTeam.id);
+    if (Date.now() - Date.parse(finishedTeam.ends_at) > 90000) return;
+    const side = finishedTeam.winner_team;
+    const top = finishedTeam.members
+      .filter((m) => m.team === side)
+      .sort((x, y) => y.score - x.score)[0];
+    pushFeed([
+      {
+        id: `team-${finishedTeam.id}`,
+        kind: "result",
+        at: Date.now(),
+        userId: "",
+        name: t(side === 1 ? "Red team" : "Blue team"),
+        avatar: null,
+        level: null,
+        ...(top && top.score > 0 ? { mvp: top.name } : {}),
+      },
+    ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finishedTeam?.id]);
+
   function pushFeed(lines: FeedLine[]) {
     if (!lines.length) return;
     setFeed((list) => mergeFeed(list, lines));

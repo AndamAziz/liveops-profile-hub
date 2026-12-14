@@ -1,7 +1,21 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Eye, ImagePlus, LoaderCircle, Mic, Plus, Trash2, X, Clock } from "lucide-react";
+import {
+  Clock,
+  Eye,
+  Film,
+  ImageIcon,
+  ImagePlus,
+  LoaderCircle,
+  Mic,
+  Plus,
+  RefreshCw,
+  Send,
+  Trash2,
+  Type,
+  X,
+} from "lucide-react";
 import { stories } from "@/lib/stories.functions";
 import type { FollowingLive, StoryGroup } from "@/lib/stories-schemas";
 import { storyViewersSchema } from "@/lib/stories-schemas";
@@ -435,18 +449,27 @@ function StoryViewer({
             ))}
           </div>
           <div className="kt-story-head">
-            <span className="kt-story-face">
-              <Avatar src={group.avatar_url} name={group.name} size={36} />
-            </span>
-            <span className="kt-story-who">
-              <strong data-fit-row>
-                <FitName name={group.name} className="kt-story-name" />
-                <LevelBadge level={group.level} userId={group.user_id} />
-              </strong>
-              <small>
-                <Clock size={11} /> {timeAgo(story.created_at, locale)}
-              </small>
-            </span>
+            <Link
+              to="/profile/$userId"
+              params={{ userId: group.user_id }}
+              className="kt-story-author"
+              aria-label={group.name}
+              onClick={close}
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              <span className="kt-story-face">
+                <Avatar src={group.avatar_url} name={group.name} size={36} />
+              </span>
+              <span className="kt-story-who">
+                <strong data-fit-row>
+                  <FitName name={group.name} className="kt-story-name" />
+                  <LevelBadge level={group.level} userId={group.user_id} />
+                </strong>
+                <small>
+                  <Clock size={11} /> {timeAgo(story.created_at, locale)}
+                </small>
+              </span>
+            </Link>
             {group.live_room && (
               <Link
                 to="/room/$roomId"
@@ -592,6 +615,17 @@ export function StoryComposer({
     }
   }
 
+  const isVideo = file?.type.startsWith("video/") ?? false;
+  function pick(kind: "image" | "video") {
+    const input = picker.current;
+    if (!input) return;
+    input.accept = Object.keys(EXT)
+      .filter((m) => m.startsWith(`${kind}/`))
+      .join(",");
+    input.value = "";
+    input.click();
+  }
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={t("Add to story")}>
       <div className="kt-story-compose">
@@ -603,55 +637,98 @@ export function StoryComposer({
           onChange={(e) => choose(e.target.files?.[0])}
         />
         {file ? (
-          <button
-            type="button"
-            className="kt-story-preview"
-            onClick={() => picker.current?.click()}
-            aria-label={t("Choose a photo or video")}
-          >
-            {file.type.startsWith("video/") ? (
+          <div className="kt-sc-stage">
+            {isVideo ? (
               <video src={preview} muted autoPlay loop playsInline />
             ) : (
-              <img src={preview} alt="" />
+              <>
+                <img className="kt-sc-blur" src={preview} alt="" aria-hidden="true" />
+                <img src={preview} alt="" />
+              </>
             )}
-          </button>
+            <span className="kt-sc-kind">
+              {isVideo ? <Film size={13} /> : <ImageIcon size={13} />}
+              {isVideo ? t("Video") : t("Photo")}
+            </span>
+            <button
+              type="button"
+              className="kt-sc-change"
+              disabled={progress !== null}
+              onClick={() => pick(isVideo ? "video" : "image")}
+            >
+              <RefreshCw size={14} /> {t("Change")}
+            </button>
+            {caption.trim() && <p className="kt-sc-cap">{caption}</p>}
+            {progress !== null && (
+              <span className="kt-sc-upload">
+                <LoaderCircle className="spinner" size={26} />
+                <b>{Math.round(progress * 100)}%</b>
+              </span>
+            )}
+          </div>
         ) : (
-          <button type="button" className="kt-story-pick" onClick={() => picker.current?.click()}>
-            <ImagePlus size={34} />
-            <strong>{t("Choose a photo or video")}</strong>
-            <small>{t("Videos up to 60 seconds")}</small>
-          </button>
+          <div className="kt-sc-empty">
+            <span className="kt-sc-orb">
+              <ImagePlus size={30} />
+            </span>
+            <strong>{t("Share a moment")}</strong>
+            <small>{t("Your followers see it for 24 hours")}</small>
+            <div className="kt-sc-picks">
+              <button type="button" onClick={() => pick("image")}>
+                <ImageIcon size={19} />
+                <span>{t("Photo")}</span>
+              </button>
+              <button type="button" onClick={() => pick("video")}>
+                <Film size={19} />
+                <span>{t("Video")}</span>
+                <small>{t("up to 60s")}</small>
+              </button>
+            </div>
+          </div>
         )}
-        <input
-          className="kt-input"
-          value={caption}
-          maxLength={150}
-          placeholder={t("Caption")}
-          aria-label={t("Caption")}
-          onChange={(e) => setCaption(e.target.value)}
-        />
-        <p className="kt-story-note">
-          <Clock size={13} /> {t("Disappears after 24 hours")}
-        </p>
+        <label className="kt-sc-field">
+          <Type size={16} />
+          <input
+            value={caption}
+            maxLength={150}
+            placeholder={t("Write a caption…")}
+            aria-label={t("Caption")}
+            disabled={progress !== null}
+            onChange={(e) => setCaption(e.target.value)}
+          />
+          <small>{caption.length}/150</small>
+        </label>
         {error && (
           <p className="kt-error" role="alert">
             {error}
           </p>
         )}
-        <button
-          type="button"
-          className="kt-btn kt-btn-grad"
-          disabled={!file || progress !== null}
-          onClick={() => void post()}
-        >
-          {progress !== null ? (
-            <>
-              <LoaderCircle className="spinner" size={17} /> {Math.round(progress * 100)}%
-            </>
-          ) : (
-            t("Post story")
-          )}
-        </button>
+        <div className="kt-sc-foot">
+          <span className="kt-sc-note">
+            <Clock size={13} /> {t("Disappears after 24 hours")}
+          </span>
+          <button
+            type="button"
+            className="kt-sc-post"
+            disabled={!file || progress !== null}
+            onClick={() => void post()}
+            style={
+              progress !== null
+                ? ({ "--p": `${Math.round(progress * 100)}%` } as CSSProperties)
+                : undefined
+            }
+          >
+            {progress !== null ? (
+              <>
+                <LoaderCircle className="spinner" size={17} /> {Math.round(progress * 100)}%
+              </>
+            ) : (
+              <>
+                <Send size={16} /> {t("Post story")}
+              </>
+            )}
+          </button>
+        </div>
       </div>
     </Sheet>
   );

@@ -4233,3 +4233,45 @@ html.kt-pip .kt-room { --pk-top: 0px !important; --pk-h: calc(100dvh - 30px) !im
   .kt-live-tile-wave i, .kt-stage .kt-stage-mini .kt-mini .kt-tile.is-speaking, .kt-battle-spark,
   .kt-skeleton, .kt-live-tap b, .kt-pk-addhosts .is-waiting, .kt-entrance-trail { animation: none !important; }
 }
+/* Story viewer: the author (picture + name) opens their profile. */
+.kt-story-author { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 9px; color: inherit; text-decoration: none; border-radius: 22px; padding: 2px 8px 2px 2px; margin-inline-start: -2px; -webkit-tap-highlight-color: transparent; transition: background .15s; }
+.kt-story-author:hover, .kt-story-author:focus-visible { background: oklch(1 0 0 / .12); outline: none; }
+.kt-story-author:active { background: oklch(1 0 0 / .18); }
+.kt-story-author > .kt-story-face { flex: 0 0 auto; display: grid; padding: 1.5px; border-radius: 50%; background: #fff; }
+.kt-story-author > .kt-story-who { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
+/* Story composer */
+.kt-story-compose { display: grid; gap: 14px; }
+.kt-sc-empty { position: relative; display: grid; justify-items: center; align-content: center; gap: 6px; text-align: center; min-height: min(46svh, 380px); padding: 26px 18px 20px; border-radius: 22px; overflow: hidden; background: radial-gradient(120% 70% at 50% 0%, oklch(0.65 0.235 12 / .22), transparent 60%), radial-gradient(90% 60% at 100% 100%, oklch(0.7 0.16 230 / .14), transparent 60%), oklch(0.2 0.01 300); border: 1px solid oklch(1 0 0 / .08); }
+.kt-sc-orb { display: grid; place-items: center; width: 74px; height: 74px; margin-bottom: 8px; border-radius: 50%; color: #fff; background: linear-gradient(135deg, #fe2c55, #ff5c8a 55%, #ffb36b); box-shadow: 0 10px 30px oklch(0.65 0.235 12 / .45), inset 0 1px 0 oklch(1 0 0 / .35); }
+.kt-sc-empty > strong { font-size: 18px; font-weight: 800; color: #fff; }
+.kt-sc-empty > small { font-size: 13px; color: oklch(1 0 0 / .66); }
+.kt-sc-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(100%, 320px); margin-top: 18px; }
+.kt-sc-picks button { display: grid; justify-items: center; align-content: center; gap: 3px; padding: 14px 8px 12px; border-radius: 16px; color: #fff; background: oklch(1 0 0 / .08); border: 1px solid oklch(1 0 0 / .12); font-weight: 700; font-size: 14px; transition: background .15s, transform .1s; touch-action: manipulation; }
+.kt-sc-picks button:hover { background: oklch(1 0 0 / .14); }
+.kt-sc-picks button:active { transform: scale(.97); }
+.kt-sc-picks button svg { color: #ff5c8a; margin-bottom: 2px; }
+.kt-sc-picks button small { font-size: 11px; font-weight: 500; color: oklch(1 0 0 / .55); }
+.kt-sc-stage { position: relative; justify-self: center; width: min(100%, calc(min(52svh, 460px) * 9 / 16)); aspect-ratio: 9 / 16; border-radius: 20px; overflow: hidden; background: #000; box-shadow: 0 14px 40px oklch(0 0 0 / .45); isolation: isolate; }
+.kt-sc-stage > img, .kt-sc-stage > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.kt-sc-stage > video { object-fit: cover; }
+.kt-sc-stage > .kt-sc-blur { object-fit: cover; filter: blur(22px) brightness(.55); transform: scale(1.15); }
+.kt-sc-stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(oklch(0 0 0 / .45), transparent 22%, transparent 70%, oklch(0 0 0 / .55)); }
+.kt-sc-kind, .kt-sc-change { position: absolute; z-index: 2; top: 10px; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px; border-radius: 15px; font-size: 12.5px; font-weight: 700; color: #fff; background: oklch(0 0 0 / .45); border: 1px solid oklch(1 0 0 / .18); }
+.kt-sc-kind { inset-inline-start: 10px; }
+.kt-sc-change { inset-inline-end: 10px; touch-action: manipulation; }
+.kt-sc-change:disabled { opacity: .5; }
+.kt-sc-cap { position: absolute; z-index: 2; inset-inline: 12px; bottom: 14px; margin: 0; color: #fff; font-size: 14px; font-weight: 600; line-height: 1.35; text-align: center; text-shadow: 0 1px 3px oklch(0 0 0 / .7); white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.kt-sc-upload { position: absolute; z-index: 3; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; color: #fff; background: oklch(0 0 0 / .5); font-size: 16px; }
+.kt-sc-field { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 14px; border-radius: 14px; background: var(--muted, oklch(1 0 0 / .06)); border: 1px solid oklch(1 0 0 / .08); transition: border-color .15s, box-shadow .15s; }
+.kt-sc-field:focus-within { border-color: #fe2c55; box-shadow: 0 0 0 3px oklch(0.65 0.235 12 / .18); }
+.kt-sc-field > svg { flex: 0 0 auto; color: var(--muted-foreground); }
+.kt-sc-field input { flex: 1; min-width: 0; height: 48px; border: 0; outline: none; background: transparent; color: var(--foreground); font-size: 15px; }
+.kt-sc-field small { flex: 0 0 auto; font-size: 11.5px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.kt-sc-foot { display: grid; gap: 10px; }
+.kt-sc-note { justify-self: center; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 14px; font-size: 12px; color: var(--muted-foreground); background: oklch(1 0 0 / .05); }
+.kt-sc-post { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 50px; border-radius: 14px; overflow: hidden; color: #fff; font-size: 15.5px; font-weight: 800; background: linear-gradient(90deg, #fe2c55, #ff5c8a); box-shadow: 0 8px 22px oklch(0.65 0.235 12 / .35); transition: transform .1s, opacity .15s, box-shadow .15s; touch-action: manipulation; }
+.kt-sc-post:active:not(:disabled) { transform: scale(.98); }
+.kt-sc-post:disabled { opacity: .45; box-shadow: none; }
+.kt-sc-post[style*="--p"] { opacity: 1; background: oklch(0.65 0.235 12 / .35); }
+.kt-sc-post[style*="--p"]::before { content: ""; position: absolute; inset: 0; z-index: -1; width: var(--p); background: linear-gradient(90deg, #fe2c55, #ff5c8a); transition: width .25s; }
+.kt-sc-post { isolation: isolate; }

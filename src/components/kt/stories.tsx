@@ -310,16 +310,18 @@ function StoryViewer({
   // Images advance on a timer; videos follow their playback.
   useEffect(() => {
     if (!story || story.media_type === "video" || paused || viewers) return;
+    // Ten steps a second (the bar glides between them in CSS): re-rendering the viewer every
+    // frame kept phones busy, and warm, for as long as stories played.
     const began = performance.now() - progress * duration;
-    let frame = 0;
-    const tick = (now: number) => {
-      const p = Math.min(1, (now - began) / duration);
+    const timer = setInterval(() => {
+      const p = Math.min(1, (performance.now() - began) / duration);
       setProgress(p);
-      if (p >= 1) next();
-      else frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+      if (p >= 1) {
+        clearInterval(timer);
+        next();
+      }
+    }, 100);
+    return () => clearInterval(timer);
   }, [story?.id, paused, viewers, duration]);
   useEffect(() => {
     const v = video.current;

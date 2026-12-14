@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { LocalVideoTrack } from "livekit-client";
+import { cameraFps } from "./device-heat";
 
 /**
  * Which camera (front `user` or back `environment`) this device uses, remembered so the LIVE
@@ -53,11 +54,22 @@ export function useFacing(): Facing {
  * back camera after a flip.
  */
 export const CAMERA_RESOLUTION = { width: 1280, height: 720, frameRate: 30 } as const;
-const CAMERA_SIZE = {
-  width: { ideal: CAMERA_RESOLUTION.width },
-  height: { ideal: CAMERA_RESOLUTION.height },
-  frameRate: { ideal: CAMERA_RESOLUTION.frameRate },
-};
+
+/** The LIVE camera size with this device's frame rate (24 on phones, which keeps them cool). */
+export function cameraResolution() {
+  return {
+    width: CAMERA_RESOLUTION.width,
+    height: CAMERA_RESOLUTION.height,
+    frameRate: cameraFps(),
+  };
+}
+function cameraSize() {
+  return {
+    width: { ideal: CAMERA_RESOLUTION.width },
+    height: { ideal: CAMERA_RESOLUTION.height },
+    frameRate: { ideal: cameraFps() },
+  };
+}
 
 /**
  * Lenses that are not the main camera: telephoto (looks zoomed in), ultra-wide, macro, depth,
@@ -184,7 +196,7 @@ export async function tuneCamera(track: MediaStreamTrack | undefined): Promise<v
 
 /** Opens `want` on a published camera at the full LIVE size (never the browser default). */
 function restartAt(track: LocalVideoTrack, pick: { facingMode: Facing } | { deviceId: string }) {
-  return track.restartTrack({ ...pick, resolution: CAMERA_RESOLUTION });
+  return track.restartTrack({ ...pick, resolution: cameraResolution() });
 }
 
 /** Flips a published LiveKit camera to the other side; resolves with the camera now in use. */
@@ -227,7 +239,7 @@ export async function flipLocalCamera(track: LocalVideoTrack): Promise<Facing> {
  * hint first, then the other camera's deviceId if the phone ignored it.
  */
 export async function openCamera(want: Facing, currentId?: string): Promise<MediaStream> {
-  const size = CAMERA_SIZE;
+  const size = cameraSize();
   const stream = await navigator.mediaDevices.getUserMedia({
     video: { ...size, facingMode: want },
     audio: false,

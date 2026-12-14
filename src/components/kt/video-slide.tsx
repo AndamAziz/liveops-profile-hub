@@ -113,18 +113,23 @@ export function VideoSlide({
     if (ref.current) ref.current.muted = muted;
   }, [muted]);
 
-  // Smooth progress bar without re-rendering the slide every frame.
+  // Progress bar without re-rendering the slide: the video's own timeupdate (about 4 a second)
+  // sets it and CSS glides between them. A per-frame loop here ran the whole time a video
+  // played and kept phones warm.
   useEffect(() => {
-    if (!active) return;
-    let frame = 0;
-    const tick = () => {
-      const el = ref.current;
-      if (el && bar.current && el.duration)
+    const el = ref.current;
+    if (!active || !el) return;
+    const update = () => {
+      if (bar.current && el.duration)
         bar.current.style.transform = `scaleX(${el.currentTime / el.duration})`;
-      frame = requestAnimationFrame(tick);
     };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    update();
+    el.addEventListener("timeupdate", update);
+    el.addEventListener("seeked", update);
+    return () => {
+      el.removeEventListener("timeupdate", update);
+      el.removeEventListener("seeked", update);
+    };
   }, [active]);
 
   // Count a view after 2.5 seconds of real playback.

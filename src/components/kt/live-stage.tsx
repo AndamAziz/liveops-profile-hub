@@ -44,7 +44,7 @@ import {
   useBeauty,
 } from "@/lib/beauty";
 import {
-  CAMERA_RESOLUTION,
+  cameraResolution,
   flipLocalCamera,
   getFacing,
   setFacing,
@@ -52,6 +52,7 @@ import {
   tuneCamera,
   useFacing,
 } from "@/lib/camera-facing";
+import { cameraBitrate, cameraFps, publishCodec } from "@/lib/device-heat";
 import { Avatar } from "./avatar";
 import { GiftArt } from "../gift-art";
 
@@ -102,27 +103,33 @@ async function enableCamera(r: Room | null | undefined) {
   }
 }
 
-// A clear 720p picture at 30 fps for everyone (LiveKit's own default sends 720p at ~1.7 Mbps);
-// viewers on small tiles still receive a lower simulcast layer.
-// When the phone or the network is short, keep the picture sharp and drop frames instead
-// (WebRTC's "balanced" default lowers the resolution first, which looks blurry).
-const CAMERA_PUBLISH = {
-  videoEncoding: { maxBitrate: 2_500_000, maxFramerate: 30 },
-  degradationPreference: "maintain-resolution",
-} as const;
+// A clear 720p picture for everyone (LiveKit's own default sends 720p at ~1.7 Mbps); viewers on
+// small tiles still receive a lower simulcast layer. Phones send 24 fps (same bits per frame),
+// and H.264 where the device encodes it in hardware (src/lib/device-heat.ts), which keeps
+// phones cool on both ends. When the phone or the network is short, keep the picture sharp and
+// drop frames instead (WebRTC's "balanced" default lowers the resolution first, which looks
+// blurry).
+async function cameraPublish() {
+  return {
+    videoCodec: await publishCodec(),
+    videoEncoding: { maxBitrate: cameraBitrate(), maxFramerate: cameraFps() },
+    degradationPreference: "maintain-resolution",
+  } as const;
+}
 
 async function startCamera(r: Room) {
   const look = getCameraLook();
   // The camera chosen last (Go LIVE preview or the flip button): front or back, always opened
   // at the full LIVE size (never the browser's 640x480 default, which looked zoomed and soft).
   const facingMode = getFacing();
-  const capture = { facingMode, resolution: CAMERA_RESOLUTION };
+  const capture = { facingMode, resolution: cameraResolution() };
+  const publish = await cameraPublish();
   if (lookNeedsProcessor(look) && beautySupported()) {
     try {
       await r.localParticipant.setCameraEnabled(
         true,
         { ...capture, processor: createBeautyProcessor() },
-        CAMERA_PUBLISH,
+        publish,
       );
       await tunePublishedCamera(r);
       return;
@@ -130,7 +137,7 @@ async function startCamera(r: Room) {
       if (look.mask !== "none") return;
     }
   }
-  await r.localParticipant.setCameraEnabled(true, capture, CAMERA_PUBLISH).catch(() => {});
+  await r.localParticipant.setCameraEnabled(true, capture, publish).catch(() => {});
   await tunePublishedCamera(r);
 }
 

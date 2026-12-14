@@ -4224,3 +4224,12 @@ html.kt-pip .kt-room { --pk-top: 0px !important; --pk-h: calc(100dvh - 30px) !im
 .kt-rs-sale-amt small { font-size: 11.5px; color: var(--muted-foreground); }
 .kt-rs-again { flex: none; height: 32px; padding: 0 10px; border-radius: 10px; font-size: 12.5px; font-weight: 750; background: oklch(1 0 0 / .08); }
 @media (max-width: 420px) { .kt-rs-again { display: none; } }
+/* Cooler phones, part 2: the feed's progress bar glides between the video's own time updates
+   (no per-frame script), and the last loops that repainted or re-laid out every frame on touch
+   devices (talking waves change height, speaking/spark glows animate box-shadow) stay still. */
+.kt-progress-fill { transition: transform .26s linear; }
+.kt-story-bars b { transition: width .1s linear; }
+@media (pointer: coarse) {
+  .kt-live-tile-wave i, .kt-stage .kt-stage-mini .kt-mini .kt-tile.is-speaking, .kt-battle-spark,
+  .kt-skeleton, .kt-live-tap b, .kt-pk-addhosts .is-waiting, .kt-entrance-trail { animation: none !important; }
+}

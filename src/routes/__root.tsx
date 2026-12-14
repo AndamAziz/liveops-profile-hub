@@ -225,7 +225,7 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   const lastIdentity = useRef<string | null>(null);
-  // Screenshots and screen recording are blocked in the Android app everywhere but profiles.
+  // Screenshots and screen recording are allowed everywhere (SCREEN_PROTECTION is off).
   const pathname = useRouterState({ select: (st) => st.location.pathname });
   useSecureScreen(!screenshotAllowed(pathname));
   // Browsers cannot block screenshots; at least videos and LIVE pictures refuse "Save video" there.

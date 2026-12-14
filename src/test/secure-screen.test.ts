@@ -1,13 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
-import { screenshotAllowed, useSecureScreen } from "@/lib/secure-screen";
+import { SCREEN_PROTECTION, screenshotAllowed, useSecureScreen } from "@/lib/secure-screen";
 
 describe("screen protection", () => {
-  it("allows screenshots only on profiles (and admin tools)", () => {
-    expect(screenshotAllowed("/profile/abc")).toBe(true);
-    expect(screenshotAllowed("/admin/users")).toBe(true);
-    for (const p of ["/room/1", "/home", "/live", "/video/9", "/discover", "/", "/profiles-x"]) {
-      expect(screenshotAllowed(p)).toBe(false);
+  it("allows screenshots and screen recording on every page", () => {
+    expect(SCREEN_PROTECTION).toBe(false);
+    for (const p of ["/profile/abc", "/room/1", "/home", "/live", "/video/9", "/discover", "/"]) {
+      expect(screenshotAllowed(p)).toBe(true);
     }
   });
 

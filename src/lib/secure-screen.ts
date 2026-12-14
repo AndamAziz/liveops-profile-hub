@@ -39,9 +39,13 @@ export function useSecureScreen(on = true) {
 }
 
 /**
- * Pages people may screenshot: profiles only (and the owner's admin tools).
- * LIVE rooms, PK battles, the feed's videos and LIVE slides, stories and everything else stay protected.
+ * Screen protection is off: the owner wants everyone free to take screenshots and record the
+ * screen everywhere (LIVE rooms, PK, feed, stories). Setting this back to true restores the
+ * old rule below (profiles and admin tools only) and the story block.
  */
+export const SCREEN_PROTECTION = false;
+
+/** Pages people may screenshot: every page while protection is off, else profiles and admin tools. */
 export function screenshotAllowed(pathname: string) {
-  return /^\/(profile|admin)(\/|$)/.test(pathname);
+  return !SCREEN_PROTECTION || /^\/(profile|admin)(\/|$)/.test(pathname);
 }

@@ -4411,3 +4411,6 @@ html.kt-land,html.kt-land body{overflow:hidden;overscroll-behavior:none}
 .kt-room.is-land-idle .kt-room-top,.kt-room.is-land-idle .kt-land-ui>*{opacity:0;pointer-events:none!important}
 html.kt-land .kt-sheet-overlay{z-index:90}
 html.kt-land .kt-sheet{z-index:91;max-height:min(90vh,90vw)}
+/* sheets opened from the story viewer (Seen by) sit above it */
+body:has(.kt-story-viewer) .kt-sheet-overlay{z-index:90}
+body:has(.kt-story-viewer) .kt-sheet{z-index:91}

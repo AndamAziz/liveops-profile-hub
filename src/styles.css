@@ -4109,3 +4109,6 @@ html.kt-pip .kt-room { --pk-top: 0px !important; --pk-h: calc(100dvh - 30px) !im
 .kt-gift-item .kt-gift-send{position:absolute;inset-inline:0;bottom:0;height:24px;font-size:12.5px;animation:kt-gsend .15s ease-out}
 @keyframes kt-gsend{from{opacity:0}to{opacity:1}}
 @media (hover:none){.kt-gift-item:hover{background:none}.kt-gift-item.is-active:hover{background:oklch(1 0 0 / .09)}}
+/* A video gift whose clip cannot play shows its picture whole for a moment (never stretched) */
+.kt-vgift.is-still .kt-vgift-dim,.kt-vgift.is-still .kt-vgift-shine{visibility:visible}
+.kt-vgift-still{position:absolute;inset:0;margin:auto;height:100%;width:auto;max-width:100%;aspect-ratio:9/16;object-fit:contain;opacity:.85;animation:kt-vgift-in .4s ease both}

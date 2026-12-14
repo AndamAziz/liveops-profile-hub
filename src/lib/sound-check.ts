@@ -2,7 +2,8 @@
  * Watches that the sound of every unmuted microphone on a LIVE stage really arrives on this
  * device (its received bytes keep growing; Opus sends small packets even in silence).
  *
- * - One mic silent for `stall` checks in a row: resubscribe to it once (a stuck subscription).
+ * - One mic silent for `stall` checks in a row: resubscribe to it once (a stuck subscription),
+ *   then not again for `cooldown` checks.
  * - Two or more mics, all silent again after that: this device's own media connection is
  *   broken, so it reconnects (the caller limits how often).
  *
@@ -12,12 +13,14 @@
 export type MicSample = { key: string; bytes: number };
 export type SoundAction = { kind: "resubscribe"; key: string } | { kind: "reconnect" };
 
-export function createSoundWatch(stall = 3) {
+export function createSoundWatch(stall = 3, cooldown = 45) {
   const seen = new Map<
     string,
-    { bytes: number; stalls: number; fixed: boolean; missing: number }
+    { bytes: number; stalls: number; fixed: boolean; missing: number; fixedAt: number }
   >();
+  let tick = 0;
   return (samples: MicSample[]): SoundAction[] => {
+    tick += 1;
     const actions: SoundAction[] = [];
     const keys = new Set(samples.map((s) => s.key));
     // A mic briefly gone (being resubscribed) keeps its history; one gone for good is dropped.
@@ -25,18 +28,22 @@ export function createSoundWatch(stall = 3) {
     for (const s of samples) {
       const prev = seen.get(s.key);
       if (!prev) {
-        seen.set(s.key, { bytes: s.bytes, stalls: 0, fixed: false, missing: 0 });
+        seen.set(s.key, { bytes: s.bytes, stalls: 0, fixed: false, missing: 0, fixedAt: -1e9 });
         continue;
       }
       prev.missing = 0;
       // A renewed subscription starts its byte count again: only growth since then counts.
+      // (a smaller count is a new receiver, not a stall).
       if (s.bytes > prev.bytes) {
         prev.stalls = 0;
         prev.fixed = false;
-      } else prev.stalls += 1;
+      } else if (s.bytes === prev.bytes) prev.stalls += 1;
       prev.bytes = s.bytes;
-      if (prev.stalls >= stall && !prev.fixed) {
+      // At most one resubscribe per mic every `cooldown` checks: renewing a subscription cuts
+      // that mic for a moment, and a mic the sender's own phone stopped is not fixed by it.
+      if (prev.stalls >= stall && !prev.fixed && tick - prev.fixedAt >= cooldown) {
         prev.fixed = true;
+        prev.fixedAt = tick;
         prev.stalls = 0;
         actions.push({ kind: "resubscribe", key: s.key });
       }
@@ -86,7 +93,8 @@ export function mediaVolumeOff(phone: unknown) {
  * The mic guard's decision for one check of this member's own microphone (LiveStage): what to
  * do so a mic they mean to be heard on really sends sound.
  * - "enable": no track, or LiveKit muted it by itself (a failed restart mutes it).
- * - "restart": the browser ended the track, or the OS kept it silent ("muted") for 6s+.
+ * - "restart": the browser ended the track, or the OS kept it silent ("muted") for 6s+
+ *   (20s+ on iPhone, which mutes it briefly during audio interruptions).
  * - "resume": sending was paused (LiveKit pauses upstream while the OS mutes the track) but
  *   the track gives sound again.
  */
@@ -99,11 +107,24 @@ export type MicGuardState = {
   paused: boolean;
   osMutedMs: number;
 };
-export function micGuardAction(s: MicGuardState): "none" | "enable" | "restart" | "resume" {
+export function micGuardAction(
+  s: MicGuardState,
+  ios = false,
+): "none" | "enable" | "restart" | "resume" {
   if (!s.wanted || s.hostMuted) return "none";
   if (!s.hasTrack) return "enable";
-  if (s.ended || s.osMutedMs >= 6000) return "restart";
+  // iPhone mutes the mic during short audio interruptions and unmutes it by itself; restarting
+  // it meanwhile re-opens the audio session and makes every sound on the phone stutter.
+  if (s.ended || s.osMutedMs >= (ios ? 20000 : 6000)) return "restart";
   if (s.muted) return "enable";
   if (s.paused && s.osMutedMs === 0) return "resume";
   return "none";
+}
+
+/** iPhone or iPad (iPadOS reports itself as a Mac with touch). */
+export function isAppleMobile(
+  ua = typeof navigator === "undefined" ? "" : navigator.userAgent,
+  touch = typeof navigator === "undefined" ? 0 : navigator.maxTouchPoints,
+) {
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touch > 1);
 }

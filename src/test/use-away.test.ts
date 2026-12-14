@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAway } from "@/hooks/use-away";
 
 let state: DocumentVisibilityState = "visible";
+let coarse = true;
 function setVisibility(v: DocumentVisibilityState) {
   state = v;
   act(() => {
@@ -14,7 +15,14 @@ describe("useAway", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     state = "visible";
+    coarse = true;
     vi.spyOn(document, "visibilityState", "get").mockImplementation(() => state);
+    window.matchMedia = ((q: string) => ({
+      matches: q.includes("coarse") ? coarse : false,
+      media: q,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as unknown as typeof window.matchMedia;
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -54,5 +62,13 @@ describe("useAway", () => {
     expect(result.current).toBe(false);
     act(() => void vi.advanceTimersByTime(2000));
     expect(result.current).toBe(true);
+  });
+
+  it("never turns away on a computer (another tab keeps the LIVE and the mic going)", () => {
+    coarse = false;
+    const { result } = renderHook(() => useAway(15000));
+    setVisibility("hidden");
+    act(() => void vi.advanceTimersByTime(120000));
+    expect(result.current).toBe(false);
   });
 });

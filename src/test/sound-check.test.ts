@@ -65,13 +65,45 @@ describe("LIVE sound watch", () => {
   });
 
   it("forgets a stall once the sound comes back", () => {
-    const watch = createSoundWatch(2);
+    const watch = createSoundWatch(2, 0);
     watch([{ key: "a", bytes: 1 }]);
     watch([{ key: "a", bytes: 1 }]);
     expect(watch([{ key: "a", bytes: 1 }])).toEqual([{ kind: "resubscribe", key: "a" }]);
     expect(watch([{ key: "a", bytes: 9 }])).toEqual([]);
     watch([{ key: "a", bytes: 9 }]);
     expect(watch([{ key: "a", bytes: 9 }])).toEqual([{ kind: "resubscribe", key: "a" }]);
+  });
+
+  it("resubscribes one mic at most once per cooldown, and a new receiver's lower count is no stall", () => {
+    const watch = createSoundWatch(2, 10);
+    const actions = [];
+    for (let i = 0; i < 3; i++) actions.push(...watch([{ key: "a", bytes: 50 }]));
+    expect(actions).toEqual([{ kind: "resubscribe", key: "a" }]);
+    // the renewed subscription counts from zero again
+    expect(watch([{ key: "a", bytes: 3 }])).toEqual([]);
+    expect(watch([{ key: "a", bytes: 9 }])).toEqual([]);
+    // silent again soon after: no second cut within the cooldown
+    const later = [];
+    for (let i = 0; i < 4; i++) later.push(...watch([{ key: "a", bytes: 9 }]));
+    expect(later).toEqual([]);
+    for (let i = 0; i < 6; i++) later.push(...watch([{ key: "a", bytes: 9 }]));
+    expect(later).toEqual([{ kind: "resubscribe", key: "a" }]);
+  });
+
+  it("gives an iPhone mic longer to come back by itself before restarting it", () => {
+    const s = {
+      wanted: true,
+      hostMuted: false,
+      hasTrack: true,
+      muted: false,
+      ended: false,
+      paused: true,
+      osMutedMs: 8000,
+    };
+    expect(micGuardAction(s)).toBe("restart");
+    expect(micGuardAction(s, true)).toBe("none");
+    expect(micGuardAction({ ...s, osMutedMs: 21000 }, true)).toBe("restart");
+    expect(micGuardAction({ ...s, ended: true, osMutedMs: 0 }, true)).toBe("restart");
   });
 
   it("names the device", () => {

@@ -33,6 +33,7 @@ import {
   deviceKind,
   mediaVolumeOff,
   micGuardAction,
+  isAppleMobile,
 } from "@/lib/sound-check";
 import { isTiledLayout, type StageLayout } from "@/lib/stage-layout";
 import {
@@ -52,7 +53,7 @@ import {
   tuneCamera,
   useFacing,
 } from "@/lib/camera-facing";
-import { cameraBitrate, cameraFps, publishCodec } from "@/lib/device-heat";
+import { cameraBitrate, cameraFps, isPhone, publishCodec } from "@/lib/device-heat";
 import { Avatar } from "./avatar";
 import { GiftArt } from "../gift-art";
 
@@ -660,7 +661,7 @@ export function LiveStage({
 
   // Every unmuted microphone on the stage must really be heard here: each 4s the received
   // sound is checked (a stuck subscription is renewed, a dead connection reconnected at most
-  // every 2 minutes) and a paused player is started again. A short sound report (what arrives
+  // every 5 minutes, never on iPhone) and a paused player is started again. A short sound report (what arrives
   // from each mic, how the phone plays it) goes to the server once per connection and after
   // each repair, so a "can't hear" case can be traced to its cause.
   const repairedAt = useRef(0);
@@ -746,7 +747,9 @@ export function LiveStage({
             m.pub.setSubscribed(false);
             setTimeout(() => m.pub.setSubscribed(true), 400);
             done.push(`resubscribe:${m.id}`);
-          } else if (Date.now() - repairedAt.current > 120000) {
+          } else if (!isAppleMobile() && Date.now() - repairedAt.current > 300000) {
+            // Never on iPhone (Safari restores its own connection; a forced reconnect there
+            // is heard as a cut), elsewhere at most every 5 minutes.
             repairedAt.current = Date.now();
             done.push("reconnect");
           }
@@ -833,12 +836,14 @@ export function LiveStage({
   // The noise filter's model loads as soon as this member may speak, so their mic is clean
   // from its first word; its state goes into the sound report.
   const noiseState = useRef("off:not-started");
+  const noiseMod = useRef<typeof import("@/lib/noise-filter") | null>(null);
   useEffect(() => {
     if (!publishing) return undefined;
     let live = true;
     let cleanup = () => {};
     void import("@/lib/noise-filter")
       .then((nf) => {
+        noiseMod.current = nf;
         nf.preloadNoiseFilter();
         const read = () => {
           if (live) noiseState.current = nf.noiseFilterState();
@@ -869,23 +874,42 @@ export function LiveStage({
     const timer = setInterval(async () => {
       const r = room.current;
       const lk = sdk.current;
-      if (busy || !r || !lk || document.visibilityState === "hidden") return;
+      if (busy || !r || !lk || (document.visibilityState === "hidden" && isPhone())) return;
       if (!r.localParticipant.permissions?.canPublish) return;
       const pub = r.localParticipant.getTrackPublication(lk.Track.Source.Microphone);
       const track = pub?.track;
       // The microphone itself, not the noise filter's output (which never ends or mutes).
       const ms = sourceTrack(track);
+      // A noise filter whose audio context the phone stopped (and would not wake) sends
+      // silence: take it off, so the plain microphone is heard again.
+      const nf = noiseMod.current;
+      if (track && nf && track.getProcessor() && nf.noiseFilterStoppedMs() > 4000) {
+        busy = true;
+        try {
+          await (track as LocalAudioTrack).stopProcessor();
+          nf.noiseFilterDropped("context-stopped");
+          pendingActions.current.push("noise-off");
+        } catch {
+          /* try again next check */
+        } finally {
+          busy = false;
+        }
+        return;
+      }
       if (ms?.muted) osMutedSince ||= Date.now();
       else osMutedSince = 0;
-      const action = micGuardAction({
-        wanted: micWanted.current,
-        hostMuted: hostMutedRef.current,
-        hasTrack: !!track,
-        muted: !!pub?.isMuted,
-        ended: ms?.readyState === "ended",
-        paused: !!track?.isUpstreamPaused,
-        osMutedMs: osMutedSince ? Date.now() - osMutedSince : 0,
-      });
+      const action = micGuardAction(
+        {
+          wanted: micWanted.current,
+          hostMuted: hostMutedRef.current,
+          hasTrack: !!track,
+          muted: !!pub?.isMuted,
+          ended: ms?.readyState === "ended",
+          paused: !!track?.isUpstreamPaused,
+          osMutedMs: osMutedSince ? Date.now() - osMutedSince : 0,
+        },
+        isAppleMobile(),
+      );
       if (action === "none") {
         if (track && !pub?.isMuted && ms?.readyState === "live") fails = 0;
         return;

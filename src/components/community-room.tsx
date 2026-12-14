@@ -92,7 +92,12 @@ import {
   type Seat,
 } from "@/lib/live-room";
 import { useLiveUpdates } from "@/hooks/use-live-updates";
-import { GiftLevelStrip, GifterLevelSheet, GifterRulesSheet, type GifterMe } from "./kt/gifter-level";
+import {
+  GiftLevelStrip,
+  GifterLevelSheet,
+  GifterRulesSheet,
+  type GifterMe,
+} from "./kt/gifter-level";
 import { levelForCoins } from "@/lib/levels";
 import { useI18n } from "@/lib/i18n";
 import { giftSoundEnabled, playGiftSound, setGiftSoundEnabled } from "@/lib/gift-sound";
@@ -1458,8 +1463,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       const guest = target.closest<HTMLElement>(".kt-tile[data-member]:not([data-host])");
       return void setProfile(guest?.dataset["member"] || other.dataset["opponent"] || null);
     }
+    // A guest's picture or video opens the gift panel for them; their name opens the profile.
     const guest = target.closest<HTMLElement>(".kt-tile[data-member]:not([data-host])");
-    if (guest) return void selectOnStage(guest.dataset["member"] ?? "");
+    if (guest) return void giftOnStage(guest.dataset["member"] ?? "");
     // The host in a small tile (a guest was made big) opens the host instead of liking.
     if (target.closest(".kt-tile[data-host]:not(.is-host)"))
       return void (p.is_host ? undefined : setProfile(data.room.host_id));
@@ -1688,7 +1694,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     if (!id || id === selfId) return;
     openProfile(id);
   };
-  /** Tapping someone's name on the stage: the gift panel with them chosen (TikTok style). */
+  /** Tapping someone's picture on the stage: the gift panel with them chosen (TikTok style). */
   const giftOnStage = (id: string) => {
     if (id && id === selfId && !p.is_host && mySeat?.status === "active") return setSheet("seat");
     if (!id || id === selfId) return;
@@ -2382,7 +2388,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
         title={t("Send a gift")}
         className="kt-gift-sheet"
       >
-        {sheet === "gift" && (
+        {/* Mounted with the drawer (it unmounts after closing), so the gifts stay in place while
+            the drawer slides away instead of collapsing first. */}
+        {
           <GiftPanel
             roomId={roomId}
             host={data.room.host_id}
@@ -2450,7 +2458,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               setGiftTo(null);
             }}
           />
-        )}
+        }
       </Sheet>
       <Sheet
         open={sheet === "seats"}
@@ -4231,7 +4239,7 @@ export function GiftPanel({
         </button>
       </div>
       {picking && (
-        <div className="kt-gift-who" role="radiogroup" aria-label={t("Send to")}>
+        <div className="kt-gift-who" data-vaul-no-drag role="radiogroup" aria-label={t("Send to")}>
           {recipients.map((h) => (
             <button
               key={h.user_id}
@@ -4256,7 +4264,8 @@ export function GiftPanel({
           ))}
         </div>
       )}
-      <div className="kt-gift-grid">
+      {/* Scrolling the gifts never drags the drawer (it used to wobble under the finger). */}
+      <div className="kt-gift-grid" data-vaul-no-drag>
         {!data && <p className="kt-muted kt-center">{t("Loading…")}</p>}
         {data?.gifts.map((g) => {
           const active = selected === g.id;

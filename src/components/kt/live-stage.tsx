@@ -192,7 +192,8 @@ export function LiveStage({
   onLeaveSeat?: (() => void) | undefined;
   /** Tapping someone's picture (or video): their profile. */
   onSelect?: ((id: string) => void) | undefined;
-  /** Tapping someone's name: the gift panel for them (TikTok style). Falls back to onSelect. */
+  /** Tapping someone's picture: the gift panel for them (TikTok style); their name opens
+   *  the profile (onSelect). Falls back to onSelect. */
   onGift?: ((id: string) => void) | undefined;
   /** The small "+" next to a guest's name follows them. */
   onFollow?: ((id: string) => void) | undefined;
@@ -987,6 +988,16 @@ export function LiveStage({
         ),
       )
     : 0;
+  // The grid always fits the stage's height: its height in rows of small (square) tiles, so the
+  // grid can narrow itself and every seat stays whole (styles: --g-cols / --g-rows).
+  // Spotlight: the host is 4:3 wide, or 2:1 once three rows of guests sit under them.
+  const spotHost = smalls + free > 8 ? 2 : 3;
+  const gridRows =
+    layout === "fixed"
+      ? Math.ceil((smalls + free) / 3)
+      : layout === "spotlight"
+        ? spotHost + Math.ceil((smalls + free) / 4)
+        : 2 + Math.ceil(Math.max(0, smalls + free) / 4);
   // Full screen shows only the host; a guest still sees their own small tile (with its mic switch).
   // With a guest made big, the host keeps a small tile there too.
   const sideGuests =
@@ -1030,6 +1041,15 @@ export function LiveStage({
     <section
       className={`kt-stage ${compact ? "is-compact" : ""} is-${panel ? "panel" : "grid"} is-layout-${compact ? "compact" : layout} ${hostScreen ? "has-screen" : ""} ${tiktokGrid ? "is-tiktok" : ""} ${team ? "is-team" : ""}`}
       data-count={panel ? 1 : members.length + (request ? 1 : 0)}
+      style={
+        tiktokGrid
+          ? ({
+              "--g-cols": perRow,
+              "--g-rows": Math.max(1, gridRows),
+              "--g-host": `4 / ${spotHost}`,
+            } as CSSProperties)
+          : undefined
+      }
       data-guests={team ? members.length - 1 : undefined}
       aria-label={t("LIVE")}
     >
@@ -1364,7 +1384,7 @@ function StageTile({
               className="kt-tile-avatar"
               onClick={(e) => {
                 e.stopPropagation();
-                onSelect?.(member.id);
+                (onName ?? onSelect)?.(member.id);
               }}
               aria-label={member.name}
             >
@@ -1411,7 +1431,7 @@ function StageTile({
             className="kt-tile-name"
             onClick={(e) => {
               e.stopPropagation();
-              (onName ?? onSelect)?.(member.id);
+              onSelect?.(member.id);
             }}
           >
             {index === 0 && <Crown size={11} />}

@@ -4088,3 +4088,24 @@ html.kt-pip .kt-room { --pk-top: 0px !important; --pk-h: calc(100dvh - 30px) !im
 .kt-story-duo > .kt-avatar.is-host { top: 0; inset-inline-end: 0; }
 .kt-story-duo > .kt-avatar.is-guest { bottom: 0; inset-inline-start: 0; z-index: 1; }
 .kt-story-ring > .kt-live-badge { z-index: 2; }
+/* Grid layouts fit the stage's height: the grid narrows itself (centred) until every row of seats is whole */
+.kt-stage.is-tiktok{container-type:size;--g-top:100px}
+.kt-room-media.has-guests .kt-stage.is-tiktok{--g-top:4px}
+.kt-stage.is-tiktok .kt-stage-grid{top:var(--g-top);width:min(calc(100% - 12px),calc((100cqh - var(--g-top) - 6px - (var(--g-rows,3) - 1)*4px)*var(--g-cols,4)/var(--g-rows,3)));margin-inline:auto}
+.kt-stage.is-tiktok.is-layout-spotlight .kt-stage-grid>.kt-tile:first-child{aspect-ratio:var(--g-host,4/3)}
+/* Pictures shrink with their seat, so a narrowed grid never crowds a face against the name */
+.kt-stage.is-tiktok .kt-stage-grid>.kt-tile{container-type:inline-size}
+.kt-stage.is-tiktok .kt-stage-grid>.kt-tile .kt-tile-avatar .kt-avatar{width:min(44px,48cqw)!important;height:min(44px,48cqw)!important}
+.kt-stage.is-tiktok:not(.is-layout-fixed):not(.is-layout-spotlight) .kt-stage-grid>.kt-tile:nth-child(-n+2) .kt-tile-avatar .kt-avatar,.kt-stage.is-tiktok.is-layout-spotlight .kt-stage-grid>.kt-tile:first-child .kt-tile-avatar .kt-avatar{width:min(76px,40cqw)!important;height:min(76px,40cqw)!important}
+.kt-stage.is-tiktok.is-layout-fixed .kt-stage-grid>.kt-tile .kt-tile-avatar .kt-avatar{width:min(52px,46cqw)!important;height:min(52px,46cqw)!important}
+/* Choosing a gift never resizes its tile (the rows below used to jump and the Send button bounced): fixed rows (art, name, price), the same art size, Send laid over the bottom row, a plain fade */
+.kt-gift-item{transition:background .15s,border-color .15s;transform:none!important}
+.kt-gift-pick{grid-template-rows:var(--ga,52px) 16px 16px;align-content:start;padding:8px 2px 6px!important}
+.kt-gift-pick>span:not(.gift-art),.kt-gift-pick small{line-height:16px;height:16px}
+.kt-gift-pick .gift-art{height:var(--ga,52px)!important}
+.kt-gift-item .gift-art svg,.kt-gift-item.is-active .gift-art svg{width:calc(var(--ga,52px) - 4px)!important;height:calc(var(--ga,52px) - 4px)!important}
+@media (min-width:900px){.kt-gift-sheet{--ga:48px}.kt-gift-sheet .kt-gift-item .gift-art svg,.kt-gift-sheet .kt-gift-item.is-active .gift-art svg{width:40px!important;height:40px!important}}
+.kt-gift-item.is-active .kt-gift-pick small{margin-top:0}
+.kt-gift-item .kt-gift-send{position:absolute;inset-inline:0;bottom:0;height:24px;font-size:12.5px;animation:kt-gsend .15s ease-out}
+@keyframes kt-gsend{from{opacity:0}to{opacity:1}}
+@media (hover:none){.kt-gift-item:hover{background:none}.kt-gift-item.is-active:hover{background:oklch(1 0 0 / .09)}}

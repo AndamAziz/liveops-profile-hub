@@ -668,11 +668,17 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const [landChat, setLandChat] = useState(false);
   const [landLocked, setLandLocked] = useState(false);
   const landOn = land && hostScreen && !data.battle;
+  // The page turns under the finger that tapped full screen: for a moment the controls that
+  // land where that finger was (back, host pill) ignore taps, so a second tap never leaves.
+  const [landSettling, setLandSettling] = useState(false);
   useEffect(() => {
     if (!landOn) return undefined;
     void enterLandscape();
+    setLandSettling(true);
+    const settle = window.setTimeout(() => setLandSettling(false), 900);
     const off = onFullscreenLeft(() => setLand(false));
     return () => {
+      window.clearTimeout(settle);
       off();
       exitLandscape();
     };
@@ -1875,7 +1881,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       {p.is_host && <HostChannel selfId={selfId} />}
       <div
         ref={roomEl}
-        className={`kt-room ${battle ? "has-battle" : ""} ${clean && !landOn ? "is-clean" : ""} ${typing ? "is-typing" : ""} ${landOn ? "is-land" : ""} ${landOn && landChat ? "is-land-chat" : ""} ${landOn && landLocked ? "is-land-locked" : ""}`}
+        className={`kt-room ${battle ? "has-battle" : ""} ${clean && !landOn ? "is-clean" : ""} ${typing ? "is-typing" : ""} ${landOn ? "is-land" : ""} ${landOn && landChat ? "is-land-chat" : ""} ${landOn && landLocked ? "is-land-locked" : ""} ${landOn && landSettling ? "is-land-settling" : ""}`}
         onTouchStart={landOn ? undefined : onSwipeStart}
         onTouchEnd={landOn ? undefined : onSwipeEnd}
       >

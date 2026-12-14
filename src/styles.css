@@ -4406,3 +4406,8 @@ html.kt-land,html.kt-land body{overflow:hidden;overscroll-behavior:none}
 .kt-room.is-land-settling .kt-land-ui>*,.kt-room.is-land-settling .kt-room-top{pointer-events:none!important}
 .kt-room-full{position:absolute;z-index:11;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:50%;color:#fff;background:oklch(0 0 0/.55);box-shadow:0 0 0 1.5px oklch(1 0 0/.3) inset,0 2px 8px oklch(0 0 0/.4);cursor:pointer;touch-action:manipulation}
 .kt-room.is-clean .kt-room-full{display:none}
+/* full screen: quiet controls fade away, a touch brings them back; sheets open above it */
+.kt-room.is-land .kt-room-top,.kt-room.is-land .kt-land-ui>*{transition:opacity .35s ease}
+.kt-room.is-land-idle .kt-room-top,.kt-room.is-land-idle .kt-land-ui>*{opacity:0;pointer-events:none!important}
+html.kt-land .kt-sheet-overlay{z-index:90}
+html.kt-land .kt-sheet{z-index:91;max-height:min(90vh,90vw)}

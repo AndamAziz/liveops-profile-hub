@@ -667,7 +667,33 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const [land, setLand] = useState(false);
   const [landChat, setLandChat] = useState(false);
   const [landLocked, setLandLocked] = useState(false);
-  const landOn = land && !data.battle;
+  // The phone's keyboard only opens upright, so writing a comment turns the page back for a
+  // moment (the input keeps its focus) and full screen returns once the keyboard closes.
+  const landOn = land && !data.battle && !typing;
+  // TikTok style: in full screen the controls fade after a few quiet seconds; any touch on the
+  // LIVE (a like included) brings them back.
+  const [landIdle, setLandIdle] = useState(false);
+  useEffect(() => {
+    const root = roomEl.current;
+    if (!landOn || !root) {
+      setLandIdle(false);
+      return undefined;
+    }
+    let timer = 0;
+    const wake = () => {
+      setLandIdle(false);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setLandIdle(true), 4000);
+    };
+    wake();
+    root.addEventListener("pointerdown", wake, true);
+    root.addEventListener("keydown", wake, true);
+    return () => {
+      window.clearTimeout(timer);
+      root.removeEventListener("pointerdown", wake, true);
+      root.removeEventListener("keydown", wake, true);
+    };
+  }, [landOn]);
   // Full screen ends when the host stops sharing, but not on a short hiccup of the screen track.
   useEffect(() => {
     if (!land || hostScreen) return undefined;
@@ -1917,7 +1943,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       {p.is_host && <HostChannel selfId={selfId} />}
       <div
         ref={roomEl}
-        className={`kt-room ${battle ? "has-battle" : ""} ${clean && !landOn ? "is-clean" : ""} ${typing ? "is-typing" : ""} ${landOn ? "is-land" : ""} ${landOn && landChat ? "is-land-chat" : ""} ${landOn && landLocked ? "is-land-locked" : ""} ${landOn && landSettling ? "is-land-settling" : ""}`}
+        className={`kt-room ${battle ? "has-battle" : ""} ${clean && !landOn ? "is-clean" : ""} ${typing ? "is-typing" : ""} ${landOn ? "is-land" : ""} ${landOn && landChat ? "is-land-chat" : ""} ${landOn && landLocked ? "is-land-locked" : ""} ${landOn && landSettling ? "is-land-settling" : ""} ${landOn && landIdle && !typing && !sheet ? "is-land-idle" : ""}`}
         onTouchStart={landOn ? undefined : onSwipeStart}
         onTouchEnd={landOn ? undefined : onSwipeEnd}
       >

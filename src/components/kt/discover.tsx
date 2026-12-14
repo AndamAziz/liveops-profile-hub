@@ -1,3 +1,4 @@
+import { useLiveHosts } from "@/lib/live-hosts";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -211,10 +212,11 @@ function CreatorCard({ person }: { person: Person }) {
   const { t, locale } = useI18n();
   const cache = useQueryClient();
   const [following, setFollowing] = useState(person.following);
+  const live = useLiveHosts().has(person.id);
   return (
     <div className="kt-creator-card">
       <Link to="/profile/$userId" params={{ userId: person.id }} className="kt-creator-link">
-        <Avatar src={person.avatar_url} name={person.display_name} size={44} />
+        <Avatar src={person.avatar_url} name={person.display_name} size={44} live={live} />
         <strong>
           <DisplayName name={person.display_name || person.username || ""} />
           <VerifiedTick id={person.id} />
@@ -259,6 +261,7 @@ function CreatorCard({ person }: { person: Person }) {
 function SearchResults({ q, tab }: { q: string; tab: Tab }) {
   const { t, locale } = useI18n();
   const people = useQuery(directoryQuery(q, "recommended"));
+  const liveHosts = useLiveHosts();
   const vids = useInfiniteQuery(videoFeedQuery({ mode: "search", q }));
   const list = vids.data?.pages.flatMap((p) => p.videos) ?? [];
   const profiles = people.data?.profiles.filter((p) => p.id !== people.data?.self.id) ?? [];
@@ -276,7 +279,12 @@ function SearchResults({ q, tab }: { q: string; tab: Tab }) {
                 params={{ userId: p.id }}
                 className="kt-user-row"
               >
-                <Avatar src={p.avatar_url} name={p.display_name} size={52} />
+                <Avatar
+                  src={p.avatar_url}
+                  name={p.display_name}
+                  size={52}
+                  live={liveHosts.has(p.id)}
+                />
                 <span>
                   <strong>
                     {p.display_name || p.username} <VerifiedTick id={p.id} />{" "}

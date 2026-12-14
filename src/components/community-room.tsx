@@ -127,6 +127,7 @@ import {
   PkMatchSetup,
   PkPanel,
   pkInvites,
+  refreshPk,
   usePkSearch,
 } from "./kt/room-pk";
 import { GiftScene, type SceneGift } from "./kt/gift-scene";
@@ -728,6 +729,12 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     const timer = setInterval(() => pullBattle.current(), 8000);
     return () => clearInterval(timer);
   }, [battleOn]);
+  // A PK button answered (Start match, Accept, Leave…): read the new phase right away.
+  useEffect(() => {
+    const pull = () => pullBattle.current();
+    window.addEventListener("kt-pk-changed", pull);
+    return () => window.removeEventListener("kt-pk-changed", pull);
+  }, []);
   /** A gift tapped for a PK host counts on their side at once (the server confirms it). */
   function addOwnPoints(user: string, coins: number) {
     const b = battle;
@@ -3425,10 +3432,7 @@ export function BattleView({
     setFailed("");
     try {
       await authenticatedApi("pk-battles", { action, battleId: battle.id, ...extra });
-      await Promise.all([
-        cache.invalidateQueries({ queryKey: ["community-room"] }),
-        cache.invalidateQueries({ queryKey: ["community-inbox"] }),
-      ]);
+      refreshPk(cache);
     } catch {
       setFailed(t("Try again"));
     } finally {

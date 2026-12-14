@@ -618,11 +618,15 @@ export function PkJoinIncoming({
 const bySeat = (hosts: Host[]) =>
   [...hosts].sort((a, b) => (a.seat ?? 9) - (b.seat ?? 9) || a.user_id.localeCompare(b.user_id));
 
-async function refreshPk(cache: ReturnType<typeof useQueryClient>) {
-  await Promise.all([
-    cache.invalidateQueries({ queryKey: ["community-room"] }),
-    cache.invalidateQueries({ queryKey: ["community-inbox"] }),
-  ]);
+/**
+ * After a PK action: the room pulls the small battle snapshot at once (the new phase, the
+ * agreed hosts) and the heavier room and inbox reads refresh in the background, so buttons
+ * answer as soon as the server has, not after the whole room reloaded.
+ */
+export function refreshPk(cache: ReturnType<typeof useQueryClient>) {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("kt-pk-changed"));
+  void cache.invalidateQueries({ queryKey: ["community-room"] });
+  void cache.invalidateQueries({ queryKey: ["community-inbox"] });
 }
 
 /** One host in a team column or the solo row; a check once they have agreed. */
@@ -776,7 +780,7 @@ export function PkMatchSetup({
             }
           : { action: "match_request", battleId: battle.id, format: "solo" },
       );
-      await refreshPk(cache);
+      refreshPk(cache);
       onSent();
     } catch {
       setError(t("Try again"));
@@ -871,7 +875,7 @@ export function PkMatchIncoming({
     setError("");
     try {
       await pkAction({ action, battleId: battle.id });
-      await refreshPk(cache);
+      refreshPk(cache);
     } catch {
       setError(t("Try again"));
     } finally {

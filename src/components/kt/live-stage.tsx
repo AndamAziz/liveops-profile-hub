@@ -18,7 +18,6 @@ import {
   Plus,
   ScreenShareOff,
   Coins,
-  Maximize,
 } from "lucide-react";
 import { ScreenShareIcon } from "./room-icons";
 import { holdScreenShare, isSharingScreen } from "@/lib/screen-share";
@@ -192,7 +191,6 @@ export function LiveStage({
   labelHost = false,
   hostSound,
   featured = null,
-  onFullscreen,
   onHostScreen,
 }: {
   roomId: string;
@@ -203,8 +201,6 @@ export function LiveStage({
   startCamera: boolean;
   /** Gaming mode: offer screen sharing first (browsers only allow it after a tap). */
   startScreen?: boolean;
-  /** Watching a shared screen: the button that turns it into the landscape full screen. */
-  onFullscreen?: (() => void) | undefined;
   /** Whether the host's shared screen fills the top band (gaming), for the room. */
   onHostScreen?: ((on: boolean) => void) | undefined;
   hostMuted?: boolean;
@@ -1397,20 +1393,6 @@ export function LiveStage({
             {selfScreen ? <ScreenShareOff size={20} /> : <ScreenShareIcon size={20} />}
           </button>
         </div>
-      )}
-      {hostScreen && onFullscreen && (
-        <button
-          type="button"
-          className="kt-stage-full"
-          title={t("Full screen")}
-          aria-label={t("Full screen")}
-          onClick={(e) => {
-            e.stopPropagation();
-            onFullscreen();
-          }}
-        >
-          <Maximize size={18} strokeWidth={2.4} />
-        </button>
       )}
     </section>
   );

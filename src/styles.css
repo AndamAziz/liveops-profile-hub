@@ -4404,3 +4404,5 @@ html.kt-land,html.kt-land body{overflow:hidden;overscroll-behavior:none}
 .kt-land-actions .kt-room-round{background:oklch(0 0 0/.58);box-shadow:0 0 0 1.5px oklch(1 0 0/.3) inset,0 2px 8px oklch(0 0 0/.45)}
 .kt-land-actions .kt-land-chat.is-on{background:oklch(1 0 0/.28)}
 .kt-room.is-land-settling .kt-land-ui>*,.kt-room.is-land-settling .kt-room-top{pointer-events:none!important}
+.kt-room-full{position:absolute;z-index:11;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:50%;color:#fff;background:oklch(0 0 0/.55);box-shadow:0 0 0 1.5px oklch(1 0 0/.3) inset,0 2px 8px oklch(0 0 0/.4);cursor:pointer;touch-action:manipulation}
+.kt-room.is-clean .kt-room-full{display:none}

@@ -667,7 +667,43 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const [land, setLand] = useState(false);
   const [landChat, setLandChat] = useState(false);
   const [landLocked, setLandLocked] = useState(false);
-  const landOn = land && hostScreen && !data.battle;
+  const landOn = land && !data.battle;
+  // Full screen ends when the host stops sharing, but not on a short hiccup of the screen track.
+  useEffect(() => {
+    if (!land || hostScreen) return undefined;
+    const t = window.setTimeout(() => setLand(false), 2500);
+    return () => window.clearTimeout(t);
+  }, [land, hostScreen]);
+  // The full-screen button sits in the room's own top layer (nothing on the stage can cover
+  // it), placed on the top end corner of the host's shared screen.
+  const [fullAt, setFullAt] = useState<{ top: number; end: number } | null>(null);
+  const canFull = hostScreen && !p.is_host && !data.battle && !landOn;
+  useEffect(() => {
+    if (!canFull) {
+      setFullAt(null);
+      return undefined;
+    }
+    const place = () => {
+      const root = roomEl.current;
+      const tile = root?.querySelector(".kt-stage.has-screen .kt-tile.is-host");
+      if (!root || !tile) return;
+      const r = root.getBoundingClientRect();
+      const b = tile.getBoundingClientRect();
+      const rtl = getComputedStyle(root).direction === "rtl";
+      const next = {
+        top: Math.round(b.top - r.top + 8),
+        end: Math.round(rtl ? b.left - r.left + 8 : r.right - b.right + 8),
+      };
+      setFullAt((cur) => (cur && cur.top === next.top && cur.end === next.end ? cur : next));
+    };
+    place();
+    const timer = window.setInterval(place, 1000);
+    window.addEventListener("resize", place);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("resize", place);
+    };
+  }, [canFull]);
   // The page turns under the finger that tapped full screen: for a moment the controls that
   // land where that finger was (back, host pill) ignore taps, so a second tap never leaves.
   const [landSettling, setLandSettling] = useState(false);
@@ -1929,7 +1965,6 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 startCamera={p.is_host ? hostCamera : mySeat?.media === "video"}
                 startScreen={p.is_host && liveMode === "screen"}
                 onHostScreen={setHostScreen}
-                onFullscreen={!p.is_host && !landOn ? () => setLand(true) : undefined}
                 hostMuted={!p.is_host && Boolean(mySeat?.host_muted)}
                 away={away}
                 onPoints={setPointsFor}
@@ -1973,6 +2008,25 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             {p.is_host && <LiveCountdown roomId={roomId} />}
           </div>
           <div className="kt-room-shade" />
+          {canFull && fullAt && (
+            <button
+              type="button"
+              className="kt-room-full"
+              style={{ top: fullAt.top, insetInlineEnd: fullAt.end }}
+              title={t("Full screen")}
+              aria-label={t("Full screen")}
+              onPointerUp={(e) => {
+                e.stopPropagation();
+                setLand(true);
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                setLand(true);
+              }}
+            >
+              <Maximize2 size={20} strokeWidth={2.4} />
+            </button>
+          )}
           {landOn && (
             <div className="kt-land-ui">
               <button

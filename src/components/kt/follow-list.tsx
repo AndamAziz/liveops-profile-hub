@@ -1,3 +1,4 @@
+import { useLiveHosts } from "@/lib/live-hosts";
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -138,9 +139,10 @@ function FollowRow({
   const cache = useQueryClient();
   const [following, setFollowing] = useState(person.following);
   const [busy, setBusy] = useState(false);
+  const liveHosts = useLiveHosts();
   // A refetch (every 15s) brings the server's answer back in.
   useEffect(() => setFollowing(person.following), [person.following]);
-  const live = person.live_room_id;
+  const live = person.live_room_id ?? liveHosts.get(person.id);
   const name = person.display_name || person.username || "";
   function open(toLive: boolean) {
     onLeave();

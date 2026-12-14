@@ -134,7 +134,7 @@ describe("Go LIVE countdown", () => {
 });
 
 describe("Stage names, TikTok style", () => {
-  it("name opens gifts, picture opens the profile, + follows until followed", () => {
+  it("picture opens gifts, name opens the profile, + follows until followed", () => {
     const onSelect = vi.fn();
     const onGift = vi.fn();
     const onFollow = vi.fn();
@@ -155,10 +155,15 @@ describe("Stage names, TikTok style", () => {
         onFollow={onFollow}
       />,
     );
+    // The grid knows its height in seats, so it can narrow itself to keep every row whole.
+    const el = container.querySelector(".kt-stage") as HTMLElement;
+    expect(el.style.getPropertyValue("--g-cols")).toBe("3");
+    expect(el.style.getPropertyValue("--g-rows")).toBe("2");
     const g1 = container.querySelector('[data-member="g1"]')!;
-    fireEvent.click(g1.querySelector(".kt-tile-name")!);
-    expect(onGift).toHaveBeenCalledWith("g1");
     fireEvent.click(g1.querySelector(".kt-tile-avatar")!);
+    expect(onGift).toHaveBeenCalledWith("g1");
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.click(g1.querySelector(".kt-tile-name")!);
     expect(onSelect).toHaveBeenCalledWith("g1");
     expect(screen.getAllByRole("button", { name: /^Follow / })).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Follow Shara" }));

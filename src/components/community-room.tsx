@@ -92,7 +92,12 @@ import {
   type Seat,
 } from "@/lib/live-room";
 import { useLiveUpdates } from "@/hooks/use-live-updates";
-import { GiftLevelStrip, GifterLevelSheet, GifterRulesSheet, type GifterMe } from "./kt/gifter-level";
+import {
+  GiftLevelStrip,
+  GifterLevelSheet,
+  GifterRulesSheet,
+  type GifterMe,
+} from "./kt/gifter-level";
 import { levelForCoins } from "@/lib/levels";
 import { useI18n } from "@/lib/i18n";
 import { giftSoundEnabled, playGiftSound, setGiftSoundEnabled } from "@/lib/gift-sound";
@@ -157,6 +162,7 @@ import {
   type MatchDraft,
 } from "@/lib/pk-notice";
 import { useAway } from "@/hooks/use-away";
+import { usePip } from "@/lib/pip";
 import { useSharingScreen } from "@/lib/screen-share";
 import { useWakeLock } from "@/hooks/use-wake-lock";
 import { markWatched } from "@/lib/recent-lives";
@@ -352,6 +358,41 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     vv.addEventListener("resize", onResize);
     return () => vv.removeEventListener("resize", onResize);
   }, []);
+  // iPhone (and any browser that lays the keyboard over the page instead of resizing it, which
+  // interactive-widget=resizes-content asks for) scrolled the room so only the comment box and
+  // the chat stayed in view and the LIVE went off the top. While typing, fit the room into the
+  // part of the screen above the keyboard, TikTok style, so the LIVE stays visible.
+  const roomEl = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    const room = roomEl.current;
+    if (!vv || !room || !typing) return;
+    let frame = 0;
+    const fit = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const covered = window.innerHeight - vv.height > 80;
+        room.classList.toggle("is-kb-over", covered);
+        if (covered) {
+          room.style.setProperty("--kt-vv-top", `${Math.max(0, vv.offsetTop)}px`);
+          room.style.setProperty("--kt-vv-h", `${vv.height}px`);
+        }
+      });
+    };
+    fit();
+    const late = window.setTimeout(fit, 350);
+    vv.addEventListener("resize", fit);
+    vv.addEventListener("scroll", fit);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(late);
+      vv.removeEventListener("resize", fit);
+      vv.removeEventListener("scroll", fit);
+      room.classList.remove("is-kb-over");
+      room.style.removeProperty("--kt-vv-top");
+      room.style.removeProperty("--kt-vv-h");
+    };
+  }, [typing]);
   /**
    * Own comments shown the moment Send is tapped, until the server's copy (same id) arrives;
    * a failed one is taken back and its text returns to the input.
@@ -785,7 +826,10 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   // Sharing the screen hides this page on purpose (the host looks at another window), so it
   // never counts as away while the share runs.
   const sharingScreen = useSharingScreen();
-  const away = useAway(onAir ? 60000 : 15000, sharingScreen);
+  // In the Android app, going Home or to another app floats the LIVE in a small window
+  // (picture-in-picture, like TikTok) instead of leaving it; that never counts as away.
+  const pip = usePip(true);
+  const away = useAway(onAir ? 60000 : 15000, sharingScreen || pip);
   // The screen stays on while watching or hosting, like TikTok LIVE.
   useWakeLock(!away);
   useEffect(() => {
@@ -1235,12 +1279,56 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       watch.disconnect();
     };
   }, [typing]);
+  // Only the viewer's own finger or wheel unpins the chat. Lines growing (a gift count, a name
+  // fitting, a picture loading), the chat box resizing under the stage or lines leaving at the
+  // top also fire scroll events, and those used to leave it stuck above with "New comments".
+  const handled = useRef(0);
+  function onChatHand() {
+    handled.current = Date.now();
+  }
   function onChatScroll() {
     const box = chatBox.current;
     if (!box) return;
-    stuck.current = box.scrollHeight - box.scrollTop - box.clientHeight < 36;
-    if (stuck.current) setUnread(0);
+    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 48;
+    if (atBottom) {
+      stuck.current = true;
+      setUnread(0);
+    } else if (Date.now() - handled.current < 1200) stuck.current = false;
+    else if (stuck.current) box.scrollTop = box.scrollHeight;
   }
+  // Keep following the newest line through every change inside the chat while pinned.
+  useEffect(() => {
+    const box = chatBox.current;
+    if (!box || typeof MutationObserver === "undefined") return;
+    let frame = 0;
+    const follow = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (stuck.current) box.scrollTop = box.scrollHeight;
+      });
+    };
+    const watch = new MutationObserver(follow);
+    watch.observe(box, { childList: true, subtree: true, characterData: true });
+    box.addEventListener("load", follow, true);
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+      box.removeEventListener("load", follow, true);
+    };
+  }, []);
+  // Someone who scrolled up to read comes back to the newest comments after 8s without
+  // touching the chat, like TikTok.
+  useEffect(() => {
+    if (unread === 0) return;
+    const timer = setTimeout(() => {
+      if (Date.now() - handled.current < 7000) return;
+      const box = chatBox.current;
+      stuck.current = true;
+      if (box) box.scrollTop = box.scrollHeight;
+      setUnread(0);
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [unread]);
   function toLatest() {
     const box = chatBox.current;
     if (box) box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
@@ -1375,8 +1463,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       const guest = target.closest<HTMLElement>(".kt-tile[data-member]:not([data-host])");
       return void setProfile(guest?.dataset["member"] || other.dataset["opponent"] || null);
     }
+    // A guest's picture or video opens the gift panel for them; their name opens the profile.
     const guest = target.closest<HTMLElement>(".kt-tile[data-member]:not([data-host])");
-    if (guest) return void selectOnStage(guest.dataset["member"] ?? "");
+    if (guest) return void giftOnStage(guest.dataset["member"] ?? "");
     // The host in a small tile (a guest was made big) opens the host instead of liking.
     if (target.closest(".kt-tile[data-host]:not(.is-host)"))
       return void (p.is_host ? undefined : setProfile(data.room.host_id));
@@ -1605,7 +1694,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     if (!id || id === selfId) return;
     openProfile(id);
   };
-  /** Tapping someone's name on the stage: the gift panel with them chosen (TikTok style). */
+  /** Tapping someone's picture on the stage: the gift panel with them chosen (TikTok style). */
   const giftOnStage = (id: string) => {
     if (id && id === selfId && !p.is_host && mySeat?.status === "active") return setSheet("seat");
     if (!id || id === selfId) return;
@@ -1692,6 +1781,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     <UserShell immersive>
       {p.is_host && <HostChannel selfId={selfId} />}
       <div
+        ref={roomEl}
         className={`kt-room ${battle ? "has-battle" : ""} ${clean ? "is-clean" : ""} ${typing ? "is-typing" : ""}`}
         onTouchStart={onSwipeStart}
         onTouchEnd={onSwipeEnd}
@@ -1994,6 +2084,11 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             className={`kt-room-chat ${typing ? "is-open" : ""}`}
             aria-label={t("Comments")}
             onScroll={onChatScroll}
+            onTouchStart={onChatHand}
+            onTouchMove={onChatHand}
+            onWheel={onChatHand}
+            onPointerDown={onChatHand}
+            onKeyDown={onChatHand}
             onClick={onChatTap}
           >
             {/* A pinned comment sits right above the chat and stays there while it scrolls. */}
@@ -2293,7 +2388,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
         title={t("Send a gift")}
         className="kt-gift-sheet"
       >
-        {sheet === "gift" && (
+        {/* Mounted with the drawer (it unmounts after closing), so the gifts stay in place while
+            the drawer slides away instead of collapsing first. */}
+        {
           <GiftPanel
             roomId={roomId}
             host={data.room.host_id}
@@ -2361,7 +2458,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               setGiftTo(null);
             }}
           />
-        )}
+        }
       </Sheet>
       <Sheet
         open={sheet === "seats"}
@@ -4142,7 +4239,7 @@ export function GiftPanel({
         </button>
       </div>
       {picking && (
-        <div className="kt-gift-who" role="radiogroup" aria-label={t("Send to")}>
+        <div className="kt-gift-who" data-vaul-no-drag role="radiogroup" aria-label={t("Send to")}>
           {recipients.map((h) => (
             <button
               key={h.user_id}
@@ -4167,7 +4264,8 @@ export function GiftPanel({
           ))}
         </div>
       )}
-      <div className="kt-gift-grid">
+      {/* Scrolling the gifts never drags the drawer (it used to wobble under the finger). */}
+      <div className="kt-gift-grid" data-vaul-no-drag>
         {!data && <p className="kt-muted kt-center">{t("Loading…")}</p>}
         {data?.gifts.map((g) => {
           const active = selected === g.id;

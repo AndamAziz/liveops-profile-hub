@@ -113,6 +113,10 @@ export const directorySchema = z.object({
     }),
   ),
   serverTime: z.string(),
+  /** Everyone on a LIVE right now (hosts and mic guests, additive): user → room. */
+  on_stage: z
+    .array(z.object({ user_id: id, room_id: id, role: z.string().default("host") }))
+    .default([]),
 });
 export const packageSchema = z
   .object({

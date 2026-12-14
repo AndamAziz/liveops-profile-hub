@@ -1,3 +1,4 @@
+import { useLiveHosts } from "@/lib/live-hosts";
 import { useMemo, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,6 +37,7 @@ function CommentsBody({ video }: { video: VideoItem }) {
   const { t, locale } = useI18n();
   const cache = useQueryClient();
   const query = useInfiniteQuery(commentsQuery(video.id));
+  const liveHosts = useLiveHosts();
   const [body, setBody] = useState("");
   const [reply, setReply] = useState<VideoComment | null>(null);
   const [busy, setBusy] = useState(false);
@@ -95,6 +97,7 @@ function CommentsBody({ video }: { video: VideoItem }) {
                   src={c.author.avatar_url}
                   name={c.author.display_name}
                   size={c.parent_id ? 28 : 36}
+                  live={liveHosts.has(c.author.id)}
                 />
               </Link>
               <div className="kt-comment-main">

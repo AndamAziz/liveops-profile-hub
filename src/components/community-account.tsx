@@ -99,7 +99,8 @@ export function ProfilePage({ id }: { id: string }) {
   const p = person.data?.profiles.find((v) => v.id === id);
   const [following, setFollowing] = useState<boolean | null>(null);
   const isFollowing = following ?? p?.following ?? false;
-  const live = data.rooms.find((r) => r.host_id === id);
+  const liveRoomId = liveHosts.get(id) ?? data.rooms.find((r) => r.host_id === id)?.id;
+  const live = liveRoomId ? { id: liveRoomId } : undefined;
   const grid = useInfiniteQuery(
     videoFeedQuery({
       mode: tab === "videos" ? "user" : tab,

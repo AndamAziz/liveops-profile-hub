@@ -53,6 +53,9 @@ export const followingLiveSchema = z.object({
   room_id: id,
   role: z.enum(["host", "guest"]),
   host_name: z.string(),
+  /** The host whose LIVE a guest is in (additive): shown behind the guest, TikTok style. */
+  host_avatar: z.string().nullable().default(null),
+  host_id: id.optional(),
 });
 export type FollowingLive = z.infer<typeof followingLiveSchema>;
 

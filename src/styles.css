@@ -4416,3 +4416,10 @@ body:has(.kt-story-viewer) .kt-sheet-overlay{z-index:90}
 body:has(.kt-story-viewer) .kt-sheet{z-index:91}
 .kt-land-tap{position:absolute;top:0;bottom:0;left:0;right:0;z-index:9;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .kt-room.is-land-chat .kt-land-tap{inset-inline-end:min(36%,380px)}
+/* full screen: the gift box is a slim panel on the right of the game, TikTok style */
+html.kt-land .kt-gift-sheet{inset:0 0 0 auto!important;margin:0;width:min(400px,46%);max-width:none;max-height:none!important;height:auto;border-radius:18px 0 0 18px}
+html.kt-land .kt-gift-sheet .kt-sheet-handle{display:none}
+html.kt-land .kt-gift-sheet .kt-sheet-title{margin-top:10px}
+html.kt-land .kt-gift-sheet .kt-gift-grid{max-height:none!important}
+html.kt-land .kt-gift-sheet .kt-sheet-body{gap:10px;padding:8px 10px 10px}
+html.kt-land .kt-sheet-overlay{background:oklch(0 0 0/.25)}

@@ -15,8 +15,12 @@ export function Sheet({
   children: ReactNode;
   className?: string;
 }) {
+  // In the turned full screen (html.kt-land) the drawer's drag reads the phone's own axes, so a
+  // scroll inside it was taken for a drag: there it moves only by its handle.
+  const land =
+    typeof document !== "undefined" && document.documentElement.classList.contains("kt-land");
   return (
-    <DrawerPrimitive.Root open={open} onOpenChange={onOpenChange}>
+    <DrawerPrimitive.Root open={open} onOpenChange={onOpenChange} handleOnly={land}>
       <DrawerPrimitive.Portal>
         <DrawerPrimitive.Overlay className="kt-sheet-overlay" />
         <DrawerPrimitive.Content className={`kt-sheet ${className}`}>

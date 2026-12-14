@@ -673,6 +673,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   // TikTok style: in full screen the controls fade after a few quiet seconds; any touch on the
   // LIVE (a like included) brings them back.
   const [landIdle, setLandIdle] = useState(false);
+  const landWake = useRef<() => void>(() => {});
   useEffect(() => {
     const root = roomEl.current;
     if (!landOn || !root) {
@@ -680,11 +681,11 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       return undefined;
     }
     let timer = 0;
-    const wake = () => {
+    const wake = (landWake.current = () => {
       setLandIdle(false);
       window.clearTimeout(timer);
       timer = window.setTimeout(() => setLandIdle(true), 4000);
-    };
+    });
     wake();
     root.addEventListener("pointerdown", wake, true);
     root.addEventListener("touchstart", wake, { capture: true, passive: true });
@@ -2060,7 +2061,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             // and likes (hearts at the finger, in the turned page's own coordinates).
             <div
               className="kt-land-tap"
+              onPointerDown={() => landWake.current()}
               onClick={(e) => {
+                landWake.current();
                 if (landLocked || p.is_host) return;
                 tapLike(e.nativeEvent.offsetX, e.nativeEvent.offsetY, true);
               }}

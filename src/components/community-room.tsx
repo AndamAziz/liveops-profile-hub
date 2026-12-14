@@ -1975,7 +1975,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 aria-label={t("Back")}
                 onClick={() => setLand(false)}
               >
-                <ChevronLeft size={26} />
+                <ChevronLeft size={26} strokeWidth={2.6} />
               </button>
               <button
                 type="button"
@@ -2004,6 +2004,15 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                   onClick={() => setLandChat((v) => !v)}
                 >
                   {landChat ? <MessageCircleOff size={22} /> : <MessageCircle size={22} />}
+                </button>
+                <button
+                  type="button"
+                  className="kt-room-round kt-land-exit"
+                  aria-label={t("Exit full screen")}
+                  title={t("Exit full screen")}
+                  onClick={() => setLand(false)}
+                >
+                  <Minimize2 size={22} />
                 </button>
               </div>
             </div>

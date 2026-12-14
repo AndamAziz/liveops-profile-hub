@@ -4365,7 +4365,7 @@ html.kt-pip .kt-room { --pk-top: 0px !important; --pk-h: calc(100dvh - 30px) !im
 .kt-stage-full{position:absolute;z-index:6;top:calc(100px + 8px);inset-inline-end:8px;display:grid;place-items:center;width:38px;height:38px;border:0;border-radius:50%;color:#fff;background:oklch(0 0 0/.45);box-shadow:0 0 0 1px oklch(1 0 0/.18) inset;cursor:pointer}
 @media (min-width:900px){.kt-stage-full{top:calc(88px + 8px)}}
 html.kt-land,html.kt-land body{overflow:hidden;overscroll-behavior:none}
-@media (orientation:portrait){html.kt-land body{position:fixed;top:100dvh;left:0;width:100dvh;height:100vw;margin:0;transform-origin:top left;transform:rotate(-90deg);overflow:hidden}}
+@media (orientation:portrait){html.kt-land body{position:fixed;top:0;left:100vw;width:100dvh;height:100vw;margin:0;transform-origin:top left;transform:rotate(90deg);overflow:hidden}}
 .kt-room.is-land{position:fixed;inset:0;z-index:70;width:auto;height:auto;padding:0!important;background:#000}
 .kt-room.is-land .kt-room-stage{width:100%;height:100%;max-width:none;border-radius:0;background:#000}
 .kt-room.is-land .kt-room-media{inset:0;top:0;bottom:0;height:auto;width:auto;transition:right .25s ease}
@@ -4397,3 +4397,9 @@ html.kt-land,html.kt-land body{overflow:hidden;overscroll-behavior:none}
 /* Locked: only the game and the lock. */
 .kt-room.is-land-locked .kt-room-top,.kt-room.is-land-locked .kt-room-shade,.kt-room.is-land-locked .kt-land-back,.kt-room.is-land-locked .kt-land-actions,.kt-room.is-land-locked .kt-gift-banners,.kt-room.is-land-locked .kt-room-chat,.kt-room.is-land-locked .kt-room-bar{display:none!important}
 .kt-room.is-land-locked .kt-room-media{right:0}
+
+/* landscape: clear back / lock / exit buttons on any game picture */
+.kt-land-back,.kt-land-lock{background:oklch(0 0 0/.58)!important;box-shadow:0 0 0 1.5px oklch(1 0 0/.35) inset,0 2px 8px oklch(0 0 0/.45);filter:none!important;width:42px;height:42px}
+.kt-land-lock.is-on{background:var(--kt-crimson,#fe2c55)!important}
+.kt-land-actions .kt-room-round{background:oklch(0 0 0/.58);box-shadow:0 0 0 1.5px oklch(1 0 0/.3) inset,0 2px 8px oklch(0 0 0/.45)}
+.kt-land-actions .kt-land-chat.is-on{background:oklch(1 0 0/.28)}

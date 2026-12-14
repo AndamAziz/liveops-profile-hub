@@ -216,6 +216,8 @@ type GiftBanner = {
   art: string;
   count: number;
   at: number;
+  /** Who the gift went to (shown small after the gift's name). */
+  to?: string | undefined;
 };
 /** A viewer's gift lifted their level: the whole LIVE sees it. */
 type LevelUp = {
@@ -428,6 +430,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   >({});
   const eventCursor = useRef<number | null>(null);
   const [banners, setBanners] = useState<GiftBanner[]>([]);
+  const nameOfRef = useRef<(id: string) => string>(() => "");
   // People who turned "Show my level" off: no badge, entrance or LEVEL UP card for them.
   const hiddenLevels = useHiddenLevels();
   const hiddenRef = useRef(hiddenLevels);
@@ -450,12 +453,19 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const selfRef = useRef(selfId);
   selfRef.current = selfId;
   const showOwnGift = useCallback(
-    (g: { name: string; art: string; type: string; quantity: number; recipient?: string }) => {
+    (g: {
+      name: string;
+      art: string;
+      type: string;
+      quantity: number;
+      recipient?: string;
+      to?: string;
+    }) => {
       ownShown.current.set(g.art, (ownShown.current.get(g.art) ?? 0) + 1);
       const me = directory.self;
       const sender = me.display_name || me.username || "";
       const now = Date.now();
-      const key = `${me.id}:${g.name}`;
+      const key = `${me.id}:${g.name}:${g.recipient ?? ""}`;
       setBanners((list) => {
         const found = list.find((b) => b.key === key);
         const rest = list.filter((b) => b.key !== key);
@@ -473,6 +483,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 art: g.art,
                 count: g.quantity,
                 at: now,
+                to: g.to,
               },
         ].slice(-2);
       });
@@ -482,6 +493,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           id: `own-${now}-${Math.random()}`,
           type,
           target: g.recipient ?? null,
+          to: g.to,
           name: g.name,
           art: g.art,
           sender,
@@ -972,6 +984,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             name: str(pl["giftName"]),
             art: str(pl["artKey"], "gift"),
             quantity: num(pl["quantity"]) ?? 1,
+            toId: str(pl["recipientId"]) || undefined,
+            to: str(pl["recipientName"]) || nameOfRef.current(str(pl["recipientId"])) || undefined,
           },
         };
         lines.push(line);
@@ -994,6 +1008,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             id: str(pl["eventId"], `e${e.id}`),
             type,
             target: str(pl["recipientId"]) || null,
+            to: line.gift!.to,
             name: line.gift!.name,
             art: line.gift!.art,
             sender: line.name,
@@ -1094,7 +1109,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     setBanners((list) => {
       let next = [...list];
       for (const g of gifts) {
-        const key = `${g.userId}:${g.gift!.name}`;
+        const key = `${g.userId}:${g.gift!.name}:${g.gift!.toId ?? ""}`;
         const found = next.find((b) => b.key === key);
         if (found)
           next = [
@@ -1112,6 +1127,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             art: g.gift!.art,
             count: g.gift!.quantity,
             at: now,
+            to: g.gift!.to,
           });
       }
       return next.slice(-2);
@@ -1573,6 +1589,20 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       ? extras.data.followed.includes(s.user_id) || justFollowed.includes(s.user_id)
       : undefined,
   }));
+  // Names of everyone a gift can go to here (host, mic guests, PK hosts and their guests), so
+  // a gift's banner and chat line can say who it went to.
+  nameOfRef.current = (id: string) => {
+    if (!id) return "";
+    if (id === hostMember.id) return hostMember.name;
+    const guest = guestMembers.find((m) => m.id === id);
+    if (guest) return guest.name;
+    for (const h of battle?.participants ?? []) {
+      if (h.user_id === id) return h.name;
+      const g = h.guests?.find((x) => x.user_id === id);
+      if (g) return g.name;
+    }
+    return "";
+  };
   const publishing = p.is_host || mySeat?.status === "active";
   const openProfile = (id: string) => {
     if (!id) return;
@@ -1594,7 +1624,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     recipient: string;
   }) => {
     setSentHere((n) => n + g.coins);
-    showOwnGift(g);
+    showOwnGift({ ...g, to: nameOfRef.current(g.recipient) });
     addOwnPoints(g.recipient, g.coins);
     markGuestGift(g.recipient, g.art);
   };
@@ -2028,12 +2058,16 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                       <Avatar src={b.avatar} name={b.sender} size={26} />
                     </button>
                     {/* Name and "sent <gift>" shrink together to stay inside the pill. */}
-                    <FitLine className="kt-gift-banner-text" watch={`${b.sender}|${b.name}`}>
+                    <FitLine
+                      className="kt-gift-banner-text"
+                      watch={`${b.sender}|${b.name}|${b.to ?? ""}`}
+                    >
                       <strong>
                         <DisplayName name={b.sender} />
                       </strong>
                       <small>
                         {t("sent")} {b.name}
+                        {b.to && <GiftTo name={b.to} />}
                       </small>
                     </FitLine>
                     <span className="kt-gift-banner-art">
@@ -3076,6 +3110,7 @@ function FeedRow({
         <>
           <span>
             {t("sent")} {line.gift.name} ×{line.gift.quantity}
+            {line.gift.to && <GiftTo name={line.gift.to} />}
           </span>
           <span className="kt-room-line-art">
             <GiftArt artKey={line.gift.art} rarity="legendary" />
@@ -3137,6 +3172,17 @@ function EntranceBanner({ entrance }: { entrance: Entrance }) {
   );
 }
 
+/** "to <name>": who a gift went to, small after the gift's name. */
+function GiftTo({ name }: { name: string }) {
+  const { t } = useI18n();
+  return (
+    <span className="kt-gift-to">
+      {" "}
+      {t("to")} <DisplayName name={name} />
+    </span>
+  );
+}
+
 /** Who sent the playing video gift: an entrance-style pill above the chat for the whole clip. */
 function VideoGiftSender({ gift }: { gift: SceneGift }) {
   const { t } = useI18n();
@@ -3154,6 +3200,7 @@ function VideoGiftSender({ gift }: { gift: SceneGift }) {
         </span>
         <small>
           {t("sent")} {gift.name}
+          {gift.to && <GiftTo name={gift.to} />}
         </small>
       </span>
       <span className="kt-vgift-sender-art">

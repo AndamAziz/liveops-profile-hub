@@ -4327,3 +4327,7 @@ html.kt-pip .kt-room { --pk-top: 0px !important; --pk-h: calc(100dvh - 30px) !im
 /* Feed tabs: Friends · Following · For you fit narrow phones */
 @media (max-width: 420px) { .kt-feed-tabs { gap: 16px; } .kt-feed-tabs > a, .kt-feed-tabs > span { font-size: 16px; } }
 @media (max-width: 360px) { .kt-feed-tabs { gap: 12px; } .kt-feed-tabs > a, .kt-feed-tabs > span { font-size: 15px; } }
+/* Gift recipient: "to <name>", small after the gift's name (banners, chat, video gift pill) */
+.kt-gift-to{font-size:.86em;font-weight:500;opacity:.82}
+.kt-gift-to .kt-name{font-weight:700}
+.kt-room-line .kt-gift-to{color:oklch(0.86 0.02 280)}

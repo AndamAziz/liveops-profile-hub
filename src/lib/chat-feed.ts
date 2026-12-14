@@ -7,7 +7,14 @@ export type FeedLine = {
   name: string;
   avatar: string | null;
   level: number | null;
-  gift?: { name: string; art: string; quantity: number };
+  /** `to`/`toId`: who the gift went to (gift_sent recipientName/recipientId). */
+  gift?: {
+    name: string;
+    art: string;
+    quantity: number;
+    to?: string | undefined;
+    toId?: string | undefined;
+  };
   /** Level-up lines: the level reached (level holds the one before the gift). */
   to?: number;
   /** Match result lines: the winning side's top supporter (name is the winner, "" on a draw). */
@@ -22,7 +29,7 @@ export type FeedLine = {
   diceDraw?: boolean;
 };
 /**
- * Adds chat lines, keeping one gift line per person and gift: a repeat raises that line's
+ * Adds chat lines, keeping one gift line per person, gift and recipient: a repeat raises that line's
  * count and moves it to the bottom, instead of a new "sent Rose ×1" line for every tap.
  */
 export function mergeFeed(list: FeedLine[], lines: FeedLine[]) {
@@ -35,7 +42,8 @@ export function mergeFeed(list: FeedLine[], lines: FeedLine[]) {
           o.kind === "gift" &&
           o.userId === l.userId &&
           o.gift?.art === g.art &&
-          o.gift.name === g.name,
+          o.gift.name === g.name &&
+          o.gift.toId === g.toId,
       );
       const prev = i >= 0 ? out[i] : undefined;
       if (prev?.gift) {

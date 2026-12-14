@@ -15,6 +15,8 @@ export type SceneGift = {
   quantity: number;
   /** Who the gift is for (face gifts land on that person's face). */
   target?: string | null;
+  /** The recipient's name (shown on the video gift's sender pill). */
+  to?: string | undefined;
 };
 
 /** Particles that suit each gift: embers for fire, drops for water, snow on Halgurd, etc. */

@@ -33,6 +33,19 @@ describe("LIVE chat gift lines", () => {
     ]);
   });
 
+  it("keeps a gift to another person on its own line, naming who it went to", () => {
+    const to = (l: FeedLine, id: string, name: string): FeedLine => ({
+      ...l,
+      gift: { ...l.gift!, toId: id, to: name },
+    });
+    let feed = mergeFeed([], [to(gift("a", "kurdtik", "Rose", 1, 1), "h", "Host")]);
+    feed = mergeFeed(feed, [
+      to(gift("b", "kurdtik", "Rose", 1, 2), "g", "Saman"),
+      to(gift("c", "kurdtik", "Rose", 2, 3), "h", "Host"),
+    ]);
+    expect(feed.map((l) => `${l.gift?.to}×${l.gift?.quantity}`)).toEqual(["Saman×1", "Host×3"]);
+  });
+
   it("leaves other chat lines alone", () => {
     const join: FeedLine = {
       id: "j",

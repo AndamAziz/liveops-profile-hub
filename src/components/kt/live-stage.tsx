@@ -862,6 +862,39 @@ export function LiveStage({
     };
   }, [publishing]);
 
+  // A computer's LIVE tab hidden behind a game or another window: Chrome throttles a hidden
+  // page, and the noise filter's audio processing there once left a host sending silence for
+  // everyone while they talked. While hidden the plain microphone goes out (the browser's own
+  // noise suppression stays on); the filter comes back when the tab is shown again. This runs
+  // on the visibility event itself, since timers barely run in a hidden tab.
+  useEffect(() => {
+    if (state !== "connected" || !publishing || isPhone()) return undefined;
+    const onVisibility = () => {
+      const r = room.current;
+      const lk = sdk.current;
+      if (!r || !lk) return;
+      const track = r.localParticipant.getTrackPublication(lk.Track.Source.Microphone)?.track as
+        LocalAudioTrack | undefined;
+      if (!track) return;
+      if (document.visibilityState === "hidden") {
+        if (track.getProcessor()) {
+          void track
+            .stopProcessor()
+            .then(() => {
+              noiseMod.current?.noiseFilterDropped("hidden-tab");
+              pendingActions.current.push("noise-off-hidden");
+            })
+            .catch(() => {});
+        }
+      } else if (!track.getProcessor() && micWanted.current) {
+        void import("@/lib/noise-filter").then((nf) => nf.applyNoiseFilter(track)).catch(() => {});
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    onVisibility();
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [state, publishing]);
+
   // Mic guard: a phone can stop or mute the microphone by itself (a call, another app taking
   // the mic, iPhone audio interruptions, Android pausing a background page); LiveKit then
   // mutes the track or pauses sending, and the person still thinks they are on the mic while

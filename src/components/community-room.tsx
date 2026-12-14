@@ -144,7 +144,7 @@ import { isFaceGift } from "@/lib/face-gifts";
 import { preloadVideoGifts, VIDEO_GIFT_KEYS, videoGift } from "@/lib/video-gifts";
 import { readLiveMode, type LiveMode } from "@/lib/live-mode";
 import { mergeFeed, type FeedLine } from "@/lib/chat-feed";
-import { enterLandscape, exitLandscape, onFullscreenLeft } from "@/lib/landscape";
+import { enterLandscape, exitLandscape, onFullscreenLeft, turnedScroll } from "@/lib/landscape";
 import { GiftBoxIcon, GuestsIcon, MatchIcon, ShareArrowIcon, WaveIcon } from "./kt/room-icons";
 import { compactNumber } from "@/lib/video-queries";
 import { battleSnapshotSchema, type LiveSnapshot } from "@/lib/phase3-schemas";
@@ -742,7 +742,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     setLandSettling(true);
     const settle = window.setTimeout(() => setLandSettling(false), 900);
     const off = onFullscreenLeft(() => setLand(false));
+    const offScroll = turnedScroll();
     return () => {
+      offScroll();
       window.clearTimeout(settle);
       off();
       exitLandscape();

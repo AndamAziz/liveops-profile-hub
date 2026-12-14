@@ -298,6 +298,15 @@ export const VIDEO_GIFTS: Record<string, VideoGift> = {
     impacts: [600, 7500, 13000],
     shipped: true,
   },
+  inferno_lord: {
+    key: "inferno_lord",
+    src: `${base}/inferno-lord.mp4`,
+    poster: `${base}/inferno-lord.jpg`,
+    duration: 16,
+    alpha: false,
+    impacts: [2000, 6000, 10500, 14000],
+    shipped: true,
+  },
 };
 
 /** Art keys whose clips have shipped; until then the gift uses the regular art and scene. */

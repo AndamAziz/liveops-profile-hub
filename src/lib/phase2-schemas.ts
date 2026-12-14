@@ -53,6 +53,7 @@ export const artworkKeys = [
   "blue_dragon",
   "blue_thunder_dragon",
   "royal_trend",
+  "inferno_lord",
   "kiss_heart",
   "cool_glasses",
   "top_hat",

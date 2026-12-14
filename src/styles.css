@@ -4077,3 +4077,8 @@ html.kt-ios .kt-link-body input{font-size:16px}
 /* Floating LIVE window (Android app picture-in-picture): only the stage, no header, chat, buttons or sheets. */
 html.kt-pip .kt-room-top, html.kt-pip .kt-room-chat, html.kt-pip .kt-room-bar, html.kt-pip .kt-room-combo, html.kt-pip .kt-gift-banners, html.kt-pip .kt-stage-tools, html.kt-pip .kt-battle-host, html.kt-pip .kt-battle-supporters, html.kt-pip .kt-pk-strip, html.kt-pip .kt-room-pin, html.kt-pip [data-vaul-drawer], html.kt-pip [data-vaul-overlay], html.kt-pip [role="dialog"], html.kt-pip .kt-network-status { display: none !important; }
 html.kt-pip .kt-room { padding: 0 !important; --kt-safe-t: 0px; --kt-safe-b: 0px; }
+/* Floating window v2: everything over the stage goes (title chips, mic count, names, coins, mic icons, tools), only the pictures and videos stay, filling the window. */
+html.kt-pip .kt-room-stage > :not(.kt-room-media) { display: none !important; }
+html.kt-pip .kt-room-stage { border-radius: 0 !important; }
+html.kt-pip .kt-tile-label, html.kt-pip .kt-tile-name, html.kt-pip .kt-tile-points, html.kt-pip .kt-tile-mute, html.kt-pip .kt-tile-follow, html.kt-pip .kt-tile-gift, html.kt-pip .kt-tile-sound, html.kt-pip .kt-stage-hostmute, html.kt-pip .kt-stage-micerror, html.kt-pip .kt-stage-status, html.kt-pip .kt-stage-unmute, html.kt-pip .kt-stage-screen-cta, html.kt-pip .kt-stage-screen-error, html.kt-pip .kt-battle-wins, html.kt-pip .kt-battle-forfeit, html.kt-pip .kt-battle-mute, html.kt-pip .kt-battle-groups, html.kt-pip .kt-pk-boost, html.kt-pip .kt-dice-board { display: none !important; }
+html.kt-pip .kt-room { --pk-top: 0px !important; --pk-h: calc(100dvh - 30px) !important; }

@@ -124,7 +124,11 @@ export function StoriesBar({
               }
               title={f.role === "guest" ? `${t("On the mic")} · ${f.host_name}` : undefined}
             >
-              <Avatar src={f.avatar_url} name={f.name} size={58} />
+              {f.role === "guest" ? (
+                <GuestFaces guest={f} />
+              ) : (
+                <Avatar src={f.avatar_url} name={f.name} size={58} />
+              )}
               <LiveTag guest={f.role === "guest"} />
             </button>
             <span>{f.name}</span>
@@ -160,7 +164,11 @@ export function StoriesBar({
                   : `${g.name} · ${t(g.live_room ? "LIVE" : "Stories")}`
               }
             >
-              <Avatar src={g.avatar_url} name={g.name} size={58} />
+              {g.guest ? (
+                <GuestFaces guest={g.guest} />
+              ) : (
+                <Avatar src={g.avatar_url} name={g.name} size={58} />
+              )}
               {g.live_room && <LiveTag guest={Boolean(g.guest)} />}
             </button>
             <span>{g.name}</span>
@@ -179,6 +187,16 @@ export function StoriesBar({
 }
 
 /** LIVE badge under a ring; a mic marks someone on the mic in another person's LIVE. */
+/** A guest on someone's mic, TikTok style: the host's small circle behind, the guest's in front. */
+function GuestFaces({ guest }: { guest: FollowingLive }) {
+  return (
+    <span className="kt-story-duo" aria-hidden="true">
+      <Avatar src={guest.host_avatar} name={guest.host_name} size={34} className="is-host" />
+      <Avatar src={guest.avatar_url} name={guest.name} size={36} className="is-guest" />
+    </span>
+  );
+}
+
 function LiveTag({ guest }: { guest: boolean }) {
   return (
     <em className={`kt-live-badge${guest ? " is-guest" : ""}`}>

@@ -4082,3 +4082,9 @@ html.kt-pip .kt-room-stage > :not(.kt-room-media) { display: none !important; }
 html.kt-pip .kt-room-stage { border-radius: 0 !important; }
 html.kt-pip .kt-tile-label, html.kt-pip .kt-tile-name, html.kt-pip .kt-tile-points, html.kt-pip .kt-tile-mute, html.kt-pip .kt-tile-follow, html.kt-pip .kt-tile-gift, html.kt-pip .kt-tile-sound, html.kt-pip .kt-stage-hostmute, html.kt-pip .kt-stage-micerror, html.kt-pip .kt-stage-status, html.kt-pip .kt-stage-unmute, html.kt-pip .kt-stage-screen-cta, html.kt-pip .kt-stage-screen-error, html.kt-pip .kt-battle-wins, html.kt-pip .kt-battle-forfeit, html.kt-pip .kt-battle-mute, html.kt-pip .kt-battle-groups, html.kt-pip .kt-pk-boost, html.kt-pip .kt-dice-board { display: none !important; }
 html.kt-pip .kt-room { --pk-top: 0px !important; --pk-h: calc(100dvh - 30px) !important; }
+/* Story bar: someone on a LIVE's mic shows like a host (pink ring, LIVE), TikTok style as two small circles: the host behind at the top end, the guest in front at the bottom start. */
+.kt-story-duo { position: relative; display: block; width: 58px; height: 58px; border-radius: 50%; background: #0b0b10; }
+.kt-story-duo > .kt-avatar { position: absolute; border: 2px solid #0b0b10; box-sizing: content-box; }
+.kt-story-duo > .kt-avatar.is-host { top: 0; inset-inline-end: 0; }
+.kt-story-duo > .kt-avatar.is-guest { bottom: 0; inset-inline-start: 0; z-index: 1; }
+.kt-story-ring > .kt-live-badge { z-index: 2; }

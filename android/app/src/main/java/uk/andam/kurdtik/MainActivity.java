@@ -3,6 +3,8 @@ package uk.andam.kurdtik;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.PictureInPictureParams;
+import android.content.res.Configuration;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -21,6 +23,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Base64;
+import android.util.Rational;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -58,6 +61,10 @@ public class MainActivity extends Activity {
     private static final String PREFS = "kurdtik";
 
     private FrameLayout root;
+    /** A LIVE room is open: leaving the app floats it in a small window instead (1.0.11+). */
+    private boolean pipAllowed = false;
+    /** web.onPause() was skipped while the LIVE floated; pause it once the window goes away. */
+    private boolean webPaused = false;
     private WebView web;
     private ValueCallback<Uri[]> pendingFiles;
     private PermissionRequest pendingPermission;
@@ -266,6 +273,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String audioState() {
             return MainActivity.this.audioState();
+        }
+
+        /** A LIVE room is open (true) or left (false): Home or another app floats it (picture-in-picture). */
+        @JavascriptInterface
+        public void pip(boolean on) {
+            runOnUiThread(() -> {
+                pipAllowed = on;
+                updatePipParams();
+            });
         }
 
         @JavascriptInterface
@@ -546,6 +562,9 @@ public class MainActivity extends Activity {
             // A fresh page load never keeps the story screenshot block on, nor the call audio.
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
             setCallAudio(false);
+            // Nor the floating LIVE window: the new page asks again if it is a LIVE.
+            pipAllowed = false;
+            updatePipParams();
             super.onPageStarted(view, url, favicon);
         }
 
@@ -730,17 +749,77 @@ public class MainActivity extends Activity {
         if (web.getUrl() != null) outState.putString("kt_url", web.getUrl());
     }
 
+    private boolean canPip() {
+        return Build.VERSION.SDK_INT >= 26
+                && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
+    }
+
+    private PictureInPictureParams pipParams() {
+        PictureInPictureParams.Builder b = new PictureInPictureParams.Builder()
+                .setAspectRatio(new Rational(9, 16));
+        // Android 12+: a swipe Home floats the LIVE by itself, smoothly.
+        if (Build.VERSION.SDK_INT >= 31) b.setAutoEnterEnabled(pipAllowed).setSeamlessResizeEnabled(false);
+        return b.build();
+    }
+
+    private void updatePipParams() {
+        if (!canPip()) return;
+        try {
+            setPictureInPictureParams(pipParams());
+        } catch (Exception ignored) {
+            /* PiP turned off for this app in Android settings */
+        }
+    }
+
+    /** Home, Recents or another app while a LIVE is open: keep it playing in a small window. */
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (!pipAllowed || !canPip() || fullscreenView != null) return;
+        if (Build.VERSION.SDK_INT >= 31) return; // auto-enter already handles it
+        try {
+            enterPictureInPictureMode(pipParams());
+        } catch (Exception ignored) {
+            /* PiP turned off for this app in Android settings */
+        }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean inPip, Configuration newConfig) {
+        super.onPictureInPictureModeChanged(inPip, newConfig);
+        web.evaluateJavascript("window.dispatchEvent(new CustomEvent('kt-pip',{detail:" + inPip + "}))", null);
+    }
+
+    private boolean floating() {
+        return Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode();
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
         web.onResume();
+        webPaused = false;
     }
 
     @Override
     protected void onPause() {
-        web.onPause();
+        // In the floating window the activity is paused but still on screen: keep the LIVE running.
+        if (!floating()) {
+            web.onPause();
+            webPaused = true;
+        }
         CookieManager.getInstance().flush();
         super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        // The floating window was closed (or the app really left): pause like any background app.
+        if (!webPaused) {
+            web.onPause();
+            webPaused = true;
+        }
+        super.onStop();
     }
 
     @Override

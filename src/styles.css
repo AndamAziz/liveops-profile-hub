@@ -4074,3 +4074,6 @@ html.kt-ios .kt-link-body input{font-size:16px}
 .kt-room.is-typing.is-kb-over { position: fixed; z-index: 40; inset-inline: 0; top: var(--kt-vv-top, 0px); height: var(--kt-vv-h, 100dvh); padding-top: 0; --kt-safe-b: 0px; --pk-h: min(56vw, calc(var(--kt-vv-h, 60dvh) * .42)); }
 .kt-room.is-typing.is-kb-over:has(.kt-battle.is-multi) { --pk-h: min(64vw, calc(var(--kt-vv-h, 60dvh) * .46)); }
 .kt-room.is-typing.is-kb-over .kt-room-stage { height: 100%; }
+/* Floating LIVE window (Android app picture-in-picture): only the stage, no header, chat, buttons or sheets. */
+html.kt-pip .kt-room-top, html.kt-pip .kt-room-chat, html.kt-pip .kt-room-bar, html.kt-pip .kt-room-combo, html.kt-pip .kt-gift-banners, html.kt-pip .kt-stage-tools, html.kt-pip .kt-battle-host, html.kt-pip .kt-battle-supporters, html.kt-pip .kt-pk-strip, html.kt-pip .kt-room-pin, html.kt-pip [data-vaul-drawer], html.kt-pip [data-vaul-overlay], html.kt-pip [role="dialog"], html.kt-pip .kt-network-status { display: none !important; }
+html.kt-pip .kt-room { padding: 0 !important; --kt-safe-t: 0px; --kt-safe-b: 0px; }

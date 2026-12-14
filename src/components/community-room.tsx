@@ -157,6 +157,7 @@ import {
   type MatchDraft,
 } from "@/lib/pk-notice";
 import { useAway } from "@/hooks/use-away";
+import { usePip } from "@/lib/pip";
 import { useSharingScreen } from "@/lib/screen-share";
 import { useWakeLock } from "@/hooks/use-wake-lock";
 import { markWatched } from "@/lib/recent-lives";
@@ -820,7 +821,10 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   // Sharing the screen hides this page on purpose (the host looks at another window), so it
   // never counts as away while the share runs.
   const sharingScreen = useSharingScreen();
-  const away = useAway(onAir ? 60000 : 15000, sharingScreen);
+  // In the Android app, going Home or to another app floats the LIVE in a small window
+  // (picture-in-picture, like TikTok) instead of leaving it; that never counts as away.
+  const pip = usePip(true);
+  const away = useAway(onAir ? 60000 : 15000, sharingScreen || pip);
   // The screen stays on while watching or hosting, like TikTok LIVE.
   useWakeLock(!away);
   useEffect(() => {

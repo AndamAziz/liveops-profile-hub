@@ -67,9 +67,9 @@ describe("LIVE stage layouts", () => {
     }
   });
 
-  it("shows no picture in the middle when the host fills the stage", () => {
+  it("shows the host's picture in the middle when they fill the stage with the camera off", () => {
     const el = stage("panel", "viewer", []);
-    expect(el.querySelector(".kt-tile.is-host .kt-tile-avatar")).toBeNull();
+    expect(el.querySelector(".kt-tile.is-host .kt-tile-avatar")).not.toBeNull();
     expect(el.querySelector(".kt-tile.is-host .kt-tile-voicebg")).not.toBeNull();
     // Connecting is a quiet spinner, without text.
     expect(el.querySelector(".kt-stage-status small")).toBeNull();

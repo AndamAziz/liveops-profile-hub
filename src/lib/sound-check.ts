@@ -81,3 +81,29 @@ export function mediaVolumeOff(phone: unknown) {
   const music = (phone as { music?: unknown } | null)?.music;
   return typeof music === "string" && /^0\//.test(music);
 }
+
+/**
+ * The mic guard's decision for one check of this member's own microphone (LiveStage): what to
+ * do so a mic they mean to be heard on really sends sound.
+ * - "enable": no track, or LiveKit muted it by itself (a failed restart mutes it).
+ * - "restart": the browser ended the track, or the OS kept it silent ("muted") for 6s+.
+ * - "resume": sending was paused (LiveKit pauses upstream while the OS mutes the track) but
+ *   the track gives sound again.
+ */
+export type MicGuardState = {
+  wanted: boolean;
+  hostMuted: boolean;
+  hasTrack: boolean;
+  muted: boolean;
+  ended: boolean;
+  paused: boolean;
+  osMutedMs: number;
+};
+export function micGuardAction(s: MicGuardState): "none" | "enable" | "restart" | "resume" {
+  if (!s.wanted || s.hostMuted) return "none";
+  if (!s.hasTrack) return "enable";
+  if (s.ended || s.osMutedMs >= 6000) return "restart";
+  if (s.muted) return "enable";
+  if (s.paused && s.osMutedMs === 0) return "resume";
+  return "none";
+}

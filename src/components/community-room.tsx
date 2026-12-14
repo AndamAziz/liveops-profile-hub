@@ -127,6 +127,7 @@ import {
   PkMatchSetup,
   PkPanel,
   pkInvites,
+  refreshPk,
   usePkSearch,
 } from "./kt/room-pk";
 import { GiftScene, type SceneGift } from "./kt/gift-scene";
@@ -728,6 +729,12 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     const timer = setInterval(() => pullBattle.current(), 8000);
     return () => clearInterval(timer);
   }, [battleOn]);
+  // A PK button answered (Start match, Accept, Leave…): read the new phase right away.
+  useEffect(() => {
+    const pull = () => pullBattle.current();
+    window.addEventListener("kt-pk-changed", pull);
+    return () => window.removeEventListener("kt-pk-changed", pull);
+  }, []);
   /** A gift tapped for a PK host counts on their side at once (the server confirms it). */
   function addOwnPoints(user: string, coins: number) {
     const b = battle;
@@ -3299,6 +3306,9 @@ export function BattleView({
       })()
     : [...bySeat].sort(mineFirst);
   const [left, right] = sides;
+  // Hooks stay above the early return below (a PK missing a side for a moment must not change
+  // the hook order and crash the room).
+  const [soundWish, setSoundWish] = useState<Record<string, boolean>>({});
   if (!left || !right) return null;
   const places = battlePlaces(battle);
   const iAmHost = battle.participants.some((x) => x.user_id === selfId);
@@ -3385,7 +3395,6 @@ export function BattleView({
   // speaker by that host's name (room_control opponent_mute with that room). One-way: it only
   // silences that side in this LIVE; the switch resets with every new PK connection.
   // (opponentMuted, the old all-hosts switch, still counts for older clients.)
-  const [soundWish, setSoundWish] = useState<Record<string, boolean>>({});
   const silent = (room: string) =>
     room !== roomId && (soundWish[room] ?? (opponentMuted || mutedRooms.includes(room)));
   async function toggleSound(room: string) {
@@ -3423,10 +3432,7 @@ export function BattleView({
     setFailed("");
     try {
       await authenticatedApi("pk-battles", { action, battleId: battle.id, ...extra });
-      await Promise.all([
-        cache.invalidateQueries({ queryKey: ["community-room"] }),
-        cache.invalidateQueries({ queryKey: ["community-inbox"] }),
-      ]);
+      refreshPk(cache);
     } catch {
       setFailed(t("Try again"));
     } finally {

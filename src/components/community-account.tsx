@@ -81,6 +81,8 @@ import { LiveReportsCard } from "./kt/live-report";
 import { PasswordCard } from "./kt/password-card";
 import { PushAsk, PushToggle } from "./kt/push-toggle";
 import { forgetPushDevice } from "@/lib/push";
+import { CopyUsername } from "./kt/copy-username";
+import { ResellerCorner } from "./kt/reseller";
 
 export function ProfilePage({ id }: { id: string }) {
   const { data } = useSuspenseQuery(directoryQuery());
@@ -153,7 +155,7 @@ export function ProfilePage({ id }: { id: string }) {
                 <VerifiedTick id={id} size={20} />
                 <LevelBadge level={level} userId={id} />
               </h1>
-              <p dir="ltr">@{username}</p>
+              <CopyUsername username={username} className="kt-profile-user" />
             </div>
             <div className="kt-stats">
               <button type="button" onClick={() => setList("followed")}>
@@ -388,7 +390,7 @@ function LinkField({
   placeholder: string;
   value: string;
   bad: boolean;
-  inputMode?: "url";
+  inputMode?: "url" | "tel" | undefined;
   onChange: (v: string) => void;
 }) {
   const { t } = useI18n();
@@ -439,6 +441,9 @@ function ProfileEditor({ onDone }: { onDone: () => void }) {
       snapchat: d.snapchat ?? "",
       facebook: d.facebook ?? "",
       tiktok: d.tiktok ?? "",
+      youtube: d.youtube ?? "",
+      whatsapp: d.whatsapp ?? "",
+      telegram: d.telegram ?? "",
     });
   }, [saved.data, links]);
   const [busy, setBusy] = useState(false);
@@ -527,7 +532,8 @@ function ProfileEditor({ onDone }: { onDone: () => void }) {
             key={s}
             icon={<SocialMark social={s} size={17} />}
             label={SOCIAL_NAMES[s]}
-            placeholder="@username"
+            placeholder={s === "whatsapp" ? "+964 750 123 4567" : "@username"}
+            inputMode={s === "whatsapp" ? "tel" : undefined}
             value={links?.[s] ?? ""}
             bad={badLink === s}
             onChange={(v) => setLinks((l) => (l ? { ...l, [s]: v } : l))}
@@ -620,15 +626,19 @@ export function WalletPage() {
             ? "Welcome coins"
             : r === "admin_grant"
               ? "Coins from Kurd Tik"
-              : r === "owner_mint"
-                ? "Owner top-up"
-                : r === "host_share_received"
-                  ? "15% from your mic guests"
-                  : r === "host_share_paid"
-                    ? "LIVE host share (15%)"
-                    : r === "purchase"
-                      ? "Recharge"
-                      : r,
+              : r === "reseller_purchase"
+                ? "Bought from a reseller"
+                : r === "reseller_sale"
+                  ? "Sold to a customer"
+                  : r === "owner_mint"
+                    ? "Owner top-up"
+                    : r === "host_share_received"
+                      ? "15% from your mic guests"
+                      : r === "host_share_paid"
+                        ? "LIVE host share (15%)"
+                        : r === "purchase"
+                          ? "Recharge"
+                          : r,
     );
   return (
     <UserShell>
@@ -659,6 +669,7 @@ export function WalletPage() {
           </div>
           <small className="kt-wallet-note">{t("Recharge opens with Google Play Billing.")}</small>
         </section>
+        <ResellerCorner username={me.self.username} />
         <LevelProgram level={me.self.level} coins={me.self.total_coins_sent} />
         <button
           type="button"
@@ -1163,7 +1174,9 @@ export function AccountPage() {
             </div>
             <div>
               <dt>{t("Username")}</dt>
-              <dd dir="ltr">@{me.self.username}</dd>
+              <dd>
+                <CopyUsername username={me.self.username} />
+              </dd>
             </div>
           </dl>
         </section>

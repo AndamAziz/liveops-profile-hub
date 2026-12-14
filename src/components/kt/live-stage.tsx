@@ -4,6 +4,7 @@ import type {
   Participant,
   VideoTrack,
   LocalVideoTrack,
+  LocalAudioTrack,
   RemoteAudioTrack,
   RemoteTrackPublication,
 } from "livekit-client";
@@ -26,7 +27,13 @@ import { useI18n } from "@/lib/i18n";
 import { compactNumber } from "@/lib/video-queries";
 import { publishStage, registerStage } from "@/lib/stage-control";
 import { armMic, setMicLive } from "@/lib/audio-mode";
-import { androidAppBelow, createSoundWatch, deviceKind, mediaVolumeOff } from "@/lib/sound-check";
+import {
+  androidAppBelow,
+  createSoundWatch,
+  deviceKind,
+  mediaVolumeOff,
+  micGuardAction,
+} from "@/lib/sound-check";
 import { isTiledLayout, type StageLayout } from "@/lib/stage-layout";
 import {
   BEAUTY_PROCESSOR,
@@ -37,7 +44,7 @@ import {
   useBeauty,
 } from "@/lib/beauty";
 import {
-  CAMERA_RESOLUTION,
+  cameraResolution,
   flipLocalCamera,
   getFacing,
   setFacing,
@@ -45,6 +52,7 @@ import {
   tuneCamera,
   useFacing,
 } from "@/lib/camera-facing";
+import { cameraBitrate, cameraFps, publishCodec } from "@/lib/device-heat";
 import { Avatar } from "./avatar";
 import { GiftArt } from "../gift-art";
 
@@ -95,27 +103,33 @@ async function enableCamera(r: Room | null | undefined) {
   }
 }
 
-// A clear 720p picture at 30 fps for everyone (LiveKit's own default sends 720p at ~1.7 Mbps);
-// viewers on small tiles still receive a lower simulcast layer.
-// When the phone or the network is short, keep the picture sharp and drop frames instead
-// (WebRTC's "balanced" default lowers the resolution first, which looks blurry).
-const CAMERA_PUBLISH = {
-  videoEncoding: { maxBitrate: 2_500_000, maxFramerate: 30 },
-  degradationPreference: "maintain-resolution",
-} as const;
+// A clear 720p picture for everyone (LiveKit's own default sends 720p at ~1.7 Mbps); viewers on
+// small tiles still receive a lower simulcast layer. Phones send 24 fps (same bits per frame),
+// and H.264 where the device encodes it in hardware (src/lib/device-heat.ts), which keeps
+// phones cool on both ends. When the phone or the network is short, keep the picture sharp and
+// drop frames instead (WebRTC's "balanced" default lowers the resolution first, which looks
+// blurry).
+async function cameraPublish() {
+  return {
+    videoCodec: await publishCodec(),
+    videoEncoding: { maxBitrate: cameraBitrate(), maxFramerate: cameraFps() },
+    degradationPreference: "maintain-resolution",
+  } as const;
+}
 
 async function startCamera(r: Room) {
   const look = getCameraLook();
   // The camera chosen last (Go LIVE preview or the flip button): front or back, always opened
   // at the full LIVE size (never the browser's 640x480 default, which looked zoomed and soft).
   const facingMode = getFacing();
-  const capture = { facingMode, resolution: CAMERA_RESOLUTION };
+  const capture = { facingMode, resolution: cameraResolution() };
+  const publish = await cameraPublish();
   if (lookNeedsProcessor(look) && beautySupported()) {
     try {
       await r.localParticipant.setCameraEnabled(
         true,
         { ...capture, processor: createBeautyProcessor() },
-        CAMERA_PUBLISH,
+        publish,
       );
       await tunePublishedCamera(r);
       return;
@@ -123,7 +137,7 @@ async function startCamera(r: Room) {
       if (look.mask !== "none") return;
     }
   }
-  await r.localParticipant.setCameraEnabled(true, capture, CAMERA_PUBLISH).catch(() => {});
+  await r.localParticipant.setCameraEnabled(true, capture, publish).catch(() => {});
   await tunePublishedCamera(r);
 }
 
@@ -237,13 +251,30 @@ export function LiveStage({
   const [blocked, setBlocked] = useState(false);
   // Why the microphone could not start (the LIVE stays listed; viewers just cannot hear).
   const [micError, setMicError] = useState<string | null>(null);
+  // Whether this member means to be heard: on when the mic is switched on (or the seat starts
+  // with it), off only when they, the host or leaving the seat switch it off. The mic guard
+  // below brings back a mic the phone stopped or muted by itself while this is on.
+  const micWanted = useRef(false);
+  async function disableMic(r: Room | null) {
+    micWanted.current = false;
+    await r?.localParticipant.setMicrophoneEnabled(false).catch(() => {});
+  }
   async function enableMic(r: Room | null) {
     if (!r) return;
+    micWanted.current = true;
     // iPhone: leave the "playback" session first, or Safari refuses or silences the mic.
     const release = armMic(roomId);
     try {
       await r.localParticipant.setMicrophoneEnabled(true);
       setMicError(null);
+      // The noise filter goes on in the background; the mic already sends meanwhile.
+      const lk = sdk.current;
+      const mic = lk
+        ? r.localParticipant.getTrackPublication(lk.Track.Source.Microphone)
+        : undefined;
+      void import("@/lib/noise-filter")
+        .then((nf) => nf.applyNoiseFilter(mic?.track as LocalAudioTrack | undefined))
+        .catch(() => {});
     } catch (e) {
       const name = e instanceof Error ? e.name : "";
       setMicError(
@@ -272,6 +303,8 @@ export function LiveStage({
   silentRef.current = silent;
   const awayRef = useRef(away);
   awayRef.current = away;
+  const hostMutedRef = useRef(hostMuted);
+  hostMutedRef.current = hostMuted;
   useEffect(() => {
     audio.current?.querySelectorAll("audio").forEach((el) => {
       el.muted = silent;
@@ -481,7 +514,7 @@ export function LiveStage({
       void (async () => {
         await r.localParticipant.setScreenShareEnabled(false).catch(() => {});
         await r.localParticipant.setCameraEnabled(false).catch(() => {});
-        await r.localParticipant.setMicrophoneEnabled(false).catch(() => {});
+        await disableMic(r).catch(() => {});
         // A muted track keeps the microphone open (and the phone in call mode): give the
         // tracks back entirely, so a viewer again hears the LIVE with normal media sound.
         for (const pub of [...r.localParticipant.trackPublications.values()])
@@ -565,7 +598,7 @@ export function LiveStage({
       mic: async (on) => {
         if (on) await enableMic(room.current);
         else {
-          await room.current?.localParticipant.setMicrophoneEnabled(false).catch(() => {});
+          await disableMic(room.current).catch(() => {});
           setMicError(null);
         }
         bump();
@@ -747,6 +780,16 @@ export function LiveStage({
               canPlay: r.canPlaybackAudio,
               blocked,
               myMic: !local?.track ? "none" : local.isMuted ? "muted" : "on",
+              // Why an "on" mic may still send nothing (the mic guard's view of it).
+              micRaw: !local?.track
+                ? undefined
+                : {
+                    wanted: micWanted.current,
+                    state: sourceTrack(local.track)?.readyState,
+                    osMuted: sourceTrack(local.track)?.muted,
+                    noise: noiseState.current,
+                    paused: local.track.isUpstreamPaused,
+                  },
               mics: mics.map(({ id, bytes, level, el }) => ({ id, bytes, level, el })),
               speakers: r.remoteParticipants.size,
               actions,
@@ -787,9 +830,99 @@ export function LiveStage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, silent, roomId]);
 
+  // The noise filter's model loads as soon as this member may speak, so their mic is clean
+  // from its first word; its state goes into the sound report.
+  const noiseState = useRef("off:not-started");
+  useEffect(() => {
+    if (!publishing) return undefined;
+    let live = true;
+    let cleanup = () => {};
+    void import("@/lib/noise-filter")
+      .then((nf) => {
+        nf.preloadNoiseFilter();
+        const read = () => {
+          if (live) noiseState.current = nf.noiseFilterState();
+        };
+        read();
+        const timer = setInterval(read, 5000);
+        cleanup = () => clearInterval(timer);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+      cleanup();
+    };
+  }, [publishing]);
+
+  // Mic guard: a phone can stop or mute the microphone by itself (a call, another app taking
+  // the mic, iPhone audio interruptions, Android pausing a background page); LiveKit then
+  // mutes the track or pauses sending, and the person still thinks they are on the mic while
+  // nobody hears them. Every 3s, while they mean to be heard, a stopped or muted mic is started
+  // again and paused sending is resumed; after three failed starts in a row the
+  // "Your microphone is off" notice with Try again is shown instead.
+  useEffect(() => {
+    if (state !== "connected" || !publishing) return undefined;
+    let osMutedSince = 0;
+    let fails = 0;
+    let lastTry = 0;
+    let busy = false;
+    const timer = setInterval(async () => {
+      const r = room.current;
+      const lk = sdk.current;
+      if (busy || !r || !lk || document.visibilityState === "hidden") return;
+      if (!r.localParticipant.permissions?.canPublish) return;
+      const pub = r.localParticipant.getTrackPublication(lk.Track.Source.Microphone);
+      const track = pub?.track;
+      // The microphone itself, not the noise filter's output (which never ends or mutes).
+      const ms = sourceTrack(track);
+      if (ms?.muted) osMutedSince ||= Date.now();
+      else osMutedSince = 0;
+      const action = micGuardAction({
+        wanted: micWanted.current,
+        hostMuted: hostMutedRef.current,
+        hasTrack: !!track,
+        muted: !!pub?.isMuted,
+        ended: ms?.readyState === "ended",
+        paused: !!track?.isUpstreamPaused,
+        osMutedMs: osMutedSince ? Date.now() - osMutedSince : 0,
+      });
+      if (action === "none") {
+        if (track && !pub?.isMuted && ms?.readyState === "live") fails = 0;
+        return;
+      }
+      if (fails >= 3 || Date.now() - lastTry < 5000) return;
+      busy = true;
+      lastTry = Date.now();
+      try {
+        if (action === "resume") await track?.resumeUpstream();
+        else if (action === "restart" && track) {
+          const release = armMic(roomId);
+          try {
+            await track.restartTrack();
+          } finally {
+            release();
+          }
+          if (pub?.isMuted) await r.localParticipant.setMicrophoneEnabled(true);
+        } else await enableMic(r);
+        pendingActions.current.push(`mic-${action}`);
+        const again = r.localParticipant.getTrackPublication(lk.Track.Source.Microphone);
+        fails = again?.track && !again.isMuted ? 0 : fails + 1;
+      } catch {
+        fails += 1;
+      } finally {
+        busy = false;
+        osMutedSince = 0;
+        if (fails >= 3) setMicError("The microphone stopped. Tap Try again.");
+        bump();
+      }
+    }, 3000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, publishing, roomId]);
+
   // A host mute takes the microphone away at once (the server also revokes it in LiveKit).
   useEffect(() => {
-    if (hostMuted) void room.current?.localParticipant.setMicrophoneEnabled(false).catch(() => {});
+    if (hostMuted) void disableMic(room.current).catch(() => {});
   }, [hostMuted]);
 
   const lk = sdk.current;
@@ -929,16 +1062,13 @@ export function LiveStage({
                 locked: hostMuted,
                 onMic: () =>
                   void (
-                    selfMic
-                      ? room.current?.localParticipant.setMicrophoneEnabled(false).catch(() => {})
-                      : enableMic(room.current)
+                    selfMic ? disableMic(room.current).catch(() => {}) : enableMic(room.current)
                   )?.then(bump),
               }
             : undefined
         }
         sound={isHost ? hostSound : undefined}
         showLabel={compact ? i > 0 || labelHost : panel ? i > 0 || !isHost : members.length > 1}
-        bare={i === 0 && isHost && !compact && !tiktokGrid}
         onSelect={onSelect}
         onName={onGift ?? onSelect}
         onPoints={onPoints}
@@ -950,9 +1080,7 @@ export function LiveStage({
                 !m.muted && onStage
                 ? () =>
                     void (
-                      micOn(p)
-                        ? room.current?.localParticipant.setMicrophoneEnabled(false).catch(() => {})
-                        : enableMic(room.current)
+                      micOn(p) ? disableMic(room.current).catch(() => {}) : enableMic(room.current)
                     )?.then(bump)
                 : undefined
               : onGuestMic && (team || !compact) && m.id !== selfId
@@ -1252,7 +1380,6 @@ function StageTile({
   own,
   showLabel,
   sound,
-  bare = false,
   onSelect,
   onPoints,
   onName,
@@ -1285,8 +1412,6 @@ function StageTile({
     | undefined;
   showLabel: boolean;
   sound?: { muted: boolean; onToggle?: (() => void) | undefined } | undefined;
-  /** The host filling the whole stage: only the soft backdrop, no picture in the middle. */
-  bare?: boolean;
   onSelect: ((id: string) => void) | undefined;
   onName?: ((id: string) => void) | undefined;
   onFollow?: (() => void) | undefined;
@@ -1372,7 +1497,7 @@ function StageTile({
             />
           )}
           {/* A background picture stands in for the avatar circle (no letter on top of it). */}
-          {bare || member.background ? null : index === 0 ? (
+          {member.background ? null : index === 0 ? (
             // The host's big picture sits where viewers tap to like, so it is not a button:
             // their profile opens from the header or their name label instead.
             <span className="kt-tile-avatar">

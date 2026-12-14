@@ -24,6 +24,7 @@ import { Route as AuthenticatedDiscoverRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
 import { Route as AuthenticatedLiveRouteImport } from './routes/_authenticated/live'
 import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
+import { Route as AuthenticatedResellerRouteImport } from './routes/_authenticated/reseller'
 import { Route as AuthenticatedStudioRouteImport } from './routes/_authenticated/studio'
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
 import { Route as AuthenticatedAdminAccountCleanupRouteImport } from './routes/_authenticated/admin/account-cleanup'
@@ -43,6 +44,7 @@ import { Route as AuthenticatedLiveReportRoomIdRouteImport } from './routes/_aut
 import { Route as AuthenticatedProfileUserIdRouteImport } from './routes/_authenticated/profile.$userId'
 import { Route as AuthenticatedRoomRoomIdRouteImport } from './routes/_authenticated/room.$roomId'
 import { Route as AuthenticatedVideoVideoIdRouteImport } from './routes/_authenticated/video.$videoId'
+import { Route as ApiPublicGiftVideoFileRouteImport } from './routes/api/public/gift-video.$file'
 import { Route as ApiPublicLivekitWebhookRouteImport } from './routes/api/public/livekit.webhook'
 import { Route as ApiPublicV1ChatRouteImport } from './routes/api/public/v1/chat'
 import { Route as ApiPublicV1CommunityRouteImport } from './routes/api/public/v1/community'
@@ -133,6 +135,11 @@ const AuthenticatedNotificationsRoute =
     path: '/notifications',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedResellerRoute = AuthenticatedResellerRouteImport.update({
+  id: '/reseller',
+  path: '/reseller',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedStudioRoute = AuthenticatedStudioRouteImport.update({
   id: '/studio',
   path: '/studio',
@@ -242,6 +249,11 @@ const AuthenticatedVideoVideoIdRoute =
     path: '/video/$videoId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiPublicGiftVideoFileRoute = ApiPublicGiftVideoFileRouteImport.update({
+  id: '/api/public/gift-video/$file',
+  path: '/api/public/gift-video/$file',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicLivekitWebhookRoute = ApiPublicLivekitWebhookRouteImport.update({
   id: '/api/public/livekit/webhook',
   path: '/api/public/livekit/webhook',
@@ -330,6 +342,7 @@ export interface FileRoutesByFullPath {
   '/home': typeof AuthenticatedHomeRoute
   '/live': typeof AuthenticatedLiveRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
+  '/reseller': typeof AuthenticatedResellerRoute
   '/studio': typeof AuthenticatedStudioRoute
   '/wallet': typeof AuthenticatedWalletRoute
   '/admin/account-cleanup': typeof AuthenticatedAdminAccountCleanupRoute
@@ -349,6 +362,7 @@ export interface FileRoutesByFullPath {
   '/profile/$userId': typeof AuthenticatedProfileUserIdRoute
   '/room/$roomId': typeof AuthenticatedRoomRoomIdRoute
   '/video/$videoId': typeof AuthenticatedVideoVideoIdRoute
+  '/api/public/gift-video/$file': typeof ApiPublicGiftVideoFileRoute
   '/api/public/livekit/webhook': typeof ApiPublicLivekitWebhookRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/community': typeof ApiPublicV1CommunityRoute
@@ -379,6 +393,7 @@ export interface FileRoutesByTo {
   '/home': typeof AuthenticatedHomeRoute
   '/live': typeof AuthenticatedLiveRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
+  '/reseller': typeof AuthenticatedResellerRoute
   '/studio': typeof AuthenticatedStudioRoute
   '/wallet': typeof AuthenticatedWalletRoute
   '/admin/account-cleanup': typeof AuthenticatedAdminAccountCleanupRoute
@@ -398,6 +413,7 @@ export interface FileRoutesByTo {
   '/profile/$userId': typeof AuthenticatedProfileUserIdRoute
   '/room/$roomId': typeof AuthenticatedRoomRoomIdRoute
   '/video/$videoId': typeof AuthenticatedVideoVideoIdRoute
+  '/api/public/gift-video/$file': typeof ApiPublicGiftVideoFileRoute
   '/api/public/livekit/webhook': typeof ApiPublicLivekitWebhookRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/community': typeof ApiPublicV1CommunityRoute
@@ -430,6 +446,7 @@ export interface FileRoutesById {
   '/_authenticated/home': typeof AuthenticatedHomeRoute
   '/_authenticated/live': typeof AuthenticatedLiveRoute
   '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
+  '/_authenticated/reseller': typeof AuthenticatedResellerRoute
   '/_authenticated/studio': typeof AuthenticatedStudioRoute
   '/_authenticated/wallet': typeof AuthenticatedWalletRoute
   '/_authenticated/admin/account-cleanup': typeof AuthenticatedAdminAccountCleanupRoute
@@ -449,6 +466,7 @@ export interface FileRoutesById {
   '/_authenticated/profile/$userId': typeof AuthenticatedProfileUserIdRoute
   '/_authenticated/room/$roomId': typeof AuthenticatedRoomRoomIdRoute
   '/_authenticated/video/$videoId': typeof AuthenticatedVideoVideoIdRoute
+  '/api/public/gift-video/$file': typeof ApiPublicGiftVideoFileRoute
   '/api/public/livekit/webhook': typeof ApiPublicLivekitWebhookRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
   '/api/public/v1/community': typeof ApiPublicV1CommunityRoute
@@ -481,6 +499,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/live'
     | '/notifications'
+    | '/reseller'
     | '/studio'
     | '/wallet'
     | '/admin/account-cleanup'
@@ -500,6 +519,7 @@ export interface FileRouteTypes {
     | '/profile/$userId'
     | '/room/$roomId'
     | '/video/$videoId'
+    | '/api/public/gift-video/$file'
     | '/api/public/livekit/webhook'
     | '/api/public/v1/chat'
     | '/api/public/v1/community'
@@ -530,6 +550,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/live'
     | '/notifications'
+    | '/reseller'
     | '/studio'
     | '/wallet'
     | '/admin/account-cleanup'
@@ -549,6 +570,7 @@ export interface FileRouteTypes {
     | '/profile/$userId'
     | '/room/$roomId'
     | '/video/$videoId'
+    | '/api/public/gift-video/$file'
     | '/api/public/livekit/webhook'
     | '/api/public/v1/chat'
     | '/api/public/v1/community'
@@ -580,6 +602,7 @@ export interface FileRouteTypes {
     | '/_authenticated/home'
     | '/_authenticated/live'
     | '/_authenticated/notifications'
+    | '/_authenticated/reseller'
     | '/_authenticated/studio'
     | '/_authenticated/wallet'
     | '/_authenticated/admin/account-cleanup'
@@ -599,6 +622,7 @@ export interface FileRouteTypes {
     | '/_authenticated/profile/$userId'
     | '/_authenticated/room/$roomId'
     | '/_authenticated/video/$videoId'
+    | '/api/public/gift-video/$file'
     | '/api/public/livekit/webhook'
     | '/api/public/v1/chat'
     | '/api/public/v1/community'
@@ -624,6 +648,7 @@ export interface RootRouteChildren {
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   TestUserRoute: typeof TestUserRoute
+  ApiPublicGiftVideoFileRoute: typeof ApiPublicGiftVideoFileRoute
   ApiPublicLivekitWebhookRoute: typeof ApiPublicLivekitWebhookRoute
   ApiPublicV1ChatRoute: typeof ApiPublicV1ChatRoute
   ApiPublicV1CommunityRoute: typeof ApiPublicV1CommunityRoute
@@ -742,6 +767,13 @@ declare module '@tanstack/react-router' {
       path: '/notifications'
       fullPath: '/notifications'
       preLoaderRoute: typeof AuthenticatedNotificationsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/reseller': {
+      id: '/_authenticated/reseller'
+      path: '/reseller'
+      fullPath: '/reseller'
+      preLoaderRoute: typeof AuthenticatedResellerRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/studio': {
@@ -876,6 +908,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/video/$videoId'
       preLoaderRoute: typeof AuthenticatedVideoVideoIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/public/gift-video/$file': {
+      id: '/api/public/gift-video/$file'
+      path: '/api/public/gift-video/$file'
+      fullPath: '/api/public/gift-video/$file'
+      preLoaderRoute: typeof ApiPublicGiftVideoFileRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/livekit/webhook': {
       id: '/api/public/livekit/webhook'
@@ -1025,6 +1064,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
   AuthenticatedLiveRoute: typeof AuthenticatedLiveRoute
   AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
+  AuthenticatedResellerRoute: typeof AuthenticatedResellerRoute
   AuthenticatedStudioRoute: typeof AuthenticatedStudioRoute
   AuthenticatedWalletRoute: typeof AuthenticatedWalletRoute
   AuthenticatedLiveReportRoomIdRoute: typeof AuthenticatedLiveReportRoomIdRoute
@@ -1041,6 +1081,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
   AuthenticatedLiveRoute: AuthenticatedLiveRoute,
   AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
+  AuthenticatedResellerRoute: AuthenticatedResellerRoute,
   AuthenticatedStudioRoute: AuthenticatedStudioRoute,
   AuthenticatedWalletRoute: AuthenticatedWalletRoute,
   AuthenticatedLiveReportRoomIdRoute: AuthenticatedLiveReportRoomIdRoute,
@@ -1085,6 +1126,7 @@ const rootRouteChildren: RootRouteChildren = {
   ForgotPasswordRoute: ForgotPasswordRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   TestUserRoute: TestUserRoute,
+  ApiPublicGiftVideoFileRoute: ApiPublicGiftVideoFileRoute,
   ApiPublicLivekitWebhookRoute: ApiPublicLivekitWebhookRoute,
   ApiPublicV1ChatRoute: ApiPublicV1ChatRoute,
   ApiPublicV1CommunityRoute: ApiPublicV1CommunityRoute,

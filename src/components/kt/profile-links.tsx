@@ -13,6 +13,9 @@ export const SOCIAL_NAMES: Record<Social, string> = {
   snapchat: "Snapchat",
   facebook: "Facebook",
   tiktok: "TikTok",
+  youtube: "YouTube",
+  whatsapp: "WhatsApp",
+  telegram: "Telegram",
 };
 
 /** Simple monochrome marks of our own for each network (they follow currentColor). */
@@ -49,6 +52,30 @@ export function SocialMark({ social, size = 18 }: { social: Social; size?: numbe
       return (
         <svg {...common} fill="currentColor">
           <path d="M16.2 3c.3 2.2 1.6 3.6 3.8 3.8v3.1c-1.4 0-2.7-.4-3.8-1.1v6.1c0 3.2-2.4 5.6-5.6 5.6S5 18.1 5 15s2.6-5.6 5.9-5.5v3.2c-1.5-.3-2.8.8-2.8 2.3 0 1.3 1 2.4 2.4 2.4s2.5-1 2.5-2.6V3h3.2Z" />
+        </svg>
+      );
+    case "youtube":
+      return (
+        <svg {...common} fill="none" stroke="currentColor" strokeWidth="1.9">
+          <rect x="2.6" y="5.4" width="18.8" height="13.2" rx="4" />
+          <path d="M10 9.2v5.6l4.8-2.8L10 9.2Z" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case "whatsapp":
+      return (
+        <svg {...common} fill="none" stroke="currentColor" strokeWidth="1.9">
+          <path d="M4.3 19.7l1.1-3.9A8.3 8.3 0 1 1 8.6 19l-4.3.7Z" strokeLinejoin="round" />
+          <path
+            d="M9 8.3c.2-.5.6-.5.9-.5.4 0 .5.2.7.7l.5 1.2c.1.3 0 .5-.2.8l-.4.5c.6 1.1 1.5 2 2.6 2.6l.5-.4c.3-.2.5-.3.8-.2l1.2.5c.5.2.7.3.7.7 0 .3 0 .7-.5.9-.6.4-1.4.6-2.4.3a8 8 0 0 1-4.9-4.9c-.3-1 0-1.8.5-2.2Z"
+            fill="currentColor"
+            stroke="none"
+          />
+        </svg>
+      );
+    case "telegram":
+      return (
+        <svg {...common} fill="currentColor">
+          <path d="M20.6 4.3 3.7 10.8c-.9.4-.9 1.2 0 1.5l4.3 1.3 1.6 5c.2.6.5.7 1 .3l2.4-2 4.6 3.4c.6.4 1.1.2 1.3-.6l2.9-13.9c.3-1.2-.5-1.8-1.2-1.5ZM9.4 13.2l8.4-5.3c.4-.3.8-.1.5.2l-6.9 6.3-.3 3-1.7-4.2Z" />
         </svg>
       );
   }

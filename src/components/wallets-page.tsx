@@ -5,6 +5,7 @@ import type { ListInput } from "@/lib/phase2-schemas";
 import { AdminHeading, ListToolbar, Pagination } from "./admin-list";
 import { LevelBadge } from "./level-badge";
 import { AdminCoinGrant } from "./admin-coin-grant";
+import { AdminResellers } from "./admin-resellers";
 
 export function WalletsPage({
   input,
@@ -18,6 +19,7 @@ export function WalletsPage({
     <main className="workspace operational-workspace">
       <AdminHeading title="Wallets" subtitle="Coin balances, and coins you add to members." />
       <AdminCoinGrant />
+      <AdminResellers />
       <ListToolbar input={input} onSearch={onSearch} count={data.count} label="wallets" />
       <div className="data-table-scroll">
         <table className="data-table">

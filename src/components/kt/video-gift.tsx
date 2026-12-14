@@ -16,6 +16,9 @@ export function VideoGiftScene({ video, onDone }: { video: VideoGift; onDone: ()
   const [phase, setPhase] = useState<"in" | "out">("in");
   // The clip shows only once it really plays: a still picture (the old poster) never covers the LIVE.
   const [playing, setPlaying] = useState(false);
+  // The clip could not play at all (e.g. iPhone in Low Power Mode refuses video): show its
+  // picture for a moment instead, so the gift is never silently lost.
+  const [still, setStill] = useState(false);
   const done = useRef(onDone);
   done.current = onDone;
 
@@ -31,7 +34,13 @@ export function VideoGiftScene({ video, onDone }: { video: VideoGift; onDone: ()
     };
     // A clip that cannot start (slow network, no free video decoder) gives up after a few
     // seconds instead of holding the queue; once it plays, it gets its own length plus a margin.
-    let safety = window.setTimeout(finish, START_MS);
+    const fallback = () => {
+      if (finished || v.currentTime > 0) return finish();
+      window.clearTimeout(safety);
+      setStill(true);
+      safety = window.setTimeout(finish, STILL_MS);
+    };
+    let safety = window.setTimeout(fallback, START_MS);
     const started = () => {
       setPlaying(true);
       window.clearTimeout(safety);
@@ -58,7 +67,7 @@ export function VideoGiftScene({ video, onDone }: { video: VideoGift; onDone: ()
     v.muted = !giftSoundEnabled();
     v.src = videoGiftSource(video);
     v.addEventListener("ended", finish);
-    v.addEventListener("error", finish);
+    v.addEventListener("error", fallback);
     // The browser refused sound (no touch on this page yet): play silently, and turn the sound
     // on with the next touch while the clip is still playing, instead of staying mute.
     const unmute = () => {
@@ -71,7 +80,7 @@ export function VideoGiftScene({ video, onDone }: { video: VideoGift; onDone: ()
     v.play().catch(() => {
       v.muted = true;
       listen(true);
-      v.play().catch(finish);
+      v.play().catch(fallback);
     });
     return () => {
       listen(false);
@@ -79,7 +88,7 @@ export function VideoGiftScene({ video, onDone }: { video: VideoGift; onDone: ()
       cancelAnimationFrame(raf);
       v.removeEventListener("playing", started);
       v.removeEventListener("ended", finish);
-      v.removeEventListener("error", finish);
+      v.removeEventListener("error", fallback);
       v.pause();
       v.removeAttribute("src");
       v.load();
@@ -94,7 +103,7 @@ export function VideoGiftScene({ video, onDone }: { video: VideoGift; onDone: ()
 
   return (
     <div
-      className={`kt-vgift is-${phase}${playing ? " is-playing" : ""}${video.alpha ? " is-alpha" : ""}`}
+      className={`kt-vgift is-${phase}${playing ? " is-playing" : ""}${video.alpha ? " is-alpha" : ""}${still ? " is-still" : ""}`}
       data-gift={video.key}
       role="status"
       aria-live="polite"
@@ -103,6 +112,7 @@ export function VideoGiftScene({ video, onDone }: { video: VideoGift; onDone: ()
       <div ref={stage} className="kt-vgift-stage">
         <video ref={el} className="kt-vgift-video" playsInline preload="auto" aria-hidden="true" />
         {video.alpha && <canvas ref={canvas} className="kt-vgift-canvas" aria-hidden="true" />}
+        {still && <img className="kt-vgift-still" src={video.poster} alt="" aria-hidden="true" />}
       </div>
       <div className="kt-vgift-shine" aria-hidden="true" />
       <div ref={flash} className="kt-vgift-flash" aria-hidden="true" />
@@ -112,6 +122,8 @@ export function VideoGiftScene({ video, onDone }: { video: VideoGift; onDone: ()
 
 /** How long a clip may take to start playing before the gift moves on without it. */
 const START_MS = 6000;
+/** How long the clip's picture stands in when the clip itself cannot play. */
+const STILL_MS = 3500;
 
 const SHAKE: Keyframe[] = [
   { translate: "0 0" },

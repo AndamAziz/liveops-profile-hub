@@ -13,6 +13,7 @@ import { blendFace, faceFromLandmarks, type Face } from "./face-gifts";
 import { loadFaceLandmarker, nextStamp } from "./face-track";
 import { COLOR_FILTERS, DEFAULT_INTENSITY, paintColor, type ColorFilter } from "./color-filters";
 import { CAMERA_FX, createFxPainter, type CameraFx } from "./camera-fx";
+import { cameraFps, isPhone } from "./device-heat";
 
 export { COLOR_FILTERS, paintColor, type ColorFilter };
 
@@ -293,9 +294,12 @@ export function createBeautyProcessor(): TrackProcessor<Track.Kind.Video> {
   const feather = document.createElement("canvas");
   const featherCtx = feather.getContext("2d");
   const tinyCtx = document.createElement("canvas").getContext("2d");
-  const output = canvas.captureStream(30);
+  // Frames go out at the camera's own rate (24 on phones), never more.
+  const output = canvas.captureStream(cameraFps());
   const fx = createFxPainter();
   let tick = 0;
+  /** Running average of one frame's drawing time, in ms. */
+  let cost = 0;
   // Face tracking, only while the glow look or a mask needs it.
   let model: FaceLandmarker | null = null;
   let modelState: "idle" | "loading" | "ready" | "failed" = "idle";
@@ -329,7 +333,10 @@ export function createBeautyProcessor(): TrackProcessor<Track.Kind.Video> {
         modelState = "failed";
       }
       // Slow phones look less often (3x the detection time, 70-220ms).
-      nextDetect = now + Math.min(220, Math.max(70, (performance.now() - t0) * 3));
+      // Phones look at most ten times a second: a mask or glow still follows the face, and the
+      // face model (the heaviest step) runs a third less often.
+      nextDetect =
+        now + Math.min(220, Math.max(isPhone() ? 100 : 70, (performance.now() - t0) * 3));
     }
     if (target) face = face ? blendFace(face, target, 0.5) : target;
     if (now - faceAt > FACE_HOLD_MS) face = null;
@@ -362,7 +369,12 @@ export function createBeautyProcessor(): TrackProcessor<Track.Kind.Video> {
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
       ctx.drawImage(v, 0, 0, w, h);
-    } else paintBeauty(ctx, softCtx, v, w, h, look.smooth, look.bright, (tick++ & 1) === 0);
+    } else {
+      // The blur is the costly part: every other frame, or every third while drawing is slow
+      // (a warm or older phone), so the processor eases off by itself.
+      const every = cost > 12 ? 3 : 2;
+      paintBeauty(ctx, softCtx, v, w, h, look.smooth, look.bright, tick++ % every === 0);
+    }
     if (look.beauty === "glow" && featherCtx) paintGlow(ctx, featherCtx, softCtx, v, w, h, face);
     paintColor(ctx, look.filter, w, h, look.intensity);
     if (look.mask !== "none" && tinyCtx) {
@@ -381,7 +393,9 @@ export function createBeautyProcessor(): TrackProcessor<Track.Kind.Video> {
 
   function loop() {
     if (stopped || !video) return;
+    const t0 = performance.now();
     draw();
+    cost = cost * 0.9 + (performance.now() - t0) * 0.1;
     if (video.requestVideoFrameCallback) frame = video.requestVideoFrameCallback(loop);
   }
 

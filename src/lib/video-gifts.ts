@@ -17,7 +17,9 @@ export type VideoGift = {
   shipped: boolean;
 };
 
-const base = "/gifts/video";
+// Served by the gift-video route with byte ranges (206): Safari plays a <video> only from a
+// server that answers Range requests, and the plain static files never did.
+const base = "/api/public/gift-video";
 export const VIDEO_GIFTS: Record<string, VideoGift> = {
   big_lion: {
     key: "big_lion",

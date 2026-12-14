@@ -4109,3 +4109,127 @@ html.kt-pip .kt-room { --pk-top: 0px !important; --pk-h: calc(100dvh - 30px) !im
 .kt-gift-item .kt-gift-send{position:absolute;inset-inline:0;bottom:0;height:24px;font-size:12.5px;animation:kt-gsend .15s ease-out}
 @keyframes kt-gsend{from{opacity:0}to{opacity:1}}
 @media (hover:none){.kt-gift-item:hover{background:none}.kt-gift-item.is-active:hover{background:oklch(1 0 0 / .09)}}
+/* A video gift whose clip cannot play shows its picture whole for a moment (never stretched) */
+.kt-vgift.is-still .kt-vgift-dim,.kt-vgift.is-still .kt-vgift-shine{visibility:visible}
+.kt-vgift-still{position:absolute;inset:0;margin:auto;height:100%;width:auto;max-width:100%;aspect-ratio:9/16;object-fit:contain;opacity:.85;animation:kt-vgift-in .4s ease both}
+/* Go LIVE, redesigned: the LIVE type is a switch on the preview, title + picture + Go LIVE under it, nothing sticky. */
+.kt-golive-modes{display:flex;gap:2px;padding:4px;border-radius:99px;background:oklch(0 0 0 / .5);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.kt-golive-modes button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:0;border-radius:99px;background:none;color:oklch(1 0 0 / .78);font-size:13.5px;font-weight:700;white-space:nowrap;touch-action:manipulation;transition:background .15s,color .15s}
+.kt-golive-modes button svg{width:17px;height:17px;padding:0;background:none;border-radius:0}
+.kt-golive-modes button.is-active{background:#fff;color:#111;border:0}
+.kt-golive-modes button.is-active svg{background:none;color:#fe2c55}
+.kt-golive-modes button:active{transform:scale(.96)}
+.kt-glp-bottom{position:absolute;z-index:2;inset-inline:0;bottom:12px;display:flex;justify-content:center;padding-inline:8px;pointer-events:none}
+.kt-glp-bottom > *{pointer-events:auto}
+.kt-glp::after{content:"";position:absolute;inset-inline:0;bottom:0;height:90px;background:linear-gradient(to top,oklch(0 0 0 / .45),transparent);pointer-events:none;z-index:1}
+.kt-glp-center.is-voice{gap:8px;overflow:hidden;color:#fff}
+.kt-glp-voicebg{position:absolute;inset:-30px;z-index:-1;background:radial-gradient(70% 55% at 50% 40%,oklch(0.45 0.16 15 / .55),transparent 70%),radial-gradient(60% 50% at 50% 70%,oklch(0.45 0.14 265 / .45),transparent 70%),#0b0b10;background-size:cover;background-position:center;filter:blur(28px) brightness(.5) saturate(1.2)}
+.kt-glp-face{position:relative;display:grid;place-items:center;margin-bottom:6px}
+.kt-glp-face::before,.kt-glp-face::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid oklch(0.7 0.2 10 / .55);animation:kt-glp-ring 2.4s ease-out infinite}
+.kt-glp-face::after{animation-delay:1.2s}
+@keyframes kt-glp-ring{from{transform:scale(1);opacity:.9}to{transform:scale(1.45);opacity:0}}
+.kt-glp-face .kt-avatar{box-shadow:0 0 0 3px oklch(1 0 0 / .9),0 18px 50px -8px oklch(0.65 0.235 12 / .6)}
+.kt-glp-face i{position:absolute;z-index:1;bottom:2px;inset-inline-end:2px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#fe2c55;color:#fff;border:2.5px solid #0b0b10}
+.kt-glp-center.is-voice strong{font-size:17px;font-weight:800;max-width:240px;overflow-wrap:anywhere}
+.kt-glp-center.is-voice small{font-size:12.5px;opacity:.7}
+.kt-golive-title{position:relative;display:flex;align-items:center}
+.kt-golive-title > svg{position:absolute;inset-inline-start:14px;opacity:.55;pointer-events:none}
+.kt-golive-title input{height:48px;padding-inline-start:42px;border-radius:12px;background:oklch(1 0 0 / .06);border:1px solid oklch(1 0 0 / .08);font-size:15px;font-weight:600}
+.kt-golive-title input:focus-visible{border-color:#fe2c55;box-shadow:none}
+.kt-golive-go{height:52px;border-radius:14px;font-size:16.5px;font-weight:800;background:linear-gradient(90deg,#fe2c55,#ff5c8a);box-shadow:0 10px 30px -12px #fe2c55}
+.kt-golive-go:hover{background:linear-gradient(90deg,#f01e48,#ff4f80)}
+.kt-golive-go svg{width:20px;height:20px}
+.kt-golive-form{gap:12px}
+@media (max-width:899.98px){
+  .kt-studio .kt-page-head{margin-bottom:4px}
+  .kt-studio .kt-page-head p{display:none}
+  .kt-studio .kt-golive{padding:0;background:none;border:0;box-shadow:none}
+  .kt-glp,.kt-glp.is-voice,.kt-glp.is-screen{aspect-ratio:auto;max-width:none;width:100%;max-height:none;height:clamp(380px,calc(100svh - var(--kt-tab-h,56px) - var(--kt-safe-b,0px) - var(--kt-safe-t,0px) - 330px),640px);border-radius:18px}
+  .kt-golive-go,body:has(.kt-golive-form input:focus) .kt-golive-go{position:relative;bottom:auto}
+  .kt-glp-tools{gap:8px}
+}
+@media (max-height:700px) and (max-width:899.98px){.kt-glp-tools button span{display:none}}
+@media (pointer:coarse){.kt-golive-modes{-webkit-backdrop-filter:none;backdrop-filter:none;background:oklch(0 0 0 / .62)}}
+.kt-golive-modes{width:100%;max-width:360px}.kt-golive-modes button{flex:1;justify-content:center;padding:0 8px}
+.kt-social.is-youtube{background:#ff0033;border-color:transparent}
+.kt-social.is-whatsapp{background:#25d366;border-color:transparent}
+.kt-social.is-telegram{background:#2aabee;border-color:transparent}.kt-social.is-telegram svg{transform:translateX(-1px)}
+/* One-tap username copy + coin resellers */
+.kt-copy-user { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 2px 8px 2px 0; border-radius: 99px; color: var(--muted-foreground); font-size: inherit; font-weight: 600; touch-action: manipulation; transition: color .15s; }
+.kt-copy-user span { overflow-wrap: anywhere; text-align: start; }
+.kt-copy-user svg { flex: none; opacity: .7; }
+.kt-copy-user em { font-style: normal; font-size: 12px; font-weight: 700; color: #25c26e; }
+.kt-copy-user.is-copied { color: var(--foreground); }
+.kt-copy-user.is-copied svg { color: #25c26e; opacity: 1; }
+.kt-copy-user:hover { color: var(--foreground); }
+.kt-profile-user { margin-top: 2px; font-size: 14px; }
+.kt-profile-head.is-split .kt-profile-user { font-size: 13px; margin-top: 0; }
+.kt-account-facts .kt-copy-user { padding: 0; color: inherit; }
+.kt-rs-corner { display: grid; gap: 16px; margin-bottom: 24px; }
+.kt-rs-open { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; background: oklch(1 0 0 / .06); border: 1px solid oklch(1 0 0 / .08); }
+.kt-rs-open > svg { flex: none; width: 40px; height: 40px; padding: 9px; border-radius: 12px; color: #fff; background: #fe2c55; }
+.kt-rs-open span { display: grid; gap: 2px; }
+.kt-rs-open small, .kt-rs-person small { color: var(--muted-foreground); }
+.kt-rs-steps { display: grid; gap: 8px; margin: 0 0 14px; padding: 0; list-style: none; counter-reset: rs; }
+.kt-rs-steps li { counter-increment: rs; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: 14px; }
+.kt-rs-steps li::before { content: counter(rs); flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 12px; font-weight: 800; color: #fff; background: #fe2c55; }
+.kt-rs-steps .kt-copy-user { padding: 4px 10px; color: var(--foreground); background: oklch(1 0 0 / .08); font-weight: 750; }
+.kt-rs-list, .kt-rs-recent { display: grid; gap: 4px; }
+.kt-rs-row, .kt-rs-sale { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: oklch(1 0 0 / .04); }
+.kt-rs-person { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+.kt-rs-person-main { display: grid; gap: 1px; min-width: 0; }
+.kt-rs-person-main strong { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 14.5px; font-weight: 750; }
+.kt-rs-person-main .kt-copy-user { font-size: 13px; padding: 0; }
+.kt-rs-tag { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 99px; font-size: 12px; font-weight: 700; color: #fe2c55; background: oklch(0.65 0.235 15 / .12); }
+.kt-rs-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.kt-rs-head h1 { font-size: 22px; font-weight: 850; }
+.kt-rs-balance { display: grid; gap: 4px; padding: 20px; border-radius: 22px; color: #fff; background: var(--kt-grad); margin-bottom: 18px; }
+.kt-rs-balance > span { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; opacity: .9; }
+.kt-rs-balance > strong { font-size: 34px; font-weight: 850; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.kt-rs-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.kt-rs-stats span { display: grid; gap: 1px; padding: 8px 10px; border-radius: 12px; background: oklch(0 0 0 / .16); }
+.kt-rs-stats b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.kt-rs-stats small { font-size: 11.5px; opacity: .85; }
+.kt-rs-form { display: grid; gap: 10px; margin-bottom: 26px; }
+.kt-rs-label { font-size: 13.5px; font-weight: 750; color: var(--muted-foreground); }
+.kt-rs-userbox { display: flex; align-items: center; gap: 6px; height: 54px; padding: 0 8px 0 14px; border-radius: 16px; background: oklch(1 0 0 / .07); border: 1.5px solid oklch(1 0 0 / .1); }
+.kt-rs-userbox:focus-within { border-color: #fe2c55; }
+.kt-rs-userbox > span { font-size: 18px; font-weight: 800; color: var(--muted-foreground); }
+.kt-rs-userbox input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: 0; font-size: 18px; font-weight: 700; color: var(--foreground); }
+.kt-rs-userbox button { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 38px; padding: 0 10px; border-radius: 11px; color: var(--muted-foreground); }
+.kt-rs-userbox button.is-paste { padding: 0 14px; color: #fff; background: #fe2c55; font-size: 14px; font-weight: 750; }
+.kt-rs-found { min-height: 24px; }
+.kt-rs-card { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; background: oklch(0.72 0.17 150 / .1); border: 1px solid oklch(0.72 0.17 150 / .35); }
+.kt-rs-ok { flex: none; color: #25c26e; }
+.kt-rs-miss { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: #ff6b81; }
+.kt-rs-hint { font-size: 12.5px; color: var(--muted-foreground); }
+.kt-rs-hint.is-bad { color: #ff6b81; }
+.kt-rs-amounts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.kt-rs-amounts button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 46px; border-radius: 14px; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; background: oklch(1 0 0 / .07); border: 1.5px solid transparent; }
+.kt-rs-amounts button svg { color: var(--kt-sun); }
+.kt-rs-amounts button.is-active { border-color: #fe2c55; background: oklch(0.65 0.235 15 / .14); }
+.kt-rs-custom { height: 46px; padding: 0 14px; border-radius: 14px; background: oklch(1 0 0 / .07); border: 1.5px solid oklch(1 0 0 / .1); outline: 0; font-size: 16px; color: var(--foreground); }
+.kt-rs-custom:focus { border-color: #fe2c55; }
+.kt-rs-send { height: 52px; font-size: 16px; border-radius: 16px; }
+.kt-rs-send:disabled { opacity: .45; }
+.kt-rs-confirm { display: grid; gap: 10px; padding: 14px; border-radius: 16px; background: oklch(1 0 0 / .06); border: 1px solid #fe2c55; }
+.kt-rs-confirm p { font-size: 15.5px; text-align: center; }
+.kt-rs-confirm div { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+.kt-rs-done { display: grid; justify-items: center; gap: 12px; padding: 24px 16px; margin-bottom: 26px; border-radius: 20px; text-align: center; background: oklch(1 0 0 / .05); }
+.kt-rs-done > svg { color: #25c26e; }
+.kt-rs-done h2 { font-size: 22px; font-weight: 850; }
+.kt-rs-done .kt-rs-person { flex: none; }
+.kt-rs-sale-amt { display: grid; justify-items: end; flex: none; }
+.kt-rs-sale-amt b { color: #25c26e; font-variant-numeric: tabular-nums; }
+.kt-rs-sale-amt small { font-size: 11.5px; color: var(--muted-foreground); }
+.kt-rs-again { flex: none; height: 32px; padding: 0 10px; border-radius: 10px; font-size: 12.5px; font-weight: 750; background: oklch(1 0 0 / .08); }
+@media (max-width: 420px) { .kt-rs-again { display: none; } }
+/* Cooler phones, part 2: the feed's progress bar glides between the video's own time updates
+   (no per-frame script), and the last loops that repainted or re-laid out every frame on touch
+   devices (talking waves change height, speaking/spark glows animate box-shadow) stay still. */
+.kt-progress-fill { transition: transform .26s linear; }
+.kt-story-bars b { transition: width .1s linear; }
+@media (pointer: coarse) {
+  .kt-live-tile-wave i, .kt-stage .kt-stage-mini .kt-mini .kt-tile.is-speaking, .kt-battle-spark,
+  .kt-skeleton, .kt-live-tap b, .kt-pk-addhosts .is-waiting, .kt-entrance-trail { animation: none !important; }
+}

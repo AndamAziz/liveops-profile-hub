@@ -131,8 +131,14 @@ function facingOf(settings: MediaTrackSettings, label: string, fallback: Facing)
   return facingOfLabel(label) ?? fallback;
 }
 
-/** The camera itself behind a published track (with a filter on, mediaStreamTrack is the canvas). */
-export function sourceTrack(track: LocalVideoTrack): MediaStreamTrack | undefined {
+/**
+ * The camera or microphone itself behind a published track (with a filter or the noise filter
+ * on, mediaStreamTrack is the processor's output).
+ */
+export function sourceTrack(
+  track: { mediaStreamTrack: MediaStreamTrack } | undefined,
+): MediaStreamTrack | undefined {
+  if (!track) return undefined;
   return (
     (track as unknown as { _mediaStreamTrack?: MediaStreamTrack })._mediaStreamTrack ??
     track.mediaStreamTrack

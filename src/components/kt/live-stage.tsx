@@ -4,6 +4,7 @@ import type {
   Participant,
   VideoTrack,
   LocalVideoTrack,
+  LocalAudioTrack,
   RemoteAudioTrack,
   RemoteTrackPublication,
 } from "livekit-client";
@@ -259,6 +260,14 @@ export function LiveStage({
     try {
       await r.localParticipant.setMicrophoneEnabled(true);
       setMicError(null);
+      // The noise filter goes on in the background; the mic already sends meanwhile.
+      const lk = sdk.current;
+      const mic = lk
+        ? r.localParticipant.getTrackPublication(lk.Track.Source.Microphone)
+        : undefined;
+      void import("@/lib/noise-filter")
+        .then((nf) => nf.applyNoiseFilter(mic?.track as LocalAudioTrack | undefined))
+        .catch(() => {});
     } catch (e) {
       const name = e instanceof Error ? e.name : "";
       setMicError(
@@ -769,8 +778,9 @@ export function LiveStage({
                 ? undefined
                 : {
                     wanted: micWanted.current,
-                    state: local.track.mediaStreamTrack.readyState,
-                    osMuted: local.track.mediaStreamTrack.muted,
+                    state: sourceTrack(local.track)?.readyState,
+                    osMuted: sourceTrack(local.track)?.muted,
+                    noise: noiseState.current,
                     paused: local.track.isUpstreamPaused,
                   },
               mics: mics.map(({ id, bytes, level, el }) => ({ id, bytes, level, el })),
@@ -813,6 +823,30 @@ export function LiveStage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, silent, roomId]);
 
+  // The noise filter's model loads as soon as this member may speak, so their mic is clean
+  // from its first word; its state goes into the sound report.
+  const noiseState = useRef("off:not-started");
+  useEffect(() => {
+    if (!publishing) return undefined;
+    let live = true;
+    let cleanup = () => {};
+    void import("@/lib/noise-filter")
+      .then((nf) => {
+        nf.preloadNoiseFilter();
+        const read = () => {
+          if (live) noiseState.current = nf.noiseFilterState();
+        };
+        read();
+        const timer = setInterval(read, 5000);
+        cleanup = () => clearInterval(timer);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+      cleanup();
+    };
+  }, [publishing]);
+
   // Mic guard: a phone can stop or mute the microphone by itself (a call, another app taking
   // the mic, iPhone audio interruptions, Android pausing a background page); LiveKit then
   // mutes the track or pauses sending, and the person still thinks they are on the mic while
@@ -832,7 +866,8 @@ export function LiveStage({
       if (!r.localParticipant.permissions?.canPublish) return;
       const pub = r.localParticipant.getTrackPublication(lk.Track.Source.Microphone);
       const track = pub?.track;
-      const ms = track?.mediaStreamTrack;
+      // The microphone itself, not the noise filter's output (which never ends or mutes).
+      const ms = sourceTrack(track);
       if (ms?.muted) osMutedSince ||= Date.now();
       else osMutedSince = 0;
       const action = micGuardAction({

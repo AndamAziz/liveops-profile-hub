@@ -938,7 +938,6 @@ export function LiveStage({
         }
         sound={isHost ? hostSound : undefined}
         showLabel={compact ? i > 0 || labelHost : panel ? i > 0 || !isHost : members.length > 1}
-        bare={i === 0 && isHost && !compact && !tiktokGrid}
         onSelect={onSelect}
         onName={onGift ?? onSelect}
         onPoints={onPoints}
@@ -1252,7 +1251,6 @@ function StageTile({
   own,
   showLabel,
   sound,
-  bare = false,
   onSelect,
   onPoints,
   onName,
@@ -1285,8 +1283,6 @@ function StageTile({
     | undefined;
   showLabel: boolean;
   sound?: { muted: boolean; onToggle?: (() => void) | undefined } | undefined;
-  /** The host filling the whole stage: only the soft backdrop, no picture in the middle. */
-  bare?: boolean;
   onSelect: ((id: string) => void) | undefined;
   onName?: ((id: string) => void) | undefined;
   onFollow?: (() => void) | undefined;
@@ -1372,7 +1368,7 @@ function StageTile({
             />
           )}
           {/* A background picture stands in for the avatar circle (no letter on top of it). */}
-          {bare || member.background ? null : index === 0 ? (
+          {member.background ? null : index === 0 ? (
             // The host's big picture sits where viewers tap to like, so it is not a button:
             // their profile opens from the header or their name label instead.
             <span className="kt-tile-avatar">

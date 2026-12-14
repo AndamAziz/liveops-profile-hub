@@ -4112,3 +4112,42 @@ html.kt-pip .kt-room { --pk-top: 0px !important; --pk-h: calc(100dvh - 30px) !im
 /* A video gift whose clip cannot play shows its picture whole for a moment (never stretched) */
 .kt-vgift.is-still .kt-vgift-dim,.kt-vgift.is-still .kt-vgift-shine{visibility:visible}
 .kt-vgift-still{position:absolute;inset:0;margin:auto;height:100%;width:auto;max-width:100%;aspect-ratio:9/16;object-fit:contain;opacity:.85;animation:kt-vgift-in .4s ease both}
+/* Go LIVE, redesigned: the LIVE type is a switch on the preview, title + picture + Go LIVE under it, nothing sticky. */
+.kt-golive-modes{display:flex;gap:2px;padding:4px;border-radius:99px;background:oklch(0 0 0 / .5);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.kt-golive-modes button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:0;border-radius:99px;background:none;color:oklch(1 0 0 / .78);font-size:13.5px;font-weight:700;white-space:nowrap;touch-action:manipulation;transition:background .15s,color .15s}
+.kt-golive-modes button svg{width:17px;height:17px;padding:0;background:none;border-radius:0}
+.kt-golive-modes button.is-active{background:#fff;color:#111;border:0}
+.kt-golive-modes button.is-active svg{background:none;color:#fe2c55}
+.kt-golive-modes button:active{transform:scale(.96)}
+.kt-glp-bottom{position:absolute;z-index:2;inset-inline:0;bottom:12px;display:flex;justify-content:center;padding-inline:8px;pointer-events:none}
+.kt-glp-bottom > *{pointer-events:auto}
+.kt-glp::after{content:"";position:absolute;inset-inline:0;bottom:0;height:90px;background:linear-gradient(to top,oklch(0 0 0 / .45),transparent);pointer-events:none;z-index:1}
+.kt-glp-center.is-voice{gap:8px;overflow:hidden;color:#fff}
+.kt-glp-voicebg{position:absolute;inset:-30px;z-index:-1;background:radial-gradient(70% 55% at 50% 40%,oklch(0.45 0.16 15 / .55),transparent 70%),radial-gradient(60% 50% at 50% 70%,oklch(0.45 0.14 265 / .45),transparent 70%),#0b0b10;background-size:cover;background-position:center;filter:blur(28px) brightness(.5) saturate(1.2)}
+.kt-glp-face{position:relative;display:grid;place-items:center;margin-bottom:6px}
+.kt-glp-face::before,.kt-glp-face::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid oklch(0.7 0.2 10 / .55);animation:kt-glp-ring 2.4s ease-out infinite}
+.kt-glp-face::after{animation-delay:1.2s}
+@keyframes kt-glp-ring{from{transform:scale(1);opacity:.9}to{transform:scale(1.45);opacity:0}}
+.kt-glp-face .kt-avatar{box-shadow:0 0 0 3px oklch(1 0 0 / .9),0 18px 50px -8px oklch(0.65 0.235 12 / .6)}
+.kt-glp-face i{position:absolute;z-index:1;bottom:2px;inset-inline-end:2px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#fe2c55;color:#fff;border:2.5px solid #0b0b10}
+.kt-glp-center.is-voice strong{font-size:17px;font-weight:800;max-width:240px;overflow-wrap:anywhere}
+.kt-glp-center.is-voice small{font-size:12.5px;opacity:.7}
+.kt-golive-title{position:relative;display:flex;align-items:center}
+.kt-golive-title > svg{position:absolute;inset-inline-start:14px;opacity:.55;pointer-events:none}
+.kt-golive-title input{height:48px;padding-inline-start:42px;border-radius:12px;background:oklch(1 0 0 / .06);border:1px solid oklch(1 0 0 / .08);font-size:15px;font-weight:600}
+.kt-golive-title input:focus-visible{border-color:#fe2c55;box-shadow:none}
+.kt-golive-go{height:52px;border-radius:14px;font-size:16.5px;font-weight:800;background:linear-gradient(90deg,#fe2c55,#ff5c8a);box-shadow:0 10px 30px -12px #fe2c55}
+.kt-golive-go:hover{background:linear-gradient(90deg,#f01e48,#ff4f80)}
+.kt-golive-go svg{width:20px;height:20px}
+.kt-golive-form{gap:12px}
+@media (max-width:899.98px){
+  .kt-studio .kt-page-head{margin-bottom:4px}
+  .kt-studio .kt-page-head p{display:none}
+  .kt-studio .kt-golive{padding:0;background:none;border:0;box-shadow:none}
+  .kt-glp,.kt-glp.is-voice,.kt-glp.is-screen{aspect-ratio:auto;max-width:none;width:100%;max-height:none;height:clamp(380px,calc(100svh - var(--kt-tab-h,56px) - var(--kt-safe-b,0px) - var(--kt-safe-t,0px) - 330px),640px);border-radius:18px}
+  .kt-golive-go,body:has(.kt-golive-form input:focus) .kt-golive-go{position:relative;bottom:auto}
+  .kt-glp-tools{gap:8px}
+}
+@media (max-height:700px) and (max-width:899.98px){.kt-glp-tools button span{display:none}}
+@media (pointer:coarse){.kt-golive-modes{-webkit-backdrop-filter:none;backdrop-filter:none;background:oklch(0 0 0 / .62)}}
+.kt-golive-modes{width:100%;max-width:360px}.kt-golive-modes button{flex:1;justify-content:center;padding:0 8px}

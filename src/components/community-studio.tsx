@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
-import { Camera, Gamepad2, Mic, Radio } from "lucide-react";
+import { Camera, Gamepad2, Mic, PenLine, Radio } from "lucide-react";
 import { canShareScreen, saveLiveMode, type LiveMode } from "@/lib/live-mode";
 import {
   backgroundExists,
@@ -15,7 +15,7 @@ import { BackgroundPicker } from "./kt/background-picker";
 import { GoLivePreview } from "./kt/golive-preview";
 import { LiveElsewhere } from "./kt/live-elsewhere";
 import { isLiveHere, markCountdown, markLiveHere } from "@/lib/live-device";
-import { authenticatedApi } from "@/lib/community-queries";
+import { authenticatedApi, directoryQuery } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
 import { UserShell } from "./user-shell";
 import { Input } from "./ui/input";
@@ -66,6 +66,8 @@ export function CommunityStudio({ extra }: { extra?: ReactNode } = {}) {
     queryFn: async () => inbox.parse(await authenticatedApi("live/interactions", { op: "inbox" })),
     refetchInterval: 15000,
   });
+  // Our own picture and name for the Voice only preview (already cached by the app shell).
+  const me = useQuery(directoryQuery());
   const [title, setTitle] = useState("");
   const [mode, setMode] = useState<LiveMode>("camera");
   // The picture behind the host while the camera is off; the last one is offered again.
@@ -195,35 +197,32 @@ export function CommunityStudio({ extra }: { extra?: ReactNode } = {}) {
                   active={!starting}
                   background={background}
                   userId={query.data?.userId}
+                  avatar={me.data?.self.avatar_url}
+                  name={me.data?.self.display_name}
                   onBackground={chooseBackground}
-                />
-                <div className="kt-golive-modes" role="radiogroup" aria-label={t("LIVE type")}>
-                  {(
-                    [
-                      { id: "camera", icon: Camera, label: "Camera", note: "Your face on screen" },
-                      { id: "voice", icon: Mic, label: "Voice only", note: "Camera stays off" },
-                      {
-                        id: "screen",
-                        icon: Gamepad2,
-                        label: "Gaming",
-                        note: "Share your game screen",
-                      },
-                    ] as const
-                  ).map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={mode === m.id}
-                      className={mode === m.id ? "is-active" : ""}
-                      onClick={() => setMode(m.id)}
-                    >
-                      <m.icon size={22} />
-                      <strong>{t(m.label)}</strong>
-                      <small>{t(m.note)}</small>
-                    </button>
-                  ))}
-                </div>
+                >
+                  <div className="kt-golive-modes" role="radiogroup" aria-label={t("LIVE type")}>
+                    {(
+                      [
+                        { id: "camera", icon: Camera, label: "Camera" },
+                        { id: "voice", icon: Mic, label: "Voice only" },
+                        { id: "screen", icon: Gamepad2, label: "Gaming" },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={mode === m.id}
+                        className={mode === m.id ? "is-active" : ""}
+                        onClick={() => setMode(m.id)}
+                      >
+                        <m.icon size={17} />
+                        <span>{t(m.label)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </GoLivePreview>
                 {mode === "screen" && (
                   <p className="kt-golive-note">
                     {canShareScreen()
@@ -235,15 +234,9 @@ export function CommunityStudio({ extra }: { extra?: ReactNode } = {}) {
                         )}
                   </p>
                 )}
-                {query.data && (
-                  <BackgroundPicker
-                    userId={query.data.userId}
-                    value={background}
-                    onChange={chooseBackground}
-                  />
-                )}
                 <label className="kt-golive-title">
-                  <span>{t("Title")}</span>
+                  <span className="sr-only">{t("Title")}</span>
+                  <PenLine size={17} aria-hidden="true" />
                   <Input
                     value={title}
                     placeholder={t("Add a title")}
@@ -254,6 +247,13 @@ export function CommunityStudio({ extra }: { extra?: ReactNode } = {}) {
                     onFocus={(e) => keepTitleInView(e.currentTarget)}
                   />
                 </label>
+                {query.data && (
+                  <BackgroundPicker
+                    userId={query.data.userId}
+                    value={background}
+                    onChange={chooseBackground}
+                  />
+                )}
                 <Button disabled={busy} type="submit" className="kt-golive-go">
                   <Radio />
                   {t("Go LIVE")}

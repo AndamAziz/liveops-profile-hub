@@ -35,8 +35,8 @@ if [ "$alpha" = 1 ]; then
   # 540x960 colour on the left, its alpha as grey on the right (1080x960 total).
   vf="[0:v]trim=start=$start:duration=$dur,setpts=PTS-STARTPTS,fps=30,scale=540:960:force_original_aspect_ratio=decrease,pad=540:960:(ow-iw)/2:(oh-ih)/2:color=black@0,format=rgba,split[c][a];[c]format=rgb24[rgb];[a]alphaextract,format=rgb24[mask];[rgb][mask]hstack=inputs=2,format=yuv420p[v]"
 else
-  # Portrait 720x1280 crop around --crop, fading in and out.
-  vf="[0:v]trim=start=$start:duration=$dur,setpts=PTS-STARTPTS,fps=30,scale=-2:1280,crop=720:1280:'max(0,min(iw-720,iw*$crop-360))':0,fade=in:st=0:d=0.35,fade=out:st=$fade_out:d=0.6,format=yuv420p[v]"
+  # Portrait 540x960 crop around --crop, fading in and out.
+  vf="[0:v]trim=start=$start:duration=$dur,setpts=PTS-STARTPTS,fps=30,scale=-2:960:flags=lanczos,crop=540:960:'max(0,min(iw-540,iw*$crop-270))':0,fade=in:st=0:d=0.35,fade=out:st=$fade_out:d=0.6,format=yuv420p[v]"
 fi
 if [ -n "$sound" ]; then
   audio=(-ss "$sstart" -t "$dur" -i "$sound"); amap="1:a"
@@ -45,8 +45,8 @@ else
 fi
 af="atrim=duration=$dur,afade=in:st=0:d=0.05,afade=out:st=$fade_out:d=0.6,loudnorm=I=-14:TP=-1.5:LRA=11"
 ffmpeg -v error -y -i "$src" "${audio[@]}" -filter_complex "$vf" -map "[v]" -map "$amap" \
-  -af "$af" -c:v libx264 -profile:v main -preset slower -crf 26 -maxrate 2800k -bufsize 5600k -movflags +faststart \
-  -c:a aac -b:a 96k -ar 44100 -ac 2 -shortest "$out/$name.mp4"
+  -af "$af" -c:v libx264 -profile:v main -preset veryslow -crf 28 -maxrate 1100k -bufsize 2200k -g 60 -movflags +faststart \
+  -c:a aac -b:a 64k -ar 44100 -ac 2 -shortest "$out/$name.mp4"
 # Gift-panel picture: a square from the colour half (or the portrait frame).
 pf="crop=min(iw\,ih):min(iw\,ih)"
 [ "$alpha" = 1 ] && pf="crop=iw/2:ih:0:0,crop=min(iw\,ih):min(iw\,ih)"

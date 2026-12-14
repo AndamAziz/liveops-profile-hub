@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Track, TrackProcessor } from "livekit-client";
 import {
   Camera,
@@ -25,6 +25,7 @@ import { backgroundErrorKey, uploadLiveBackground } from "@/lib/live-background"
 import type { LiveMode } from "@/lib/live-mode";
 import { useI18n } from "@/lib/i18n";
 import { CameraFilters, type FilterPart } from "./camera-filters";
+import { Avatar } from "./avatar";
 
 type Processor = TrackProcessor<Track.Kind.Video>;
 
@@ -40,13 +41,21 @@ export function GoLivePreview({
   active,
   background,
   userId,
+  avatar,
+  name,
   onBackground,
+  children,
 }: {
   mode: LiveMode;
   active: boolean;
   background: string | null;
   userId?: string;
+  /** Voice only without a background: the host's picture in the middle, as viewers see it. */
+  avatar?: string | null | undefined;
+  name?: string | undefined;
   onBackground: (url: string) => void;
+  /** Laid over the bottom of the preview (the LIVE type switch). */
+  children?: ReactNode;
 }) {
   const { t } = useI18n();
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -272,8 +281,19 @@ export function GoLivePreview({
             aria-label={t("Background picture")}
           />
         ) : (
-          <span className="kt-glp-center is-plain">
-            <Mic size={34} />
+          <span className="kt-glp-center is-voice">
+            <span
+              className="kt-glp-voicebg"
+              style={avatar ? { backgroundImage: `url(${JSON.stringify(avatar)})` } : undefined}
+              aria-hidden="true"
+            />
+            <span className="kt-glp-face">
+              <Avatar src={avatar ?? null} name={name ?? ""} size={104} />
+              <i aria-hidden="true">
+                <Mic size={14} />
+              </i>
+            </span>
+            {name && <strong>{name}</strong>}
             <small>{t("Camera stays off")}</small>
           </span>
         )
@@ -306,6 +326,7 @@ export function GoLivePreview({
           ))}
         </div>
       )}
+      {children && !part && <div className="kt-glp-bottom">{children}</div>}
       {shotError && (
         <p className="kt-glp-toast" role="alert">
           {shotError}

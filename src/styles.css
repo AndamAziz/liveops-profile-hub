@@ -4414,3 +4414,5 @@ html.kt-land .kt-sheet{z-index:91;max-height:min(90vh,90vw)}
 /* sheets opened from the story viewer (Seen by) sit above it */
 body:has(.kt-story-viewer) .kt-sheet-overlay{z-index:90}
 body:has(.kt-story-viewer) .kt-sheet{z-index:91}
+.kt-land-tap{position:absolute;top:0;bottom:0;left:0;right:0;z-index:9;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.kt-room.is-land-chat .kt-land-tap{inset-inline-end:min(36%,380px)}

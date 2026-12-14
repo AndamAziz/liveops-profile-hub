@@ -687,10 +687,12 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     };
     wake();
     root.addEventListener("pointerdown", wake, true);
+    root.addEventListener("touchstart", wake, { capture: true, passive: true });
     root.addEventListener("keydown", wake, true);
     return () => {
       window.clearTimeout(timer);
       root.removeEventListener("pointerdown", wake, true);
+      root.removeEventListener("touchstart", wake, true);
       root.removeEventListener("keydown", wake, true);
     };
   }, [landOn]);
@@ -1581,11 +1583,11 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   }
   flushRef.current = flushTaps;
   /** One tap = one like, with a heart where the finger landed (or by the like button). */
-  function tapLike(x?: number, y?: number) {
+  function tapLike(x?: number, y?: number, local = false) {
     pendingTaps.current = Math.min(300, pendingTaps.current + 1);
     setPendingShown(pendingTaps.current);
     heartsRef.current?.float();
-    const box = stageRef.current?.getBoundingClientRect();
+    const box = local ? { left: 0, top: 0 } : stageRef.current?.getBoundingClientRect();
     if (box && x !== undefined && y !== undefined)
       heartsRef.current?.tap(x - box.left, y - box.top);
     // Every 100 likes of your own in this LIVE gets a small celebration by the like count.
@@ -2052,6 +2054,17 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             >
               <Maximize2 size={20} strokeWidth={2.4} />
             </button>
+          )}
+          {landOn && (
+            // Full screen catches its own taps over the game: a touch brings the controls back
+            // and likes (hearts at the finger, in the turned page's own coordinates).
+            <div
+              className="kt-land-tap"
+              onClick={(e) => {
+                if (landLocked || p.is_host) return;
+                tapLike(e.nativeEvent.offsetX, e.nativeEvent.offsetY, true);
+              }}
+            />
           )}
           {landOn && (
             <div className="kt-land-ui">

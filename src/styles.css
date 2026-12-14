@@ -4151,3 +4151,6 @@ html.kt-pip .kt-room { --pk-top: 0px !important; --pk-h: calc(100dvh - 30px) !im
 @media (max-height:700px) and (max-width:899.98px){.kt-glp-tools button span{display:none}}
 @media (pointer:coarse){.kt-golive-modes{-webkit-backdrop-filter:none;backdrop-filter:none;background:oklch(0 0 0 / .62)}}
 .kt-golive-modes{width:100%;max-width:360px}.kt-golive-modes button{flex:1;justify-content:center;padding:0 8px}
+.kt-social.is-youtube{background:#ff0033;border-color:transparent}
+.kt-social.is-whatsapp{background:#25d366;border-color:transparent}
+.kt-social.is-telegram{background:#2aabee;border-color:transparent}.kt-social.is-telegram svg{transform:translateX(-1px)}

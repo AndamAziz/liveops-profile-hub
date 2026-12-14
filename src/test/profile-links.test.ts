@@ -43,10 +43,48 @@ describe("profile links", () => {
     });
     expect(ok).toEqual({
       ok: true,
-      links: { website: "https://andam.uk/", instagram: "a.b", snapchat: "", facebook: "", tiktok: "ab" },
+      links: {
+        website: "https://andam.uk/",
+        instagram: "a.b",
+        snapchat: "",
+        facebook: "",
+        tiktok: "ab",
+        youtube: "",
+        whatsapp: "",
+        telegram: "",
+      },
     });
     expect(
       communityRequestSchema.safeParse({ op: "save_links", links: { website: "a.com" } }).success,
     ).toBe(true);
+  });
+
+  it("reads YouTube, WhatsApp and Telegram", () => {
+    expect(socialHandle("youtube", "@KurdTik")).toBe("KurdTik");
+    expect(socialHandle("youtube", "https://www.youtube.com/@kurd.tik")).toBe("kurd.tik");
+    expect(socialHandle("youtube", "youtube.com/channel/UC1234567890123456789012")).toBe(
+      "UC1234567890123456789012",
+    );
+    expect(socialUrl("youtube", "UC1234567890123456789012")).toBe(
+      "https://www.youtube.com/channel/UC1234567890123456789012",
+    );
+    expect(socialUrl("youtube", "kurdtik")).toBe("https://www.youtube.com/@kurdtik");
+    expect(socialHandle("whatsapp", "+964 750 123-4567")).toBe("9647501234567");
+    expect(socialHandle("whatsapp", "00964 750 1234567")).toBe("9647501234567");
+    expect(socialHandle("whatsapp", "https://wa.me/9647501234567")).toBe("9647501234567");
+    expect(socialHandle("whatsapp", "api.whatsapp.com/send?phone=9647501234567")).toBe(
+      "9647501234567",
+    );
+    expect(socialHandle("whatsapp", "0750 123 4567")).toBeNull();
+    expect(socialHandle("whatsapp", "abc")).toBeNull();
+    expect(socialUrl("whatsapp", "9647501234567")).toBe("https://wa.me/9647501234567");
+    expect(socialHandle("telegram", "@kurd_tik")).toBe("kurd_tik");
+    expect(socialHandle("telegram", "https://t.me/kurd_tik")).toBe("kurd_tik");
+    expect(socialHandle("telegram", "t.me/kurd_tik")).toBe("kurd_tik");
+    expect(socialHandle("telegram", "abc")).toBeNull();
+    expect(socialHandle("telegram", "https://evil.me/kurd_tik")).toBeNull();
+    expect(socialUrl("telegram", "kurd_tik")).toBe("https://t.me/kurd_tik");
+    // an Instagram handle with a dot is still a handle, not a link
+    expect(socialHandle("instagram", "kurd.tik")).toBe("kurd.tik");
   });
 });

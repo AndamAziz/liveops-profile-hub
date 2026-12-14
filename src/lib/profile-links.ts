@@ -1,7 +1,15 @@
 import { z } from "zod";
 
 /** The social networks a profile can link to, in the order they show. */
-export const SOCIALS = ["instagram", "snapchat", "tiktok", "facebook"] as const;
+export const SOCIALS = [
+  "instagram",
+  "snapchat",
+  "tiktok",
+  "facebook",
+  "youtube",
+  "whatsapp",
+  "telegram",
+] as const;
 export type Social = (typeof SOCIALS)[number];
 export type ProfileLinks = { website: string | null } & Record<Social, string | null>;
 
@@ -11,6 +19,9 @@ export const EMPTY_LINKS: ProfileLinks = {
   snapchat: null,
   facebook: null,
   tiktok: null,
+  youtube: null,
+  whatsapp: null,
+  telegram: null,
 };
 
 /** Handle rules, the same as the profile_links check constraints. */
@@ -19,6 +30,9 @@ const HANDLE: Record<Social, RegExp> = {
   snapchat: /^[A-Za-z0-9._-]{2,30}$/,
   facebook: /^[A-Za-z0-9.]{2,50}$/,
   tiktok: /^[A-Za-z0-9._]{2,24}$/,
+  youtube: /^[A-Za-z0-9._-]{3,30}$/,
+  whatsapp: /^[1-9][0-9]{6,14}$/,
+  telegram: /^[A-Za-z][A-Za-z0-9_]{4,31}$/,
 };
 /** Hosts a pasted profile link may come from, per network. */
 const HOSTS: Record<Social, RegExp> = {
@@ -26,6 +40,9 @@ const HOSTS: Record<Social, RegExp> = {
   snapchat: /(^|\.)snapchat\.com$/i,
   facebook: /(^|\.)(facebook\.com|fb\.com)$/i,
   tiktok: /(^|\.)tiktok\.com$/i,
+  youtube: /(^|\.)youtube\.com$/i,
+  whatsapp: /(^|\.)(wa\.me|whatsapp\.com)$/i,
+  telegram: /(^|\.)(t\.me|telegram\.me|telegram\.dog)$/i,
 };
 
 /**
@@ -36,17 +53,38 @@ const HOSTS: Record<Social, RegExp> = {
 export function socialHandle(social: Social, input: string): string | null {
   let v = input.trim();
   if (!v) return "";
-  if (/[/.]/.test(v) && /\.(com)\b/i.test(v)) {
+  const host = v.replace(/^https?:\/\//i, "").split(/[/?#]/)[0] ?? "";
+  if (
+    /^https?:\/\//i.test(v) ||
+    HOSTS[social].test(host) ||
+    (/[/.]/.test(v) && /\.com\b/i.test(v))
+  ) {
     try {
       const url = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`);
       if (!HOSTS[social].test(url.hostname)) return null;
       const parts = url.pathname.split("/").filter(Boolean);
-      // snapchat.com/add/<name>, snapchat.com/@<name>; facebook.com/<name>; others /@<name> or /<name>
-      const pick = social === "snapchat" && parts[0] === "add" ? parts[1] : parts[0];
+      let pick: string | undefined;
+      if (social === "whatsapp") {
+        // wa.me/<number>, api.whatsapp.com/send?phone=<number>
+        pick = url.searchParams.get("phone") ?? parts[0];
+      } else if (social === "youtube") {
+        // youtube.com/@name, /channel/<id>, /c/<name>, /user/<name>
+        pick = ["channel", "c", "user"].includes(parts[0] ?? "") ? parts[1] : parts[0];
+      } else {
+        // snapchat.com/add/<name>, snapchat.com/@<name>; facebook.com/<name>; others /@<name> or /<name>
+        pick = social === "snapchat" && parts[0] === "add" ? parts[1] : parts[0];
+      }
       v = decodeURIComponent(pick ?? "");
     } catch {
       return null;
     }
+  }
+  if (social === "whatsapp") {
+    // An international number: "+964 750 123 4567", "00964…"; spaces, dashes and brackets are dropped.
+    v = v
+      .replace(/[\s().-]/g, "")
+      .replace(/^\+/, "")
+      .replace(/^00/, "");
   }
   v = v.replace(/^@+/, "");
   return HANDLE[social].test(v) ? v : null;
@@ -81,6 +119,14 @@ export function socialUrl(social: Social, handle: string): string {
       return `https://www.facebook.com/${h}`;
     case "tiktok":
       return `https://www.tiktok.com/@${h}`;
+    case "youtube":
+      return /^UC[A-Za-z0-9_-]{22}$/.test(handle)
+        ? `https://www.youtube.com/channel/${h}`
+        : `https://www.youtube.com/@${h}`;
+    case "whatsapp":
+      return `https://wa.me/${h}`;
+    case "telegram":
+      return `https://t.me/${h}`;
   }
 }
 
@@ -98,6 +144,9 @@ export const profileLinksSchema = z.object({
   snapchat: z.string().nullable().default(null),
   facebook: z.string().nullable().default(null),
   tiktok: z.string().nullable().default(null),
+  youtube: z.string().nullable().default(null),
+  whatsapp: z.string().nullable().default(null),
+  telegram: z.string().nullable().default(null),
 });
 
 /** Request body for saving: every field is cleaned again on the server. */
@@ -108,14 +157,19 @@ export const saveLinksSchema = z
     snapchat: z.string().max(240).default(""),
     facebook: z.string().max(240).default(""),
     tiktok: z.string().max(240).default(""),
+    youtube: z.string().max(240).default(""),
+    whatsapp: z.string().max(240).default(""),
+    telegram: z.string().max(240).default(""),
   })
   .strict();
 
 /** Cleans every field; returns the bad field's name when one is not valid. */
 export function cleanLinks(
-  raw: z.infer<typeof saveLinksSchema>,
-): { ok: true; links: Record<keyof ProfileLinks, string> } | { ok: false; field: keyof ProfileLinks } {
-  const website = websiteUrl(raw.website);
+  raw: z.input<typeof saveLinksSchema>,
+):
+  | { ok: true; links: Record<keyof ProfileLinks, string> }
+  | { ok: false; field: keyof ProfileLinks } {
+  const website = websiteUrl(raw.website ?? "");
   if (website === null) return { ok: false, field: "website" };
   const links: Record<keyof ProfileLinks, string> = {
     website,
@@ -123,9 +177,12 @@ export function cleanLinks(
     snapchat: "",
     facebook: "",
     tiktok: "",
+    youtube: "",
+    whatsapp: "",
+    telegram: "",
   };
   for (const s of SOCIALS) {
-    const h = socialHandle(s, raw[s]);
+    const h = socialHandle(s, raw[s] ?? "");
     if (h === null) return { ok: false, field: s };
     links[s] = h;
   }

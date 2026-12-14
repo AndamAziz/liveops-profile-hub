@@ -178,6 +178,9 @@ export async function communityOperation(
       _snapchat: c.links.snapchat,
       _facebook: c.links.facebook,
       _tiktok: c.links.tiktok,
+      _youtube: c.links.youtube,
+      _whatsapp: c.links.whatsapp,
+      _telegram: c.links.telegram,
     });
     if (r.error) throw new Error("Unable to save links");
     return { links: profileLinksSchema.parse(r.data ?? {}) };

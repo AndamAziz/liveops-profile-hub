@@ -388,7 +388,7 @@ function LinkField({
   placeholder: string;
   value: string;
   bad: boolean;
-  inputMode?: "url";
+  inputMode?: "url" | "tel" | undefined;
   onChange: (v: string) => void;
 }) {
   const { t } = useI18n();
@@ -439,6 +439,9 @@ function ProfileEditor({ onDone }: { onDone: () => void }) {
       snapchat: d.snapchat ?? "",
       facebook: d.facebook ?? "",
       tiktok: d.tiktok ?? "",
+      youtube: d.youtube ?? "",
+      whatsapp: d.whatsapp ?? "",
+      telegram: d.telegram ?? "",
     });
   }, [saved.data, links]);
   const [busy, setBusy] = useState(false);
@@ -527,7 +530,8 @@ function ProfileEditor({ onDone }: { onDone: () => void }) {
             key={s}
             icon={<SocialMark social={s} size={17} />}
             label={SOCIAL_NAMES[s]}
-            placeholder="@username"
+            placeholder={s === "whatsapp" ? "+964 750 123 4567" : "@username"}
+            inputMode={s === "whatsapp" ? "tel" : undefined}
             value={links?.[s] ?? ""}
             bad={badLink === s}
             onChange={(v) => setLinks((l) => (l ? { ...l, [s]: v } : l))}

@@ -12,7 +12,7 @@ import { Avatar } from "./avatar";
 import { Sheet } from "./sheet";
 import { LevelBadge } from "../level-badge";
 import { FitName } from "./fit-name";
-import { useSecureScreen } from "@/lib/secure-screen";
+import { SCREEN_PROTECTION, useSecureScreen } from "@/lib/secure-screen";
 
 const IMAGE_MS = 5000;
 const MAX_VIDEO_SECONDS = 60;
@@ -273,7 +273,7 @@ function StoryViewer({
   const story = group?.stories[si];
   const own = group?.user_id === selfId;
   // No screenshots of stories in the Android app.
-  useSecureScreen(true);
+  useSecureScreen(SCREEN_PROTECTION);
 
   function close() {
     void cache.invalidateQueries({ queryKey: ["stories"] });

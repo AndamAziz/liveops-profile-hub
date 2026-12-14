@@ -15,6 +15,7 @@ export const feedModes = [
   "for_you",
   "following",
   "user",
+  "friends",
   "liked",
   "saved",
   "hashtag",

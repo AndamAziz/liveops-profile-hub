@@ -10,10 +10,12 @@ import {
   Plus,
   Compass,
   Swords,
-  Sparkles,
   Mic,
+  Play,
+  Check,
 } from "lucide-react";
-import { directoryQuery, roomQuery } from "@/lib/community-queries";
+import { directoryQuery, liveRankQuery, roomQuery } from "@/lib/community-queries";
+import { feedSlides, orderLives } from "@/lib/live-rank";
 import { wasWatched } from "@/lib/recent-lives";
 import { roomExtrasQuery } from "@/lib/live-room";
 import { videoFeedQuery, compactNumber, type FeedArgs } from "@/lib/video-queries";
@@ -42,7 +44,7 @@ function useSelfId() {
   return data.self.id;
 }
 
-export function FeedPage({ feed }: { feed: "for_you" | "following" }) {
+export function FeedPage({ feed }: { feed: "for_you" | "following" | "friends" }) {
   const { t } = useI18n();
   return (
     <UserShell immersive>
@@ -52,6 +54,15 @@ export function FeedPage({ feed }: { feed: "for_you" | "following" }) {
           <span>LIVE</span>
         </Link>
         <div className="kt-feed-tabs" role="tablist">
+          <Link
+            to="/home"
+            search={{ feed: "friends" }}
+            role="tab"
+            aria-selected={feed === "friends"}
+            className={feed === "friends" ? "is-active" : ""}
+          >
+            {t("Friends")}
+          </Link>
           <Link
             to="/home"
             search={{ feed: "following" }}
@@ -75,18 +86,23 @@ export function FeedPage({ feed }: { feed: "for_you" | "following" }) {
           <Search size={22} />
         </Link>
       </div>
-      <FeedView key={feed} args={{ mode: feed }} interleaveLive={feed === "for_you"} />
+      <FeedView
+        key={feed}
+        args={{ mode: feed }}
+        liveMode={feed === "for_you" ? "interleave" : "lead"}
+      />
     </UserShell>
   );
 }
 
 export function FeedView({
   args,
-  interleaveLive = false,
+  liveMode,
   header,
 }: {
   args: FeedArgs;
-  interleaveLive?: boolean;
+  /** "interleave": most active LIVEs between videos (For you); "lead": LIVEs first. */
+  liveMode?: "interleave" | "lead";
   header?: ReactNode;
 }) {
   const { t } = useI18n();
@@ -98,25 +114,30 @@ export function FeedView({
   const [comments, setComments] = useState<VideoItem | null>(null);
   const [share, setShare] = useState<VideoItem | null>(null);
   const ready = query.data?.pages[0]?.ready ?? true;
+  const rank = useQuery({ ...liveRankQuery(), enabled: !!liveMode });
+  const livesRef = useRef<(typeof rooms)[number][] | null>(null);
+  const activeRef = useRef(0);
+  activeRef.current = active;
   const slides = useMemo<Slide[]>(() => {
     const list = query.data?.pages.flatMap((p) => p.videos) ?? [];
     const seen = new Set<string>();
-    const out: Slide[] = [];
-    let live = 0;
-    list.forEach((video, i) => {
-      if (seen.has(video.id)) return;
-      seen.add(video.id);
-      out.push({ kind: "video", key: video.id, video });
-      if (interleaveLive && (i + 1) % 3 === 0 && rooms[live]) {
-        const room = rooms[live++]!;
-        out.push({ kind: "live", key: `live-${room.id}-${i}`, room });
-      }
-    });
-    if (out.length === 0 && interleaveLive)
-      rooms.forEach((room) => out.push({ kind: "live", key: `live-${room.id}`, room }));
+    const videos = list.filter((v) => (seen.has(v.id) ? false : (seen.add(v.id), true)));
+    // The LIVE order only changes while the viewer is at the top, so slides never jump under them.
+    const fresh = liveMode ? orderLives(rooms, rank.data, args.mode) : [];
+    const lives =
+      activeRef.current === 0 || !livesRef.current
+        ? fresh
+        : livesRef.current;
+    livesRef.current = lives;
+    const out: Slide[] = feedSlides(videos, lives, liveMode === "lead" ? "lead" : "interleave").map(
+      (s) =>
+        s.kind === "video"
+          ? { kind: "video", key: s.video.id, video: s.video }
+          : { kind: "live", key: `live-${s.room.id}`, room: s.room },
+    );
     if (!query.hasNextPage && !query.isPending) out.push({ kind: "end", key: "end" });
     return out;
-  }, [query.data, query.hasNextPage, query.isPending, rooms, interleaveLive]);
+  }, [query.data, query.hasNextPage, query.isPending, rooms, rank.data, liveMode, args.mode]);
 
   useEffect(() => {
     const root = scroller.current;
@@ -192,6 +213,7 @@ export function FeedView({
                 ready={ready}
                 empty={slides.length <= 1}
                 following={args.mode === "following"}
+                friends={args.mode === "friends"}
               />
             )}
           </div>
@@ -414,18 +436,25 @@ function EndSlide({
   ready,
   empty,
   following,
+  friends = false,
 }: {
   ready: boolean;
   empty: boolean;
   following: boolean;
+  friends?: boolean;
 }) {
   const { t } = useI18n();
   return (
     <article className="kt-slide">
       <div className="kt-stage kt-end-stage">
         <div className="kt-end">
-          <span className="kt-end-icon">
-            <Sparkles />
+          <span className="kt-end-art" aria-hidden="true">
+            <i className="kt-end-card is-back" />
+            <i className="kt-end-card is-mid" />
+            <i className="kt-end-card is-front">
+              <Play />
+            </i>
+            <b className="kt-end-badge">{ready && !empty ? <Check /> : <Plus />}</b>
           </span>
           {!ready ? (
             <>
@@ -438,8 +467,22 @@ function EndSlide({
             </>
           ) : empty ? (
             <>
-              <h2>{t(following ? "Follow creators to fill this feed" : "No videos yet")}</h2>
-              <p>{t("Be the first to post a video on Kurd Tik.")}</p>
+              <h2>
+                {t(
+                  friends
+                    ? "No videos from friends yet"
+                    : following
+                      ? "Follow creators to fill this feed"
+                      : "No videos yet",
+                )}
+              </h2>
+              <p>
+                {t(
+                  friends
+                    ? "Friends are people you follow who follow you back. Find them in Discover."
+                    : "Be the first to post a video on Kurd Tik.",
+                )}
+              </p>
             </>
           ) : (
             <>
@@ -455,6 +498,9 @@ function EndSlide({
               <Compass size={18} /> {t("Discover")}
             </Link>
           </div>
+          <Link to="/live" className="kt-end-live">
+            <span className="kt-end-dot" /> {t("Watch LIVE now")}
+          </Link>
         </div>
       </div>
     </article>

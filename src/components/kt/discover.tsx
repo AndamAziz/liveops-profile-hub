@@ -1,9 +1,34 @@
 import { useLiveHosts } from "@/lib/live-hosts";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Search, Hash, Radio, Eye, TrendingUp, X, UserPlus, Check } from "lucide-react";
-import { directoryQuery } from "@/lib/community-queries";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import {
+  Search,
+  Hash,
+  Radio,
+  Eye,
+  TrendingUp,
+  X,
+  UserPlus,
+  Check,
+  Clock,
+  ArrowUpLeft,
+  LoaderCircle,
+} from "lucide-react";
+import { directoryQuery, searchSuggestQuery } from "@/lib/community-queries";
+import {
+  clearSearches,
+  forgetSearch,
+  highlightParts,
+  recentSearches,
+  rememberSearch,
+  type SearchPerson,
+} from "@/lib/smart-search";
 import { community } from "@/lib/community.functions";
 import { trendingQuery, videoFeedQuery, compactNumber } from "@/lib/video-queries";
 import { useI18n } from "@/lib/i18n";
@@ -19,25 +44,63 @@ type Tab = "top" | "users" | "videos" | "live";
 export function DiscoverPage({ q, tag }: { q: string; tag: string }) {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const [text, setText] = useState(tag ? `#${tag}` : q);
+  const committed = tag ? `#${tag}` : q;
+  const [text, setText] = useState(committed);
+  const [typed, setTyped] = useState(text);
+  const [focused, setFocused] = useState(false);
+  const [recent, setRecent] = useState<string[]>([]);
   const [tab, setTab] = useState<Tab>("top");
-  useEffect(() => setText(tag ? `#${tag}` : q), [q, tag]);
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    const v = text.trim();
+  const input = useRef<HTMLInputElement>(null);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    setText(committed);
+    setTyped(committed);
+  }, [committed]);
+  useEffect(() => setRecent(recentSearches()), [focused]);
+  // Suggestions follow the typing, a moment after the last key.
+  useEffect(() => {
+    const id = setTimeout(() => setTyped(text), 160);
+    return () => clearTimeout(id);
+  }, [text]);
+
+  function go(value: string) {
+    const v = value.trim();
+    rememberSearch(v);
+    setText(v);
+    setTyped(v);
+    setFocused(false);
+    input.current?.blur();
     if (v.startsWith("#") && v.length > 1)
       void navigate({ to: "/discover", search: { tag: v.slice(1).toLowerCase() } });
     else void navigate({ to: "/discover", search: v ? { q: v } : {} });
   }
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    go(text);
+  }
+  const editing = text.trim() !== "" && text.trim() !== committed;
+  const showRecent = focused && text.trim() === "" && recent.length > 0;
   return (
     <UserShell>
       <div className="kt-page kt-discover">
         <form className="kt-search" onSubmit={submit} role="search">
           <Search size={17} />
           <input
+            ref={input}
             value={text}
             onChange={(e) => setText(e.target.value)}
+            onFocus={() => {
+              if (blurTimer.current) clearTimeout(blurTimer.current);
+              setFocused(true);
+            }}
+            onBlur={() => {
+              blurTimer.current = setTimeout(() => setFocused(false), 180);
+            }}
             maxLength={80}
+            enterKeyHint="search"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
             placeholder={t("Search creators, #hashtags, videos")}
             aria-label={t("Search")}
           />
@@ -47,7 +110,9 @@ export function DiscoverPage({ q, tag }: { q: string; tag: string }) {
               aria-label={t("Cancel")}
               onClick={() => {
                 setText("");
-                void navigate({ to: "/discover", search: {} });
+                setTyped("");
+                input.current?.focus();
+                if (committed) void navigate({ to: "/discover", search: {} });
               }}
             >
               <X size={17} />
@@ -57,7 +122,15 @@ export function DiscoverPage({ q, tag }: { q: string; tag: string }) {
             {t("Search")}
           </button>
         </form>
-        {tag ? (
+        {editing ? (
+          <Suggestions text={typed} onSearch={go} />
+        ) : showRecent ? (
+          <RecentSearches
+            items={recent}
+            onPick={go}
+            onChange={() => setRecent(recentSearches())}
+          />
+        ) : tag ? (
           <HashtagView tag={tag} />
         ) : q ? (
           <>
@@ -82,6 +155,167 @@ export function DiscoverPage({ q, tag }: { q: string; tag: string }) {
         )}
       </div>
     </UserShell>
+  );
+}
+
+/** Highlights the typed part of a name. */
+function Marked({ text, q }: { text: string; q: string }) {
+  const [a, b, c] = highlightParts(text, q);
+  return (
+    <>
+      {a}
+      {b && <mark className="kt-sg-mark">{b}</mark>}
+      {c}
+    </>
+  );
+}
+
+function relation(p: { following: boolean; follows_you?: boolean }) {
+  if (p.following && p.follows_you) return "Friends";
+  if (p.following) return "Following";
+  if (p.follows_you) return "Follows you";
+  return "";
+}
+
+/** Live suggestions while typing: search row, hashtags, then people best match first. */
+function Suggestions({ text, onSearch }: { text: string; onSearch: (v: string) => void }) {
+  const { t, locale } = useI18n();
+  const liveHosts = useLiveHosts();
+  const isTag = text.trim().startsWith("#");
+  const { data, isFetching, isPending } = useQuery({
+    ...searchSuggestQuery(text, 8),
+    placeholderData: keepPreviousData,
+  });
+  const people = isTag ? [] : (data?.people ?? []);
+  const tags = data?.tags ?? [];
+  const plain = text.trim().replace(/^[@#]+/, "");
+  return (
+    <div className="kt-sg" role="listbox" aria-label={t("Suggestions")}>
+      <button type="button" className="kt-sg-row is-go" onClick={() => onSearch(text)}>
+        <span className="kt-sg-icon">
+          {isFetching ? <LoaderCircle className="spinner" size={18} /> : <Search size={18} />}
+        </span>
+        <span className="kt-sg-text">
+          <strong>
+            {t("Search")} “{text.trim()}”
+          </strong>
+        </span>
+        <ArrowUpLeft size={18} className="kt-sg-fill" />
+      </button>
+      {tags.map((h) => (
+        <button
+          key={h.tag}
+          type="button"
+          className="kt-sg-row"
+          onClick={() => onSearch(`#${h.tag}`)}
+        >
+          <span className="kt-sg-icon is-tag">
+            <Hash size={18} />
+          </span>
+          <span className="kt-sg-text">
+            <strong>
+              #<Marked text={h.tag} q={plain} />
+            </strong>
+            <small>
+              {compactNumber(h.videos, locale)} {t("Videos")} · {compactNumber(h.views, locale)}{" "}
+              {t("views")}
+            </small>
+          </span>
+        </button>
+      ))}
+      {people.map((p) => (
+        <SuggestPerson key={p.id} person={p} q={plain} live={liveHosts.has(p.id)} />
+      ))}
+      {!isPending && !people.length && !tags.length && (
+        <p className="kt-sg-empty">{t("No people or hashtags match. Tap Search to look in videos.")}</p>
+      )}
+    </div>
+  );
+}
+
+function SuggestPerson({ person: p, q, live }: { person: SearchPerson; q: string; live: boolean }) {
+  const { t, locale } = useI18n();
+  const rel = relation(p);
+  const name = p.display_name || p.username || "";
+  return (
+    <Link
+      to="/profile/$userId"
+      params={{ userId: p.id }}
+      className="kt-sg-row"
+      onClick={() => rememberSearch(name)}
+    >
+      <Avatar src={p.avatar_url} name={name} size={44} live={live || !!p.live_room_id} />
+      <span className="kt-sg-text">
+        <strong>
+          <span className="kt-sg-name">
+            <Marked text={name} q={q} />
+          </span>
+          <VerifiedTick id={p.id} />
+          <LevelBadge level={p.level} userId={p.id} />
+        </strong>
+        <small dir="auto">
+          {p.username && (
+            <span dir="ltr">
+              @<Marked text={p.username} q={q} />
+            </span>
+          )}
+          {" · "}
+          {compactNumber(p.followers_count, locale)} {t("Followers")}
+        </small>
+      </span>
+      {rel && <span className={`kt-sg-rel${rel === "Friends" ? " is-friends" : ""}`}>{t(rel)}</span>}
+    </Link>
+  );
+}
+
+function RecentSearches({
+  items,
+  onPick,
+  onChange,
+}: {
+  items: string[];
+  onPick: (v: string) => void;
+  onChange: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="kt-sg">
+      <div className="kt-sg-head">
+        <strong>{t("Recent searches")}</strong>
+        <button
+          type="button"
+          onClick={() => {
+            clearSearches();
+            onChange();
+          }}
+        >
+          {t("Clear all")}
+        </button>
+      </div>
+      {items.map((v) => (
+        <div key={v} className="kt-sg-row is-recent">
+          <button type="button" className="kt-sg-pick" onClick={() => onPick(v)}>
+            <span className="kt-sg-icon">
+              <Clock size={17} />
+            </span>
+            <span className="kt-sg-text">
+              <strong dir="auto">{v}</strong>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="kt-sg-x"
+            aria-label={t("Remove")}
+            onClick={() => {
+              forgetSearch(v);
+              onChange();
+            }}
+          >
+            <X size={16} />
+          </button>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -261,10 +495,15 @@ function CreatorCard({ person }: { person: Person }) {
 function SearchResults({ q, tab }: { q: string; tab: Tab }) {
   const { t, locale } = useI18n();
   const people = useQuery(directoryQuery(q, "recommended"));
+  const smart = useQuery(searchSuggestQuery(q, 50));
   const liveHosts = useLiveHosts();
   const vids = useInfiniteQuery(videoFeedQuery({ mode: "search", q }));
   const list = vids.data?.pages.flatMap((p) => p.videos) ?? [];
-  const profiles = people.data?.profiles.filter((p) => p.id !== people.data?.self.id) ?? [];
+  // Best matches first (smart search); the plain directory match is the fallback.
+  const profiles =
+    smart.data?.people ??
+    people.data?.profiles.filter((p) => p.id !== people.data?.self.id) ??
+    [];
   const rooms = people.data?.rooms ?? [];
   return (
     <>

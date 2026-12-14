@@ -66,6 +66,10 @@ export const communityRequestSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("room"), room: id }).strict(),
   z.object({ op: z.literal("verified") }).strict(),
   z.object({ op: z.literal("links"), target: id }).strict(),
+  z.object({ op: z.literal("live_rank") }).strict(),
+  z
+    .object({ op: z.literal("search"), q: z.string().max(80), limit: z.number().int().min(1).max(50).default(8) })
+    .strict(),
   z.object({ op: z.literal("save_links"), links: saveLinksSchema }).strict(),
   z.object({ op: z.literal("live_report"), room: id }).strict(),
   z.object({ op: z.literal("live_reports") }).strict(),

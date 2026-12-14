@@ -10,8 +10,9 @@ import {
   Plus,
   Compass,
   Swords,
-  Sparkles,
   Mic,
+  Play,
+  Check,
 } from "lucide-react";
 import { directoryQuery, roomQuery } from "@/lib/community-queries";
 import { wasWatched } from "@/lib/recent-lives";
@@ -424,8 +425,13 @@ function EndSlide({
     <article className="kt-slide">
       <div className="kt-stage kt-end-stage">
         <div className="kt-end">
-          <span className="kt-end-icon">
-            <Sparkles />
+          <span className="kt-end-art" aria-hidden="true">
+            <i className="kt-end-card is-back" />
+            <i className="kt-end-card is-mid" />
+            <i className="kt-end-card is-front">
+              <Play />
+            </i>
+            <b className="kt-end-badge">{ready && !empty ? <Check /> : <Plus />}</b>
           </span>
           {!ready ? (
             <>
@@ -455,6 +461,9 @@ function EndSlide({
               <Compass size={18} /> {t("Discover")}
             </Link>
           </div>
+          <Link to="/live" className="kt-end-live">
+            <span className="kt-end-dot" /> {t("Watch LIVE now")}
+          </Link>
         </div>
       </div>
     </article>

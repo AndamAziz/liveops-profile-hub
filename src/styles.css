@@ -4275,3 +4275,24 @@ html.kt-pip .kt-room { --pk-top: 0px !important; --pk-h: calc(100dvh - 30px) !im
 .kt-sc-post[style*="--p"] { opacity: 1; background: oklch(0.65 0.235 12 / .35); }
 .kt-sc-post[style*="--p"]::before { content: ""; position: absolute; inset: 0; z-index: -1; width: var(--p); background: linear-gradient(90deg, #fe2c55, #ff5c8a); transition: width .25s; }
 .kt-sc-post { isolation: isolate; }
+/* Feed end slide: fanned video cards instead of the pink tile. */
+.kt-end-stage { background: radial-gradient(70% 45% at 22% 30%, oklch(0.62 0.22 10 / .28), transparent 70%), radial-gradient(60% 40% at 82% 62%, oklch(0.78 0.13 205 / .16), transparent 70%), #07070a; }
+.kt-end { gap: 12px; max-width: 340px; }
+.kt-end h2 { font-size: 23px; letter-spacing: -.01em; margin-top: 6px; }
+.kt-end p { font-size: 14.5px; color: oklch(1 0 0 / .62); max-width: 280px; }
+.kt-end-art { position: relative; width: 150px; height: 150px; margin-bottom: 6px; }
+.kt-end-card { position: absolute; left: 50%; top: 50%; width: 70px; height: 112px; margin: -60px 0 0 -35px; border-radius: 14px; border: 1px solid oklch(1 0 0 / .16); background: linear-gradient(160deg, oklch(1 0 0 / .16), oklch(1 0 0 / .04)); box-shadow: 0 18px 40px -16px oklch(0 0 0 / .8); }
+.kt-end-card.is-back { transform: translateX(-34px) rotate(-14deg); background: linear-gradient(160deg, oklch(0.62 0.22 10 / .45), oklch(0.62 0.22 10 / .1)); }
+.kt-end-card.is-mid { transform: translateX(34px) rotate(14deg); background: linear-gradient(160deg, oklch(0.78 0.13 205 / .42), oklch(0.78 0.13 205 / .08)); }
+.kt-end-card.is-front { display: grid; place-items: center; z-index: 1; background: linear-gradient(165deg, #2a2a33, #121218); border-color: oklch(1 0 0 / .22); }
+.kt-end-card.is-front::before { content: ""; position: absolute; inset-inline: 10px; bottom: 12px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #fff 62%, oklch(1 0 0 / .2) 62%); }
+.kt-end-card.is-front svg { width: 26px; height: 26px; color: #fff; fill: #fff; margin-bottom: 8px; }
+.kt-end-badge { position: absolute; z-index: 2; right: 30px; bottom: 6px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #fff; background: linear-gradient(135deg, #fe2c55, #ff5c8a); border: 3px solid #07070a; box-shadow: 0 6px 16px -4px oklch(0.62 0.22 10 / .7); }
+.kt-end-badge svg { width: 18px; height: 18px; stroke-width: 3; }
+.kt-end-actions { gap: 10px; margin-top: 10px; width: 100%; flex-wrap: nowrap; }
+.kt-end-actions .kt-btn { flex: 1 1 0; min-width: 0; height: 48px; border-radius: 24px; font-size: 15px; font-weight: 700; justify-content: center; }
+.kt-end-actions .kt-btn-grad { box-shadow: 0 10px 24px -10px oklch(0.62 0.22 10 / .8); }
+.kt-end-actions .kt-btn-ghost { background: oklch(1 0 0 / .1); border: 0; color: #fff; }
+.kt-end-live { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; padding: 8px 14px; border-radius: 18px; color: oklch(1 0 0 / .82); font-size: 13.5px; font-weight: 600; }
+.kt-end-live:hover { color: #fff; background: oklch(1 0 0 / .06); }
+.kt-end-dot { width: 8px; height: 8px; border-radius: 50%; background: #fe2c55; box-shadow: 0 0 0 4px oklch(0.62 0.22 10 / .22); }

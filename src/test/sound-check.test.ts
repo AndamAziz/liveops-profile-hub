@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSoundWatch, deviceKind } from "@/lib/sound-check";
+import { createSoundWatch, deviceKind, micGuardAction } from "@/lib/sound-check";
 
 describe("LIVE sound watch", () => {
   it("leaves mics whose sound keeps arriving alone", () => {
@@ -98,5 +98,31 @@ describe("sound notices", () => {
     expect(mediaVolumeOff({ music: "0/15" })).toBe(true);
     expect(mediaVolumeOff({ music: "10/15" })).toBe(false);
     expect(mediaVolumeOff(null)).toBe(false);
+  });
+});
+
+describe("mic guard", () => {
+  const ok = {
+    wanted: true,
+    hostMuted: false,
+    hasTrack: true,
+    muted: false,
+    ended: false,
+    paused: false,
+    osMutedMs: 0,
+  };
+  it("leaves a healthy, a switched-off or a host-muted mic alone", () => {
+    expect(micGuardAction(ok)).toBe("none");
+    expect(micGuardAction({ ...ok, wanted: false, muted: true })).toBe("none");
+    expect(micGuardAction({ ...ok, hostMuted: true, hasTrack: false })).toBe("none");
+  });
+  it("brings back a mic the phone stopped or muted by itself", () => {
+    expect(micGuardAction({ ...ok, hasTrack: false })).toBe("enable");
+    expect(micGuardAction({ ...ok, muted: true })).toBe("enable");
+    expect(micGuardAction({ ...ok, ended: true })).toBe("restart");
+    expect(micGuardAction({ ...ok, osMutedMs: 3000 })).toBe("none");
+    expect(micGuardAction({ ...ok, osMutedMs: 7000 })).toBe("restart");
+    expect(micGuardAction({ ...ok, paused: true })).toBe("resume");
+    expect(micGuardAction({ ...ok, paused: true, osMutedMs: 2000 })).toBe("none");
   });
 });

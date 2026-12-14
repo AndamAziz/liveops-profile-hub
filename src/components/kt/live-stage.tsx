@@ -26,7 +26,13 @@ import { useI18n } from "@/lib/i18n";
 import { compactNumber } from "@/lib/video-queries";
 import { publishStage, registerStage } from "@/lib/stage-control";
 import { armMic, setMicLive } from "@/lib/audio-mode";
-import { androidAppBelow, createSoundWatch, deviceKind, mediaVolumeOff } from "@/lib/sound-check";
+import {
+  androidAppBelow,
+  createSoundWatch,
+  deviceKind,
+  mediaVolumeOff,
+  micGuardAction,
+} from "@/lib/sound-check";
 import { isTiledLayout, type StageLayout } from "@/lib/stage-layout";
 import {
   BEAUTY_PROCESSOR,
@@ -237,8 +243,17 @@ export function LiveStage({
   const [blocked, setBlocked] = useState(false);
   // Why the microphone could not start (the LIVE stays listed; viewers just cannot hear).
   const [micError, setMicError] = useState<string | null>(null);
+  // Whether this member means to be heard: on when the mic is switched on (or the seat starts
+  // with it), off only when they, the host or leaving the seat switch it off. The mic guard
+  // below brings back a mic the phone stopped or muted by itself while this is on.
+  const micWanted = useRef(false);
+  async function disableMic(r: Room | null) {
+    micWanted.current = false;
+    await r?.localParticipant.setMicrophoneEnabled(false).catch(() => {});
+  }
   async function enableMic(r: Room | null) {
     if (!r) return;
+    micWanted.current = true;
     // iPhone: leave the "playback" session first, or Safari refuses or silences the mic.
     const release = armMic(roomId);
     try {
@@ -272,6 +287,8 @@ export function LiveStage({
   silentRef.current = silent;
   const awayRef = useRef(away);
   awayRef.current = away;
+  const hostMutedRef = useRef(hostMuted);
+  hostMutedRef.current = hostMuted;
   useEffect(() => {
     audio.current?.querySelectorAll("audio").forEach((el) => {
       el.muted = silent;
@@ -481,7 +498,7 @@ export function LiveStage({
       void (async () => {
         await r.localParticipant.setScreenShareEnabled(false).catch(() => {});
         await r.localParticipant.setCameraEnabled(false).catch(() => {});
-        await r.localParticipant.setMicrophoneEnabled(false).catch(() => {});
+        await disableMic(r).catch(() => {});
         // A muted track keeps the microphone open (and the phone in call mode): give the
         // tracks back entirely, so a viewer again hears the LIVE with normal media sound.
         for (const pub of [...r.localParticipant.trackPublications.values()])
@@ -565,7 +582,7 @@ export function LiveStage({
       mic: async (on) => {
         if (on) await enableMic(room.current);
         else {
-          await room.current?.localParticipant.setMicrophoneEnabled(false).catch(() => {});
+          await disableMic(room.current).catch(() => {});
           setMicError(null);
         }
         bump();
@@ -747,6 +764,15 @@ export function LiveStage({
               canPlay: r.canPlaybackAudio,
               blocked,
               myMic: !local?.track ? "none" : local.isMuted ? "muted" : "on",
+              // Why an "on" mic may still send nothing (the mic guard's view of it).
+              micRaw: !local?.track
+                ? undefined
+                : {
+                    wanted: micWanted.current,
+                    state: local.track.mediaStreamTrack.readyState,
+                    osMuted: local.track.mediaStreamTrack.muted,
+                    paused: local.track.isUpstreamPaused,
+                  },
               mics: mics.map(({ id, bytes, level, el }) => ({ id, bytes, level, el })),
               speakers: r.remoteParticipants.size,
               actions,
@@ -787,9 +813,74 @@ export function LiveStage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, silent, roomId]);
 
+  // Mic guard: a phone can stop or mute the microphone by itself (a call, another app taking
+  // the mic, iPhone audio interruptions, Android pausing a background page); LiveKit then
+  // mutes the track or pauses sending, and the person still thinks they are on the mic while
+  // nobody hears them. Every 3s, while they mean to be heard, a stopped or muted mic is started
+  // again and paused sending is resumed; after three failed starts in a row the
+  // "Your microphone is off" notice with Try again is shown instead.
+  useEffect(() => {
+    if (state !== "connected" || !publishing) return undefined;
+    let osMutedSince = 0;
+    let fails = 0;
+    let lastTry = 0;
+    let busy = false;
+    const timer = setInterval(async () => {
+      const r = room.current;
+      const lk = sdk.current;
+      if (busy || !r || !lk || document.visibilityState === "hidden") return;
+      if (!r.localParticipant.permissions?.canPublish) return;
+      const pub = r.localParticipant.getTrackPublication(lk.Track.Source.Microphone);
+      const track = pub?.track;
+      const ms = track?.mediaStreamTrack;
+      if (ms?.muted) osMutedSince ||= Date.now();
+      else osMutedSince = 0;
+      const action = micGuardAction({
+        wanted: micWanted.current,
+        hostMuted: hostMutedRef.current,
+        hasTrack: !!track,
+        muted: !!pub?.isMuted,
+        ended: ms?.readyState === "ended",
+        paused: !!track?.isUpstreamPaused,
+        osMutedMs: osMutedSince ? Date.now() - osMutedSince : 0,
+      });
+      if (action === "none") {
+        if (track && !pub?.isMuted && ms?.readyState === "live") fails = 0;
+        return;
+      }
+      if (fails >= 3 || Date.now() - lastTry < 5000) return;
+      busy = true;
+      lastTry = Date.now();
+      try {
+        if (action === "resume") await track?.resumeUpstream();
+        else if (action === "restart" && track) {
+          const release = armMic(roomId);
+          try {
+            await track.restartTrack();
+          } finally {
+            release();
+          }
+          if (pub?.isMuted) await r.localParticipant.setMicrophoneEnabled(true);
+        } else await enableMic(r);
+        pendingActions.current.push(`mic-${action}`);
+        const again = r.localParticipant.getTrackPublication(lk.Track.Source.Microphone);
+        fails = again?.track && !again.isMuted ? 0 : fails + 1;
+      } catch {
+        fails += 1;
+      } finally {
+        busy = false;
+        osMutedSince = 0;
+        if (fails >= 3) setMicError("The microphone stopped. Tap Try again.");
+        bump();
+      }
+    }, 3000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, publishing, roomId]);
+
   // A host mute takes the microphone away at once (the server also revokes it in LiveKit).
   useEffect(() => {
-    if (hostMuted) void room.current?.localParticipant.setMicrophoneEnabled(false).catch(() => {});
+    if (hostMuted) void disableMic(room.current).catch(() => {});
   }, [hostMuted]);
 
   const lk = sdk.current;
@@ -929,9 +1020,7 @@ export function LiveStage({
                 locked: hostMuted,
                 onMic: () =>
                   void (
-                    selfMic
-                      ? room.current?.localParticipant.setMicrophoneEnabled(false).catch(() => {})
-                      : enableMic(room.current)
+                    selfMic ? disableMic(room.current).catch(() => {}) : enableMic(room.current)
                   )?.then(bump),
               }
             : undefined
@@ -949,9 +1038,7 @@ export function LiveStage({
                 !m.muted && onStage
                 ? () =>
                     void (
-                      micOn(p)
-                        ? room.current?.localParticipant.setMicrophoneEnabled(false).catch(() => {})
-                        : enableMic(room.current)
+                      micOn(p) ? disableMic(room.current).catch(() => {}) : enableMic(room.current)
                     )?.then(bump)
                 : undefined
               : onGuestMic && (team || !compact) && m.id !== selfId

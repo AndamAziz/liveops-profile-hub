@@ -14,7 +14,8 @@ import {
   Play,
   Check,
 } from "lucide-react";
-import { directoryQuery, roomQuery } from "@/lib/community-queries";
+import { directoryQuery, liveRankQuery, roomQuery } from "@/lib/community-queries";
+import { feedSlides, orderLives } from "@/lib/live-rank";
 import { wasWatched } from "@/lib/recent-lives";
 import { roomExtrasQuery } from "@/lib/live-room";
 import { videoFeedQuery, compactNumber, type FeedArgs } from "@/lib/video-queries";
@@ -85,18 +86,23 @@ export function FeedPage({ feed }: { feed: "for_you" | "following" | "friends" }
           <Search size={22} />
         </Link>
       </div>
-      <FeedView key={feed} args={{ mode: feed }} interleaveLive={feed === "for_you"} />
+      <FeedView
+        key={feed}
+        args={{ mode: feed }}
+        liveMode={feed === "for_you" ? "interleave" : "lead"}
+      />
     </UserShell>
   );
 }
 
 export function FeedView({
   args,
-  interleaveLive = false,
+  liveMode,
   header,
 }: {
   args: FeedArgs;
-  interleaveLive?: boolean;
+  /** "interleave": most active LIVEs between videos (For you); "lead": LIVEs first. */
+  liveMode?: "interleave" | "lead";
   header?: ReactNode;
 }) {
   const { t } = useI18n();
@@ -108,25 +114,30 @@ export function FeedView({
   const [comments, setComments] = useState<VideoItem | null>(null);
   const [share, setShare] = useState<VideoItem | null>(null);
   const ready = query.data?.pages[0]?.ready ?? true;
+  const rank = useQuery({ ...liveRankQuery(), enabled: !!liveMode });
+  const livesRef = useRef<(typeof rooms)[number][] | null>(null);
+  const activeRef = useRef(0);
+  activeRef.current = active;
   const slides = useMemo<Slide[]>(() => {
     const list = query.data?.pages.flatMap((p) => p.videos) ?? [];
     const seen = new Set<string>();
-    const out: Slide[] = [];
-    let live = 0;
-    list.forEach((video, i) => {
-      if (seen.has(video.id)) return;
-      seen.add(video.id);
-      out.push({ kind: "video", key: video.id, video });
-      if (interleaveLive && (i + 1) % 3 === 0 && rooms[live]) {
-        const room = rooms[live++]!;
-        out.push({ kind: "live", key: `live-${room.id}-${i}`, room });
-      }
-    });
-    if (out.length === 0 && interleaveLive)
-      rooms.forEach((room) => out.push({ kind: "live", key: `live-${room.id}`, room }));
+    const videos = list.filter((v) => (seen.has(v.id) ? false : (seen.add(v.id), true)));
+    // The LIVE order only changes while the viewer is at the top, so slides never jump under them.
+    const fresh = liveMode ? orderLives(rooms, rank.data, args.mode) : [];
+    const lives =
+      activeRef.current === 0 || !livesRef.current
+        ? fresh
+        : livesRef.current;
+    livesRef.current = lives;
+    const out: Slide[] = feedSlides(videos, lives, liveMode === "lead" ? "lead" : "interleave").map(
+      (s) =>
+        s.kind === "video"
+          ? { kind: "video", key: s.video.id, video: s.video }
+          : { kind: "live", key: `live-${s.room.id}`, room: s.room },
+    );
     if (!query.hasNextPage && !query.isPending) out.push({ kind: "end", key: "end" });
     return out;
-  }, [query.data, query.hasNextPage, query.isPending, rooms, interleaveLive]);
+  }, [query.data, query.hasNextPage, query.isPending, rooms, rank.data, liveMode, args.mode]);
 
   useEffect(() => {
     const root = scroller.current;

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { searchSuggestSchema } from "./smart-search";
+import { liveRankSchema } from "./live-rank";
 const visibility = z.enum(["everyone", "followers", "only_me"]).catch("everyone");
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
@@ -165,6 +166,12 @@ export async function communityOperation(
     });
     if (r.error) throw new Error("Unable to save privacy settings");
     return { private_account: data.private };
+  }
+  if (data.op === "live_rank") {
+    // LIVEs most active first, with whether the viewer follows / is friends with each host.
+    const r = await (db as unknown as SupabaseClient).rpc("live_rank", { _actor: actor });
+    if (r.error) throw new Error("Unable to load LIVEs");
+    return { rooms: liveRankSchema.parse(r.data ?? []) };
   }
   if (data.op === "search") {
     // Smart search: ranked people (exact, prefix, word, typo) and hashtags (service-only search_suggest).

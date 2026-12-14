@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { searchSuggestSchema } from "./smart-search";
+import { liveRankSchema } from "./live-rank";
 import { community } from "./community.functions";
 import { directorySchema } from "./community-schemas";
 import { z } from "zod";
@@ -194,4 +195,16 @@ export const searchSuggestQuery = (q: string, limit = 8) =>
       searchSuggestSchema.parse(await community({ data: { op: "search", q: q.trim(), limit } })),
     staleTime: 30000,
     enabled: q.trim().replace(/^[@#]+/, "").length > 0,
+  });
+
+/** LIVEs ranked by activity (viewers, likes, gifts, comments) for the home feed. */
+export const liveRankQuery = () =>
+  queryOptions({
+    queryKey: ["live-rank"],
+    queryFn: async () => {
+      const r = (await community({ data: { op: "live_rank" } })) as { rooms: unknown };
+      return liveRankSchema.parse(r.rooms);
+    },
+    staleTime: 15000,
+    refetchInterval: 20000,
   });

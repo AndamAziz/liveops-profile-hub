@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { searchSuggestSchema } from "./smart-search";
 const visibility = z.enum(["everyone", "followers", "only_me"]).catch("everyone");
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
@@ -164,6 +165,16 @@ export async function communityOperation(
     });
     if (r.error) throw new Error("Unable to save privacy settings");
     return { private_account: data.private };
+  }
+  if (data.op === "search") {
+    // Smart search: ranked people (exact, prefix, word, typo) and hashtags (service-only search_suggest).
+    const r = await (db as unknown as SupabaseClient).rpc("search_suggest", {
+      _actor: actor,
+      _q: data.q,
+      _limit: data.limit,
+    });
+    if (r.error) throw new Error("Unable to search");
+    return searchSuggestSchema.parse(r.data);
   }
   if (data.op === "links") {
     // Website and social links under a bio (service-only profile_links; blocked people see none).

@@ -211,6 +211,31 @@ async function feed(db: Db, actor: string, data: Extract<VideoRequest, { op: "fe
       hasMore = rows.length > PAGE;
       rows = rows.slice(0, PAGE);
     }
+  } else if (data.mode === "friends") {
+    // Friends: people you follow who follow you back, newest first.
+    const ids = [...follows].filter((f) => !blocked.has(f));
+    const mutual = ids.length
+      ? (
+          check(
+            await db
+              .from("follows")
+              .select("follower_id")
+              .eq("followed_id", actor)
+              .in("follower_id", ids.slice(0, 1000)),
+          ) as Row[]
+        ).map((r) => String(r["follower_id"]))
+      : [];
+    if (mutual.length) {
+      rows = check(
+        await base()
+          .in("author_id", mutual)
+          .in("visibility", ["public", "followers"])
+          .order("created_at", { ascending: false })
+          .range(data.page * PAGE, data.page * PAGE + PAGE),
+      ) as Row[];
+      hasMore = rows.length > PAGE;
+      rows = rows.slice(0, PAGE);
+    }
   } else if (data.mode === "user") {
     const target = data.target ?? actor;
     if (target !== actor && blocked.has(target)) return { ready: true, videos: [], hasMore: false };
@@ -258,7 +283,20 @@ async function feed(db: Db, actor: string, data: Extract<VideoRequest, { op: "fe
     } else {
       const term = (data.q ?? "").replace(/[%_,()\\]/g, " ").trim();
       if (!term) return { ready: true, videos: [], hasMore: false };
-      q = q.or(`caption.ilike.%${term}%,sound_title.ilike.%${term}%`);
+      // Smart: caption, sound, a hashtag, or anyone whose name or username matches.
+      const tag = term.replace(/^[#@]/, "").toLowerCase();
+      const authors = check(
+        await db
+          .from("profiles")
+          .select("id")
+          .is("closed_at", null)
+          .or(`display_name.ilike.%${tag}%,username.ilike.%${tag}%`)
+          .limit(40),
+      ) as Row[];
+      const parts = [`caption.ilike.%${term}%`, `sound_title.ilike.%${term}%`];
+      if (/^[\p{L}\p{N}_]{1,60}$/u.test(tag)) parts.push(`hashtags.cs.{${tag}}`);
+      if (authors.length) parts.push(`author_id.in.(${authors.map((a) => String(a["id"])).join(",")})`);
+      q = q.or(parts.join(","));
     }
     rows = (
       check(

@@ -43,7 +43,7 @@ function useSelfId() {
   return data.self.id;
 }
 
-export function FeedPage({ feed }: { feed: "for_you" | "following" }) {
+export function FeedPage({ feed }: { feed: "for_you" | "following" | "friends" }) {
   const { t } = useI18n();
   return (
     <UserShell immersive>
@@ -53,6 +53,15 @@ export function FeedPage({ feed }: { feed: "for_you" | "following" }) {
           <span>LIVE</span>
         </Link>
         <div className="kt-feed-tabs" role="tablist">
+          <Link
+            to="/home"
+            search={{ feed: "friends" }}
+            role="tab"
+            aria-selected={feed === "friends"}
+            className={feed === "friends" ? "is-active" : ""}
+          >
+            {t("Friends")}
+          </Link>
           <Link
             to="/home"
             search={{ feed: "following" }}
@@ -193,6 +202,7 @@ export function FeedView({
                 ready={ready}
                 empty={slides.length <= 1}
                 following={args.mode === "following"}
+                friends={args.mode === "friends"}
               />
             )}
           </div>
@@ -415,10 +425,12 @@ function EndSlide({
   ready,
   empty,
   following,
+  friends = false,
 }: {
   ready: boolean;
   empty: boolean;
   following: boolean;
+  friends?: boolean;
 }) {
   const { t } = useI18n();
   return (
@@ -444,8 +456,22 @@ function EndSlide({
             </>
           ) : empty ? (
             <>
-              <h2>{t(following ? "Follow creators to fill this feed" : "No videos yet")}</h2>
-              <p>{t("Be the first to post a video on Kurd Tik.")}</p>
+              <h2>
+                {t(
+                  friends
+                    ? "No videos from friends yet"
+                    : following
+                      ? "Follow creators to fill this feed"
+                      : "No videos yet",
+                )}
+              </h2>
+              <p>
+                {t(
+                  friends
+                    ? "Friends are people you follow who follow you back. Find them in Discover."
+                    : "Be the first to post a video on Kurd Tik.",
+                )}
+              </p>
             </>
           ) : (
             <>

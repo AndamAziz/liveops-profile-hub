@@ -4,7 +4,7 @@ import { FeedPage } from "@/components/kt/feed";
 import { directoryQuery } from "@/lib/community-queries";
 import { pageHead } from "@/lib/validation";
 
-const search = z.object({ feed: z.enum(["for_you", "following"]).optional().catch(undefined) });
+const search = z.object({ feed: z.enum(["for_you", "following", "friends"]).optional().catch(undefined) });
 
 export const Route = createFileRoute("/_authenticated/home")({
   validateSearch: search,

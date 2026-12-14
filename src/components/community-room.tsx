@@ -3299,6 +3299,9 @@ export function BattleView({
       })()
     : [...bySeat].sort(mineFirst);
   const [left, right] = sides;
+  // Hooks stay above the early return below (a PK missing a side for a moment must not change
+  // the hook order and crash the room).
+  const [soundWish, setSoundWish] = useState<Record<string, boolean>>({});
   if (!left || !right) return null;
   const places = battlePlaces(battle);
   const iAmHost = battle.participants.some((x) => x.user_id === selfId);
@@ -3385,7 +3388,6 @@ export function BattleView({
   // speaker by that host's name (room_control opponent_mute with that room). One-way: it only
   // silences that side in this LIVE; the switch resets with every new PK connection.
   // (opponentMuted, the old all-hosts switch, still counts for older clients.)
-  const [soundWish, setSoundWish] = useState<Record<string, boolean>>({});
   const silent = (room: string) =>
     room !== roomId && (soundWish[room] ?? (opponentMuted || mutedRooms.includes(room)));
   async function toggleSound(room: string) {

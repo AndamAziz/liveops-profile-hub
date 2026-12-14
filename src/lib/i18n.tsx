@@ -1206,6 +1206,10 @@ const words: Record<string, [string, string]> = {
   Stopped: ["وەستێنرا", "متوقفة"],
   "Tap to watch LIVE": ["دابگرە بۆ سەیرکردنی لایڤ", "اضغط لمشاهدة البث"],
   "Team match": ["یاری تیمەکان", "مباراة الفرق"],
+  "Congratulations!": ["پیرۆزە!", "مبروك!"],
+  "Red team won": ["تیمی سوور بردیەوە", "الفريق الأحمر فاز"],
+  "Blue team won": ["تیمی شین بردیەوە", "الفريق الأزرق فاز"],
+  Winners: ["براوەکان", "الفائزون"],
   "This browser cannot share the screen. Use a computer browser (Chrome, Edge or Firefox) to stream PC games. Phone games such as PUBG MOBILE need the Kurd Tik app.":
     [
       "ئەم وێبگەڕە ناتوانێت شاشە شێر بکات. بۆ پەخشکردنی یارییەکانی کۆمپیوتەر وێبگەڕی کۆمپیوتەر (Chrome، Edge یان Firefox) بەکاربهێنە. یارییەکانی مۆبایل وەک PUBG MOBILE پێویستیان بە ئەپی Kurd Tik هەیە.",

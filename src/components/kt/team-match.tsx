@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Crown, LoaderCircle, Timer, Square } from "lucide-react";
 import type { z } from "zod";
@@ -85,6 +85,76 @@ export function TeamMatchBar({
         {faces(b, 2)}
       </div>
     </section>
+  );
+}
+
+/** Team matches whose winner was already celebrated on this page (once per match). */
+const celebrated = new Set<string>();
+
+/**
+ * The end of a red / blue team match: a golden crown comes down over the LIVE with
+ * "Congratulations! Red team won", the final score and the winners' faces and names, each
+ * under a small crown, for 8 seconds. Shown once per match (also to someone who joins while
+ * the finished match is still shown), never for a draw or a stopped match.
+ */
+export function TeamWinCelebration({ team }: { team: Team }) {
+  const { t } = useI18n();
+  const win = team.phase === "ended" && team.result !== "stopped" && team.result !== "draw";
+  const side = win ? team.winner_team : null;
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (side !== 1 && side !== 2) return undefined;
+    if (celebrated.has(team.id)) return undefined;
+    // Someone joining long after the match ended sees the result bar only.
+    if (Date.now() - Date.parse(team.ends_at) > 90000) return undefined;
+    celebrated.add(team.id);
+    setShow(true);
+    const timer = setTimeout(() => setShow(false), 8000);
+    return () => clearTimeout(timer);
+  }, [team.id, side]);
+  if (!show || (side !== 1 && side !== 2)) return null;
+  const winners = team.members.filter((m) => m.team === side).sort((x, y) => y.score - x.score);
+  const score = (n: number) =>
+    team.members.filter((m) => m.team === n).reduce((a, m) => a + m.score, 0);
+  const red = side === 1;
+  return (
+    <div
+      className={`kt-team-win is-${red ? "red" : "blue"}`}
+      role="status"
+      onClick={() => setShow(false)}
+    >
+      <div className="kt-team-win-card">
+        <span className="kt-team-win-rays" aria-hidden="true" />
+        <span className="kt-team-win-crown" aria-hidden="true">
+          <Crown size={64} strokeWidth={1.6} />
+        </span>
+        <strong className="kt-team-win-title">{t("Congratulations!")}</strong>
+        <span className="kt-team-win-team">{t(red ? "Red team won" : "Blue team won")}</span>
+        <span className="kt-team-win-score">
+          <b className="is-red">{score(1).toLocaleString()}</b>
+          <i>:</i>
+          <b className="is-blue">{score(2).toLocaleString()}</b>
+        </span>
+        <small className="kt-team-win-label">{t("Winners")}</small>
+        <ul className="kt-team-win-people">
+          {winners.slice(0, 6).map((m, i) => (
+            <li key={m.user_id} style={{ animationDelay: `${0.5 + i * 0.12}s` }}>
+              <span className="kt-team-win-face">
+                <Crown size={16} className="kt-team-win-mini" aria-hidden="true" />
+                <Avatar src={m.avatar_url} name={m.name} size={44} />
+              </span>
+              <bdi className="kt-team-win-name">{m.name}</bdi>
+              <em>{m.score.toLocaleString()}</em>
+            </li>
+          ))}
+        </ul>
+        <span className="kt-team-win-confetti" aria-hidden="true">
+          {Array.from({ length: 18 }, (_, i) => (
+            <i key={i} />
+          ))}
+        </span>
+      </div>
+    </div>
   );
 }
 

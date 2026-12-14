@@ -111,7 +111,7 @@ import { Avatar } from "./kt/avatar";
 import { Sheet } from "./kt/sheet";
 import { LiveStage, type StageMember } from "./kt/live-stage";
 import { HostSeatPanel, SeatInvitePrompt, ViewerSeatPanel } from "./kt/room-seats";
-import { TeamMatchBar, TeamMatchPanel } from "./kt/team-match";
+import { TeamMatchBar, TeamMatchPanel, TeamWinCelebration } from "./kt/team-match";
 import { useHiddenLevels, VerifiedTick } from "./kt/verified";
 import { DisplayName } from "./kt/display-name";
 import { FitName } from "./kt/fit-name";
@@ -2047,6 +2047,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           {!battle && p.team && (
             <TeamMatchBar team={p.team} now={now + offset} onProfile={openProfile} />
           )}
+          {!battle && p.team && <TeamWinCelebration team={p.team} />}
           <div className="kt-gift-banners" aria-live="polite">
             {banners
               .filter((b) => !sameAsVideo(b))

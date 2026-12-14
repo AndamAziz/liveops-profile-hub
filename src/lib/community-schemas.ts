@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { saveLinksSchema } from "./profile-links";
+import { adminResellerOps, resellerOps } from "./reseller";
 
 const id = z.uuid();
 export const communityProfileSchema = z
@@ -68,6 +69,7 @@ export const communityRequestSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("save_links"), links: saveLinksSchema }).strict(),
   z.object({ op: z.literal("live_report"), room: id }).strict(),
   z.object({ op: z.literal("live_reports") }).strict(),
+  ...resellerOps,
 ]);
 export type CommunityRequest = z.infer<typeof communityRequestSchema>;
 export const personSchema = z.object({
@@ -171,6 +173,7 @@ export const adminCommunitySchema = z.discriminatedUnion("op", [
     })
     .strict(),
   z.object({ op: z.literal("end_room"), id }).strict(),
+  ...adminResellerOps,
 ]);
 export type AdminCommunityRequest = z.infer<typeof adminCommunitySchema>;
 

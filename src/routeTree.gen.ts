@@ -24,6 +24,7 @@ import { Route as AuthenticatedDiscoverRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
 import { Route as AuthenticatedLiveRouteImport } from './routes/_authenticated/live'
 import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
+import { Route as AuthenticatedResellerRouteImport } from './routes/_authenticated/reseller'
 import { Route as AuthenticatedStudioRouteImport } from './routes/_authenticated/studio'
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
 import { Route as AuthenticatedAdminAccountCleanupRouteImport } from './routes/_authenticated/admin/account-cleanup'
@@ -134,6 +135,11 @@ const AuthenticatedNotificationsRoute =
     path: '/notifications',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedResellerRoute = AuthenticatedResellerRouteImport.update({
+  id: '/reseller',
+  path: '/reseller',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedStudioRoute = AuthenticatedStudioRouteImport.update({
   id: '/studio',
   path: '/studio',
@@ -336,6 +342,7 @@ export interface FileRoutesByFullPath {
   '/home': typeof AuthenticatedHomeRoute
   '/live': typeof AuthenticatedLiveRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
+  '/reseller': typeof AuthenticatedResellerRoute
   '/studio': typeof AuthenticatedStudioRoute
   '/wallet': typeof AuthenticatedWalletRoute
   '/admin/account-cleanup': typeof AuthenticatedAdminAccountCleanupRoute
@@ -386,6 +393,7 @@ export interface FileRoutesByTo {
   '/home': typeof AuthenticatedHomeRoute
   '/live': typeof AuthenticatedLiveRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
+  '/reseller': typeof AuthenticatedResellerRoute
   '/studio': typeof AuthenticatedStudioRoute
   '/wallet': typeof AuthenticatedWalletRoute
   '/admin/account-cleanup': typeof AuthenticatedAdminAccountCleanupRoute
@@ -438,6 +446,7 @@ export interface FileRoutesById {
   '/_authenticated/home': typeof AuthenticatedHomeRoute
   '/_authenticated/live': typeof AuthenticatedLiveRoute
   '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
+  '/_authenticated/reseller': typeof AuthenticatedResellerRoute
   '/_authenticated/studio': typeof AuthenticatedStudioRoute
   '/_authenticated/wallet': typeof AuthenticatedWalletRoute
   '/_authenticated/admin/account-cleanup': typeof AuthenticatedAdminAccountCleanupRoute
@@ -490,6 +499,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/live'
     | '/notifications'
+    | '/reseller'
     | '/studio'
     | '/wallet'
     | '/admin/account-cleanup'
@@ -540,6 +550,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/live'
     | '/notifications'
+    | '/reseller'
     | '/studio'
     | '/wallet'
     | '/admin/account-cleanup'
@@ -591,6 +602,7 @@ export interface FileRouteTypes {
     | '/_authenticated/home'
     | '/_authenticated/live'
     | '/_authenticated/notifications'
+    | '/_authenticated/reseller'
     | '/_authenticated/studio'
     | '/_authenticated/wallet'
     | '/_authenticated/admin/account-cleanup'
@@ -755,6 +767,13 @@ declare module '@tanstack/react-router' {
       path: '/notifications'
       fullPath: '/notifications'
       preLoaderRoute: typeof AuthenticatedNotificationsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/reseller': {
+      id: '/_authenticated/reseller'
+      path: '/reseller'
+      fullPath: '/reseller'
+      preLoaderRoute: typeof AuthenticatedResellerRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/studio': {
@@ -1045,6 +1064,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
   AuthenticatedLiveRoute: typeof AuthenticatedLiveRoute
   AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
+  AuthenticatedResellerRoute: typeof AuthenticatedResellerRoute
   AuthenticatedStudioRoute: typeof AuthenticatedStudioRoute
   AuthenticatedWalletRoute: typeof AuthenticatedWalletRoute
   AuthenticatedLiveReportRoomIdRoute: typeof AuthenticatedLiveReportRoomIdRoute
@@ -1061,6 +1081,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
   AuthenticatedLiveRoute: AuthenticatedLiveRoute,
   AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
+  AuthenticatedResellerRoute: AuthenticatedResellerRoute,
   AuthenticatedStudioRoute: AuthenticatedStudioRoute,
   AuthenticatedWalletRoute: AuthenticatedWalletRoute,
   AuthenticatedLiveReportRoomIdRoute: AuthenticatedLiveReportRoomIdRoute,

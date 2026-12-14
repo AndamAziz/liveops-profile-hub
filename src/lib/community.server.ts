@@ -6,6 +6,12 @@ import type { CommunityRequest } from "./community-schemas";
 import { directorySchema, liveReportRowSchema, liveReportSchema } from "./community-schemas";
 import { liveSnapshotSchema } from "./phase3-schemas";
 import { cleanLinks, profileLinksSchema } from "./profile-links";
+import {
+  resellerCustomerSchema,
+  resellerDashboardSchema,
+  resellerListSchema,
+  resellerSentSchema,
+} from "./reseller";
 
 /**
  * Every community op used to read the caller's profile first (the busiest query on the
@@ -184,6 +190,52 @@ export async function communityOperation(
     });
     if (r.error) throw new Error("Unable to save links");
     return { links: profileLinksSchema.parse(r.data ?? {}) };
+  }
+  if (
+    data.op === "reseller_list" ||
+    data.op === "reseller_dashboard" ||
+    data.op === "reseller_lookup" ||
+    data.op === "reseller_send"
+  ) {
+    // Coin resellers (service-only, caller-verified RPCs; a reseller only moves coins they own).
+    const rpc = (db as unknown as SupabaseClient).rpc.bind(db as unknown as SupabaseClient);
+    if (data.op === "reseller_list") {
+      const r = await rpc("reseller_list", { _actor: actor });
+      if (r.error) throw new Error("Unable to load resellers");
+      return { resellers: resellerListSchema.parse(r.data ?? {}) };
+    }
+    if (data.op === "reseller_dashboard") {
+      const r = await rpc("reseller_dashboard", { _actor: actor });
+      if (r.error)
+        throw new Error(r.error.code === "42501" ? "Reseller required" : "Unable to load");
+      return { dashboard: resellerDashboardSchema.parse(r.data) };
+    }
+    if (data.op === "reseller_lookup") {
+      const r = await rpc("reseller_customer", { _actor: actor, _username: data.username });
+      if (r.error)
+        throw new Error(r.error.code === "42501" ? "Reseller required" : "Unable to load");
+      return { customer: resellerCustomerSchema.parse(r.data ?? null) };
+    }
+    const r = await rpc("reseller_transfer", {
+      _actor: actor,
+      _username: data.username,
+      _amount: data.amount,
+      _key: data.key,
+      _note: data.note,
+    });
+    if (r.error) {
+      const m = r.error.message ?? "";
+      throw new Error(
+        r.error.code === "P0002"
+          ? "User not found"
+          : r.error.code === "42501"
+            ? "Reseller required"
+            : /Not enough coins|yourself/.test(m)
+              ? m
+              : "Unable to send coins",
+      );
+    }
+    return { sent: resellerSentSchema.parse(r.data) };
   }
   if (data.op === "hide_level") {
     // Settings switch: hide my level badge everywhere (presentation only).

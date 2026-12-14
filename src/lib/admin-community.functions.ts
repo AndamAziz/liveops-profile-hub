@@ -3,6 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Json } from "@/integrations/supabase/types";
 import { adminAccess } from "./admin-data.functions";
 import { adminCommunitySchema } from "./community-schemas";
+import { z } from "zod";
+import { adminResellerSchema } from "./reseller";
 
 export const adminCommunity = createServerFn({ method: "POST" })
   .middleware([adminAccess])
@@ -106,6 +108,22 @@ export const adminCommunity = createServerFn({ method: "POST" })
       });
       if (r.error) throw new Error("Unable to save the rate");
       return r.data as { rate: number };
+    }
+    if (data.op === "resellers" || data.op === "reseller_set") {
+      // Coin resellers: list or add/remove one by username (admin-checked, audited).
+      const sb = db as unknown as SupabaseClient;
+      if (data.op === "reseller_set") {
+        const r = await sb.rpc("admin_set_reseller", {
+          _actor: context.userId,
+          _username: data.username,
+          _active: data.active,
+        });
+        if (r.error)
+          throw new Error(r.error.code === "P0002" ? "User not found" : "Unable to save reseller");
+      }
+      const r = await sb.rpc("admin_resellers", { _actor: context.userId });
+      if (r.error) throw new Error("Unable to load resellers");
+      return { resellers: z.array(adminResellerSchema).parse(r.data ?? []) };
     }
     if (data.op === "coin_grant") {
       // Credits a member's wallet by username: ledger row + audit log, retry-safe by key.

@@ -4070,3 +4070,7 @@ html.kt-ios .kt-link-body input{font-size:16px}
   .kt-gift-grid .gift-art.is-animated svg, .kt-room-chat .gift-art.is-animated svg,
   .kt-tile-mute.is-self, .kt-stage-hostmute button, .kt-gift-banner::after { animation: none !important; }
 }
+/* Typing on iPhone (keyboard over the page): the room fits the screen above the keyboard, so the LIVE stays in view behind the comments, TikTok style. */
+.kt-room.is-typing.is-kb-over { position: fixed; z-index: 40; inset-inline: 0; top: var(--kt-vv-top, 0px); height: var(--kt-vv-h, 100dvh); padding-top: 0; --kt-safe-b: 0px; --pk-h: min(56vw, calc(var(--kt-vv-h, 60dvh) * .42)); }
+.kt-room.is-typing.is-kb-over:has(.kt-battle.is-multi) { --pk-h: min(64vw, calc(var(--kt-vv-h, 60dvh) * .46)); }
+.kt-room.is-typing.is-kb-over .kt-room-stage { height: 100%; }

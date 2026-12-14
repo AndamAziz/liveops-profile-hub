@@ -352,6 +352,41 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     vv.addEventListener("resize", onResize);
     return () => vv.removeEventListener("resize", onResize);
   }, []);
+  // iPhone (and any browser that lays the keyboard over the page instead of resizing it, which
+  // interactive-widget=resizes-content asks for) scrolled the room so only the comment box and
+  // the chat stayed in view and the LIVE went off the top. While typing, fit the room into the
+  // part of the screen above the keyboard, TikTok style, so the LIVE stays visible.
+  const roomEl = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    const room = roomEl.current;
+    if (!vv || !room || !typing) return;
+    let frame = 0;
+    const fit = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const covered = window.innerHeight - vv.height > 80;
+        room.classList.toggle("is-kb-over", covered);
+        if (covered) {
+          room.style.setProperty("--kt-vv-top", `${Math.max(0, vv.offsetTop)}px`);
+          room.style.setProperty("--kt-vv-h", `${vv.height}px`);
+        }
+      });
+    };
+    fit();
+    const late = window.setTimeout(fit, 350);
+    vv.addEventListener("resize", fit);
+    vv.addEventListener("scroll", fit);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(late);
+      vv.removeEventListener("resize", fit);
+      vv.removeEventListener("scroll", fit);
+      room.classList.remove("is-kb-over");
+      room.style.removeProperty("--kt-vv-top");
+      room.style.removeProperty("--kt-vv-h");
+    };
+  }, [typing]);
   /**
    * Own comments shown the moment Send is tapped, until the server's copy (same id) arrives;
    * a failed one is taken back and its text returns to the input.
@@ -1736,6 +1771,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     <UserShell immersive>
       {p.is_host && <HostChannel selfId={selfId} />}
       <div
+        ref={roomEl}
         className={`kt-room ${battle ? "has-battle" : ""} ${clean ? "is-clean" : ""} ${typing ? "is-typing" : ""}`}
         onTouchStart={onSwipeStart}
         onTouchEnd={onSwipeEnd}

@@ -12,7 +12,7 @@ export const adminCommunity = createServerFn({ method: "POST" })
     if (data.op === "analytics") {
       const [r, revenue] = await Promise.all([
         db.rpc("admin_community_metrics", { _actor: context.userId }),
-        // The app's 25% of every gift (service-only, admin-checked).
+        // The app's share of every gift (service-only, admin-checked; rate from gift_fee_rates).
         db.rpc("app_revenue_report" as never, { _actor: context.userId, _days: 30 } as never),
       ]);
       if (r.error) throw new Error("Unable to load metrics");
@@ -97,6 +97,15 @@ export const adminCommunity = createServerFn({ method: "POST" })
       });
       if (r.error) throw new Error("Admin action rejected");
       return { id: r.data };
+    }
+    if (data.op === "gift_fee") {
+      // New commission for gifts from now on (admin-checked, audited; older gifts keep their rate).
+      const r = await (db as unknown as SupabaseClient).rpc("admin_set_gift_fee", {
+        _actor: context.userId,
+        _commission: data.rate,
+      });
+      if (r.error) throw new Error("Unable to save the rate");
+      return r.data as { rate: number };
     }
     if (data.op === "coin_grant") {
       // Credits a member's wallet by username: ledger row + audit log, retry-safe by key.

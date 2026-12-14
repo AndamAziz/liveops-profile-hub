@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useSuspenseQuery, queryOptions, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -330,6 +330,57 @@ const revenueSchema = z.object({
   ),
 });
 
+/** The app's share of new gifts (gift_fee_rates); a change never touches gifts already sent. */
+function GiftFeeForm({ rate }: { rate: number }) {
+  const { t } = useI18n();
+  const run = useServerFn(adminCommunity);
+  const cache = useQueryClient();
+  const [value, setValue] = useState(String(rate));
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const next = Number(value);
+  const valid = Number.isInteger(next) && next >= 0 && next <= 50;
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!valid || next === rate) return;
+    setBusy(true);
+    setNote("");
+    try {
+      await run({ data: { op: "gift_fee", rate: next } });
+      await cache.invalidateQueries({ queryKey: ["admin-operations"] });
+      setNote(t("Saved"));
+    } catch {
+      setNote(t("Try again"));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={save} className="flex flex-wrap items-end gap-3">
+      <label className="grid gap-1 text-sm">
+        {t("App share for new gifts (%)")}
+        <Input
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={50}
+          step={1}
+          className="w-28"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+      </label>
+      <Button type="submit" disabled={busy || !valid || next === rate}>
+        <Save />
+        {t("Save")}
+      </Button>
+      <p className="text-xs text-muted-foreground basis-full">
+        {t("Older gifts keep the rate they were sent with.")} {note}
+      </p>
+    </form>
+  );
+}
+
 /** App profit: the app's share of every gift sent in a LIVE. */
 function RevenuePanel({ revenue }: { revenue: z.infer<typeof revenueSchema> }) {
   const { t } = useI18n();
@@ -339,6 +390,7 @@ function RevenuePanel({ revenue }: { revenue: z.infer<typeof revenueSchema> }) {
       <h2 className="text-lg font-semibold">
         {t("App profit")} ({revenue.rate}%)
       </h2>
+      <GiftFeeForm rate={revenue.rate} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
         {(
           [
@@ -380,7 +432,10 @@ function RevenuePanel({ revenue }: { revenue: z.infer<typeof revenueSchema> }) {
         <div className="grid gap-2">
           <h3 className="font-semibold">{t("Top receivers (30 days)")}</h3>
           {revenue.top_receivers.map((r) => (
-            <div key={r.id} className="flex justify-between gap-4 border-t border-border py-2 text-sm">
+            <div
+              key={r.id}
+              className="flex justify-between gap-4 border-t border-border py-2 text-sm"
+            >
               <span>
                 {r.name ?? r.username ?? r.id}
                 {r.username && <span className="text-muted-foreground"> @{r.username}</span>}

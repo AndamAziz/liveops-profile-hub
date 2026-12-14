@@ -97,7 +97,10 @@ export function LiveReportPage({ roomId }: { roomId: string }) {
                 </em>
                 {r.app_fee > 0 && (
                   <em className="kt-report-fee">
-                    −{n(r.app_fee)} · {t("App share (25%)")}
+                    −{n(r.app_fee)} ·{" "}
+                    {r.app_fee_rate != null
+                      ? t("App share ({n}%)").replace("{n}", String(r.app_fee_rate))
+                      : t("App share")}
                     <b>
                       {n(r.coins_kept ?? r.coins - r.app_fee)} {t("coins to your wallet")}
                     </b>

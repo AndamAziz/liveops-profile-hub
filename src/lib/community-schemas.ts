@@ -152,6 +152,8 @@ export const adminCommunitySchema = z.discriminatedUnion("op", [
     })
     .strict(),
   z.object({ op: z.literal("package_save"), values: packageSchema }).strict(),
+  /** The app's share of every new LIVE gift, in percent (older gifts keep their own rate). */
+  z.object({ op: z.literal("gift_fee"), rate: z.number().int().min(0).max(50) }).strict(),
   z.object({ op: z.enum(["host_grant", "host_revoke", "retry_deletion"]), id }).strict(),
   z.object({ op: z.literal("host_status"), id }).strict(),
   z.object({ op: z.enum(["verify_grant", "verify_revoke"]), id }).strict(),
@@ -194,8 +196,10 @@ export const liveReportSchema = liveReportRowSchema.extend({
   new_followers: reportCount,
   /** Coins moved to the host from mic guests' gifts (15%) when the LIVE ended. */
   guest_share: reportCount.default(0),
-  /** The app's 25% of the host's gifts, and what reached the host's wallet (additive). */
+  /** The app's share of the host's gifts, and what reached the host's wallet (additive). */
   app_fee: reportCount.default(0),
+  /** The commission % of this LIVE's host gifts when they all used one rate (additive). */
+  app_fee_rate: z.coerce.number().int().nullable().optional(),
   coins_kept: reportCount.optional(),
   top_gifters: z.array(
     z.object({

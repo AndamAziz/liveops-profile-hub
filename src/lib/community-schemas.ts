@@ -104,6 +104,8 @@ export const directorySchema = z.object({
     bio: z.string(),
     level: z.number().nullable(),
     total_coins_sent: z.number(),
+    /** Coins that count toward the level (additive): coins sent before levels 51–69 count only up to 50. */
+    level_coins: z.number().optional(),
   }),
   profiles: z.array(personSchema),
   listHidden: z.boolean().optional(),

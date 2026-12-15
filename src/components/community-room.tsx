@@ -290,12 +290,10 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const sentTotal = directory.self.total_coins_sent;
   useEffect(() => setSentHere(0), [sentTotal]);
   const levelRefresh = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const levelCoins = directory.self.level_coins ?? directory.self.total_coins_sent;
   const me: GifterMe = {
-    level: Math.max(
-      directory.self.level ?? 1,
-      levelForCoins(directory.self.total_coins_sent + sentHere),
-    ),
-    total: directory.self.total_coins_sent + sentHere,
+    level: Math.max(directory.self.level ?? 1, levelForCoins(levelCoins + sentHere)),
+    total: levelCoins + sentHere,
     name: directory.self.display_name || directory.self.username || "",
     avatar: directory.self.avatar_url,
   };

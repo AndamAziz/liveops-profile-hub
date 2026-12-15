@@ -672,7 +672,7 @@ export function WalletPage() {
           <small className="kt-wallet-note">{t("Recharge opens with Google Play Billing.")}</small>
         </section>
         <ResellerCorner username={me.self.username} />
-        <LevelProgram level={me.self.level} coins={me.self.total_coins_sent} />
+        <LevelProgram level={me.self.level} coins={me.self.level_coins ?? me.self.total_coins_sent} />
         <button
           type="button"
           className={`kt-history-toggle ${showHistory ? "is-open" : ""}`}
@@ -1195,7 +1195,7 @@ export function AccountPage() {
           </dl>
         </section>
         <PasswordCard username={me.self.username} />
-        <BlueTickCard coins={me.self.total_coins_sent} />
+        <BlueTickCard coins={me.self.level_coins ?? me.self.total_coins_sent} />
         <BalanceCard />
         <LiveReportsCard />
         <section className="kt-card">

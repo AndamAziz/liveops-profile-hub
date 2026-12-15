@@ -128,3 +128,13 @@ GRANT EXECUTE ON FUNCTION public.my_verify_request(uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.request_verification(uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.admin_verify_requests(uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.admin_decide_verification(uuid, uuid, boolean) TO service_role;
+
+-- Follow-up (migration levels_69_start_from_50): coins sent before levels 51–69 existed count only
+-- up to level 50, so nobody jumped up; only coins sent from now on raise someone past 50.
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS level_coins_offset bigint NOT NULL DEFAULT 0;
+UPDATE public.profiles SET level_coins_offset = total_coins_sent - public.level_threshold(50)
+ WHERE total_coins_sent > public.level_threshold(50);
+ALTER TABLE public.profiles ALTER COLUMN level SET EXPRESSION AS
+  (GREATEST(public.level_for_coins(total_coins_sent - level_coins_offset), level_grant, level_floor));
+-- apply_gift_level subtracts level_coins_offset too; community_snapshot's `self` adds
+-- level_coins = total_coins_sent - level_coins_offset (additive).

@@ -1,7 +1,18 @@
 /** A system line in the chat: someone joined, liked, shared, sent a gift, or a match began. */
 export type FeedLine = {
   id: string;
-  kind: "join" | "like" | "share" | "gift" | "match" | "result" | "level" | "dice" | "dicewin" | "konkanwin" | "konkanlevel";
+  kind:
+    | "join"
+    | "like"
+    | "share"
+    | "gift"
+    | "match"
+    | "result"
+    | "level"
+    | "dice"
+    | "dicewin"
+    | "konkanwin"
+    | "konkanlevel";
   at: number;
   userId: string;
   name: string;
@@ -27,6 +38,9 @@ export type FeedLine = {
   /** Dice game result: the winning total (name holds the winner, or every name on a draw). */
   diceTop?: number;
   diceDraw?: boolean;
+  /** Konkan result: the names of everyone who lost, and the winner's XP from the game. */
+  lost?: string;
+  xp?: number;
 };
 /**
  * Adds chat lines, keeping one gift line per person, gift and recipient: a repeat raises that line's

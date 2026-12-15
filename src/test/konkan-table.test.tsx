@@ -13,10 +13,24 @@ vi.mock("@tanstack/react-router", async (orig) => ({
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
 }));
 
-import { KonkanLayer, type KonkanGame } from "@/components/kt/konkan";
+import { KonkanCrowns, KonkanLayer, type KonkanGame } from "@/components/kt/konkan";
+import { konkanXpFor } from "@/lib/konkan";
 
 const hand = [0, 1, 2, 13, 14, 15, 26, 27, 39, 40, 41, 104, 5, 43];
-function game(phase: "draw" | "play"): KonkanGame {
+type Meld = { id: number; owner: string; cards: number[] };
+const manyMelds: Meld[] = [
+  [0, 13, 26],
+  [50, 51, 39],
+  [29, 30, 31, 32],
+  [15, 28, 41],
+  [7, 8, 9],
+  [23, 24, 25],
+  [6, 19, 45],
+].map((cards, i) => ({ id: i + 1, owner: i % 2 ? "me" : "b", cards: cards.map((c) => c + 52) }));
+function game(
+  phase: "draw" | "play",
+  melds: Meld[] = [{ id: 1, owner: "b", cards: [48, 49, 50] }],
+): KonkanGame {
   return {
     id: "g1",
     status: "playing",
@@ -43,7 +57,7 @@ function game(phase: "draw" | "play"): KonkanGame {
       teamTotals: null,
       need: 81,
       discardCount: 1,
-      melds: [{ id: 1, owner: "b", cards: [48, 49, 50] }],
+      melds,
       players: [
         {
           id: "me",
@@ -73,9 +87,9 @@ function game(phase: "draw" | "play"): KonkanGame {
   };
 }
 
-function setup(phase: "draw" | "play") {
+function setup(phase: "draw" | "play", melds?: Meld[]) {
   api.mockImplementation((_p: string, body: { action: string }) =>
-    Promise.resolve({ serverTime: new Date().toISOString(), game: game(phase), body }),
+    Promise.resolve({ serverTime: new Date().toISOString(), game: game(phase, melds), body }),
   );
   return render(
     <QueryClientProvider client={new QueryClient()}>
@@ -84,6 +98,17 @@ function setup(phase: "draw" | "play") {
   );
 }
 const sent = () => api.mock.calls.map((c) => (c[1] as { action: string }).action);
+
+function watcher() {
+  const g = game("draw", manyMelds);
+  g.view = { ...g.view!, hand: null, hands: { me: hand, b: [7, 8, 9] } };
+  api.mockImplementation(() => Promise.resolve({ serverTime: new Date().toISOString(), game: g }));
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <KonkanLayer roomId="r1" selfId="viewer" canPlay={false} onWin={() => {}} />
+    </QueryClientProvider>,
+  );
+}
 
 describe("Konkan table", () => {
   beforeEach(() => {
@@ -115,5 +140,112 @@ describe("Konkan table", () => {
     await waitFor(() =>
       expect(api.mock.calls.some((c) => c[1].action === "discard" && c[1].card === 5)).toBe(true),
     );
+  });
+
+  it("finds the groups in the hand and shows Lay down above the rack", async () => {
+    const { container, findByText } = setup("play");
+    fireEvent.click(await findByText("Find groups"));
+    await waitFor(() =>
+      expect(container.querySelectorAll(".kt-kk-group").length).toBeGreaterThan(0),
+    );
+    const lay = (await findByText(/Lay down/)).closest("button")!;
+    const mine = container.querySelector(".kt-kk-mine")!;
+    const kids = [...mine.children].map((e) => e.className);
+    expect(kids.indexOf("kt-kk-actions")).toBeGreaterThan(-1);
+    expect(lay).toBeTruthy();
+    if (process.env["KK_SHOT3"]) writeFileSync(process.env["KK_SHOT3"], document.body.innerHTML);
+  });
+
+  it("shows every group on the table with who laid it", async () => {
+    const { container } = setup("play", manyMelds);
+    await waitFor(() => expect(container.querySelectorAll(".kt-kk-meld").length).toBe(7));
+    expect(container.querySelectorAll(".kt-kk-meld .kt-kk-meld-who").length).toBe(7);
+    if (process.env["KK_SHOT4"]) writeFileSync(process.env["KK_SHOT4"], document.body.innerHTML);
+  });
+
+  it("people watching tap a player to see their tiles, and read the rules", async () => {
+    const { container, findByText, getByLabelText } = watcher();
+    fireEvent.click(await findByText("Konkan"));
+    const farhad = await findByText("Farhad");
+    expect(container.querySelector(".kt-kk-watchhint")).toBeTruthy();
+    fireEvent.click(farhad.closest(".kt-kk-player")!);
+    await waitFor(() => expect(container.querySelectorAll(".is-watch .kt-kk-card").length).toBe(3));
+    if (process.env["KK_SHOT2"]) writeFileSync(process.env["KK_SHOT2"], document.body.innerHTML);
+    fireEvent.click(getByLabelText("How to play"));
+    expect(container.querySelectorAll(".kt-kk-rules li").length).toBe(8);
+  });
+
+  it("a finished game crowns the winner on their stage tile and names who lost in the chat", async () => {
+    const g = game("draw");
+    g.status = "finished";
+    g.winners = ["b"];
+    g.awards = [
+      { user: "b", xp: 50, from: 1, to: 2 },
+      { user: "me", xp: 10, from: 1, to: 1 },
+    ];
+    api.mockImplementation(() =>
+      Promise.resolve({ serverTime: new Date().toISOString(), game: g }),
+    );
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 200,
+      height: 200,
+      right: 200,
+      bottom: 200,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect);
+    const onWin = vi.fn();
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <div className="kt-room">
+          <div className="kt-tile" data-member="b" />
+          <KonkanCrowns roomId="r1" hostId="me" />
+          <KonkanLayer roomId="r1" selfId="viewer" canPlay={false} onWin={onWin} />
+        </div>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(container.querySelector(".kt-kk-wincrown")).toBeTruthy());
+    expect(container.querySelector(".kt-kk-wincrown-xp")?.textContent).toBe("+50 XP");
+    await waitFor(() => expect(onWin).toHaveBeenCalledTimes(1));
+    rect.mockRestore();
+  });
+
+  it("each Konkan level needs more XP than the one before", () => {
+    const steps = Array.from({ length: 29 }, (_, i) => konkanXpFor(i + 2) - konkanXpFor(i + 1));
+    expect(steps[0]).toBe(50);
+    steps.slice(1).forEach((s, i) => expect(s).toBeGreaterThan(steps[i]!));
+  });
+
+  it("shows the round results with fixed pictures, the round's points and a crown for its winner", async () => {
+    const g = game("draw");
+    g.status = "between";
+    g.nextAt = new Date(Date.now() + 5000).toISOString();
+    g.view = {
+      ...g.view!,
+      round: 3,
+      rounds: [{ round: 3, winner: "b", penalties: { b: 0, me: 100 } }],
+      players: g.view!.players.map((p) => ({ ...p, total: p.id === "me" ? 100 : 120 })),
+    };
+    g.people = {
+      me: { name: "Saman", avatar: "/a.png" },
+      b: { name: "A very long player name here", avatar: "/a.png" },
+    };
+    api.mockImplementation(() =>
+      Promise.resolve({ serverTime: new Date().toISOString(), game: g }),
+    );
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <KonkanLayer roomId="r1" selfId="me" canPlay onWin={() => {}} />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(container.querySelectorAll(".kt-kk-score li").length).toBe(2));
+    const top = container.querySelector(".kt-kk-score li.is-top")!;
+    expect(top.querySelector(".kt-kk-score-crown")).toBeTruthy();
+    expect(top.querySelector(".kt-kk-score-add")?.textContent).toBe("+0");
+    expect(container.querySelector(".kt-kk-score-add.is-pen")?.textContent).toBe("+100");
+    if (process.env["KK_SHOT5"]) writeFileSync(process.env["KK_SHOT5"], document.body.innerHTML);
   });
 });

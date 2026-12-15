@@ -9,11 +9,11 @@ vi.mock("@sapphi-red/web-noise-suppressor/rnnoise.wasm?url", () => ({ default: "
 vi.mock("@sapphi-red/web-noise-suppressor/rnnoise_simd.wasm?url", () => ({ default: "/s.wasm" }));
 
 describe("LIVE noise filter", () => {
-  it("runs on Android and computers, leaves iPhone to its own voice processing", async () => {
+  it("runs on computers, leaves iPhone and Android to their own voice processing", async () => {
     (globalThis as { AudioWorkletNode?: unknown }).AudioWorkletNode ??= class {};
     const { noiseFilterSupported } = await import("@/lib/noise-filter");
     expect(noiseFilterSupported("Mozilla/5.0 (Linux; Android 14) KurdTikAndroid/1.0.11")).toBe(
-      true,
+      false,
     );
     expect(noiseFilterSupported("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131")).toBe(true);
     expect(noiseFilterSupported("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)")).toBe(

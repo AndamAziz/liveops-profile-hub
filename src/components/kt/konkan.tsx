@@ -16,11 +16,14 @@ import {
   Minimize2,
   Spade,
   Trophy,
+  Info,
   Undo2,
+  WandSparkles,
   X,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Avatar } from "./avatar";
+import { useTileSpots } from "./dice-game";
 import { KonkanBadge } from "./konkan-level";
 import { authenticatedApi } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
@@ -36,6 +39,7 @@ import {
   meldInfo,
   rankOf,
   suitOf,
+  suggestMelds,
   type Card,
   type KonkanView,
 } from "@/lib/konkan";
@@ -236,6 +240,9 @@ export function KonkanLayer({
   const [selected, setSelected] = useState<Card[]>([]);
   const [staged, setStaged] = useState<Card[][]>([]);
   const [sortBy, setSortBy] = useState<"suit" | "rank">("suit");
+  /** People watching (not playing): whose rack they look at, and the short rules. */
+  const [watch, setWatch] = useState<string | null>(null);
+  const [rules, setRules] = useState(false);
   /** The player's own full screen (landscape where the phone allows it), only on this device. */
   const [full, setFull] = useState(false);
   useEffect(() => {
@@ -269,9 +276,9 @@ export function KonkanLayer({
     if (gameId && isPlayer) setOpen(true);
   }, [gameId, isPlayer]);
 
-  // A finished game names its winners in the chat, once.
+  // A finished game names its winners (and who lost) in the chat, once.
   useEffect(() => {
-    if (game?.status === "finished" && game.awards?.length && announced.current !== game.id) {
+    if (game?.status === "finished" && game.winners.length && announced.current !== game.id) {
       announced.current = game.id;
       onWin(game);
     }
@@ -354,6 +361,14 @@ export function KonkanLayer({
           </small>
         )}
         <span className={`kt-kk-status ${myTurn ? "is-me" : ""}`}>{status}</span>
+        <button
+          type="button"
+          className={`kt-kk-icon ${rules ? "is-on" : ""}`}
+          aria-label={t("How to play")}
+          onClick={() => setRules(!rules)}
+        >
+          <Info size={16} />
+        </button>
         <Link to="/konkan" className="kt-kk-icon" aria-label={t("Konkan · best players")}>
           <Trophy size={15} />
         </Link>
@@ -389,13 +404,21 @@ export function KonkanLayer({
         )}
       </header>
 
-      {game.status === "lobby" && (
+      {rules && <KonkanRules watching={!isPlayer} onClose={() => setRules(false)} />}
+
+      {!rules && game.status === "lobby" && (
         <Lobby game={game} selfId={selfId} canPlay={canPlay} busy={busy} run={run} />
       )}
 
-      {view && game.status !== "lobby" && (
+      {!rules && view && game.status !== "lobby" && (
         <>
-          <Players game={game} view={view} now={now} />
+          <Players
+            game={game}
+            view={view}
+            now={now}
+            picked={view.hands ? watch : null}
+            onPick={view.hands ? (id) => setWatch(id === watch ? null : id) : undefined}
+          />
           {game.status === "playing" ? (
             <Table
               game={game}
@@ -411,6 +434,7 @@ export function KonkanLayer({
               setSortBy={setSortBy}
               setError={setError}
               run={run}
+              watch={watch}
             />
           ) : (
             <Results game={game} view={view} />
@@ -514,7 +538,20 @@ function Lobby({
   );
 }
 
-function Players({ game, view, now }: { game: KonkanGame; view: KonkanView; now: number }) {
+function Players({
+  game,
+  view,
+  now,
+  picked = null,
+  onPick,
+}: {
+  game: KonkanGame;
+  view: KonkanView;
+  now: number;
+  /** Watchers: the player whose rack is shown, and a tap to pick one. */
+  picked?: string | null;
+  onPick?: ((id: string) => void) | undefined;
+}) {
   const { t } = useI18n();
   const ends = game.turnEndsAt ? Date.parse(game.turnEndsAt) : 0;
   const frac =
@@ -528,7 +565,17 @@ function Players({ game, view, now }: { game: KonkanGame; view: KonkanView; now:
             key={p.id}
             className={`kt-kk-player ${turn ? "is-turn" : ""} ${p.out ? "is-out" : ""} ${
               p.team !== null ? `is-team-${p.team}` : ""
-            }`}
+            } ${onPick ? "is-pick" : ""} ${picked === p.id ? "is-picked" : ""}`}
+            {...(onPick && !p.out
+              ? {
+                  role: "button",
+                  tabIndex: 0,
+                  onClick: () => onPick(p.id),
+                  onKeyDown: (e: React.KeyboardEvent) => {
+                    if (e.key === "Enter" || e.key === " ") onPick(p.id);
+                  },
+                }
+              : {})}
             style={turn ? ({ "--kk-left": frac } as React.CSSProperties) : undefined}
           >
             <span className="kt-kk-ring">
@@ -572,6 +619,7 @@ function Table({
   setSortBy,
   setError,
   run,
+  watch,
 }: {
   game: KonkanGame;
   view: KonkanView;
@@ -586,6 +634,7 @@ function Table({
   setSortBy: (s: "suit" | "rank") => void;
   setError: (s: string) => void;
   run: (m: Move) => Promise<void>;
+  watch: string | null;
 }) {
   const { t } = useI18n();
   const me = view.players.find((p) => p.id === selfId);
@@ -696,6 +745,23 @@ function Table({
     me?.team != null &&
     view.players.find((p) => p.id === view.discardBy)?.team === me.team;
 
+  // "Find groups": the best groups in the hand (with the taken discard when one must be used).
+  const findGroups = () => {
+    const free = (view.hand ?? []).filter((c) => !out.has(c));
+    const must = view.took !== null && !opened && !out.has(view.took) ? view.took : null;
+    const found = suggestMelds(free, view.joker, must);
+    setSelected(() => []);
+    if (!found.melds.length) return setError(t("No groups in your tiles yet"));
+    setStaged((g) => [...g, ...found.melds]);
+    const total = stagedValue + found.value;
+    if (!opened && total < view.need && leftAfter - found.melds.flat().length > 1)
+      setError(
+        t("Your groups are worth {n}: you need {m} to lay down")
+          .replace("{n}", String(total))
+          .replace("{m}", String(view.need)),
+      );
+  };
+
   const tapMeld = (id: number, cards: Card[]) => {
     if (!play || !selected.length) return;
     if (!opened) return setError(t("Open first: lay down your groups"));
@@ -711,6 +777,25 @@ function Table({
     setError(t("These cards don't fit this group"));
   };
 
+  const teamOf = (id: string) => view.players.find((p) => p.id === id)?.team ?? null;
+  // The table's groups scroll inside their own box: mark when more rows sit below, so nothing looks cut off.
+  const meldsRef = useRef<HTMLDivElement>(null);
+  const meldsKey = view.melds.map((m) => m.cards.length).join(",");
+  const [meldsMore, setMeldsMore] = useState(false);
+  useEffect(() => {
+    const el = meldsRef.current;
+    if (!el) return;
+    const check = () => setMeldsMore(el.scrollHeight - el.scrollTop - el.clientHeight > 4);
+    check();
+    el.addEventListener("scroll", check, { passive: true });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);
+    ro?.observe(el);
+    return () => {
+      el.removeEventListener("scroll", check);
+      ro?.disconnect();
+    };
+  }, [meldsKey]);
+
   const hint = !myTurn
     ? ""
     : view.phase === "draw"
@@ -723,16 +808,21 @@ function Table({
 
   return (
     <div className="kt-kk-table">
-      <div className="kt-kk-melds">
+      <div className={`kt-kk-melds ${meldsMore ? "is-more" : ""}`} ref={meldsRef}>
         {view.melds.length === 0 && <p className="kt-kk-empty">{t("Nothing on the table yet")}</p>}
         {view.melds.map((m) => (
           <button
             type="button"
             key={m.id}
-            className={`kt-kk-meld ${play && selected.length ? "is-target" : ""}`}
+            className={`kt-kk-meld ${play && selected.length ? "is-target" : ""} ${
+              teamOf(m.owner) !== null ? `is-team-${teamOf(m.owner)}` : ""
+            }`}
             onClick={() => tapMeld(m.id, m.cards)}
             aria-label={game.people[m.owner]?.name}
           >
+            <span className="kt-kk-meld-who" aria-hidden="true">
+              <Avatar src={game.people[m.owner]?.avatar} size={16} />
+            </span>
             {m.cards.map((c) => (
               <PlayingCard key={c} card={c} size="sm" joker={view.joker} />
             ))}
@@ -792,6 +882,8 @@ function Table({
         </span>
       </div>
       {hint && <p className={`kt-kk-turnhint ${busy ? "is-busy" : ""}`}>{hint}</p>}
+
+      {!view.hand && view.hands && <WatchRack game={game} view={view} id={watch} />}
 
       {view.hand && (
         <div className="kt-kk-mine">
@@ -874,14 +966,20 @@ function Table({
                 {sel ? t("Group · {n}").replace("{n}", String(sel.value)) : t("Not a group")}
               </button>
             )}
-            {canLay && (
+            {play && selected.length < 3 && (
+              <button type="button" className="kt-kk-btn" disabled={busy} onClick={findGroups}>
+                <WandSparkles size={15} /> {t("Find groups")}
+              </button>
+            )}
+            {play && staged.length > 0 && (
               <button
                 type="button"
                 className="kt-kk-btn is-main"
-                disabled={busy}
+                disabled={busy || !canLay}
                 onClick={() => void run({ action: "lay", melds: staged })}
               >
                 {t("Lay down")}
+                {!opened && !canLay ? ` ${stagedValue}/${view.need}` : ""}
               </button>
             )}
             {play && selected.length === 1 && (
@@ -898,6 +996,57 @@ function Table({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** People watching see the rack of the player they tapped (players never see each other's). */
+function WatchRack({ game, view, id }: { game: KonkanGame; view: KonkanView; id: string | null }) {
+  const { t } = useI18n();
+  const tiles = id ? view.hands?.[id] : undefined;
+  if (!id || !tiles)
+    return <p className="kt-kk-watchhint">{t("Tap a player to see their tiles")}</p>;
+  const rack = sortedRack(tiles, "suit", view.joker);
+  return (
+    <div className="kt-kk-mine is-watch">
+      <p className="kt-kk-watchname">
+        <Avatar src={game.people[id]?.avatar} size={20} />
+        {t("{name}'s tiles").replace("{name}", game.people[id]?.name ?? "")}
+      </p>
+      <div className="kt-kk-hand" style={{ ["--cols" as string]: RACK_COLS }}>
+        {rack.map((c, i) => (
+          <span key={i} className="kt-kk-slot">
+            {c !== null && <PlayingCard card={c} joker={view.joker} />}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The short rules, from the ⓘ in the table's header. */
+const RULES = [
+  "Goal: use all your tiles in groups. After 5 rounds the fewest penalty points wins.",
+  "Groups: 3–4 of one number in different colours, or 3 or more numbers in a row in one colour (1-2-3 or 12-13-1).",
+  "Joker: one number below the turned-over tile, same colour. It stands for any tile; the sun tile is that tile itself.",
+  "Each turn: take a tile from the deck or the last thrown tile, lay down or add to groups, then throw one tile.",
+  "First lay down needs 81 points (61 once your partner has opened). 1 and 10–13 count 10, 2–9 their number.",
+  "Four players play two teams of two. You can't take your partner's thrown tile.",
+  "Penalties: 100 if you never opened, otherwise the tiles left in your hand (a joker 25).",
+];
+function KonkanRules({ watching, onClose }: { watching: boolean; onClose: () => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="kt-kk-rules">
+      <ol>
+        {RULES.map((r) => (
+          <li key={r}>{t(r)}</li>
+        ))}
+        {watching && <li>{t("Watching? Tap a player to see their tiles.")}</li>}
+      </ol>
+      <button type="button" className="kt-kk-btn is-main" onClick={onClose}>
+        {t("Got it")}
+      </button>
     </div>
   );
 }
@@ -932,6 +1081,7 @@ function Results({ game, view }: { game: KonkanGame; view: KonkanView }) {
       ) : (
         last && (
           <p className="kt-kk-round-title">
+            {last.winner && <Crown size={18} className="kt-kk-round-crown" />}
             {last.winner
               ? t("{name} won round {n}")
                   .replace("{name}", game.people[last.winner]?.name ?? "")
@@ -952,24 +1102,86 @@ function Results({ game, view }: { game: KonkanGame; view: KonkanView }) {
         </div>
       )}
       <ol className="kt-kk-score">
-        {order.map((p) => (
-          <li
-            key={p.id}
-            className={`${p.out ? "is-out" : ""} ${p.team !== null ? `is-team-${p.team}` : ""}`}
-          >
-            <Avatar src={game.people[p.id]?.avatar} size={24} />
-            <span>{game.people[p.id]?.name}</span>
-            <KonkanBadge level={award(p.id)?.to ?? game.people[p.id]?.konkanLevel ?? 1} />
-            {done && award(p.id) ? (
-              <em className="is-xp">+{award(p.id)!.xp} XP</em>
-            ) : (
-              last && !p.out && <em>+{last.penalties[p.id] ?? 0}</em>
-            )}
-            <b>{p.out ? t("Out") : p.total}</b>
-          </li>
-        ))}
+        {order.map((p, i) => {
+          const pen = last && !p.out ? (last.penalties[p.id] ?? 0) : null;
+          const top = done ? game.winners.includes(p.id) : last?.winner === p.id;
+          return (
+            <li
+              key={p.id}
+              className={`${p.out ? "is-out" : ""} ${top ? "is-top" : ""} ${
+                p.team !== null ? `is-team-${p.team}` : ""
+              }`}
+            >
+              <span className="kt-kk-score-rank">{i + 1}</span>
+              <span className="kt-kk-score-face">
+                <Avatar src={game.people[p.id]?.avatar} size={36} />
+                {top && <Crown size={15} className="kt-kk-score-crown" />}
+              </span>
+              <span className="kt-kk-score-who">
+                <span className="kt-kk-score-name">{game.people[p.id]?.name}</span>
+                <KonkanBadge level={award(p.id)?.to ?? game.people[p.id]?.konkanLevel ?? 1} />
+              </span>
+              {done && award(p.id) ? (
+                <em className="kt-kk-score-add is-xp">+{award(p.id)!.xp} XP</em>
+              ) : pen !== null ? (
+                <em className={`kt-kk-score-add ${pen ? "is-pen" : "is-zero"}`}>+{pen}</em>
+              ) : (
+                <em className="kt-kk-score-add" />
+              )}
+              <b className="kt-kk-score-total">{p.out ? t("Out") : p.total}</b>
+            </li>
+          );
+        })}
       </ol>
       <p className="kt-kk-hint">{t("Fewest penalty points wins · for fun only")}</p>
     </div>
   );
 }
+
+/**
+ * When a Konkan game ends, everyone in the room sees a golden crown on each winner's stage tile
+ * (like the dice game) with the XP they earned, for a few seconds.
+ */
+export function KonkanCrowns({ roomId, hostId }: { roomId: string; hostId: string }) {
+  const q = useQuery(konkanQuery(roomId));
+  const game = q.data?.game ?? null;
+  const layer = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState<{ id: string; until: number } | null>(null);
+  const finishedId = game?.status === "finished" && game.winners.length ? game.id : null;
+  useEffect(() => {
+    if (!finishedId) return;
+    setShown((cur) =>
+      cur?.id === finishedId ? cur : { id: finishedId, until: Date.now() + KONKAN_CROWN_MS },
+    );
+  }, [finishedId]);
+  useEffect(() => {
+    if (!shown) return;
+    const left = shown.until - Date.now();
+    if (left <= 0) return setShown(null);
+    const timer = setTimeout(() => setShown(null), left);
+    return () => clearTimeout(timer);
+  }, [shown]);
+  const on = Boolean(shown && game && shown.id === game.id);
+  const winners = on && game ? game.winners : [];
+  const spots = useTileSpots(layer, winners, hostId);
+  if (!on || !game) return null;
+  return (
+    <div ref={layer} className="kt-dice-layer kt-kk-wincrowns" aria-hidden="true">
+      {spots.map((spot) => {
+        const xp = game.awards?.find((a) => a.user === spot.id)?.xp ?? 0;
+        const size = Math.round(Math.max(26, Math.min(60, spot.size * 1.15)));
+        return (
+          <div
+            key={spot.id}
+            className="kt-kk-wincrown"
+            style={{ left: spot.left, top: spot.top - spot.size * 1.35 }}
+          >
+            <Crown size={size} className="kt-kk-wincrown-ico" />
+            {xp > 0 && <b className="kt-kk-wincrown-xp">+{xp} XP</b>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+const KONKAN_CROWN_MS = 12000;

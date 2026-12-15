@@ -174,6 +174,122 @@ export function meldInfo(cards: Card[], joker: number): MeldInfo | null {
   return best;
 }
 
+/**
+ * The best groups in a hand, for the "Find groups" helper: every set and run the tiles can make
+ * (each checked by meldInfo), then the combination worth the most points (more tiles on a tie).
+ * With `must`, only combinations that use that tile (a discard taken before opening).
+ */
+export function suggestMelds(hand: Card[], joker: number, must: Card | null = null) {
+  const byFace = new Map<number, Card[]>();
+  const wilds: Card[] = [];
+  for (const c of hand) {
+    const f = faceOf(c, joker);
+    if (f < 0) wilds.push(c);
+    else byFace.set(f, [...(byFace.get(f) ?? []), c]);
+  }
+  const has = (f: number) => (byFace.get(f)?.length ?? 0) > 0;
+  // A candidate is a list of faces plus how many wilds it needs.
+  const cands: { faces: number[]; w: number }[] = [];
+  for (let rank = 1; rank <= 13; rank++) {
+    const cols = [0, 1, 2, 3].filter((col) => has(col * 13 + rank - 1));
+    const faces = cols.map((col) => col * 13 + rank - 1);
+    const pick = (start: number, cur: number[]) => {
+      for (let w = 0; w <= 2; w++) {
+        const n = cur.length + w;
+        if (n >= 3 && n <= 4 && cur.length >= 2) cands.push({ faces: [...cur], w });
+      }
+      for (let i = start; i < faces.length; i++) pick(i + 1, [...cur, faces[i]!]);
+    };
+    pick(0, []);
+  }
+  for (let col = 0; col < 4; col++) {
+    const face = (p: number) => col * 13 + (p === 14 ? 0 : p - 1);
+    for (let lo = 1; lo <= 12; lo++) {
+      let w = 0;
+      const faces: number[] = [];
+      for (let hi = lo; hi <= 14 && hi - lo < 13; hi++) {
+        if (hi === 14 && lo === 1) break;
+        if (has(face(hi))) faces.push(face(hi));
+        else w++;
+        if (w > 2) break;
+        if (hi - lo >= 2 && faces.length >= 2) cands.push({ faces: [...faces], w });
+      }
+    }
+  }
+  // Keep the ones meldInfo accepts, with real cards standing in for the faces.
+  type Cand = { faces: number[]; w: number; value: number };
+  const valid: Cand[] = [];
+  const seen = new Set<string>();
+  for (const c of cands) {
+    const cards = c.faces.map((f) => byFace.get(f)![0]!);
+    if (c.w > wilds.length) continue;
+    const info = meldInfo([...cards, ...wilds.slice(0, c.w)], joker);
+    if (!info) continue;
+    const key = `${c.faces.join(",")}|${c.w}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    valid.push({ ...c, value: info.value });
+  }
+  valid.sort((a, b) => b.value - a.value);
+  const used = new Map<number, number>();
+  let wildsUsed = 0;
+  let best: { value: number; tiles: number; pick: Cand[] } = { value: 0, tiles: 0, pick: [] };
+  const chosen: Cand[] = [];
+  let steps = 0;
+  const fits = (c: Cand) =>
+    wildsUsed + c.w <= wilds.length &&
+    c.faces.every((f) => (used.get(f) ?? 0) < byFace.get(f)!.length);
+  const walk = (from: number, value: number, tiles: number) => {
+    if (++steps > 200000) return;
+    if (value > best.value || (value === best.value && tiles > best.tiles))
+      best = { value, tiles, pick: [...chosen] };
+    for (let i = from; i < valid.length; i++) {
+      const c = valid[i]!;
+      if (!fits(c)) continue;
+      for (const f of c.faces) used.set(f, (used.get(f) ?? 0) + 1);
+      wildsUsed += c.w;
+      chosen.push(c);
+      walk(i, value + c.value, tiles + c.faces.length + c.w);
+      chosen.pop();
+      wildsUsed -= c.w;
+      for (const f of c.faces) used.set(f, used.get(f)! - 1);
+    }
+  };
+  // With a tile that must be used, try each candidate holding it first.
+  if (must !== null) {
+    const mf = faceOf(must, joker);
+    let top: typeof best = { value: 0, tiles: 0, pick: [] };
+    for (const c of valid) {
+      if (mf >= 0 ? !c.faces.includes(mf) : c.w === 0) continue;
+      best = { value: 0, tiles: 0, pick: [] };
+      for (const f of c.faces) used.set(f, (used.get(f) ?? 0) + 1);
+      wildsUsed += c.w;
+      chosen.push(c);
+      walk(0, c.value, c.faces.length + c.w);
+      chosen.pop();
+      wildsUsed -= c.w;
+      for (const f of c.faces) used.set(f, used.get(f)! - 1);
+      if (best.value > top.value || (best.value === top.value && best.tiles > top.tiles))
+        top = best;
+    }
+    best = top;
+  } else walk(0, 0, 0);
+  // Real cards: each face takes its next copy (the taken tile first), wilds in hand order.
+  const pool = new Map(
+    [...byFace].map(([f, cs]) => [
+      f,
+      must !== null && cs.includes(must) ? [must, ...cs.filter((x) => x !== must)] : [...cs],
+    ]),
+  );
+  const wildPool =
+    must !== null && wilds.includes(must) ? [must, ...wilds.filter((x) => x !== must)] : [...wilds];
+  const melds = best.pick.map((c) => {
+    const cards = [...c.faces.map((f) => pool.get(f)!.shift()!), ...wildPool.splice(0, c.w)];
+    return meldInfo(cards, joker)!.order;
+  });
+  return { melds, value: best.value };
+}
+
 export class KonkanError extends Error {
   constructor(public code: string) {
     super(code);
@@ -624,6 +740,11 @@ export type KonkanView = {
   /** Team totals (two teams) when four play two against two. */
   teamTotals: [number, number] | null;
   hand: Card[] | null;
+  /**
+   * Every player's tiles, only for people watching who are not in this game (players never see
+   * each other's): tapping a player at the table shows their rack.
+   */
+  hands?: Record<string, Card[]> | null;
   /** The points this person's first lay down needs now. */
   need: number;
   took: Card | null;
@@ -656,6 +777,7 @@ export function viewFor(s: KonkanState, me: string): KonkanView {
     })),
     teamTotals: s.teams ? [teamTotal(s, 0), teamTotal(s, 1)] : null,
     hand: isPlayer ? (s.hands[me] ?? []) : null,
+    hands: s.players.includes(me) ? null : { ...s.hands },
     need: isPlayer ? openNeed(s, me) : OPEN_MIN,
     took: currentPlayer(s) === me ? s.took : null,
     acted: currentPlayer(s) === me ? s.acted : false,

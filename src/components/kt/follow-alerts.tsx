@@ -52,7 +52,7 @@ export function FollowAlertsButton({ userId, name }: { userId: string; name: str
   );
 }
 
-function FollowAlertsBody({
+export function FollowAlertsBody({
   userId,
   name,
   alerts,

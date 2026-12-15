@@ -12,7 +12,7 @@ const mocked = vi.mocked(community) as unknown as ReturnType<typeof vi.fn>;
 describe("follow alerts bell", () => {
   it("opens the settings and saves a choice", async () => {
     mocked.mockImplementation(async ({ data }: { data: Record<string, unknown> }) =>
-      data.op === "follow_alerts"
+      data["op"] === "follow_alerts"
         ? { alerts: { following: true, posts: "personalised", lives: "personalised" } }
         : { alerts: { following: true, posts: "all", lives: "personalised" } },
     );
@@ -39,8 +39,8 @@ describe("follow alerts bell", () => {
       }),
     );
     await waitFor(() => expect(radios[0]!.getAttribute("aria-checked")).toBe("true"));
-    if (process.env.FA_SHOT)
-      (await import("node:fs")).writeFileSync(process.env.FA_SHOT, document.body.innerHTML);
+    if (process.env["FA_SHOT"])
+      (await import("node:fs")).writeFileSync(process.env["FA_SHOT"], document.body.innerHTML);
   });
 
   it("pushes a new post with a link to the video", () => {

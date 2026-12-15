@@ -1,8 +1,19 @@
 import { useLiveHosts } from "@/lib/live-hosts";
 import { useEffect, useRef, useState } from "react";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { LoaderCircle, Lock } from "lucide-react";
+import {
+  Bell,
+  ChevronLeft,
+  LoaderCircle,
+  Lock,
+  MoreHorizontal,
+  Search,
+  UserMinus,
+  UserRound,
+  UserX,
+  X,
+} from "lucide-react";
 import { community } from "@/lib/community.functions";
 import { directorySchema } from "@/lib/community-schemas";
 import { useI18n } from "@/lib/i18n";
@@ -10,8 +21,9 @@ import { Avatar } from "./avatar";
 import { LevelBadge } from "../level-badge";
 import { VerifiedTick } from "./verified";
 import { Sheet } from "./sheet";
+import { FollowAlertsBody, followAlertsQuery } from "./follow-alerts";
 
-export type FollowTab = "followed" | "followers";
+export type FollowTab = "followed" | "followers" | "friends";
 type Person = ReturnType<typeof directorySchema.parse>["profiles"][number];
 
 /**
@@ -25,6 +37,7 @@ export function FollowListSheet({
   onTab,
   onClose,
   counts,
+  title,
 }: {
   userId: string;
   selfId: string;
@@ -32,15 +45,43 @@ export function FollowListSheet({
   onTab: (tab: FollowTab) => void;
   onClose: () => void;
   counts: { following: number; followers: number };
+  /** The sheet's heading: the profile's username, TikTok style. */
+  title?: string;
 }) {
   const { t } = useI18n();
   const active = tab ?? "followers";
+  const [search, setSearch] = useState("");
+  const [q, setQ] = useState("");
+  const [menu, setMenu] = useState<Person | null>(null);
+  const [gone, setGone] = useState<Set<string>>(() => new Set());
+  const own = userId === selfId;
+  // The search asks the server after a short pause in typing.
+  useEffect(() => {
+    const h = setTimeout(() => setQ(search.trim()), 300);
+    return () => clearTimeout(h);
+  }, [search]);
+  useEffect(() => {
+    if (tab === null) {
+      setSearch("");
+      setQ("");
+      setMenu(null);
+    }
+  }, [tab]);
+  const friends = useQuery({
+    queryKey: ["friends-count", userId],
+    queryFn: async () => {
+      const r = await community({ data: { op: "friends_count", target: userId } });
+      return "friends" in r ? r.friends : null;
+    },
+    enabled: tab !== null,
+    staleTime: 15000,
+  });
   const list = useInfiniteQuery({
-    queryKey: ["follow-list", userId, active],
+    queryKey: ["follow-list", userId, active, q],
     queryFn: async ({ pageParam }) =>
       directorySchema.parse(
         await community({
-          data: { op: "directory", q: "", feed: active, page: pageParam, target: userId },
+          data: { op: "directory", q, feed: active, page: pageParam, target: userId },
         }),
       ),
     initialPageParam: 0,
@@ -50,7 +91,9 @@ export function FollowListSheet({
     // Live state and new follows show up while the list is open.
     refetchInterval: tab ? 15000 : false,
   });
-  const people = dedupe(list.data?.pages.flatMap((p) => p.profiles) ?? []);
+  const people = dedupe(list.data?.pages.flatMap((p) => p.profiles) ?? []).filter(
+    (p) => !gone.has(p.id),
+  );
   const hidden = list.data?.pages[0]?.listHidden ?? false;
   const more = useRef<HTMLDivElement>(null);
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
@@ -64,31 +107,53 @@ export function FollowListSheet({
     io.observe(el);
     return () => io.disconnect();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage, people.length]);
+  const tabs = [
+    ["followed", "Following", counts.following],
+    ["followers", "Followers", counts.followers],
+    ["friends", "Friends", friends.data],
+  ] as const;
   return (
     <Sheet
       open={tab !== null}
       onOpenChange={(o) => !o && onClose()}
-      title={t(active === "followed" ? "Following" : "Followers")}
+      title={
+        title ||
+        t(active === "followed" ? "Following" : active === "friends" ? "Friends" : "Followers")
+      }
       className="kt-follow-sheet"
     >
-      <div className="kt-follow-tabs" role="tablist">
-        {(
-          [
-            ["followed", "Following", counts.following],
-            ["followers", "Followers", counts.followers],
-          ] as const
-        ).map(([key, label, n]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={active === key}
-            className={active === key ? "is-active" : ""}
-            onClick={() => onTab(key)}
-          >
-            {t(label)} <b>{n}</b>
-          </button>
-        ))}
+      <div className="kt-follow-top">
+        <div className="kt-follow-tabs is-three" role="tablist">
+          {tabs.map(([key, label, n]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={active === key}
+              className={active === key ? "is-active" : ""}
+              onClick={() => onTab(key)}
+            >
+              {t(label)} {typeof n === "number" && <b>{n.toLocaleString("en")}</b>}
+            </button>
+          ))}
+        </div>
+        <label className="kt-follow-search">
+          <Search size={17} aria-hidden="true" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t("Search")}
+            aria-label={t("Search")}
+            maxLength={80}
+            enterKeyHint="search"
+          />
+          {search && (
+            <button type="button" aria-label={t("Clear")} onClick={() => setSearch("")}>
+              <X size={15} />
+            </button>
+          )}
+        </label>
       </div>
       <div className="kt-user-list kt-follow-list">
         {list.isPending && (
@@ -97,7 +162,13 @@ export function FollowListSheet({
           </p>
         )}
         {people.map((f) => (
-          <FollowRow key={f.id} person={f} self={f.id === selfId} onLeave={onClose} />
+          <FollowRow
+            key={f.id}
+            person={f}
+            self={f.id === selfId}
+            onLeave={onClose}
+            onMore={() => setMenu(f)}
+          />
         ))}
         {list.hasNextPage && (
           <div ref={more} className="kt-follow-more">
@@ -110,13 +181,155 @@ export function FollowListSheet({
               <>
                 <Lock size={16} className="inline -mt-0.5" /> {t("This list is private")}
               </>
+            ) : q ? (
+              t("No results")
             ) : (
-              t(active === "followed" ? "Not following anyone yet" : "No followers yet")
+              t(
+                active === "followed"
+                  ? "Not following anyone yet"
+                  : active === "friends"
+                    ? "No friends yet"
+                    : "No followers yet",
+              )
             )}
           </p>
         )}
       </div>
+      {menu && (
+        <FollowMenu
+          person={menu}
+          canRemove={own && menu.follows_you}
+          onClose={() => setMenu(null)}
+          onLeave={onClose}
+          onRemoved={() => setGone((g) => new Set(g).add(menu.id))}
+        />
+      )}
     </Sheet>
+  );
+}
+
+/** "…" on a row: notification settings, remove a follower (own list), unfollow, profile. */
+function FollowMenu({
+  person,
+  canRemove,
+  onClose,
+  onLeave,
+  onRemoved,
+}: {
+  person: Person;
+  canRemove: boolean;
+  onClose: () => void;
+  onLeave: () => void;
+  onRemoved: () => void;
+}) {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const cache = useQueryClient();
+  const [view, setView] = useState<"menu" | "alerts" | "remove">("menu");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const name = person.display_name || person.username || "";
+  const alerts = useQuery({ ...followAlertsQuery(person.id), enabled: person.following });
+  async function run(op: "remove" | "unfollow") {
+    setBusy(true);
+    setError("");
+    try {
+      await community({
+        data:
+          op === "remove"
+            ? { op: "remove_follower", target: person.id }
+            : { op: "social", action: "unfollow", target: person.id },
+      });
+      if (op === "remove") onRemoved();
+      void cache.invalidateQueries({ queryKey: ["follow-list"] });
+      void cache.invalidateQueries({ queryKey: ["friends-count"] });
+      void cache.invalidateQueries({ queryKey: ["video-creator-stats"] });
+      void cache.invalidateQueries({ queryKey: ["community-profile"] });
+      onClose();
+    } catch {
+      setError(t("Something went wrong. Please try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="kt-follow-menu-wrap" data-vaul-no-drag="">
+      <button
+        type="button"
+        className="kt-follow-menu-scrim"
+        aria-label={t("Close")}
+        onClick={onClose}
+      />
+      <div className="kt-follow-menu" role="dialog" aria-label={name}>
+        <header>
+          {view !== "menu" ? (
+            <button type="button" aria-label={t("Back")} onClick={() => setView("menu")}>
+              <ChevronLeft size={20} />
+            </button>
+          ) : (
+            <Avatar src={person.avatar_url} name={name} size={36} />
+          )}
+          <strong dir="auto">{view === "alerts" ? t("Notification settings") : name}</strong>
+          <button type="button" aria-label={t("Close")} onClick={onClose}>
+            <X size={18} />
+          </button>
+        </header>
+        {view === "alerts" ? (
+          <FollowAlertsBody userId={person.id} name={name} alerts={alerts.data ?? null} />
+        ) : view === "remove" ? (
+          <div className="kt-follow-confirm">
+            <Avatar src={person.avatar_url} name={name} size={64} />
+            <p>{t("Remove this follower?")}</p>
+            <small>
+              {t("{name} won't be told that you removed them from your followers.").replace(
+                "{name}",
+                name,
+              )}
+            </small>
+            <button
+              type="button"
+              className="is-danger"
+              disabled={busy}
+              onClick={() => void run("remove")}
+            >
+              {busy ? <LoaderCircle className="spinner" size={16} /> : t("Remove")}
+            </button>
+          </div>
+        ) : (
+          <div className="kt-follow-actions">
+            {person.following && (
+              <button type="button" onClick={() => setView("alerts")}>
+                <Bell size={19} />
+                {t("Notification settings")}
+              </button>
+            )}
+            {canRemove && (
+              <button type="button" onClick={() => setView("remove")}>
+                <UserX size={19} />
+                {t("Remove this follower")}
+              </button>
+            )}
+            {person.following && (
+              <button type="button" disabled={busy} onClick={() => void run("unfollow")}>
+                <UserMinus size={19} />
+                {t("Unfollow")}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                onLeave();
+                void navigate({ to: "/profile/$userId", params: { userId: person.id } });
+              }}
+            >
+              <UserRound size={19} />
+              {t("View profile")}
+            </button>
+          </div>
+        )}
+        {error && <p className="kt-follow-error">{error}</p>}
+      </div>
+    </div>
   );
 }
 
@@ -129,10 +342,12 @@ function FollowRow({
   person,
   self,
   onLeave,
+  onMore,
 }: {
   person: Person;
   self: boolean;
   onLeave: () => void;
+  onMore: () => void;
 }) {
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -158,6 +373,7 @@ function FollowRow({
         data: { op: "social", action: next ? "follow" : "unfollow", target: person.id },
       });
       void cache.invalidateQueries({ queryKey: ["follow-list"] });
+      void cache.invalidateQueries({ queryKey: ["friends-count"] });
       void cache.invalidateQueries({ queryKey: ["video-creator-stats"] });
       void cache.invalidateQueries({ queryKey: ["community-profile"] });
     } catch {
@@ -190,14 +406,27 @@ function FollowRow({
           <VerifiedTick id={person.id} size={14} />
           <LevelBadge level={person.level} userId={person.id} />
         </strong>
-        <small>
-          <span dir="ltr">@{person.username}</span>
-          {live ? (
-            <em className="is-live">· {t("LIVE now")}</em>
-          ) : (
-            person.follows_you && !following && !self && <em>· {t("Follows you")}</em>
-          )}
-        </small>
+        {person.new_posts > 0 && !live ? (
+          <small>
+            <em className="kt-follow-new">
+              {person.new_posts > 9
+                ? t("10+ new posts")
+                : t(person.new_posts === 1 ? "1 new post" : "{n} new posts").replace(
+                    "{n}",
+                    String(person.new_posts),
+                  )}
+            </em>
+          </small>
+        ) : (
+          <small>
+            <span dir="ltr">{person.username}</span>
+            {live ? (
+              <em className="is-live">· {t("LIVE now")}</em>
+            ) : (
+              person.follows_you && !following && !self && <em>· {t("Follows you")}</em>
+            )}
+          </small>
+        )}
       </button>
       {!self && (
         <button
@@ -207,6 +436,11 @@ function FollowRow({
           onClick={() => void toggle()}
         >
           {t(label)}
+        </button>
+      )}
+      {!self && (
+        <button type="button" className="kt-follow-dots" aria-label={t("More")} onClick={onMore}>
+          <MoreHorizontal size={20} />
         </button>
       )}
     </div>

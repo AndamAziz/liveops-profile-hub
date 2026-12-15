@@ -211,6 +211,22 @@ export async function communityOperation(
     if (r.error) throw new Error("Unable to load links");
     return { links: profileLinksSchema.parse(r.data ?? {}) };
   }
+  if (data.op === "friends_count") {
+    const r = await (db as unknown as SupabaseClient).rpc("friends_count", {
+      _actor: actor,
+      _target: data.target,
+    });
+    if (r.error) throw new Error("Unable to load");
+    return { friends: typeof r.data === "number" ? r.data : null };
+  }
+  if (data.op === "remove_follower") {
+    const r = await (db as unknown as SupabaseClient).rpc("remove_follower", {
+      _actor: actor,
+      _follower: data.target,
+    });
+    if (r.error) throw new Error("Unable to remove this follower");
+    return { ok: true, removed: Boolean(r.data) };
+  }
   if (data.op === "follow_alerts" || data.op === "set_follow_alerts") {
     // Per-person alerts (service-only follow_alerts; only someone you follow can be set).
     const sb = db as unknown as SupabaseClient;

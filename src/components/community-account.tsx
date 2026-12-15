@@ -70,7 +70,7 @@ import { LevelBadge } from "./level-badge";
 import { LanguagePicker } from "./language-picker";
 import { useLiveHosts } from "@/lib/live-hosts";
 import { Avatar } from "./kt/avatar";
-import { FollowListSheet } from "./kt/follow-list";
+import { FollowListSheet, type FollowTab } from "./kt/follow-list";
 import { VideoGrid } from "./kt/video-grid";
 import { StoriesBar, StoryRingAvatar } from "./kt/stories";
 import { LevelProgram } from "./kt/level-program";
@@ -100,7 +100,7 @@ export function ProfilePage({ id }: { id: string }) {
   const [more, setMore] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [tab, setTab] = useState<"videos" | "liked" | "saved">("videos");
-  const [list, setList] = useState<"followers" | "followed" | null>(null);
+  const [list, setList] = useState<FollowTab | null>(null);
   const liveHosts = useLiveHosts();
   const self = data.self.id === id;
   const p = person.data?.profiles.find((v) => v.id === id);
@@ -353,6 +353,7 @@ export function ProfilePage({ id }: { id: string }) {
         tab={list}
         onTab={setList}
         onClose={() => setList(null)}
+        title={p?.username || name}
         counts={{
           following: stats.data?.following ?? 0,
           followers: stats.data?.followers ?? p?.followers_count ?? 0,

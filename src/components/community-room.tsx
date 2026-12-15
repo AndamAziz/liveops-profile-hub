@@ -156,6 +156,7 @@ import { mergeFeed, type FeedLine } from "@/lib/chat-feed";
 import { enterLandscape, exitLandscape, onFullscreenLeft, turnedScroll } from "@/lib/landscape";
 import { GiftBoxIcon, GuestsIcon, MatchIcon, ShareArrowIcon, WaveIcon } from "./kt/room-icons";
 import { compactNumber } from "@/lib/video-queries";
+import { pkScore } from "@/lib/pk-score";
 import { battleSnapshotSchema, type LiveSnapshot } from "@/lib/phase3-schemas";
 import { OWN_POINTS_MS, withOwnGifts, type OwnPoints } from "@/lib/pk-own-points";
 import { teamSupporters } from "@/lib/pk-supporters";
@@ -3938,9 +3939,9 @@ export function BattleView({
       ) : (
         <div className="kt-battle-bar">
           <span className="kt-battle-pink" style={{ width: `${share}%` }}>
-            {leftScore.toLocaleString()}
+            {pkScore(leftScore)}
           </span>
-          <span className="kt-battle-blue">{rightScore.toLocaleString()}</span>
+          <span className="kt-battle-blue">{pkScore(rightScore)}</span>
           {myResult === "win" || myResult === "lose" ? (
             <i className="kt-battle-spark is-emoji" style={{ left: `${share}%` }}>
               <PkEmoji kind={myResult === "win" ? "cool" : "cry"} />

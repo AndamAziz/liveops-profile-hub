@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Avatar } from "./avatar";
+import { useTileSpots } from "./dice-game";
 import { KonkanBadge } from "./konkan-level";
 import { authenticatedApi } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
@@ -275,9 +276,9 @@ export function KonkanLayer({
     if (gameId && isPlayer) setOpen(true);
   }, [gameId, isPlayer]);
 
-  // A finished game names its winners in the chat, once.
+  // A finished game names its winners (and who lost) in the chat, once.
   useEffect(() => {
-    if (game?.status === "finished" && game.awards?.length && announced.current !== game.id) {
+    if (game?.status === "finished" && game.winners.length && announced.current !== game.id) {
       announced.current = game.id;
       onWin(game);
     }
@@ -1121,3 +1122,51 @@ function Results({ game, view }: { game: KonkanGame; view: KonkanView }) {
     </div>
   );
 }
+
+/**
+ * When a Konkan game ends, everyone in the room sees a golden crown on each winner's stage tile
+ * (like the dice game) with the XP they earned, for a few seconds.
+ */
+export function KonkanCrowns({ roomId, hostId }: { roomId: string; hostId: string }) {
+  const q = useQuery(konkanQuery(roomId));
+  const game = q.data?.game ?? null;
+  const layer = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState<{ id: string; until: number } | null>(null);
+  const finishedId = game?.status === "finished" && game.winners.length ? game.id : null;
+  useEffect(() => {
+    if (!finishedId) return;
+    setShown((cur) =>
+      cur?.id === finishedId ? cur : { id: finishedId, until: Date.now() + KONKAN_CROWN_MS },
+    );
+  }, [finishedId]);
+  useEffect(() => {
+    if (!shown) return;
+    const left = shown.until - Date.now();
+    if (left <= 0) return setShown(null);
+    const timer = setTimeout(() => setShown(null), left);
+    return () => clearTimeout(timer);
+  }, [shown]);
+  const on = Boolean(shown && game && shown.id === game.id);
+  const winners = on && game ? game.winners : [];
+  const spots = useTileSpots(layer, winners, hostId);
+  if (!on || !game) return null;
+  return (
+    <div ref={layer} className="kt-dice-layer kt-kk-crowns" aria-hidden="true">
+      {spots.map((spot) => {
+        const xp = game.awards?.find((a) => a.user === spot.id)?.xp ?? 0;
+        const size = Math.round(Math.max(26, Math.min(60, spot.size * 1.15)));
+        return (
+          <div
+            key={spot.id}
+            className="kt-kk-crown"
+            style={{ left: spot.left, top: spot.top - spot.size * 1.35 }}
+          >
+            <Crown size={size} className="kt-kk-crown-ico" />
+            {xp > 0 && <b className="kt-kk-crown-xp">+{xp} XP</b>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+const KONKAN_CROWN_MS = 12000;

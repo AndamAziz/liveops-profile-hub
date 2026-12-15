@@ -140,7 +140,7 @@ import { GiftScene, type SceneGift } from "./kt/gift-scene";
 import { VideoGiftScene } from "./kt/video-gift";
 import { FaceGiftScene } from "./kt/face-gift";
 import { DiceLayer, Die } from "./kt/dice-game";
-import { KonkanLayer, KONKAN_OPEN, type KonkanGame } from "./kt/konkan";
+import { KonkanCrowns, KonkanLayer, KONKAN_OPEN, type KonkanGame } from "./kt/konkan";
 import { mergeDiceRound, diceWinners, type DiceRound } from "@/lib/dice-game";
 import { isFaceGift } from "@/lib/face-gifts";
 import { preloadVideoGifts, VIDEO_GIFT_KEYS, videoGift } from "@/lib/video-gifts";
@@ -1870,6 +1870,13 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
         name: game.winners.map((w) => game.people[w]?.name ?? "").join(" · "),
         avatar: game.people[first]?.avatar ?? null,
         level: null,
+        // Everyone else at the table lost; the winner's XP from this game.
+        lost: (game.view?.players.map((p) => p.id) ?? Object.keys(game.people))
+          .filter((id) => !game.winners.includes(id))
+          .map((id) => game.people[id]?.name ?? "")
+          .filter(Boolean)
+          .join(" · "),
+        xp: game.awards?.find((a) => a.user === first)?.xp ?? 0,
       },
       // Konkan level-ups (separate from gift levels) get their own line.
       ...(game.awards ?? [])
@@ -2364,6 +2371,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             />
           )}
 
+          <KonkanCrowns roomId={roomId} hostId={hostMember.id} />
           <KonkanLayer roomId={roomId} selfId={selfId} canPlay={canDice} onWin={onKonkanWin} />
 
           <section
@@ -3314,9 +3322,18 @@ function FeedRow({
     );
   if (line.kind === "konkanwin")
     return (
-      <div className="kt-room-line is-match is-result is-dice">
-        <Spade size={14} />
-        <span>{t("{name} won Konkan").replace("{name}", line.name)}</span>
+      <div className="kt-room-line is-match is-result is-dice is-konkan">
+        <Crown size={14} />
+        <span>
+          {t("{name} won Konkan").replace("{name}", line.name)}
+          {line.xp ? <b className="kt-room-line-mvp"> · +{line.xp} XP</b> : null}
+          {line.lost && (
+            <em className="kt-room-line-lost">
+              {" "}
+              · {t("{names} lost").replace("{names}", line.lost)}
+            </em>
+          )}
+        </span>
       </div>
     );
   if (line.kind === "dicewin")

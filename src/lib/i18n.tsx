@@ -168,6 +168,7 @@ const words: Record<string, [string, string]> = {
   "Watch the game here": ["لێرە سەیری یاری بکە", "شاهد اللعبة هنا"],
   "Your turn · {n}s": ["نۆرەی تۆیە · {n} چرکە", "دورك · {n} ث"],
   "{name} won Konkan": ["{name} یاری کۆنکانی بردەوە", "{name} فاز بالكونكان"],
+  "{names} lost": ["{names} دۆڕا", "{names} خسر"],
   "{name} won round {n}": ["{name} گەڕی {n}ـی بردەوە", "{name} فاز بالجولة {n}"],
   "{name} won": ["{name} بردییەوە", "{name} فاز"],
   "{name}'s turn": ["نۆرەی {name}ە", "دور {name}"],

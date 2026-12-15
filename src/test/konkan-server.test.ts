@@ -52,6 +52,7 @@ function fakeDb(host: string, seats: string[]) {
       insert: (p: Rec) => ((mode = "insert"), (patch = p), b),
       update: (p: Rec) => ((mode = "update"), (patch = p), b),
       eq: (k: string, v: unknown) => (filters.push((r) => r[k] === v), b),
+      is: (k: string, v: unknown) => (filters.push((r) => (r[k] ?? null) === v), b),
       in: (k: string, v: unknown[]) => (filters.push((r) => v.includes(r[k])), b),
       order: (_k: string, o: { ascending: boolean }) => ((desc = !o.ascending), b),
       limit: (n: number) => ((limit = n), b),

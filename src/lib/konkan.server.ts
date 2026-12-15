@@ -175,7 +175,17 @@ export async function konkanCommand(
         () => {},
       );
     }
-    const shown = row ?? (prev && recent(prev, now) ? prev : null);
+    let shown = row ?? (prev && recent(prev, now) ? prev : null);
+    // XP is given once per game when it ends; if that failed, a later read (5s on, so it never
+    // races the first attempt) gives it again.
+    if (
+      shown?.status === "finished" &&
+      shown.state &&
+      !shown.awards &&
+      shown.finished_at &&
+      now - Date.parse(shown.finished_at) > 5000
+    )
+      shown = await award(db, shown);
     return present(db, shown, actor, host, now);
   }
   throw new KonkanReject("busy", 503);
@@ -327,7 +337,7 @@ async function award(db: SupabaseClient, row: Row): Promise<Row> {
   const r = await db.rpc("konkan_award", { _game: row.id, _players: s.players, _awards: awards });
   if (r.error) return row;
   const given = (r.data ?? []) as KonkanAward[];
-  await db.from("konkan_games").update({ awards: given }).eq("id", row.id);
+  await db.from("konkan_games").update({ awards: given }).eq("id", row.id).is("awards", null);
   return { ...row, awards: given };
 }
 

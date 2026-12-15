@@ -95,10 +95,10 @@ function DicePair({
   );
 }
 
-type Spot = { id: string; left: number; top: number; size: number };
+export type Spot = { id: string; left: number; top: number; size: number };
 
 /** Where each roller's stage tile is, relative to the layer (re-measured while shown). */
-function useTileSpots(
+export function useTileSpots(
   layer: React.RefObject<HTMLDivElement | null>,
   ids: string[],
   hostId: string,

@@ -4852,3 +4852,14 @@ html.kt-land .kt-sheet-overlay{background:oklch(0 0 0/.25)}
   html.kt-land .kt-kk.is-full .kt-kk-mine.is-watch .kt-kk-hand { max-width: min(100%, 430px); padding: 6px 6px 9px; gap: 6px 3px; }
   html.kt-land .kt-kk.is-full .kt-kk-mine.is-watch .kt-kk-watchname { font-size: 12px; }
 }
+/* Konkan winner: a golden crown on each winner's stage tile with the XP they earned (KonkanCrowns), and the chat line names who lost */
+.kt-kk-crown { position: absolute; translate: -50% -50%; display: flex; flex-direction: column; align-items: center; gap: 2px; filter: drop-shadow(0 4px 10px oklch(0 0 0 / .5)); animation: kt-kk-crown-in .7s cubic-bezier(.2,1.5,.4,1) both, kt-kk-crown-out .5s ease-in 11.4s forwards; }
+.kt-kk-crown-ico { color: #ffd34d; fill: #ffcf3a; filter: drop-shadow(0 0 10px oklch(0.85 0.17 85 / .85)); animation: kt-kk-crown-bob 1.6s ease-in-out .7s infinite; }
+.kt-kk-crown-xp { padding: 1px 7px; border-radius: 99px; color: #3a2300; background: linear-gradient(135deg, #fff1a8, #ffc933 60%, #e8920e); font: 900 11px/1.5 system-ui, sans-serif; white-space: nowrap; }
+@keyframes kt-kk-crown-in { from { opacity: 0; translate: -50% -140%; scale: .4; } to { opacity: 1; translate: -50% -50%; scale: 1; } }
+@keyframes kt-kk-crown-out { to { opacity: 0; scale: .8; } }
+@keyframes kt-kk-crown-bob { 50% { translate: 0 -3px; rotate: -4deg; } }
+@media (pointer: coarse) { .kt-kk-crown-ico { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .kt-kk-crown, .kt-kk-crown-ico { animation: none; } }
+.kt-room-line.is-konkan > svg { color: #ffd34d; fill: #ffcf3a; }
+.kt-room-line-lost { color: oklch(1 0 0 / .62); font-style: normal; }

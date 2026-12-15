@@ -13,7 +13,8 @@ vi.mock("@tanstack/react-router", async (orig) => ({
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
 }));
 
-import { KonkanLayer, type KonkanGame } from "@/components/kt/konkan";
+import { KonkanCrowns, KonkanLayer, type KonkanGame } from "@/components/kt/konkan";
+import { konkanXpFor } from "@/lib/konkan";
 
 const hand = [0, 1, 2, 13, 14, 15, 26, 27, 39, 40, 41, 104, 5, 43];
 type Meld = { id: number; owner: string; cards: number[] };
@@ -172,5 +173,49 @@ describe("Konkan table", () => {
     if (process.env["KK_SHOT2"]) writeFileSync(process.env["KK_SHOT2"], document.body.innerHTML);
     fireEvent.click(getByLabelText("How to play"));
     expect(container.querySelectorAll(".kt-kk-rules li").length).toBe(8);
+  });
+
+  it("a finished game crowns the winner on their stage tile and names who lost in the chat", async () => {
+    const g = game("draw");
+    g.status = "finished";
+    g.winners = ["b"];
+    g.awards = [
+      { user: "b", xp: 50, from: 1, to: 2 },
+      { user: "me", xp: 10, from: 1, to: 1 },
+    ];
+    api.mockImplementation(() =>
+      Promise.resolve({ serverTime: new Date().toISOString(), game: g }),
+    );
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 200,
+      height: 200,
+      right: 200,
+      bottom: 200,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect);
+    const onWin = vi.fn();
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <div className="kt-room">
+          <div className="kt-tile" data-member="b" />
+          <KonkanCrowns roomId="r1" hostId="me" />
+          <KonkanLayer roomId="r1" selfId="viewer" canPlay={false} onWin={onWin} />
+        </div>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(container.querySelector(".kt-kk-crown")).toBeTruthy());
+    expect(container.querySelector(".kt-kk-crown-xp")?.textContent).toBe("+50 XP");
+    await waitFor(() => expect(onWin).toHaveBeenCalledTimes(1));
+    rect.mockRestore();
+  });
+
+  it("each Konkan level needs more XP than the one before", () => {
+    const steps = Array.from({ length: 29 }, (_, i) => konkanXpFor(i + 2) - konkanXpFor(i + 1));
+    expect(steps[0]).toBe(50);
+    steps.slice(1).forEach((s, i) => expect(s).toBeGreaterThan(steps[i]!));
   });
 });

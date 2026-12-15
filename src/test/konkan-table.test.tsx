@@ -207,8 +207,8 @@ describe("Konkan table", () => {
         </div>
       </QueryClientProvider>,
     );
-    await waitFor(() => expect(container.querySelector(".kt-kk-crown")).toBeTruthy());
-    expect(container.querySelector(".kt-kk-crown-xp")?.textContent).toBe("+50 XP");
+    await waitFor(() => expect(container.querySelector(".kt-kk-wincrown")).toBeTruthy());
+    expect(container.querySelector(".kt-kk-wincrown-xp")?.textContent).toBe("+50 XP");
     await waitFor(() => expect(onWin).toHaveBeenCalledTimes(1));
     rect.mockRestore();
   });
@@ -217,5 +217,35 @@ describe("Konkan table", () => {
     const steps = Array.from({ length: 29 }, (_, i) => konkanXpFor(i + 2) - konkanXpFor(i + 1));
     expect(steps[0]).toBe(50);
     steps.slice(1).forEach((s, i) => expect(s).toBeGreaterThan(steps[i]!));
+  });
+
+  it("shows the round results with fixed pictures, the round's points and a crown for its winner", async () => {
+    const g = game("draw");
+    g.status = "between";
+    g.nextAt = new Date(Date.now() + 5000).toISOString();
+    g.view = {
+      ...g.view!,
+      round: 3,
+      rounds: [{ round: 3, winner: "b", penalties: { b: 0, me: 100 } }],
+      players: g.view!.players.map((p) => ({ ...p, total: p.id === "me" ? 100 : 120 })),
+    };
+    g.people = {
+      me: { name: "Saman", avatar: "/a.png" },
+      b: { name: "A very long player name here", avatar: "/a.png" },
+    };
+    api.mockImplementation(() =>
+      Promise.resolve({ serverTime: new Date().toISOString(), game: g }),
+    );
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <KonkanLayer roomId="r1" selfId="me" canPlay onWin={() => {}} />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(container.querySelectorAll(".kt-kk-score li").length).toBe(2));
+    const top = container.querySelector(".kt-kk-score li.is-top")!;
+    expect(top.querySelector(".kt-kk-score-crown")).toBeTruthy();
+    expect(top.querySelector(".kt-kk-score-add")?.textContent).toBe("+0");
+    expect(container.querySelector(".kt-kk-score-add.is-pen")?.textContent).toBe("+100");
+    if (process.env["KK_SHOT5"]) writeFileSync(process.env["KK_SHOT5"], document.body.innerHTML);
   });
 });

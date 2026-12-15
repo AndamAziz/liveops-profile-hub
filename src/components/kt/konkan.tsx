@@ -1081,6 +1081,7 @@ function Results({ game, view }: { game: KonkanGame; view: KonkanView }) {
       ) : (
         last && (
           <p className="kt-kk-round-title">
+            {last.winner && <Crown size={18} className="kt-kk-round-crown" />}
             {last.winner
               ? t("{name} won round {n}")
                   .replace("{name}", game.people[last.winner]?.name ?? "")
@@ -1101,22 +1102,36 @@ function Results({ game, view }: { game: KonkanGame; view: KonkanView }) {
         </div>
       )}
       <ol className="kt-kk-score">
-        {order.map((p) => (
-          <li
-            key={p.id}
-            className={`${p.out ? "is-out" : ""} ${p.team !== null ? `is-team-${p.team}` : ""}`}
-          >
-            <Avatar src={game.people[p.id]?.avatar} size={24} />
-            <span>{game.people[p.id]?.name}</span>
-            <KonkanBadge level={award(p.id)?.to ?? game.people[p.id]?.konkanLevel ?? 1} />
-            {done && award(p.id) ? (
-              <em className="is-xp">+{award(p.id)!.xp} XP</em>
-            ) : (
-              last && !p.out && <em>+{last.penalties[p.id] ?? 0}</em>
-            )}
-            <b>{p.out ? t("Out") : p.total}</b>
-          </li>
-        ))}
+        {order.map((p, i) => {
+          const pen = last && !p.out ? (last.penalties[p.id] ?? 0) : null;
+          const top = done ? game.winners.includes(p.id) : last?.winner === p.id;
+          return (
+            <li
+              key={p.id}
+              className={`${p.out ? "is-out" : ""} ${top ? "is-top" : ""} ${
+                p.team !== null ? `is-team-${p.team}` : ""
+              }`}
+            >
+              <span className="kt-kk-score-rank">{i + 1}</span>
+              <span className="kt-kk-score-face">
+                <Avatar src={game.people[p.id]?.avatar} size={36} />
+                {top && <Crown size={15} className="kt-kk-score-crown" />}
+              </span>
+              <span className="kt-kk-score-who">
+                <span className="kt-kk-score-name">{game.people[p.id]?.name}</span>
+                <KonkanBadge level={award(p.id)?.to ?? game.people[p.id]?.konkanLevel ?? 1} />
+              </span>
+              {done && award(p.id) ? (
+                <em className="kt-kk-score-add is-xp">+{award(p.id)!.xp} XP</em>
+              ) : pen !== null ? (
+                <em className={`kt-kk-score-add ${pen ? "is-pen" : "is-zero"}`}>+{pen}</em>
+              ) : (
+                <em className="kt-kk-score-add" />
+              )}
+              <b className="kt-kk-score-total">{p.out ? t("Out") : p.total}</b>
+            </li>
+          );
+        })}
       </ol>
       <p className="kt-kk-hint">{t("Fewest penalty points wins · for fun only")}</p>
     </div>
@@ -1151,18 +1166,18 @@ export function KonkanCrowns({ roomId, hostId }: { roomId: string; hostId: strin
   const spots = useTileSpots(layer, winners, hostId);
   if (!on || !game) return null;
   return (
-    <div ref={layer} className="kt-dice-layer kt-kk-crowns" aria-hidden="true">
+    <div ref={layer} className="kt-dice-layer kt-kk-wincrowns" aria-hidden="true">
       {spots.map((spot) => {
         const xp = game.awards?.find((a) => a.user === spot.id)?.xp ?? 0;
         const size = Math.round(Math.max(26, Math.min(60, spot.size * 1.15)));
         return (
           <div
             key={spot.id}
-            className="kt-kk-crown"
+            className="kt-kk-wincrown"
             style={{ left: spot.left, top: spot.top - spot.size * 1.35 }}
           >
-            <Crown size={size} className="kt-kk-crown-ico" />
-            {xp > 0 && <b className="kt-kk-crown-xp">+{xp} XP</b>}
+            <Crown size={size} className="kt-kk-wincrown-ico" />
+            {xp > 0 && <b className="kt-kk-wincrown-xp">+{xp} XP</b>}
           </div>
         );
       })}

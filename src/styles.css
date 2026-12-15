@@ -4853,13 +4853,42 @@ html.kt-land .kt-sheet-overlay{background:oklch(0 0 0/.25)}
   html.kt-land .kt-kk.is-full .kt-kk-mine.is-watch .kt-kk-watchname { font-size: 12px; }
 }
 /* Konkan winner: a golden crown on each winner's stage tile with the XP they earned (KonkanCrowns), and the chat line names who lost */
-.kt-kk-crown { position: absolute; translate: -50% -50%; display: flex; flex-direction: column; align-items: center; gap: 2px; filter: drop-shadow(0 4px 10px oklch(0 0 0 / .5)); animation: kt-kk-crown-in .7s cubic-bezier(.2,1.5,.4,1) both, kt-kk-crown-out .5s ease-in 11.4s forwards; }
-.kt-kk-crown-ico { color: #ffd34d; fill: #ffcf3a; filter: drop-shadow(0 0 10px oklch(0.85 0.17 85 / .85)); animation: kt-kk-crown-bob 1.6s ease-in-out .7s infinite; }
-.kt-kk-crown-xp { padding: 1px 7px; border-radius: 99px; color: #3a2300; background: linear-gradient(135deg, #fff1a8, #ffc933 60%, #e8920e); font: 900 11px/1.5 system-ui, sans-serif; white-space: nowrap; }
-@keyframes kt-kk-crown-in { from { opacity: 0; translate: -50% -140%; scale: .4; } to { opacity: 1; translate: -50% -50%; scale: 1; } }
-@keyframes kt-kk-crown-out { to { opacity: 0; scale: .8; } }
-@keyframes kt-kk-crown-bob { 50% { translate: 0 -3px; rotate: -4deg; } }
-@media (pointer: coarse) { .kt-kk-crown-ico { animation: none; } }
-@media (prefers-reduced-motion: reduce) { .kt-kk-crown, .kt-kk-crown-ico { animation: none; } }
+.kt-kk-wincrown { position: absolute; translate: -50% -50%; display: flex; flex-direction: column; align-items: center; gap: 2px; filter: drop-shadow(0 4px 10px oklch(0 0 0 / .5)); animation: kt-kk-wincrown-in .7s cubic-bezier(.2,1.5,.4,1) both, kt-kk-wincrown-out .5s ease-in 11.4s forwards; }
+.kt-kk-wincrown-ico { color: #ffd34d; fill: #ffcf3a; filter: drop-shadow(0 0 10px oklch(0.85 0.17 85 / .85)); animation: kt-kk-wincrown-bob 1.6s ease-in-out .7s infinite; }
+.kt-kk-wincrown-xp { padding: 1px 7px; border-radius: 99px; color: #3a2300; background: linear-gradient(135deg, #fff1a8, #ffc933 60%, #e8920e); font: 900 11px/1.5 system-ui, sans-serif; white-space: nowrap; }
+@keyframes kt-kk-wincrown-in { from { opacity: 0; translate: -50% -140%; scale: .4; } to { opacity: 1; translate: -50% -50%; scale: 1; } }
+@keyframes kt-kk-wincrown-out { to { opacity: 0; scale: .8; } }
+@keyframes kt-kk-wincrown-bob { 50% { translate: 0 -3px; rotate: -4deg; } }
+@media (pointer: coarse) { .kt-kk-wincrown-ico { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .kt-kk-wincrown, .kt-kk-wincrown-ico { animation: none; } }
 .kt-room-line.is-konkan > svg { color: #ffd34d; fill: #ffcf3a; }
 .kt-room-line-lost { color: oklch(1 0 0 / .62); font-style: normal; }
+/* Konkan round / game results v2: fixed round pictures (a generic span rule once stretched them into ovals in full screen), rank, name with level, the round's penalty and the total; the round winner (or game winners) in gold with a crown */
+.kt-kk-results { width: 100%; max-width: 520px; margin: 0 auto; gap: 10px; }
+.kt-kk-round-title { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 4px 0 0; font-size: 17px; font-weight: 900; color: #ffd34d; text-align: center; }
+.kt-kk-round-crown { flex: none; fill: #ffcf3a; }
+.kt-kk-score { gap: 6px; }
+.kt-kk-score li { display: grid; grid-template-columns: 18px 40px minmax(0, 1fr) auto minmax(34px, auto); align-items: center; gap: 10px; padding: 7px 12px 7px 10px; border-radius: 14px; background: oklch(0 0 0 / .22); box-shadow: inset 0 0 0 1px oklch(1 0 0 / .06); }
+.kt-kk-score li::before { content: none; }
+.kt-kk-score li span { flex: none; min-width: 0; overflow: visible; white-space: normal; }
+.kt-kk-score-rank { color: oklch(1 0 0 / .5); font: 900 14px/1 system-ui, sans-serif; text-align: center; }
+.kt-kk-score .kt-kk-score-face { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: oklch(1 0 0 / .14); }
+.kt-kk-score .kt-kk-score-face .kt-avatar { width: 36px !important; height: 36px !important; flex: none; }
+.kt-kk-score-crown { position: absolute; top: -10px; left: 50%; translate: -50% 0; color: #ffd34d; fill: #ffcf3a; filter: drop-shadow(0 1px 2px oklch(0 0 0 / .5)); }
+.kt-kk-score .kt-kk-score-who { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.kt-kk-score .kt-kk-score-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 800; color: #fff; }
+.kt-kk-score li em.kt-kk-score-add { min-width: 0; padding: 2px 8px; border-radius: 99px; font: 800 12px/1.4 system-ui, sans-serif; color: oklch(1 0 0 / .7); background: oklch(1 0 0 / .08); }
+.kt-kk-score li em.kt-kk-score-add:empty { padding: 0; background: none; }
+.kt-kk-score li em.kt-kk-score-add.is-pen { color: #ff8fa6; background: oklch(0.65 0.2 15 / .18); }
+.kt-kk-score li em.kt-kk-score-add.is-zero { color: #7ff0b8; background: oklch(0.8 0.15 160 / .14); }
+.kt-kk-score li em.kt-kk-score-add.is-xp { color: #0d3b2a; background: #7ff0b8; }
+.kt-kk-score li b.kt-kk-score-total { min-width: 34px; text-align: end; color: #ffd34d; font: 900 19px/1 system-ui, sans-serif; }
+.kt-kk-score li.is-top { background: linear-gradient(100deg, oklch(0.85 0.15 85 / .2), oklch(0 0 0 / .2)); box-shadow: inset 0 0 0 1.5px oklch(0.85 0.15 85 / .65); }
+.kt-kk-score li.is-top .kt-kk-score-face { background: conic-gradient(#fff3b0, #ffc21f, #e88a00, #fff3b0); }
+.kt-kk-score li.is-top .kt-kk-score-rank { color: #ffd34d; }
+.kt-kk-score li.is-out { opacity: .5; }
+.kt-kk-score li.is-team-0 { box-shadow: inset 3px 0 0 #ff5c8a; }
+.kt-kk-score li.is-team-1 { box-shadow: inset 3px 0 0 #36c5f0; }
+.kt-kk-score li.is-top.is-team-0, .kt-kk-score li.is-top.is-team-1 { box-shadow: inset 0 0 0 1.5px oklch(0.85 0.15 85 / .65); }
+@media (orientation: landscape) and (max-height: 520px) { .kt-kk.is-full .kt-kk-results { justify-content: flex-start; align-self: start; max-width: 560px; width: 100%; } }
+@media (orientation: portrait) { html.kt-land .kt-kk.is-full .kt-kk-results { justify-content: flex-start; align-self: start; max-width: 560px; width: 100%; } }

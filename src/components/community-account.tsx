@@ -1,5 +1,6 @@
 import { canShareNatively, copyText, shareLink } from "@/lib/share";
 import { AppBadges } from "./kt/app-badges";
+import { CoinsPolicyLink } from "./coins-policy-page";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   useInfiniteQuery,
@@ -663,6 +664,7 @@ export function WalletPage() {
           </div>
           <small className="kt-wallet-note">{t("Recharge opens with Google Play Billing.")}</small>
         </section>
+        <CoinsPolicyLink className="is-wallet" />
         <ResellerCorner username={me.self.username} />
         <LevelProgram
           level={me.self.level}
@@ -1210,6 +1212,7 @@ export function AccountPage() {
         <section className="kt-card kt-apps-card">
           <AppBadges />
         </section>
+        <CoinsPolicyLink className="is-settings" />
         <AdminEntry />
         {account.data && <FollowPrivacy initial={account.data} userId={me.self.id} />}
         <section className="kt-card">

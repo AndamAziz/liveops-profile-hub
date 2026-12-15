@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AdminLoginRouteImport } from './routes/admin-login'
 import { Route as AppLoginRouteImport } from './routes/app-login'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as CoinsPolicyRouteImport } from './routes/coins-policy'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as TestUserRouteImport } from './routes/test-user'
@@ -84,6 +85,11 @@ const AppLoginRoute = AppLoginRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CoinsPolicyRoute = CoinsPolicyRouteImport.update({
+  id: '/coins-policy',
+  path: '/coins-policy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -345,6 +351,7 @@ export interface FileRoutesByFullPath {
   '/admin-login': typeof AdminLoginRoute
   '/app-login': typeof AppLoginRoute
   '/auth': typeof AuthRoute
+  '/coins-policy': typeof CoinsPolicyRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/test-user': typeof TestUserRoute
@@ -398,6 +405,7 @@ export interface FileRoutesByTo {
   '/admin-login': typeof AdminLoginRoute
   '/app-login': typeof AppLoginRoute
   '/auth': typeof AuthRoute
+  '/coins-policy': typeof CoinsPolicyRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/test-user': typeof TestUserRoute
@@ -453,6 +461,7 @@ export interface FileRoutesById {
   '/admin-login': typeof AdminLoginRoute
   '/app-login': typeof AppLoginRoute
   '/auth': typeof AuthRoute
+  '/coins-policy': typeof CoinsPolicyRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/test-user': typeof TestUserRoute
@@ -508,6 +517,7 @@ export interface FileRouteTypes {
     | '/admin-login'
     | '/app-login'
     | '/auth'
+    | '/coins-policy'
     | '/forgot-password'
     | '/reset-password'
     | '/test-user'
@@ -561,6 +571,7 @@ export interface FileRouteTypes {
     | '/admin-login'
     | '/app-login'
     | '/auth'
+    | '/coins-policy'
     | '/forgot-password'
     | '/reset-password'
     | '/test-user'
@@ -615,6 +626,7 @@ export interface FileRouteTypes {
     | '/admin-login'
     | '/app-login'
     | '/auth'
+    | '/coins-policy'
     | '/forgot-password'
     | '/reset-password'
     | '/test-user'
@@ -670,6 +682,7 @@ export interface RootRouteChildren {
   AdminLoginRoute: typeof AdminLoginRoute
   AppLoginRoute: typeof AppLoginRoute
   AuthRoute: typeof AuthRoute
+  CoinsPolicyRoute: typeof CoinsPolicyRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   TestUserRoute: typeof TestUserRoute
@@ -722,6 +735,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/coins-policy': {
+      id: '/coins-policy'
+      path: '/coins-policy'
+      fullPath: '/coins-policy'
+      preLoaderRoute: typeof CoinsPolicyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -1166,6 +1186,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminLoginRoute: AdminLoginRoute,
   AppLoginRoute: AppLoginRoute,
   AuthRoute: AuthRoute,
+  CoinsPolicyRoute: CoinsPolicyRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   TestUserRoute: TestUserRoute,

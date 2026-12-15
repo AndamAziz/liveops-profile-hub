@@ -5089,3 +5089,24 @@ html.kt-land .kt-sheet-overlay{background:oklch(0 0 0/.25)}
 .kt-stage.is-tiktok.is-layout-duo .kt-stage-grid>.kt-tile .kt-tile-avatar .kt-avatar,.kt-stage.is-tiktok.is-layout-duo .kt-stage-grid>.kt-tile:nth-child(-n+2) .kt-tile-avatar .kt-avatar{width:min(84px,40cqw) !important;height:min(84px,40cqw) !important;font-size:min(30px,14cqw) !important}
 .kt-stage.is-tiktok.is-layout-duo .kt-stage-grid>.kt-tile.is-speaking{border-color:oklch(0.8 0.13 200);box-shadow:0 0 0 1.5px oklch(0.8 0.13 200/.8)}
 .kt-stage.is-tiktok.is-layout-duo .kt-stage-grid>.kt-tile:nth-child(-n+2):has(.kt-tile-own) .kt-tile-label{bottom:4px}
+/* Coins & Gifts Policy page (/coins-policy) and its links */
+.kt-policy{min-height:100svh;background:var(--background);color:var(--foreground);padding:calc(var(--kt-safe-t,0px) + 8px) 16px calc(var(--kt-safe-b,0px) + 32px)}
+.kt-policy-top{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:720px;margin:0 auto;padding:8px 0;background:var(--background)}
+.kt-policy-back{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:oklch(1 0 0 / .08);color:inherit}
+.kt-policy-doc{max-width:720px;margin:0 auto;padding-top:8px;line-height:1.7}
+.kt-policy-mark{display:grid;place-items:center;width:52px;height:52px;border-radius:16px;color:#1a1300;background:linear-gradient(135deg,#ffe07a,#f5b400);box-shadow:0 8px 24px oklch(0.8 0.15 85 / .25)}
+.kt-policy-doc h1{margin:14px 0 2px;font-size:26px;font-weight:800;line-height:1.25}
+.kt-policy-date{margin:0;font-size:13px;color:var(--muted-foreground)}
+.kt-policy-intro{margin:14px 0 0;font-size:15px}
+.kt-policy-short{margin:18px 0 6px;padding:14px 16px;border-radius:16px;background:oklch(1 0 0 / .05);box-shadow:inset 0 0 0 1px oklch(1 0 0 / .08)}
+.kt-policy-short h2{margin:0 0 6px;font-size:16px;font-weight:800;color:var(--kt-sun,#f5b400)}
+.kt-policy-doc ul{margin:0;padding-inline-start:20px;display:grid;gap:6px;list-style:disc}
+.kt-policy-doc li::marker{color:var(--primary)}
+.kt-policy-sec{margin-top:22px}
+.kt-policy-sec h2{margin:0 0 8px;font-size:17px;font-weight:800}
+.kt-policy-sec p{margin:8px 0 0}
+.kt-policy-sec,.kt-policy-intro,.kt-policy-short li{font-size:15px}
+.kt-policy-foot{margin-top:30px;text-align:center;font-size:13px;color:var(--muted-foreground)}
+.kt-policy-link{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.kt-policy-link.is-wallet,.kt-policy-link.is-settings{display:block;width:fit-content;margin:10px auto 0;font-size:13px;color:var(--muted-foreground)}
+.kt-policy-link.is-sheet{display:block;width:fit-content;margin:14px auto 4px;font-size:13px;color:oklch(1 0 0 / .6)}

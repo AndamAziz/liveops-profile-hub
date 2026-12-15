@@ -623,6 +623,7 @@ const words: Record<string, [string, string]> = {
   "Top receivers (30 days)": ["زۆرترین وەرگرەکان (٣٠ ڕۆژ)", "أكثر المستلمين (30 يومًا)"],
   Today: ["ئەمڕۆ", "اليوم"],
   "Level rules": ["یاساکانی ئاست", "قواعد المستوى"],
+  "Coins & Gifts Policy": ["سیاسەتی کۆین و گیفتەکان", "سياسة العملات والهدايا"],
   "1 coin = 1 point": ["١ کۆین = ١ خاڵ", "عملة واحدة = نقطة واحدة"],
   "Every coin you send as a gift in a LIVE adds one point to your gifter level.": [
     "هەر کۆینێک وەک دیاری لە لایڤ بینێریت یەک خاڵ بۆ ئاستی دیاریت زیاد دەکات.",

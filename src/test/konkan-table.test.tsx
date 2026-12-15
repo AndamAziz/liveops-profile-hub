@@ -16,7 +16,20 @@ vi.mock("@tanstack/react-router", async (orig) => ({
 import { KonkanLayer, type KonkanGame } from "@/components/kt/konkan";
 
 const hand = [0, 1, 2, 13, 14, 15, 26, 27, 39, 40, 41, 104, 5, 43];
-function game(phase: "draw" | "play"): KonkanGame {
+type Meld = { id: number; owner: string; cards: number[] };
+const manyMelds: Meld[] = [
+  [0, 13, 26],
+  [50, 51, 39],
+  [29, 30, 31, 32],
+  [15, 28, 41],
+  [7, 8, 9],
+  [23, 24, 25],
+  [6, 19, 45],
+].map((cards, i) => ({ id: i + 1, owner: i % 2 ? "me" : "b", cards: cards.map((c) => c + 52) }));
+function game(
+  phase: "draw" | "play",
+  melds: Meld[] = [{ id: 1, owner: "b", cards: [48, 49, 50] }],
+): KonkanGame {
   return {
     id: "g1",
     status: "playing",
@@ -43,7 +56,7 @@ function game(phase: "draw" | "play"): KonkanGame {
       teamTotals: null,
       need: 81,
       discardCount: 1,
-      melds: [{ id: 1, owner: "b", cards: [48, 49, 50] }],
+      melds,
       players: [
         {
           id: "me",
@@ -73,9 +86,9 @@ function game(phase: "draw" | "play"): KonkanGame {
   };
 }
 
-function setup(phase: "draw" | "play") {
+function setup(phase: "draw" | "play", melds?: Meld[]) {
   api.mockImplementation((_p: string, body: { action: string }) =>
-    Promise.resolve({ serverTime: new Date().toISOString(), game: game(phase), body }),
+    Promise.resolve({ serverTime: new Date().toISOString(), game: game(phase, melds), body }),
   );
   return render(
     <QueryClientProvider client={new QueryClient()}>
@@ -86,7 +99,7 @@ function setup(phase: "draw" | "play") {
 const sent = () => api.mock.calls.map((c) => (c[1] as { action: string }).action);
 
 function watcher() {
-  const g = game("draw");
+  const g = game("draw", manyMelds);
   g.view = { ...g.view!, hand: null, hands: { me: hand, b: [7, 8, 9] } };
   api.mockImplementation(() => Promise.resolve({ serverTime: new Date().toISOString(), game: g }));
   return render(
@@ -140,6 +153,13 @@ describe("Konkan table", () => {
     expect(kids.indexOf("kt-kk-actions")).toBeGreaterThan(-1);
     expect(lay).toBeTruthy();
     if (process.env["KK_SHOT3"]) writeFileSync(process.env["KK_SHOT3"], document.body.innerHTML);
+  });
+
+  it("shows every group on the table with who laid it", async () => {
+    const { container } = setup("play", manyMelds);
+    await waitFor(() => expect(container.querySelectorAll(".kt-kk-meld").length).toBe(7));
+    expect(container.querySelectorAll(".kt-kk-meld .kt-kk-meld-who").length).toBe(7);
+    if (process.env["KK_SHOT4"]) writeFileSync(process.env["KK_SHOT4"], document.body.innerHTML);
   });
 
   it("people watching tap a player to see their tiles, and read the rules", async () => {

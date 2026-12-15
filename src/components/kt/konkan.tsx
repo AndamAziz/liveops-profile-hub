@@ -776,6 +776,25 @@ function Table({
     setError(t("These cards don't fit this group"));
   };
 
+  const teamOf = (id: string) => view.players.find((p) => p.id === id)?.team ?? null;
+  // The table's groups scroll inside their own box: mark when more rows sit below, so nothing looks cut off.
+  const meldsRef = useRef<HTMLDivElement>(null);
+  const meldsKey = view.melds.map((m) => m.cards.length).join(",");
+  const [meldsMore, setMeldsMore] = useState(false);
+  useEffect(() => {
+    const el = meldsRef.current;
+    if (!el) return;
+    const check = () => setMeldsMore(el.scrollHeight - el.scrollTop - el.clientHeight > 4);
+    check();
+    el.addEventListener("scroll", check, { passive: true });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);
+    ro?.observe(el);
+    return () => {
+      el.removeEventListener("scroll", check);
+      ro?.disconnect();
+    };
+  }, [meldsKey]);
+
   const hint = !myTurn
     ? ""
     : view.phase === "draw"
@@ -788,16 +807,21 @@ function Table({
 
   return (
     <div className="kt-kk-table">
-      <div className="kt-kk-melds">
+      <div className={`kt-kk-melds ${meldsMore ? "is-more" : ""}`} ref={meldsRef}>
         {view.melds.length === 0 && <p className="kt-kk-empty">{t("Nothing on the table yet")}</p>}
         {view.melds.map((m) => (
           <button
             type="button"
             key={m.id}
-            className={`kt-kk-meld ${play && selected.length ? "is-target" : ""}`}
+            className={`kt-kk-meld ${play && selected.length ? "is-target" : ""} ${
+              teamOf(m.owner) !== null ? `is-team-${teamOf(m.owner)}` : ""
+            }`}
             onClick={() => tapMeld(m.id, m.cards)}
             aria-label={game.people[m.owner]?.name}
           >
+            <span className="kt-kk-meld-who" aria-hidden="true">
+              <Avatar src={game.people[m.owner]?.avatar} size={16} />
+            </span>
             {m.cards.map((c) => (
               <PlayingCard key={c} card={c} size="sm" joker={view.joker} />
             ))}

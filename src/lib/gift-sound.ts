@@ -197,6 +197,55 @@ function fanfare(c: BaseAudioContext, out: AudioNode, at: number) {
 }
 
 /**
+ * Newroz Fire (Kawa the blacksmith), 10s: mountain wind, three hammer blows on the anvil, the
+ * torch catching with a whoosh, a low boom for each bonfire on the peaks, crackling fire, then a
+ * dahol beat with a zurna-like Hijaz melody and a warm chord as the sun rises.
+ */
+function kawa(c: BaseAudioContext, out: AudioNode, t: number) {
+  noise(c, out, t, 2.6, "lowpass", 420, 0.16, 0.9);
+  [1.2, 1.55, 1.9].forEach((d) => {
+    tone(c, out, t + d, 1180, 0.7, "sine", 0.16);
+    tone(c, out, t + d, 1730, 0.45, "sine", 0.08);
+    tone(c, out, t + d, 2610, 0.25, "sine", 0.05);
+    noise(c, out, t + d, 0.05, "highpass", 4000, 0.22);
+  });
+  // the torch catches
+  noise(c, out, t + 2.25, 0.9, "bandpass", 700, 0.32, 0.25);
+  tone(c, out, t + 2.3, 55, 1.2, "sine", 0.4);
+  // a bonfire on each peak
+  [3.1, 3.5, 3.9, 4.3].forEach((d) => {
+    tone(c, out, t + d, 62, 0.7, "sine", 0.32);
+    noise(c, out, t + d, 0.5, "bandpass", 500, 0.16, 0.08);
+  });
+  // crackling fire under everything that follows
+  noise(c, out, t + 2.4, 7.2, "bandpass", 900, 0.09, 0.6);
+  for (let i = 0; i < 40; i++)
+    noise(c, out, t + 2.5 + Math.random() * 7, 0.035, "highpass", 3200, 0.2);
+  // dahol: doum . tek doum doum . tek .
+  const beat = [1, 0, 2, 1, 1, 0, 2, 0];
+  for (let b = 0; b < 2; b++)
+    beat.forEach((hit, i) => {
+      const at = t + 4.9 + (b * beat.length + i) * 0.22;
+      if (hit === 1) {
+        tone(c, out, at, 70, 0.45, "sine", 0.5);
+        noise(c, out, at, 0.14, "lowpass", 500, 0.28);
+      } else if (hit === 2) noise(c, out, at, 0.1, "highpass", 2200, 0.2);
+    });
+  // zurna-like melody: a bright reed (sawtooth through a band-pass) with vibrato
+  const reed = c.createBiquadFilter();
+  reed.type = "bandpass";
+  reed.frequency.value = 1500;
+  reed.Q.value = 0.8;
+  reed.connect(out);
+  [0, 1, 2, 3, 4, 3, 2, 3, 4, 5, 4, 7].forEach((n, i) =>
+    tone(c, reed, t + 5.1 + i * 0.26, HIJAZ[n]!, i === 11 ? 1.4 : 0.3, "sawtooth", 0.11, 6),
+  );
+  // the sun rises: a warm open chord
+  [146.8, 220, 293.7, 440].forEach((f) => tone(c, out, t + 7.4, f, 2.4, "sine", 0.12));
+  chime(c, out, t + 7.6, [7, 9, 11]);
+}
+
+/**
  * Plays the sound that belongs to a gift (or entrance) once, if sound is on.
  * It never silently disappears: a sound engine that is not running (no touch yet, iPhone's
  * "interrupted" after the mic went live, a page back from the background) is woken first; if it
@@ -241,6 +290,8 @@ function playLive(c: AudioContext, artKey: string, rarity: string) {
 
 /** Longest gift sound, in seconds (the offline render's length). */
 const RENDER_SECONDS = 4.5;
+/** Gifts whose sound runs longer than the usual render (their scenes do too). */
+const LONG_SOUNDS: Record<string, number> = { kawa: 10 };
 const RENDER_RATE = 24000;
 
 /** Renders the gift sound without a live sound engine and plays it as a WAV in <audio>. */
@@ -252,7 +303,8 @@ async function playRendered(artKey: string, rarity: string): Promise<boolean> {
   if (!Off || typeof Audio === "undefined") return false;
   let url = "";
   try {
-    const oc = new Off(1, Math.round(RENDER_RATE * RENDER_SECONDS), RENDER_RATE);
+    const seconds = LONG_SOUNDS[artKey] ?? RENDER_SECONDS;
+    const oc = new Off(1, Math.round(RENDER_RATE * seconds), RENDER_RATE);
     const out = oc.createGain();
     out.gain.value = gainFor(rarity);
     out.connect(oc.destination);
@@ -262,7 +314,7 @@ async function playRendered(artKey: string, rarity: string): Promise<boolean> {
     const el = new Audio(url);
     const free = () => URL.revokeObjectURL(url);
     el.addEventListener("ended", free, { once: true });
-    setTimeout(free, (RENDER_SECONDS + 4) * 1000);
+    setTimeout(free, (seconds + 4) * 1000);
     await el.play();
     return true;
   } catch {
@@ -420,6 +472,9 @@ function compose(c: BaseAudioContext, out: AudioNode, t: number, artKey: string,
       chime(c, out, t + 0.2, [7, 9, 11, 14]);
       tone(c, out, t + 0.3, 880, 1.6, "sine", 0.05);
       tone(c, out, t + 0.3, 1320, 1.6, "sine", 0.03);
+      break;
+    case "kawa":
+      kawa(c, out, t);
       break;
     case "entrance":
       chime(c, out, t, [0, 4, 7, 9]);

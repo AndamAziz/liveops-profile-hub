@@ -92,32 +92,36 @@ describe("konkan server", () => {
     await expect(go("g2", { action: "start" })).rejects.toThrow("not_allowed");
     r = await go("host", { action: "start" });
     expect(r.game?.status).toBe("playing");
+    // Round 1 starts with a player drawn at random, who holds 15 tiles.
+    const A = r.game!.view!.turn;
+    const B = A === "host" ? "g1" : "host";
+    r = await go(A, { action: "state" });
     expect(r.game?.view?.hand).toHaveLength(15);
     const viewer = await go("viewer", { action: "state" });
     expect(viewer.game?.view?.hand).toBeNull();
-    expect(viewer.game?.view?.players.map((p) => p.cards)).toEqual([15, 14]);
+    expect(viewer.game?.view?.players.find((p) => p.id === A)?.cards).toBe(15);
+    expect(viewer.game?.view?.players.find((p) => p.id === B)?.cards).toBe(14);
 
-    // The host throws a card; g1 draws and throws.
-    const first = r.game!.view!.hand![0]!;
-    r = await go("host", { type: "discard", card: first });
-    expect(r.game?.view?.turn).toBe("g1");
-    await expect(go("host", { type: "draw" })).rejects.toThrow("not_your_turn");
-    r = await go("g1", { type: "draw" });
+    // A throws a tile; B draws and throws.
+    r = await go(A, { type: "discard", card: r.game!.view!.hand![0]! });
+    expect(r.game?.view?.turn).toBe(B);
+    await expect(go(A, { type: "draw" })).rejects.toThrow("not_your_turn");
+    r = await go(B, { type: "draw" });
     expect(r.game?.view?.hand).toHaveLength(15);
-    r = await go("g1", { type: "discard", card: r.game!.view!.hand![3]! });
-    expect(r.game?.view?.turn).toBe("host");
+    r = await go(B, { type: "discard", card: r.game!.view!.hand![3]! });
+    expect(r.game?.view?.turn).toBe(A);
 
-    // The host stops answering: three time-outs put them out and g1 wins.
+    // A stops answering: three time-outs put them out and B wins.
     for (let k = 0; k < 3; k++) {
       vi.advanceTimersByTime(31000);
       r = await go("viewer", { action: "state" });
       if (r.game?.status === "finished") break;
-      expect(r.game?.view?.turn).toBe("g1");
-      r = await go("g1", { type: "draw" });
-      r = await go("g1", { type: "discard", card: r.game!.view!.hand![0]! });
+      expect(r.game?.view?.turn).toBe(B);
+      r = await go(B, { type: "draw" });
+      r = await go(B, { type: "discard", card: r.game!.view!.hand![0]! });
     }
     expect(r.game?.status).toBe("finished");
-    expect(r.game?.winners).toEqual(["g1"]);
+    expect(r.game?.winners).toEqual([B]);
     expect(rings.length).toBeGreaterThan(6);
   });
 
@@ -144,7 +148,13 @@ describe("konkan server", () => {
     await konkanCommand(db, "host", "room", { action: "start" });
     // Give the host a known hand.
     const c = (rank: number, suit: number) => suit * 13 + rank - 1;
-    const game = tables["konkan_games"]![0]! as { state: { hands: Record<string, Card[]> } };
+    const game = tables["konkan_games"]![0]! as {
+      state: { hands: Record<string, Card[]>; turn: number; starter: number; joker: number };
+    };
+    // The host's turn, and a joker (blue 5) that is not in the host's hand.
+    game.state.turn = 0;
+    game.state.starter = 0;
+    game.state.joker = c(5, 3);
     game.state.hands["host"] = [
       c(10, 0),
       c(11, 0),
@@ -153,24 +163,29 @@ describe("konkan server", () => {
       c(9, 1),
       c(9, 2),
       c(9, 3),
+      c(1, 1),
+      c(1, 2),
+      c(1, 3),
       c(2, 2),
     ];
     const melds = [
       [c(10, 0), c(11, 0), c(12, 0), c(13, 0)],
       [c(9, 1), c(9, 2), c(9, 3)],
+      [c(1, 1), c(1, 2), c(1, 3)],
     ];
-    expect(melds.every((m) => meldInfo(m))).toBe(true);
+    expect(melds.every((m) => meldInfo(m, c(5, 3)))).toBe(true);
+    // 40 + 27 = 67 is not enough: the first lay down needs 81.
     await expect(
-      konkanCommand(db, "host", "room", { type: "lay", melds: [melds[1]!] }),
-    ).rejects.toThrow("open_51");
+      konkanCommand(db, "host", "room", { type: "lay", melds: [melds[0]!, melds[1]!] }),
+    ).rejects.toThrow("open_min");
     let r = await konkanCommand(db, "host", "room", { type: "lay", melds });
-    expect(r.game?.view?.melds).toHaveLength(2);
+    expect(r.game?.view?.melds).toHaveLength(3);
     r = await konkanCommand(db, "host", "room", { type: "discard", card: c(2, 2) });
     expect(r.game?.status).toBe("between");
     vi.advanceTimersByTime(8000);
-    r = await konkanCommand(db, "g1", "room", { action: "state" });
+    r = await konkanCommand(db, "host", "room", { action: "state" });
     expect(r.game?.status).toBe("playing");
     expect(r.game?.view?.round).toBe(2);
-    expect(r.game?.view?.hand).toHaveLength(15); // round 2 starts with g1
+    expect(r.game?.view?.hand).toHaveLength(15); // the round's winner starts the next one
   });
 });

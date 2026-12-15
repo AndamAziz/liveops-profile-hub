@@ -1,4 +1,4 @@
-import { isJoker, rankOf, sortHand, suitOf, type Card } from "./konkan";
+import { rackGroup, sortHand, type Card } from "./konkan";
 
 /**
  * The player's wooden rack, like a real Konkan rack: two rows of fixed places. A tile sits in a
@@ -34,9 +34,9 @@ export function syncRack(rack: Rack, hand: Card[], prefer: number | null = null)
 }
 
 /** Sorted rack: by colour then number (or number then colour), a free place between groups. */
-export function sortedRack(hand: Card[], by: "suit" | "rank"): Rack {
-  const sorted = sortHand(hand, by);
-  const key = (c: Card) => (isJoker(c) ? -1 : by === "suit" ? suitOf(c) : rankOf(c));
+export function sortedRack(hand: Card[], by: "suit" | "rank", joker = -1): Rack {
+  const sorted = sortHand(hand, by, joker);
+  const key = (c: Card) => rackGroup(c, by, joker);
   const groups: Card[][] = [];
   for (const c of sorted) {
     const last = groups[groups.length - 1];

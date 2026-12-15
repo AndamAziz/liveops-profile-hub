@@ -15,7 +15,7 @@ vi.mock("@tanstack/react-router", async (orig) => ({
 
 import { KonkanLayer, type KonkanGame } from "@/components/kt/konkan";
 
-const hand = [0, 1, 2, 13, 14, 15, 26, 27, 39, 40, 41, 104, 5, 18];
+const hand = [0, 1, 2, 13, 14, 15, 26, 27, 39, 40, 41, 104, 5, 43];
 function game(phase: "draw" | "play"): KonkanGame {
   return {
     id: "g1",
@@ -34,13 +34,37 @@ function game(phase: "draw" | "play"): KonkanGame {
       rounds: [],
       turn: "me",
       phase,
+      cap: 44,
+      joker: 43,
       stock: 63,
       discardTop: 10,
+      discardBy: "b",
+      reshuffles: 0,
+      teamTotals: null,
+      need: 81,
       discardCount: 1,
       melds: [{ id: 1, owner: "b", cards: [48, 49, 50] }],
       players: [
-        { id: "me", cards: 14, opened: false, total: 0, out: false, misses: 0 },
-        { id: "b", cards: 11, opened: true, total: 0, out: false, misses: 0 },
+        {
+          id: "me",
+          cards: 14,
+          opened: false,
+          openValue: null,
+          total: 0,
+          out: false,
+          misses: 0,
+          team: null,
+        },
+        {
+          id: "b",
+          cards: 11,
+          opened: true,
+          openValue: 81,
+          total: 0,
+          out: false,
+          misses: 0,
+          team: null,
+        },
       ],
       hand,
       took: null,

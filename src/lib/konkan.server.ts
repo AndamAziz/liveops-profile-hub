@@ -233,6 +233,9 @@ function after(row: Row, now: number, moved: boolean): Row {
 /** Applies everything that became due: the lobby's end, leavers, a turn out of time, a new round. */
 function settle(row: Row, onStage: Set<string>, live: boolean, now: number): Row {
   if (!live) return { ...row, status: "stopped", finished_at: iso(now) };
+  // A game saved under the earlier rules cannot go on under the Erbil rules.
+  if (row.state && (row.state as { v?: number }).v !== 2)
+    return { ...row, status: "stopped", finished_at: iso(now) };
   if (row.status === "lobby") {
     const players = row.players.filter((p) => onStage.has(p));
     if (players.length !== row.players.length) row = { ...row, players };

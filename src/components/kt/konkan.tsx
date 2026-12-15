@@ -27,10 +27,12 @@ import { useI18n } from "@/lib/i18n";
 import { RACK_COLS, moveInRack, sortedRack, syncRack, type Rack } from "@/lib/konkan-rack";
 import { enterLandscape, exitLandscape, onFullscreenLeft } from "@/lib/landscape";
 import {
-  OPEN_MIN,
   ROUNDS,
   TILE_COLORS,
-  isJoker,
+  faceColour,
+  faceRank,
+  isSun,
+  isWild,
   meldInfo,
   rankOf,
   suitOf,
@@ -90,14 +92,16 @@ export async function konkanMove(roomId: string, move: Move) {
 export const KONKAN_OPEN = "kt-konkan-open";
 
 const REASONS: Record<string, string> = {
-  open_51: "The first lay down must be at least 51",
+  open_min: "Your first lay down needs more points",
+  partner_discard: "You can't take your partner's tile",
+  dead_joker: "A joker in a set of four stays there",
   bad_meld: "These cards don't make a set or a run",
   bad_swap: "This card can't take the joker's place",
   use_taken: "Use the card you took from the pile first",
   not_your_turn: "It's not your turn",
   draw_first: "Take a card first",
   already_drew: "You already took a card",
-  open_first: "Lay down 51 first",
+  open_first: "Open first: lay down your groups",
   seat_required: "Only the host and people on the mic can play",
   table_full: "The table is full (4 players)",
   need_two: "At least 2 players are needed",
@@ -129,6 +133,7 @@ function SunMark() {
 export function PlayingCard({
   card,
   size = "md",
+  joker = -1,
   selected = false,
   onClick,
   onPointerDown,
@@ -137,25 +142,44 @@ export function PlayingCard({
 }: {
   card: Card | null;
   size?: "sm" | "md" | "lg";
+  /** This round's joker face: its two copies wear the sun, a sun tile shows the face it stands for. */
+  joker?: number;
   selected?: boolean;
   onClick?: (() => void) | undefined;
   onPointerDown?: ((e: ReactPointerEvent<HTMLElement>) => void) | undefined;
   dragging?: boolean;
   style?: React.CSSProperties;
 }) {
-  const colour = card !== null && !isJoker(card) ? TILE_COLORS[suitOf(card)] : "";
-  const cls = `kt-kk-card is-${size} ${card === null ? "is-back" : ""} ${
-    card !== null && isJoker(card) ? "is-joker" : colour ? `is-c-${colour}` : ""
-  } ${selected ? "is-sel" : ""} ${dragging ? "is-drag" : ""}`;
+  const sun = card !== null && isSun(card);
+  const wild = card !== null && joker >= 0 && isWild(card, joker);
+  const colour =
+    card === null
+      ? ""
+      : sun
+        ? joker >= 0
+          ? TILE_COLORS[faceColour(joker)]
+          : ""
+        : TILE_COLORS[suitOf(card)];
+  const cls = `kt-kk-card is-${size} ${card === null ? "is-back" : ""} ${sun ? "is-joker" : ""} ${
+    colour ? `is-c-${colour}` : ""
+  } ${wild ? "is-wild" : ""} ${selected ? "is-sel" : ""} ${dragging ? "is-drag" : ""}`;
   const body =
     card === null ? (
       <span className="kt-kk-back" />
-    ) : isJoker(card) ? (
-      <SunMark />
+    ) : sun ? (
+      <>
+        <SunMark />
+        {joker >= 0 && <b className="kt-kk-face">{faceRank(joker)}</b>}
+      </>
     ) : (
       <>
         <b>{rankOf(card)}</b>
         <i />
+        {wild && (
+          <span className="kt-kk-wild" aria-hidden="true">
+            <SunMark />
+          </span>
+        )}
       </>
     );
   return onClick ? (
@@ -451,7 +475,7 @@ function Lobby({
         })}
       </div>
       <p className="kt-kk-hint">
-        {t("2–4 players · 14 cards · first lay down 51 · 3 rounds · for fun only")}
+        {t("2–4 players (4 = two teams) · first lay down 81 · 5 rounds · for fun only")}
       </p>
       <div className="kt-kk-actions">
         {canPlay && !joined && (
@@ -502,7 +526,9 @@ function Players({ game, view, now }: { game: KonkanGame; view: KonkanView; now:
         return (
           <div
             key={p.id}
-            className={`kt-kk-player ${turn ? "is-turn" : ""} ${p.out ? "is-out" : ""}`}
+            className={`kt-kk-player ${turn ? "is-turn" : ""} ${p.out ? "is-out" : ""} ${
+              p.team !== null ? `is-team-${p.team}` : ""
+            }`}
             style={turn ? ({ "--kk-left": frac } as React.CSSProperties) : undefined}
           >
             <span className="kt-kk-ring">
@@ -518,7 +544,7 @@ function Players({ game, view, now }: { game: KonkanGame; view: KonkanView; now:
               ) : (
                 <>
                   <em title={t("Cards")}>🂠 {p.cards}</em>
-                  {p.opened && <em className="is-open">51 ✓</em>}
+                  {p.opened && <em className="is-open">{p.openValue ?? ""} ✓</em>}
                 </>
               )}
               <em className="is-pts" title={t("Penalty points")}>
@@ -574,7 +600,7 @@ function Table({
     } catch {
       /* a broken copy is ignored */
     }
-    return sortedRack(view.hand ?? [], sortBy);
+    return sortedRack(view.hand ?? [], sortBy, view.joker);
   });
   const dropAt = useRef<number | null>(null);
   const handKey = (view.hand ?? []).join(",");
@@ -658,20 +684,28 @@ function Table({
   const lift = (key: string) =>
     drag?.key === key ? { style: { translate: `${drag.dx}px ${drag.dy}px` } } : {};
   const play = myTurn && view.phase === "play";
-  const sel = selected.length ? meldInfo(selected) : null;
-  const stagedValue = staged.reduce((s, m) => s + (meldInfo(m)?.value ?? 0), 0);
-  const canLay = play && staged.length > 0 && (opened || stagedValue >= OPEN_MIN);
+  const sel = selected.length ? meldInfo(selected, view.joker) : null;
+  const stagedValue = staged.reduce((s, m) => s + (meldInfo(m, view.joker)?.value ?? 0), 0);
+  // Laying the whole hand at once (one tile left to throw) finishes without the minimum.
+  const leftAfter = (view.hand?.length ?? 0) - staged.flat().length;
+  const canLay =
+    play && staged.length > 0 && (opened || stagedValue >= view.need || leftAfter <= 1);
+  const partnerTile =
+    view.discardBy !== null &&
+    view.discardBy !== selfId &&
+    me?.team != null &&
+    view.players.find((p) => p.id === view.discardBy)?.team === me.team;
 
   const tapMeld = (id: number, cards: Card[]) => {
     if (!play || !selected.length) return;
-    if (!opened) return setError(t("Lay down 51 first"));
-    if (meldInfo([...cards, ...selected]))
+    if (!opened) return setError(t("Open first: lay down your groups"));
+    if (meldInfo([...cards, ...selected], view.joker))
       return void run({ action: "add", meld: id, cards: selected });
-    const joker = cards.find(isJoker);
+    const wild = cards.find((c) => isWild(c, view.joker));
     if (
       selected.length === 1 &&
-      joker !== undefined &&
-      meldInfo([...cards.filter((c) => c !== joker), selected[0]!])
+      wild !== undefined &&
+      meldInfo([...cards.filter((c) => c !== wild), selected[0]!], view.joker)
     )
       return void run({ action: "swap", meld: id, card: selected[0]! });
     setError(t("These cards don't fit this group"));
@@ -684,7 +718,7 @@ function Table({
       : view.took !== null && !view.acted
         ? t("Use the card you took, or put it back")
         : !opened
-          ? t("Make groups worth 51 to lay down, or discard a card")
+          ? t("Make groups worth {n} to open, or throw a tile").replace("{n}", String(view.need))
           : t("Lay down, add to the table, then discard a card");
 
   return (
@@ -700,7 +734,7 @@ function Table({
             aria-label={game.people[m.owner]?.name}
           >
             {m.cards.map((c) => (
-              <PlayingCard key={c} card={c} size="sm" />
+              <PlayingCard key={c} card={c} size="sm" joker={view.joker} />
             ))}
           </button>
         ))}
@@ -721,10 +755,12 @@ function Table({
           type="button"
           data-drop="discard"
           className={`kt-kk-pile is-discard ${
-            canDraw && view.discardTop !== null ? "is-go" : ""
+            canDraw && view.discardTop !== null && !partnerTile ? "is-go" : ""
           } ${canThrow ? "is-throw" : ""} ${drag?.key.startsWith("c") && canThrow ? "is-target" : ""}`}
-          disabled={canThrow ? selected.length !== 1 : !canDraw || view.discardTop === null}
-          onPointerDown={(e) => view.discardTop !== null && dragPile(e, "take")}
+          disabled={
+            canThrow ? selected.length !== 1 : !canDraw || view.discardTop === null || partnerTile
+          }
+          onPointerDown={(e) => view.discardTop !== null && !partnerTile && dragPile(e, "take")}
           onClick={() => {
             if (dragged.current) return;
             if (canThrow && selected.length === 1)
@@ -738,12 +774,22 @@ function Table({
             <PlayingCard
               card={view.discardTop}
               size="lg"
+              joker={view.joker}
               dragging={drag?.key === "take"}
               {...lift("take")}
             />
           )}
-          <small>{canThrow ? t("Throw here") : t("Pile")}</small>
+          <small>
+            {canThrow ? t("Throw here") : partnerTile ? t("Partner's tile") : t("Pile")}
+          </small>
         </button>
+        <span className="kt-kk-jokerbox" title={t("Joker")}>
+          <span className="kt-kk-cap">
+            <PlayingCard card={view.cap} size="sm" />
+          </span>
+          <PlayingCard card={view.joker} size="sm" joker={view.joker} />
+          <small>{t("Joker")}</small>
+        </span>
       </div>
       {hint && <p className={`kt-kk-turnhint ${busy ? "is-busy" : ""}`}>{hint}</p>}
 
@@ -760,14 +806,14 @@ function Table({
                   aria-label={t("Take back")}
                 >
                   {m.map((c) => (
-                    <PlayingCard key={c} card={c} size="sm" />
+                    <PlayingCard key={c} card={c} size="sm" joker={view.joker} />
                   ))}
-                  <b>{meldInfo(m)?.value}</b>
+                  <b>{meldInfo(m, view.joker)?.value}</b>
                 </button>
               ))}
               {!opened && (
-                <span className={`kt-kk-sum ${stagedValue >= OPEN_MIN ? "is-ok" : ""}`}>
-                  {stagedValue}/{OPEN_MIN}
+                <span className={`kt-kk-sum ${stagedValue >= view.need ? "is-ok" : ""}`}>
+                  {stagedValue}/{view.need}
                 </span>
               )}
             </div>
@@ -778,6 +824,7 @@ function Table({
                 {c !== null && !out.has(c) && (
                   <PlayingCard
                     card={c}
+                    joker={view.joker}
                     selected={selected.includes(c)}
                     dragging={drag?.key === `c${c}`}
                     {...lift(`c${c}`)}
@@ -799,7 +846,7 @@ function Table({
               onClick={() => {
                 const next = sortBy === "suit" ? "rank" : "suit";
                 setSortBy(next);
-                setRack(sortedRack(view.hand ?? [], next));
+                setRack(sortedRack(view.hand ?? [], next, view.joker));
               }}
             >
               <ArrowDownUp size={16} />
@@ -889,13 +936,27 @@ function Results({ game, view }: { game: KonkanGame; view: KonkanView }) {
               ? t("{name} won round {n}")
                   .replace("{name}", game.people[last.winner]?.name ?? "")
                   .replace("{n}", String(last.round))
-              : t("Round {n} ended").replace("{n}", String(last.round))}
+              : last.cancelled
+                ? t("Nobody finished: round {n} is dealt again").replace("{n}", String(last.round))
+                : t("Round {n} ended").replace("{n}", String(last.round))}
           </p>
         )
       )}
+      {view.teamTotals && (
+        <div className="kt-kk-teams">
+          {view.teamTotals.map((total, team) => (
+            <span key={team} className={`is-team-${team}`}>
+              {t(team === 0 ? "Team 1" : "Team 2")} <b>{total}</b>
+            </span>
+          ))}
+        </div>
+      )}
       <ol className="kt-kk-score">
         {order.map((p) => (
-          <li key={p.id} className={p.out ? "is-out" : ""}>
+          <li
+            key={p.id}
+            className={`${p.out ? "is-out" : ""} ${p.team !== null ? `is-team-${p.team}` : ""}`}
+          >
             <Avatar src={game.people[p.id]?.avatar} size={24} />
             <span>{game.people[p.id]?.name}</span>
             <KonkanBadge level={award(p.id)?.to ?? game.people[p.id]?.konkanLevel ?? 1} />

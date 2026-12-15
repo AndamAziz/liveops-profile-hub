@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
+  ArrowLeft,
   Bell,
   ChevronLeft,
   LoaderCircle,
@@ -10,6 +11,7 @@ import {
   MoreHorizontal,
   Search,
   UserMinus,
+  UserPlus,
   UserRound,
   UserX,
   X,
@@ -20,36 +22,39 @@ import { useI18n } from "@/lib/i18n";
 import { Avatar } from "./avatar";
 import { LevelBadge } from "../level-badge";
 import { VerifiedTick } from "./verified";
-import { Sheet } from "./sheet";
 import { FollowAlertsBody, followAlertsQuery } from "./follow-alerts";
 
 export type FollowTab = "followed" | "followers" | "friends";
 type Person = ReturnType<typeof directorySchema.parse>["profiles"][number];
 
 /**
- * TikTok-style Following / Followers lists: newest follows first, who follows you back
- * (Friends / Follow back), a LIVE ring that opens the LIVE, and quiet auto-refresh while open.
+ * TikTok's Following / Followers / Friends page: a full page with a back arrow and the profile's
+ * username on top, three tabs, a search box, newest follows first, who follows you back
+ * (Friends / Follow back), a LIVE ring that opens the LIVE, and quiet auto-refresh.
  */
-export function FollowListSheet({
+export function FollowListPage({
   userId,
   selfId,
   tab,
   onTab,
-  onClose,
+  onBack,
   counts,
   title,
 }: {
   userId: string;
   selfId: string;
-  tab: FollowTab | null;
+  tab: FollowTab;
   onTab: (tab: FollowTab) => void;
-  onClose: () => void;
+  onBack: () => void;
   counts: { following: number; followers: number };
-  /** The sheet's heading: the profile's username, TikTok style. */
+  /** The page's heading: the profile's username, TikTok style. */
   title?: string;
 }) {
   const { t } = useI18n();
-  const active = tab ?? "followers";
+  const active = tab;
+  const navigate = useNavigate();
+  // Leaving the page by a link needs no clean-up (the sheet once had to close first).
+  const leave = () => {};
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   const [menu, setMenu] = useState<Person | null>(null);
@@ -60,20 +65,12 @@ export function FollowListSheet({
     const h = setTimeout(() => setQ(search.trim()), 300);
     return () => clearTimeout(h);
   }, [search]);
-  useEffect(() => {
-    if (tab === null) {
-      setSearch("");
-      setQ("");
-      setMenu(null);
-    }
-  }, [tab]);
   const friends = useQuery({
     queryKey: ["friends-count", userId],
     queryFn: async () => {
       const r = await community({ data: { op: "friends_count", target: userId } });
       return "friends" in r ? r.friends : null;
     },
-    enabled: tab !== null,
     staleTime: 15000,
   });
   const list = useInfiniteQuery({
@@ -86,10 +83,9 @@ export function FollowListSheet({
       ),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => (last.profiles.length === 25 ? pages.length : undefined),
-    enabled: tab !== null,
     staleTime: 5000,
     // Live state and new follows show up while the list is open.
-    refetchInterval: tab ? 15000 : false,
+    refetchInterval: 15000,
   });
   const people = dedupe(list.data?.pages.flatMap((p) => p.profiles) ?? []).filter(
     (p) => !gone.has(p.id),
@@ -113,15 +109,20 @@ export function FollowListSheet({
     ["friends", "Friends", friends.data],
   ] as const;
   return (
-    <Sheet
-      open={tab !== null}
-      onOpenChange={(o) => !o && onClose()}
-      title={
-        title ||
-        t(active === "followed" ? "Following" : active === "friends" ? "Friends" : "Followers")
-      }
-      className="kt-follow-sheet"
-    >
+    <div className="kt-follow-page">
+      <header className="kt-follow-head">
+        <button type="button" aria-label={t("Back")} onClick={onBack}>
+          <ArrowLeft size={24} className="rtl:rotate-180" />
+        </button>
+        <h1 dir="auto">{title || t("Followers")}</h1>
+        <button
+          type="button"
+          aria-label={t("Find people")}
+          onClick={() => void navigate({ to: "/discover" })}
+        >
+          <UserPlus size={23} />
+        </button>
+      </header>
       <div className="kt-follow-top">
         <div className="kt-follow-tabs is-three" role="tablist">
           {tabs.map(([key, label, n]) => (
@@ -166,7 +167,7 @@ export function FollowListSheet({
             key={f.id}
             person={f}
             self={f.id === selfId}
-            onLeave={onClose}
+            onLeave={leave}
             onMore={() => setMenu(f)}
           />
         ))}
@@ -200,11 +201,11 @@ export function FollowListSheet({
           person={menu}
           canRemove={own && menu.follows_you}
           onClose={() => setMenu(null)}
-          onLeave={onClose}
+          onLeave={leave}
           onRemoved={() => setGone((g) => new Set(g).add(menu.id))}
         />
       )}
-    </Sheet>
+    </div>
   );
 }
 
@@ -404,10 +405,10 @@ function FollowRow({
         <strong>
           <span className="kt-follow-name">{name}</span>
           <VerifiedTick id={person.id} size={14} />
-          <LevelBadge level={person.level} userId={person.id} />
         </strong>
         {person.new_posts > 0 && !live ? (
           <small>
+            <LevelBadge level={person.level} userId={person.id} />
             <em className="kt-follow-new">
               {person.new_posts > 9
                 ? t("10+ new posts")
@@ -419,6 +420,7 @@ function FollowRow({
           </small>
         ) : (
           <small>
+            <LevelBadge level={person.level} userId={person.id} />
             <span dir="ltr">{person.username}</span>
             {live ? (
               <em className="is-live">· {t("LIVE now")}</em>

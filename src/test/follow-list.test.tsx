@@ -13,7 +13,7 @@ vi.mock("@tanstack/react-router", async (orig) => ({
   useNavigate: () => vi.fn(),
 }));
 import { community } from "@/lib/community.functions";
-import { FollowListSheet } from "@/components/kt/follow-list";
+import { FollowListPage } from "@/components/kt/follow-list";
 
 const mocked = vi.mocked(community) as unknown as ReturnType<typeof vi.fn>;
 const ME = "00000000-0000-4000-8000-000000000001";
@@ -31,7 +31,7 @@ const person = (n: number, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-describe("follow list sheet", () => {
+describe("follow list page", () => {
   it("has three tabs, searches, shows new posts and removes a follower", async () => {
     const calls: Record<string, unknown>[] = [];
     mocked.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
@@ -65,12 +65,12 @@ describe("follow list sheet", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
-        <FollowListSheet
+        <FollowListPage
           userId={ME}
           selfId={ME}
           tab="followers"
           onTab={() => {}}
-          onClose={() => {}}
+          onBack={() => {}}
           counts={{ following: 1779, followers: 27 }}
           title="goodboy"
         />

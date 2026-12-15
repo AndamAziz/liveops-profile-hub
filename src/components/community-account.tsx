@@ -70,7 +70,6 @@ import { LevelBadge } from "./level-badge";
 import { LanguagePicker } from "./language-picker";
 import { useLiveHosts } from "@/lib/live-hosts";
 import { Avatar } from "./kt/avatar";
-import { FollowListSheet, type FollowTab } from "./kt/follow-list";
 import { VideoGrid } from "./kt/video-grid";
 import { StoriesBar, StoryRingAvatar } from "./kt/stories";
 import { LevelProgram } from "./kt/level-program";
@@ -100,8 +99,10 @@ export function ProfilePage({ id }: { id: string }) {
   const [more, setMore] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [tab, setTab] = useState<"videos" | "liked" | "saved">("videos");
-  const [list, setList] = useState<FollowTab | null>(null);
   const liveHosts = useLiveHosts();
+  const goTo = useNavigate();
+  const openList = (list: "followed" | "followers") =>
+    void goTo({ to: "/follows/$userId", params: { userId: id }, search: { tab: list } });
   const self = data.self.id === id;
   const p = person.data?.profiles.find((v) => v.id === id);
   const [following, setFollowing] = useState<boolean | null>(null);
@@ -163,11 +164,11 @@ export function ProfilePage({ id }: { id: string }) {
               <CopyUsername username={username} className="kt-profile-user" />
             </div>
             <div className="kt-stats">
-              <button type="button" onClick={() => setList("followed")}>
+              <button type="button" onClick={() => openList("followed")}>
                 <strong>{compactNumber(stats.data?.following ?? 0, locale)}</strong>
                 <span>{t("Following")}</span>
               </button>
-              <button type="button" onClick={() => setList("followers")}>
+              <button type="button" onClick={() => openList("followers")}>
                 <strong>
                   {compactNumber(stats.data?.followers ?? p?.followers_count ?? 0, locale)}
                 </strong>
@@ -347,18 +348,6 @@ export function ProfilePage({ id }: { id: string }) {
           </button>
         )}
       </div>
-      <FollowListSheet
-        userId={id}
-        selfId={data.self.id}
-        tab={list}
-        onTab={setList}
-        onClose={() => setList(null)}
-        title={p?.username || name}
-        counts={{
-          following: stats.data?.following ?? 0,
-          followers: stats.data?.followers ?? p?.followers_count ?? 0,
-        }}
-      />
       <ProfilePreview id={more} onClose={() => setMore(null)} />
       <Dialog open={edit} onOpenChange={setEdit}>
         <DialogContent className="kt-dialog kt-edit-dialog">

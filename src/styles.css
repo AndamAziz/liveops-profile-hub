@@ -5031,3 +5031,23 @@ html.kt-land .kt-sheet-overlay{background:oklch(0 0 0/.25)}
 .kt-follow-error{margin:8px 0 0;color:#ff6b81;font-size:13px}
 .kt-follow-menu .kt-alerts{padding-top:6px}
 .kt-follow-btn{width:auto;min-width:100px;max-width:132px;padding:0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Follow lists as their own page, TikTok style (owner: not a sheet rising from the bottom) */
+.kt-follow-page{display:flex;flex-direction:column;min-height:100%;max-width:640px;margin:0 auto;width:100%}
+.kt-follow-head{position:sticky;top:0;z-index:4;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;height:52px;padding:0 6px;background:var(--background,#0b0b10)}
+.kt-follow-head h1{margin:0;text-align:center;font-size:17px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kt-follow-head button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:#fff}
+.kt-follow-head button:active{background:oklch(1 0 0 / .08)}
+.kt-follow-page .kt-follow-top{position:sticky;top:52px;z-index:3;margin:0;padding:0 16px 10px;background:var(--background,#0b0b10)}
+.kt-follow-page .kt-follow-top .kt-follow-tabs{margin:0 -16px 12px;padding-top:0;background:var(--background,#0b0b10)}
+.kt-follow-page .kt-follow-list{padding:0 16px calc(16px + var(--kt-safe-b));min-height:0}
+.kt-follow-page .kt-follow-menu-wrap{z-index:90}
+.kt-follow-page .kt-follow-menu{max-width:620px;width:100%;margin:0 auto}
+@media (max-width:899.98px){
+  .kt-app:has(.kt-follow-page) .kt-tabbar{display:none}
+  .kt-app:has(.kt-follow-page) .kt-main{padding-bottom:0}
+}
+.kt-follow-who small{align-items:center}
+.kt-follow-who small .level-badge{flex-shrink:0;height:16px;min-width:28px;font-size:9.5px}
+.kt-follow-who small > span[dir]{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.kt-follow-who small > span[dir]{flex:0 1 auto;min-width:4ch}
+.kt-follow-who small > em:not(.kt-follow-new){flex:0 100 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}

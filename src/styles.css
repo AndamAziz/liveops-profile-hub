@@ -5235,3 +5235,14 @@ html.kt-land .kt-sheet-overlay{background:oklch(0 0 0/.25)}
 .kt-co-soon h2{font-size:22px;font-weight:850}
 .kt-co-soon p{max-width:300px;font-size:14px;line-height:1.7;color:var(--muted-foreground)}
 .kt-co-soon .kt-co-cta{max-width:280px;margin-top:12px}
+/* Profile photo picker (Edit profile top) + add-photo badge on your own picture */
+.kt-avatar-edit{display:flex;align-items:center;gap:16px;padding:4px 0 6px}
+.kt-avatar-pick{position:relative;flex:none;cursor:pointer;border-radius:50%;-webkit-tap-highlight-color:transparent}
+.kt-avatar-pick.is-busy{opacity:.7;pointer-events:none}
+.kt-avatar-cam{position:absolute;inset-inline-end:-2px;bottom:-2px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--kt-grad,#fe2c55);color:#fff;border:3px solid var(--background)}
+.kt-avatar-edit-text{display:grid;gap:4px;min-width:0}
+.kt-avatar-edit-text b{font-size:15px}
+.kt-avatar-edit-text small{font-size:12.5px;color:var(--muted-foreground)}
+.kt-avatar-remove{justify-self:start;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted-foreground);padding:4px 0;background:none;border:0}
+.kt-avatar-note{font-size:12.5px;font-weight:600}.kt-avatar-note.is-ok{color:#22c55e}.kt-avatar-note.is-bad{color:var(--destructive,#ef4444)}
+.kt-avatar-add{position:absolute;inset-inline-end:0;bottom:0;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--kt-grad,#fe2c55);color:#fff;border:3px solid var(--background);z-index:2}

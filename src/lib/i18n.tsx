@@ -1877,6 +1877,19 @@ const words: Record<string, [string, string]> = {
     "شراء العملات وسحب الأموال قريبًا.",
   ],
   "Back to wallet": ["گەڕانەوە بۆ جزدان", "العودة إلى المحفظة"],
+  "Change photo": ["گۆڕینی وێنە", "تغيير الصورة"],
+  "Add a profile photo": ["وێنەی پرۆفایل دابنێ", "أضف صورة الملف الشخصي"],
+  "Tap the picture to choose a photo": [
+    "دەست لە وێنەکە بدە بۆ هەڵبژاردنی وێنە",
+    "اضغط على الصورة لاختيار صورة",
+  ],
+  "Remove photo": ["لابردنی وێنە", "إزالة الصورة"],
+  "Photo saved": ["وێنەکە پاشەکەوت کرا", "تم حفظ الصورة"],
+  "Photo removed": ["وێنەکە لابرا", "تمت إزالة الصورة"],
+  "Could not save the photo. Tap Save.": [
+    "وێنەکە پاشەکەوت نەکرا. دەست لە پاشەکەوتکردن بدە.",
+    "تعذر حفظ الصورة. اضغط حفظ.",
+  ],
 };
 const Context = createContext({
   locale: "en" as Locale,

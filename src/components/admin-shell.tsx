@@ -1,7 +1,7 @@
 import { Link, Outlet, useNavigate, useRouter, useLocation } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { LogOut, ShieldCheck, ChevronRight, PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Brand } from "./brand";
 import { sections } from "./empty-section";
 import { Button } from "./ui/button";
@@ -47,6 +47,29 @@ export function AdminShell() {
     ? (sections[current.key]?.title ??
       (current.key in extra ? extra[current.key as keyof typeof extra].title : "Workspace"))
     : "Workspace";
+  // Phones show admin tables as cards: each cell carries its column name (data-label) for that.
+  const content = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = content.current;
+    if (!root) return;
+    const label = () => {
+      root.querySelectorAll("table.data-table").forEach((table) => {
+        const heads = Array.from(table.querySelectorAll("thead th")).map(
+          (th) => th.textContent?.trim() ?? "",
+        );
+        table.querySelectorAll("tbody tr").forEach((tr) => {
+          Array.from(tr.children).forEach((td, i) => {
+            const l = heads[i] ?? "";
+            if (td.getAttribute("data-label") !== l) td.setAttribute("data-label", l);
+          });
+        });
+      });
+    };
+    label();
+    const watch = new MutationObserver(label);
+    watch.observe(root, { childList: true, subtree: true, characterData: true });
+    return () => watch.disconnect();
+  }, []);
   async function signOut() {
     setLeaving(true);
     await queryClient.cancelQueries();
@@ -105,7 +128,15 @@ export function AdminShell() {
           </div>
         </div>
       </aside>
-      <div className="admin-content">
+      {open && (
+        <button
+          type="button"
+          className="sidebar-backdrop"
+          aria-label="Close navigation"
+          onClick={() => setOpen(false)}
+        />
+      )}
+      <div className="admin-content" ref={content}>
         <header className="topbar">
           <div className="breadcrumbs">
             <Button
@@ -117,8 +148,8 @@ export function AdminShell() {
             >
               {open ? <PanelLeftClose /> : <PanelLeftOpen />}
             </Button>
-            <span>{t("Admin console")}</span>
-            <ChevronRight size={14} />
+            <span className="crumb-root">{t("Admin console")}</span>
+            <ChevronRight size={14} className="crumb-root" />
             <strong>{t(title ?? "Admin console")}</strong>
           </div>
           <LanguagePicker />

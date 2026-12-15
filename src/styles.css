@@ -4442,3 +4442,36 @@ html.kt-land .kt-sheet-overlay{background:oklch(0 0 0/.25)}
 .kt-bluetick-need{font-size:13px;font-weight:700}
 .verify-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:#fe2c55;color:#fff;font-size:11px;margin-inline-start:6px}
 .verify-requests .level-event small{opacity:.65;font-weight:500}
+/* Admin on phones: a sticky top bar with the page name, a sidebar drawer over a backdrop, compact headings, a full-width search, and every data table as a list of cards (each cell labelled with its column through data-label, set by AdminShell), so nothing scrolls sideways. */
+.sidebar-backdrop{display:none}
+@media(max-width:700px){
+.topbar{position:sticky;top:0;z-index:15;height:56px;padding:0 10px 0 6px;gap:8px}
+.breadcrumbs{min-width:0;gap:6px}.breadcrumbs .crumb-root{display:none}.breadcrumbs strong{font-size:16px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidebar{width:min(290px,84vw);z-index:40;box-shadow:0 0 40px oklch(0 0 0 / .5)}
+.sidebar-backdrop{display:block;position:fixed;inset:0;z-index:39;border:0;background:oklch(0 0 0 / .55)}
+.operational-workspace,.workspace{padding:18px 14px 24px;min-height:0}
+.page-heading{flex-direction:column;align-items:flex-start;gap:10px;margin-bottom:18px}.page-heading h1{font-size:23px;margin:0}.page-heading p{max-width:none}
+.list-toolbar{flex-wrap:wrap;gap:8px;padding:12px 0}.list-search{max-width:none;flex:1 1 100%;order:-1}.list-count{font-size:12px}
+.list-pagination{flex-wrap:wrap;gap:8px;justify-content:center;padding:14px 0}
+.level-legend{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}.level-legend>div{flex-shrink:0}
+.admin-coin-grant{padding:14px;border-radius:14px}
+.level-event{flex-wrap:wrap;row-gap:10px}.level-event>div{min-width:0;flex:1 1 60%}.level-event>form,.level-event>span.flex,.level-event>button{flex:1 1 100%;justify-content:flex-end}
+.data-table-scroll{overflow:visible}
+.data-table,.data-table tbody,.data-table tr,.data-table td{display:block;width:100%}
+.data-table thead{display:none}
+.data-table{white-space:normal;font-size:13px}
+.data-table tbody{display:grid;gap:10px}
+.data-table tbody tr,.data-table tbody tr:hover{border:1px solid var(--border);border-radius:14px;padding:2px 14px;background:var(--card)}
+.data-table td{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);max-width:none;min-width:0;text-align:end;color:var(--foreground)}
+.data-table td:last-child{border-bottom:0}
+.data-table td::before{content:attr(data-label);flex-shrink:0;font-size:11px;color:var(--muted-foreground);text-align:start;text-transform:capitalize}
+.data-table td[data-label=""]::before{display:none}
+.data-table td:first-child{justify-content:flex-start;text-align:start;padding:12px 0 11px}
+.data-table td:first-child::before{display:none}
+.data-table td:first-child .user-name strong{font-size:15px}
+.data-table td>*{min-width:0}
+.data-table td .truncate{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.data-table .record-id{font-size:11px}
+.app-footer{display:none}
+.activity-dialog,.room-dialog{max-height:88svh;overflow-y:auto}
+}

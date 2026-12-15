@@ -5246,3 +5246,7 @@ html.kt-land .kt-sheet-overlay{background:oklch(0 0 0/.25)}
 .kt-avatar-remove{justify-self:start;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted-foreground);padding:4px 0;background:none;border:0}
 .kt-avatar-note{font-size:12.5px;font-weight:600}.kt-avatar-note.is-ok{color:#22c55e}.kt-avatar-note.is-bad{color:var(--destructive,#ef4444)}
 .kt-avatar-add{position:absolute;inset-inline-end:0;bottom:0;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--kt-grad,#fe2c55);color:#fff;border:3px solid var(--background);z-index:2}
+/* Video gifts start a little lower (40% instead of 30%), still full width; less of the clip covers the LIVE.
+   Phones skip the slow zoom and the full-screen blend layers, so the clip plays smoothly without stalling. */
+.kt-vgift{top:40%}
+@media (pointer:coarse){.kt-vgift-stage{animation:none;transform:none}.kt-vgift-shine,.kt-vgift-flash{display:none}}

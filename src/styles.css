@@ -5259,3 +5259,21 @@ html.kt-land{--kt-land-l:env(safe-area-inset-left,0px);--kt-land-r:env(safe-area
 html.kt-native.kt-land{--kt-land-l:0px;--kt-land-r:0px}
 .kt-kk.is-full{padding-left:max(16px,calc(var(--kt-land-l,0px) + 8px));padding-right:max(16px,calc(var(--kt-land-r,0px) + 6px))}
 html.kt-land .kt-room.is-land{left:var(--kt-land-l,0px);right:var(--kt-land-r,0px)}
+
+/* Konkan helpers: come back after going out, the "groups in your tiles" meter, green tiles that make a group, one-tap lay down. */
+.kt-kk-rejoin{display:flex;align-items:center;gap:10px;margin:6px 0;padding:10px 12px;border-radius:14px;background:oklch(0.22 0.03 150 / .85);border:1px solid oklch(0.85 0.13 85 / .45)}
+.kt-kk-rejoin>span{display:grid;gap:2px;flex:1;min-width:0}
+.kt-kk-rejoin b{font-size:14px;color:#fff}
+.kt-kk-rejoin small{font-size:12px;color:oklch(0.9 0.02 150 / .8)}
+.kt-kk-rejoin .kt-kk-btn{flex:none}
+.kt-kk-meter{display:flex;align-items:center;gap:8px;padding:2px 4px 6px;font-size:12px;color:oklch(0.95 0.02 90 / .85)}
+.kt-kk-meter>span{white-space:nowrap}
+.kt-kk-meter>i{position:relative;flex:1;height:7px;border-radius:99px;background:oklch(0 0 0 / .35);overflow:hidden}
+.kt-kk-meter>i>i{position:absolute;inset:0 auto 0 0;border-radius:inherit;background:linear-gradient(90deg,#ffd34d,#f4a300);transition:width .3s}
+.kt-kk-meter>b{font-variant-numeric:tabular-nums;color:#ffd34d}
+.kt-kk-meter.is-ok>i>i{background:linear-gradient(90deg,#3ddc84,#16a34a)}
+.kt-kk-meter.is-ok>b{color:#5ef09a}
+.kt-kk .kt-kk-card.is-hint:not(.is-back){box-shadow:inset 0 1px 0 #fff,0 0 0 2px #2ecc71,0 3px 8px oklch(0 0 0 / .35)}
+.kt-kk .kt-kk-btn.is-main.is-lay{color:#fff;background:linear-gradient(180deg,#4be08c,#1fa858 55%,#14803f);box-shadow:inset 0 1px 0 oklch(1 0 0 / .45),0 4px 14px oklch(0.7 0.17 150 / .5)}
+.kt-kk .kt-kk-pile.is-win .kt-kk-card:not(.is-back){box-shadow:inset 0 1px 0 #fff,0 0 0 3px #2ecc71,0 0 20px oklch(0.75 0.18 150 / .8)}
+.kt-kk .kt-kk-card.is-hint.is-wild:not(.is-back):not(.is-slot){box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1.5px #e0a91e,0 0 0 2px #2ecc71,0 3px 8px oklch(0 0 0 / .35)}

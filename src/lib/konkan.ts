@@ -655,6 +655,32 @@ export function removePlayer(prev: KonkanState, p: string): KonkanState {
   return s;
 }
 
+/** Tiles that must stay in the stock after dealing a player who comes back in the middle of a round. */
+export const REJOIN_STOCK_MIN = 6;
+/**
+ * Whether a player who went out (left the mic, missed three turns) can come back now: the game is
+ * still on, and either the round is over (they are dealt in with everyone) or the stock still holds
+ * a fresh hand for them. The 100 points for leaving stay.
+ */
+export function canRejoin(s: KonkanState, p: string) {
+  if (!s.players.includes(p) || !s.out.includes(p) || gameOver(s)) return false;
+  return roundOver(s) || s.stock.length >= HAND + REJOIN_STOCK_MIN;
+}
+/** A player who went out comes back: a fresh hand of 14 mid-round, or dealt in at the next round. */
+export function rejoinPlayer(prev: KonkanState, p: string): KonkanState {
+  if (!canRejoin(prev, p)) fail("cannot_rejoin");
+  const s = clone(prev);
+  s.out = s.out.filter((q) => q !== p);
+  s.timeouts[p] = 0;
+  if (!roundOver(s)) {
+    // A fresh hand opens again from the start (groups they laid before stay on the table).
+    s.hands[p] = s.stock.splice(0, HAND);
+    s.opened = s.opened.filter((q) => q !== p);
+    delete s.openValue[p];
+  }
+  return s;
+}
+
 /** A turn that ran out of time: the system draws and throws back a tile for the player. */
 export function timeoutTurn(prev: KonkanState): KonkanState {
   const p = currentPlayer(prev);
@@ -749,6 +775,8 @@ export type KonkanView = {
   need: number;
   took: Card | null;
   acted: boolean;
+  /** This person went out and may come back into the game now (additive). */
+  rejoin?: boolean;
 };
 export function viewFor(s: KonkanState, me: string): KonkanView {
   const isPlayer = s.players.includes(me) && !s.out.includes(me);
@@ -781,6 +809,7 @@ export function viewFor(s: KonkanState, me: string): KonkanView {
     need: isPlayer ? openNeed(s, me) : OPEN_MIN,
     took: currentPlayer(s) === me ? s.took : null,
     acted: currentPlayer(s) === me ? s.acted : false,
+    rejoin: canRejoin(s, me),
   };
 }
 

@@ -24,6 +24,7 @@ import { Avatar } from "./avatar";
 import { KonkanBadge } from "./konkan-level";
 import { authenticatedApi } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
+import { RACK_COLS, moveInRack, sortedRack, syncRack, type Rack } from "@/lib/konkan-rack";
 import { enterLandscape, exitLandscape, onFullscreenLeft } from "@/lib/landscape";
 import {
   OPEN_MIN,
@@ -32,7 +33,6 @@ import {
   isJoker,
   meldInfo,
   rankOf,
-  sortHand,
   suitOf,
   type Card,
   type KonkanView,
@@ -136,10 +136,10 @@ export function PlayingCard({
   style,
 }: {
   card: Card | null;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg";
   selected?: boolean;
   onClick?: (() => void) | undefined;
-  onPointerDown?: ((e: ReactPointerEvent<HTMLButtonElement>) => void) | undefined;
+  onPointerDown?: ((e: ReactPointerEvent<HTMLElement>) => void) | undefined;
   dragging?: boolean;
   style?: React.CSSProperties;
 }) {
@@ -170,7 +170,9 @@ export function PlayingCard({
       {body}
     </button>
   ) : (
-    <span className={cls}>{body}</span>
+    <span className={cls} style={style}>
+      {body}
+    </span>
   );
 }
 
@@ -562,24 +564,46 @@ function Table({
   const { t } = useI18n();
   const me = view.players.find((p) => p.id === selfId);
   const opened = Boolean(me?.opened);
-  // The rack keeps the player's own order: tiles they drag stay put, a new tile joins at the end.
-  const [order, setOrder] = useState<Card[]>(() => sortHand(view.hand ?? [], sortBy));
+  // The rack keeps the player's own places: tiles they move stay put, a new tile goes where it
+  // was dropped (or to the first free place). Kept per game and round on this device.
+  const rackKey = `kt-kk-rack:${game.id}:${view.round}`;
+  const [rack, setRack] = useState<Rack>(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(rackKey) ?? "null") as Rack | null;
+      if (Array.isArray(saved)) return syncRack(saved, view.hand ?? []);
+    } catch {
+      /* a broken copy is ignored */
+    }
+    return sortedRack(view.hand ?? [], sortBy);
+  });
+  const dropAt = useRef<number | null>(null);
   const handKey = (view.hand ?? []).join(",");
   useEffect(() => {
-    const h = view.hand ?? [];
-    setOrder((o) => {
-      const kept = o.filter((c) => h.includes(c));
-      return [...kept, ...h.filter((c) => !kept.includes(c))];
-    });
+    setRack((r) => syncRack(r, view.hand ?? [], dropAt.current));
+    dropAt.current = null;
   }, [handKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const hand = useMemo(() => {
-    const out = new Set(staged.flat());
-    return order.filter((c) => !out.has(c));
-  }, [order, staged]);
-  const [dragging, setDragging] = useState<{ card: Card; dx: number; dy: number } | null>(null);
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(rackKey, JSON.stringify(rack));
+    } catch {
+      /* private mode */
+    }
+  }, [rack, rackKey]);
+  const out = useMemo(() => new Set(staged.flat()), [staged]);
+  const [drag, setDrag] = useState<{ key: string; dx: number; dy: number } | null>(null);
   const dragged = useRef(false);
-  /** Drag a tile to another place on the rack (a short tap still selects it). */
-  const dragTile = (e: ReactPointerEvent<HTMLButtonElement>, card: Card) => {
+  const canDraw = myTurn && view.phase === "draw" && !busy;
+  const canThrow = myTurn && view.phase === "play" && !busy;
+  /**
+   * Drags a tile, the deck or the pile (a short tap still works as a tap). Tiles move between
+   * the rack's places or onto the pile to throw them; the deck or pile dropped on the rack takes
+   * that tile into the place under the finger.
+   */
+  const startDrag = (
+    e: ReactPointerEvent<HTMLElement>,
+    key: string,
+    drop: (target: Element | null) => void,
+  ) => {
     if (e.button !== 0) return;
     const sx = e.clientX;
     const sy = e.clientY;
@@ -594,34 +618,45 @@ function Table({
       if (!moved && Math.hypot(dx, dy) < 8) return;
       moved = true;
       ev.preventDefault();
-      setDragging({ card, dx: turned ? dy : dx, dy: turned ? -dx : dy });
+      setDrag({ key, dx: turned ? dy : dx, dy: turned ? -dx : dy });
     };
     const up = (ev: PointerEvent) => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
-      setDragging(null);
-      if (!moved) return;
+      setDrag(null);
+      if (!moved || ev.type === "pointercancel") return;
       dragged.current = true;
       setTimeout(() => (dragged.current = false), 60);
-      const target = document
-        .elementFromPoint(ev.clientX, ev.clientY)
-        ?.closest<HTMLElement>(".kt-kk-hand [data-card]");
-      const to = target ? Number(target.dataset["card"]) : null;
-      setOrder((o) => {
-        const from = o.indexOf(card);
-        if (from < 0 || to === card) return o;
-        const rest = o.filter((c) => c !== card);
-        if (to === null) return [...rest, card];
-        const at = rest.indexOf(to);
-        rest.splice(o.indexOf(to) > from ? at + 1 : at, 0, card);
-        return rest;
-      });
+      drop(document.elementFromPoint(ev.clientX, ev.clientY));
     };
     window.addEventListener("pointermove", move, { passive: false });
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
   };
+  const slotOf = (el: Element | null) => {
+    const s = el?.closest<HTMLElement>(".kt-kk-hand [data-slot]");
+    return s ? Number(s.dataset["slot"]) : null;
+  };
+  const dragTile = (e: ReactPointerEvent<HTMLElement>, card: Card) =>
+    startDrag(e, `c${card}`, (el) => {
+      if (el?.closest("[data-drop='discard']")) {
+        if (canThrow) void run({ action: "discard", card });
+        return;
+      }
+      const to = slotOf(el);
+      if (to !== null) setRack((r) => moveInRack(r, card, to));
+    });
+  const dragPile = (e: ReactPointerEvent<HTMLElement>, action: "draw" | "take") => {
+    if (!canDraw) return;
+    startDrag(e, action, (el) => {
+      if (!el?.closest(".kt-kk-hand")) return;
+      dropAt.current = slotOf(el);
+      void run({ action });
+    });
+  };
+  const lift = (key: string) =>
+    drag?.key === key ? { style: { translate: `${drag.dx}px ${drag.dy}px` } } : {};
   const play = myTurn && view.phase === "play";
   const sel = selected.length ? meldInfo(selected) : null;
   const stagedValue = staged.reduce((s, m) => s + (meldInfo(m)?.value ?? 0), 0);
@@ -674,28 +709,43 @@ function Table({
       <div className="kt-kk-piles">
         <button
           type="button"
-          className={`kt-kk-pile ${myTurn && view.phase === "draw" ? "is-go" : ""}`}
-          disabled={!myTurn || view.phase !== "draw" || busy}
-          onClick={() => void run({ action: "draw" })}
+          className={`kt-kk-pile ${canDraw ? "is-go" : ""}`}
+          disabled={!canDraw}
+          onPointerDown={(e) => dragPile(e, "draw")}
+          onClick={() => !dragged.current && void run({ action: "draw" })}
         >
-          <PlayingCard card={null} />
+          <PlayingCard card={null} size="lg" dragging={drag?.key === "draw"} {...lift("draw")} />
           <small>{view.stock}</small>
         </button>
         <button
           type="button"
-          className={`kt-kk-pile ${myTurn && view.phase === "draw" && view.discardTop !== null ? "is-go" : ""}`}
-          disabled={!myTurn || view.phase !== "draw" || view.discardTop === null || busy}
-          onClick={() => void run({ action: "take" })}
+          data-drop="discard"
+          className={`kt-kk-pile is-discard ${
+            canDraw && view.discardTop !== null ? "is-go" : ""
+          } ${canThrow ? "is-throw" : ""} ${drag?.key.startsWith("c") && canThrow ? "is-target" : ""}`}
+          disabled={canThrow ? selected.length !== 1 : !canDraw || view.discardTop === null}
+          onPointerDown={(e) => view.discardTop !== null && dragPile(e, "take")}
+          onClick={() => {
+            if (dragged.current) return;
+            if (canThrow && selected.length === 1)
+              return void run({ action: "discard", card: selected[0]! });
+            void run({ action: "take" });
+          }}
         >
           {view.discardTop === null ? (
-            <span className="kt-kk-card is-md is-slot" />
+            <span className="kt-kk-card is-lg is-slot" />
           ) : (
-            <PlayingCard card={view.discardTop} />
+            <PlayingCard
+              card={view.discardTop}
+              size="lg"
+              dragging={drag?.key === "take"}
+              {...lift("take")}
+            />
           )}
-          <small>{t("Pile")}</small>
+          <small>{canThrow ? t("Throw here") : t("Pile")}</small>
         </button>
-        {hint && <p className={`kt-kk-turnhint ${busy ? "is-busy" : ""}`}>{hint}</p>}
       </div>
+      {hint && <p className={`kt-kk-turnhint ${busy ? "is-busy" : ""}`}>{hint}</p>}
 
       {view.hand && (
         <div className="kt-kk-mine">
@@ -722,22 +772,23 @@ function Table({
               )}
             </div>
           )}
-          <div className="kt-kk-hand">
-            {hand.map((c) => (
-              <PlayingCard
-                key={c}
-                card={c}
-                selected={selected.includes(c)}
-                dragging={dragging?.card === c}
-                {...(dragging?.card === c
-                  ? { style: { translate: `${dragging.dx}px ${dragging.dy}px` } }
-                  : {})}
-                onPointerDown={(e) => dragTile(e, c)}
-                onClick={() => {
-                  if (dragged.current) return;
-                  setSelected((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]));
-                }}
-              />
+          <div className="kt-kk-hand" style={{ ["--cols" as string]: RACK_COLS }}>
+            {rack.map((c, i) => (
+              <span key={i} className="kt-kk-slot" data-slot={i}>
+                {c !== null && !out.has(c) && (
+                  <PlayingCard
+                    card={c}
+                    selected={selected.includes(c)}
+                    dragging={drag?.key === `c${c}`}
+                    {...lift(`c${c}`)}
+                    onPointerDown={(e) => dragTile(e, c)}
+                    onClick={() => {
+                      if (dragged.current) return;
+                      setSelected((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]));
+                    }}
+                  />
+                )}
+              </span>
             ))}
           </div>
           <div className="kt-kk-actions">
@@ -748,7 +799,7 @@ function Table({
               onClick={() => {
                 const next = sortBy === "suit" ? "rank" : "suit";
                 setSortBy(next);
-                setOrder(sortHand(view.hand ?? [], next));
+                setRack(sortedRack(view.hand ?? [], next));
               }}
             >
               <ArrowDownUp size={16} />

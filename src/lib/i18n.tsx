@@ -44,6 +44,7 @@ const words: Record<string, [string, string]> = {
   ],
   Cards: ["کارت", "أوراق"],
   "Throw card": ["فڕێدان", "ارمِ"],
+  "Throw here": ["فڕێدان بۆ ئێرە", "ارمِ هنا"],
   "Fewest penalty points wins · for fun only": [
     "کەمترین خاڵی سزا دەباتەوە · تەنها بۆ خۆشی",
     "الأقل نقاطاً يفوز · للمتعة فقط",

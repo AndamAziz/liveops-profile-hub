@@ -4688,3 +4688,57 @@ html.kt-land .kt-sheet-overlay{background:oklch(0 0 0/.25)}
   html.kt-land .kt-kk.is-full .kt-kk-player .kt-kk-ring { grid-row: 1 / 3; }
   html.kt-land .kt-kk.is-full .kt-kk-player .kt-kk-pname { justify-content: flex-start; }
 }
+/* Konkan table v2: draw and throw in the middle, a big two-row rack with fixed places */
+.kt-kk { max-height: min(92%, 800px); padding-inline: 8px; }
+.kt-kk-melds { max-height: 34vh; min-height: 64px; align-content: flex-start; }
+.kt-kk-piles { justify-content: center; gap: 22px; padding: 4px 0 0; }
+.kt-kk-pile small { font-weight: 700; }
+.kt-kk-turnhint { flex: none; text-align: center; font-size: 12.5px; }
+.kt-kk-card.is-lg { width: 50px; height: 68px; border-radius: 7px; }
+.kt-kk-card.is-lg b { font-size: 28px; }
+.kt-kk-card.is-lg i { width: 7px; height: 7px; }
+.kt-kk-card.is-lg .kt-kk-back { width: 58%; }
+.kt-kk-pile.is-discard { border-radius: 10px; }
+.kt-kk-pile.is-throw .kt-kk-card { box-shadow: 0 0 0 2px oklch(1 0 0 / .55), 0 0 0 5px oklch(1 0 0 / .12); }
+.kt-kk-pile.is-throw .kt-kk-card.is-slot { background: oklch(1 0 0 / .06); box-shadow: inset 0 0 0 2px oklch(1 0 0 / .5); }
+.kt-kk-pile.is-throw small { color: #ffd34d; }
+.kt-kk-pile.is-throw:not(:disabled) .kt-kk-card, .kt-kk-pile.is-target .kt-kk-card { box-shadow: 0 0 0 2.5px #fe2c55, 0 0 18px oklch(0.65 0.24 15 / .7); }
+.kt-kk-pile.is-target { scale: 1.08; transition: scale .12s; }
+.kt-kk-pile .kt-kk-card.is-drag { scale: 1.08; }
+.kt-kk-hand, .kt-kk.is-full .kt-kk-hand, html.kt-land .kt-kk.is-full .kt-kk-hand { display: grid; grid-template-columns: repeat(var(--cols, 10), minmax(0, 1fr)); gap: 9px 3px; width: 100%; max-width: 620px; margin: 0 auto; padding: 8px 7px 12px; box-sizing: border-box; flex-wrap: nowrap; }
+.kt-kk-slot { position: relative; container-type: inline-size; aspect-ratio: 50 / 70; border-radius: 6px; background: oklch(0 0 0 / .1); box-shadow: inset 0 1px 2px oklch(0 0 0 / .18); }
+.kt-kk-slot > .kt-kk-card, .kt-kk-slot > .kt-kk-card.is-md { position: absolute; inset: 0; width: 100%; height: 100%; }
+.kt-kk-slot > .kt-kk-card b { font-size: 56cqw; }
+.kt-kk-slot > .kt-kk-card i { width: 14cqw; height: 14cqw; margin-top: 6cqw; }
+.kt-kk-slot > .kt-kk-card.is-drag { z-index: 6; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .kt-kk.is-full .kt-kk-melds { min-height: 48px; max-height: none; }
+  .kt-kk.is-full .kt-kk-piles { gap: 16px; padding: 0; }
+  .kt-kk.is-full .kt-kk-card.is-lg { width: 42px; height: 58px; }
+  .kt-kk.is-full .kt-kk-card.is-lg b { font-size: 24px; }
+  .kt-kk.is-full .kt-kk-mine { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+  .kt-kk.is-full .kt-kk-staged { grid-column: 1 / -1; }
+  .kt-kk.is-full .kt-kk-hand { max-width: min(100%, 560px); }
+  .kt-kk.is-full .kt-kk-actions { flex-direction: column; flex-wrap: nowrap; }
+}
+@media (orientation: portrait) {
+  html.kt-land .kt-kk.is-full .kt-kk-melds { min-height: 48px; max-height: none; }
+  html.kt-land .kt-kk.is-full .kt-kk-piles { gap: 16px; padding: 0; }
+  html.kt-land .kt-kk.is-full .kt-kk-card.is-lg { width: 42px; height: 58px; }
+  html.kt-land .kt-kk.is-full .kt-kk-card.is-lg b { font-size: 24px; }
+  html.kt-land .kt-kk.is-full .kt-kk-mine { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+  html.kt-land .kt-kk.is-full .kt-kk-staged { grid-column: 1 / -1; }
+  html.kt-land .kt-kk.is-full .kt-kk-hand { max-width: min(100%, 560px); }
+  html.kt-land .kt-kk.is-full .kt-kk-actions { flex-direction: column; flex-wrap: nowrap; }
+}
+.kt-kk .kt-kk-hand .kt-kk-slot > .kt-kk-card { position: absolute; inset: 0; width: 100%; height: 100%; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .kt-kk.is-full .kt-kk-mine .kt-kk-hand { max-width: min(100%, 460px); margin: 0; justify-self: center; }
+  .kt-kk.is-full .kt-kk-table { gap: 6px; }
+  .kt-kk.is-full .kt-kk-turnhint { font-size: 11.5px; }
+}
+@media (orientation: portrait) {
+  html.kt-land .kt-kk.is-full .kt-kk-mine .kt-kk-hand { max-width: min(100%, 460px); margin: 0; justify-self: center; }
+  html.kt-land .kt-kk.is-full .kt-kk-table { gap: 6px; }
+  html.kt-land .kt-kk.is-full .kt-kk-turnhint { font-size: 11.5px; }
+}

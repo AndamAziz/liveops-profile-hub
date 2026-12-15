@@ -1,0 +1,95 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, waitFor } from "@testing-library/react";
+import { writeFileSync } from "node:fs";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const api = vi.fn();
+vi.mock("@/lib/community-queries", async (orig) => ({
+  ...(await orig<typeof import("@/lib/community-queries")>()),
+  authenticatedApi: (...args: unknown[]) => api(...args),
+}));
+vi.mock("@tanstack/react-router", async (orig) => ({
+  ...(await orig<typeof import("@tanstack/react-router")>()),
+  Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
+}));
+
+import { KonkanLayer, type KonkanGame } from "@/components/kt/konkan";
+
+const hand = [0, 1, 2, 13, 14, 15, 26, 27, 39, 40, 41, 104, 5, 18];
+function game(phase: "draw" | "play"): KonkanGame {
+  return {
+    id: "g1",
+    status: "playing",
+    version: 3,
+    createdBy: "me",
+    hostId: "me",
+    lobbyPlayers: ["me", "b"],
+    lobbyEndsAt: null,
+    turnEndsAt: new Date(Date.now() + 20000).toISOString(),
+    nextAt: null,
+    winners: [],
+    people: { me: { name: "Saman", avatar: null }, b: { name: "Farhad", avatar: null } },
+    view: {
+      round: 1,
+      rounds: [],
+      turn: "me",
+      phase,
+      stock: 63,
+      discardTop: 10,
+      discardCount: 1,
+      melds: [{ id: 1, owner: "b", cards: [48, 49, 50] }],
+      players: [
+        { id: "me", cards: 14, opened: false, total: 0, out: false, misses: 0 },
+        { id: "b", cards: 11, opened: true, total: 0, out: false, misses: 0 },
+      ],
+      hand,
+      took: null,
+      acted: false,
+    },
+  };
+}
+
+function setup(phase: "draw" | "play") {
+  api.mockImplementation((_p: string, body: { action: string }) =>
+    Promise.resolve({ serverTime: new Date().toISOString(), game: game(phase), body }),
+  );
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <KonkanLayer roomId="r1" selfId="me" canPlay onWin={() => {}} />
+    </QueryClientProvider>,
+  );
+}
+const sent = () => api.mock.calls.map((c) => (c[1] as { action: string }).action);
+
+describe("Konkan table", () => {
+  beforeEach(() => {
+    api.mockReset();
+    sessionStorage.clear();
+  });
+
+  it("shows the whole hand on a two-row rack with free places", async () => {
+    const { container } = setup("draw");
+    await waitFor(() => expect(container.querySelectorAll(".kt-kk-slot").length).toBe(20));
+    expect(container.querySelectorAll(".kt-kk-hand [data-card]").length).toBe(hand.length);
+    if (process.env["KK_SHOT"]) writeFileSync(process.env["KK_SHOT"], document.body.innerHTML);
+  });
+
+  it("draws from the deck in the middle with one tap", async () => {
+    const { container } = setup("draw");
+    await waitFor(() => expect(container.querySelector(".kt-kk-pile.is-go")).toBeTruthy());
+    fireEvent.click(container.querySelector(".kt-kk-pile")!);
+    await waitFor(() => expect(sent()).toContain("draw"));
+  });
+
+  it("throws the chosen tile with a tap on the pile", async () => {
+    const { container } = setup("play");
+    await waitFor(() =>
+      expect(container.querySelector(".kt-kk-hand [data-card='5']")).toBeTruthy(),
+    );
+    fireEvent.click(container.querySelector(".kt-kk-hand [data-card='5']")!);
+    fireEvent.click(container.querySelector("[data-drop='discard']")!);
+    await waitFor(() =>
+      expect(api.mock.calls.some((c) => c[1].action === "discard" && c[1].card === 5)).toBe(true),
+    );
+  });
+});

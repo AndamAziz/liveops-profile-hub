@@ -59,6 +59,7 @@ import {
   Maximize2,
   Minimize2,
   Dices,
+  Spade,
   ChevronLeft,
   Lock,
   LockOpen,
@@ -139,6 +140,7 @@ import { GiftScene, type SceneGift } from "./kt/gift-scene";
 import { VideoGiftScene } from "./kt/video-gift";
 import { FaceGiftScene } from "./kt/face-gift";
 import { DiceLayer, Die } from "./kt/dice-game";
+import { KonkanLayer, KONKAN_OPEN, type KonkanGame } from "./kt/konkan";
 import { mergeDiceRound, diceWinners, type DiceRound } from "@/lib/dice-game";
 import { isFaceGift } from "@/lib/face-gifts";
 import { preloadVideoGifts, VIDEO_GIFT_KEYS, videoGift } from "@/lib/video-gifts";
@@ -269,6 +271,8 @@ function roomSignalKeys(roomId: string | null) {
     if (["score_updated", "supporters_updated", "likes_updated", "dice_rolled"].includes(event))
       return [];
     if (event === "gift_sent") return roomId ? [["community-room", roomId, "extras"]] : [];
+    // The Konkan table changed: re-read only the game (hands come back to their owner only).
+    if (event === "konkan") return roomId ? [["konkan", roomId]] : [];
     const room: QueryKey = roomId ? ["community-room", roomId] : ["community-room"];
     if (event === "changed") return [room, ["community-viewers"]];
     return [room, ["community-inbox"]];
@@ -1853,6 +1857,22 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     ]);
   }, []);
   const onDiceDone = useCallback(() => setDice(null), []);
+  /** A finished Konkan game: one chat line naming the winner(s). */
+  const onKonkanWin = useCallback((game: KonkanGame) => {
+    const first = game.winners[0];
+    if (!first) return;
+    pushFeed([
+      {
+        id: `konkan-${game.id}`,
+        kind: "konkanwin",
+        at: Date.now(),
+        userId: first,
+        name: game.winners.map((w) => game.people[w]?.name ?? "").join(" · "),
+        avatar: game.people[first]?.avatar ?? null,
+        level: null,
+      },
+    ]);
+  }, []);
   const selectOnStage = (id: string) => {
     if (id && id === selfId && !p.is_host && mySeat?.status === "active") return setSheet("seat");
     if (!id || id === selfId) return;
@@ -2330,6 +2350,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               onDone={onDiceDone}
             />
           )}
+
+          <KonkanLayer roomId={roomId} selfId={selfId} canPlay={canDice} onWin={onKonkanWin} />
 
           <section
             ref={chatBox}
@@ -2890,6 +2912,10 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                     setSheet("");
                     rollDice();
                   },
+                  onKonkan: () => {
+                    setSheet("");
+                    window.dispatchEvent(new Event(KONKAN_OPEN));
+                  },
                 }
               : {})}
             onLeavePk={
@@ -2937,6 +2963,10 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             onDice={() => {
               setSheet("");
               rollDice();
+            }}
+            onKonkan={() => {
+              setSheet("");
+              window.dispatchEvent(new Event(KONKAN_OPEN));
             }}
             seatOnly
             onLeaveSeat={
@@ -3256,6 +3286,13 @@ function FeedRow({
             </em>
           )}
         </span>
+      </div>
+    );
+  if (line.kind === "konkanwin")
+    return (
+      <div className="kt-room-line is-match is-result is-dice">
+        <Spade size={14} />
+        <span>{t("{name} won Konkan").replace("{name}", line.name)}</span>
       </div>
     );
   if (line.kind === "dicewin")
@@ -5326,6 +5363,7 @@ function RoomSettings({
   onLeavePk,
   onLeaveSeat,
   onDice,
+  onKonkan,
   seatOnly = false,
 }: {
   roomId: string;
@@ -5350,6 +5388,8 @@ function RoomSettings({
   onLeaveSeat?: (() => Promise<void>) | undefined;
   /** Host or mic guest: roll the stage dice game's two dice. */
   onDice?: (() => void) | undefined;
+  /** Host or mic guest: start (or join) the stage Konkan card game. */
+  onKonkan?: (() => void) | undefined;
 }) {
   const { t } = useI18n();
   const media = useStageState(roomId);
@@ -5444,6 +5484,18 @@ function RoomSettings({
             <small>{t("Roll two dice · the highest total wins")}</small>
           </span>
           <b className="kt-dice-start-go">{t("Roll")}</b>
+        </button>
+      )}
+      {onKonkan && (
+        <button type="button" className="kt-dice-start is-konkan" onClick={onKonkan}>
+          <span className="kt-dice-start-ico" aria-hidden="true">
+            <Spade size={22} strokeWidth={2.1} />
+          </span>
+          <span className="kt-dice-start-text">
+            <strong>{t("Konkan")}</strong>
+            <small>{t("Card game for 2–4 people on the stage")}</small>
+          </span>
+          <b className="kt-dice-start-go">{t("Play")}</b>
         </button>
       )}
       {seatOnly && onLeaveSeat && (

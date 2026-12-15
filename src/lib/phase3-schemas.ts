@@ -42,6 +42,7 @@ export const liveEventNames = [
   "match_declined",
   "likes_updated",
   "dice_rolled",
+  "konkan",
 ] as const;
 export const hostBattleActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("invite"), roomId: z.uuid(), targetRoomId: z.uuid() }).strict(),

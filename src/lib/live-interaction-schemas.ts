@@ -99,6 +99,36 @@ export const interactionSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("viewer_ranking"), roomId: id }).strict(),
   /** The stage dice game: the host or a mic guest rolls two dice (once per round). */
   z.object({ op: z.literal("dice"), roomId: id }).strict(),
+  /** The stage Konkan card game (host and mic guests play; everyone may read the table). */
+  z
+    .object({
+      op: z.literal("konkan"),
+      roomId: id,
+      action: z.enum([
+        "state",
+        "create",
+        "join",
+        "leave",
+        "start",
+        "stop",
+        "draw",
+        "take",
+        "return",
+        "lay",
+        "add",
+        "swap",
+        "discard",
+      ]),
+      melds: z
+        .array(z.array(z.number().int().min(0).max(105)).min(3).max(14))
+        .min(1)
+        .max(6)
+        .optional(),
+      meld: z.number().int().positive().optional(),
+      cards: z.array(z.number().int().min(0).max(105)).min(1).max(14).optional(),
+      card: z.number().int().min(0).max(105).optional(),
+    })
+    .strict(),
   /** A device's LIVE sound report (what it hears from each mic, how the phone plays it). */
   z
     .object({

@@ -1,7 +1,7 @@
 /** A system line in the chat: someone joined, liked, shared, sent a gift, or a match began. */
 export type FeedLine = {
   id: string;
-  kind: "join" | "like" | "share" | "gift" | "match" | "result" | "level" | "dice" | "dicewin";
+  kind: "join" | "like" | "share" | "gift" | "match" | "result" | "level" | "dice" | "dicewin" | "konkanwin";
   at: number;
   userId: string;
   name: string;

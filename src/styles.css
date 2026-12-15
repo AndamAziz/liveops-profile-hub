@@ -5080,3 +5080,12 @@ html.kt-land .kt-sheet-overlay{background:oklch(0 0 0/.25)}
 .kt-person-at{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:oklch(1 0 0/.1);color:var(--foreground)}
 .kt-person-at svg{width:21px;height:21px}
 .kt-person.is-tt .kt-person-cta{margin-top:18px}
+/* "Full screen" with people on the mic (StageView "duo"), TikTok style: equal tall tiles, host first. 2 people side by side 9:16, 3 = host tall on the left and two stacked on the right, 4 = 2×2, 5–6 = 3×2, then 3×3 / 3×4 squares; back to full screen when the last guest leaves. */
+.kt-stage.is-tiktok.is-layout-duo .kt-stage-grid{grid-template-columns:repeat(var(--g-cols,2),minmax(0,1fr));gap:4px}
+.kt-stage.is-tiktok.is-layout-duo .kt-stage-grid>.kt-tile,.kt-stage.is-tiktok.is-layout-duo .kt-stage-grid>.kt-tile:nth-child(-n+2){grid-column:auto;grid-row:auto;aspect-ratio:var(--d-aspect,9/16);border-radius:8px;background:oklch(0.22 0.02 270)}
+.kt-stage.is-tiktok.is-layout-duo[data-people="3"] .kt-stage-grid{grid-template-rows:1fr 1fr}
+.kt-stage.is-tiktok.is-layout-duo[data-people="3"] .kt-stage-grid>.kt-tile:first-child{grid-row:span 2}
+.kt-stage.is-tiktok.is-layout-duo[data-people="3"] .kt-stage-grid>.kt-tile:not(:first-child){aspect-ratio:auto;min-height:0}
+.kt-stage.is-tiktok.is-layout-duo .kt-stage-grid>.kt-tile .kt-tile-avatar .kt-avatar,.kt-stage.is-tiktok.is-layout-duo .kt-stage-grid>.kt-tile:nth-child(-n+2) .kt-tile-avatar .kt-avatar{width:min(84px,40cqw) !important;height:min(84px,40cqw) !important;font-size:min(30px,14cqw) !important}
+.kt-stage.is-tiktok.is-layout-duo .kt-stage-grid>.kt-tile.is-speaking{border-color:oklch(0.8 0.13 200);box-shadow:0 0 0 1.5px oklch(0.8 0.13 200/.8)}
+.kt-stage.is-tiktok.is-layout-duo .kt-stage-grid>.kt-tile:nth-child(-n+2):has(.kt-tile-own) .kt-tile-label{bottom:4px}

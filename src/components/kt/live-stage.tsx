@@ -263,13 +263,29 @@ export function LiveStage({
     micWanted.current = false;
     await r?.localParticipant.setMicrophoneEnabled(false).catch(() => {});
   }
+  // One "mic on" at a time: the seat, the Settings switch and the mic guard could otherwise
+  // start it twice at once, and LiveKit may then drop the publication it was still making.
+  const micStarting = useRef<Promise<void> | null>(null);
   async function enableMic(r: Room | null) {
     if (!r) return;
     micWanted.current = true;
+    if (micStarting.current) return micStarting.current;
+    const run = startMic(r).finally(() => {
+      micStarting.current = null;
+    });
+    micStarting.current = run;
+    return run;
+  }
+  async function startMic(r: Room) {
     // iPhone: leave the "playback" session first, or Safari refuses or silences the mic.
     const release = armMic(roomId);
     try {
       await r.localParticipant.setMicrophoneEnabled(true);
+      // Switched off (or host-muted) while it was starting: leave it off.
+      if (!micWanted.current) {
+        await r.localParticipant.setMicrophoneEnabled(false).catch(() => {});
+        return;
+      }
       setMicError(null);
       // The noise filter goes on in the background; the mic already sends meanwhile.
       const lk = sdk.current;
@@ -351,7 +367,27 @@ export function LiveStage({
         })
         .on(E.AudioPlaybackStatusChanged, () => setBlocked(!r.canPlaybackAudio))
         .on(E.ParticipantPermissionsChanged, (_prev, who) => {
-          if (who === r.localParticipant) setPermissions((v) => v + 1);
+          if (who !== r.localParticipant) return;
+          setPermissions((v) => v + 1);
+          pendingActions.current.push(`perm:${who.permissions?.canPublish ? "on" : "off"}`);
+        })
+        .on(E.Reconnecting, () => pendingActions.current.push("rtc-reconnecting"))
+        .on(E.Reconnected, () => pendingActions.current.push("rtc-reconnected"))
+        .on(E.LocalTrackUnpublished, (pub) => {
+          // A mic that disappears while the person means to be heard: note it for the sound
+          // report and bring it back at once instead of waiting for the next guard check.
+          if (pub.source !== lk.Track.Source.Microphone || !micWanted.current) return;
+          pendingActions.current.push("mic-gone");
+          setTimeout(() => {
+            if (
+              micWanted.current &&
+              !hostMutedRef.current &&
+              room.current === r &&
+              r.localParticipant.permissions?.canPublish &&
+              !r.localParticipant.getTrackPublication(lk.Track.Source.Microphone)?.track
+            )
+              void enableMic(r).then(() => pendingActions.current.push("mic-enable"));
+          }, 600);
         })
         .on(E.Disconnected, (reason) => {
           if (disposed) return;
@@ -674,7 +710,7 @@ export function LiveStage({
   const [oldApp, setOldApp] = useState(false);
   useEffect(() => {
     if (!publishing || typeof navigator === "undefined") return;
-    if (!androidAppBelow(navigator.userAgent, "1.0.10")) return;
+    if (!androidAppBelow(navigator.userAgent, "1.0.12")) return;
     if (sessionStorage.getItem("kt-old-app-note")) return;
     setOldApp(true);
   }, [publishing]);

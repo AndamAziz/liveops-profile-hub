@@ -485,18 +485,25 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * WebView may play the LIVE on the media stream even in call mode: a media volume of 0 would
-     * leave the host hearing nobody while everyone hears them. Raise it to half when it is off.
+     * WebView may play the LIVE on the media stream or the call stream once the microphone is
+     * live. Many phones keep the call volume very low (1 of 11 was common in the sound reports),
+     * so everyone on the mic sounded silent: a volume under 30% is raised to 60% when the mic
+     * starts. A microphone Android left muted after a phone call is switched back on.
      */
     private void ensureAudible(AudioManager am) {
         try {
             for (int stream : new int[] {AudioManager.STREAM_MUSIC, AudioManager.STREAM_VOICE_CALL}) {
                 int max = am.getStreamMaxVolume(stream);
-                if (max > 0 && am.getStreamVolume(stream) == 0)
-                    am.setStreamVolume(stream, Math.max(1, max / 2), AudioManager.FLAG_SHOW_UI);
+                if (max > 0 && am.getStreamVolume(stream) * 10 < max * 3)
+                    am.setStreamVolume(stream, Math.max(1, (max * 6 + 9) / 10), AudioManager.FLAG_SHOW_UI);
             }
         } catch (RuntimeException ignored) {
             // Do Not Disturb can refuse volume changes; nothing else to do.
+        }
+        try {
+            if (am.isMicrophoneMute()) am.setMicrophoneMute(false);
+        } catch (RuntimeException ignored) {
+            // Some phones refuse this without MODIFY_AUDIO_SETTINGS rights; nothing else to do.
         }
     }
 

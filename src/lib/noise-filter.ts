@@ -44,11 +44,16 @@ export function noiseFilterState() {
   return lastState;
 }
 
-/** Whether this device should run the filter (not iPhone/iPad, AudioWorklet available). */
+/**
+ * Whether this device should run the filter: computers only. iPhone/iPad keep Apple's own voice
+ * processing, and Android its built-in noise suppression: the sound reports showed Android
+ * mics with the filter sending silence 6.2% of the time (0.8% without it), mostly while the
+ * phone was busy (games on the stage), since its audio worklet starves on a busy phone.
+ */
 export function noiseFilterSupported(
   ua = typeof navigator === "undefined" ? "" : navigator.userAgent,
 ) {
-  if (/iPhone|iPad|iPod/.test(ua)) return false;
+  if (/iPhone|iPad|iPod|Android/.test(ua)) return false;
   if (/Macintosh/.test(ua) && typeof navigator !== "undefined" && navigator.maxTouchPoints > 1)
     return false;
   return typeof AudioWorkletNode !== "undefined";

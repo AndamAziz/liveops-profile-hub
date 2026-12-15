@@ -3,8 +3,9 @@ import type { Locale } from "./i18n";
 /**
  * Kurd Tik's own Coins & Gifts Policy (the /coins-policy page), in the app's three languages.
  * Written for how Kurd Tik really works: coins come from Kurd Tik or an approved reseller,
- * they are never money and are never cashed out, receivers keep the gift price minus the
- * app's share, and the minimum age is 18. Keep every statement true of the app.
+ * bought coins never turn back into money, only gift coins received can be cashed out through
+ * Kurd Tik's Cash out (waiting time, minimum, weekly limit and price on that page, ID checked the
+ * first time), receivers keep the gift price minus the app's share, and the minimum age is 18. Keep every statement true of the app.
  */
 export type PolicySection = { title: string; text?: string[]; list?: string[] };
 export type PolicyDoc = {
@@ -26,7 +27,7 @@ const en: PolicyDoc = {
   shortTitle: "In short",
   short: [
     "You must be 18 or older to get coins, send gifts or receive them.",
-    "Coins are not money. They cannot be cashed out or exchanged for money, and they only work inside Kurd Tik.",
+    "Coins are not money and only work inside Kurd Tik. Bought coins cannot be turned back into money; only coins you receive as gifts can be cashed out, through Cash out in your Wallet.",
     "Get coins only from Kurd Tik or from an approved reseller listed in your Wallet.",
     "A gift is spent the moment you send it and cannot be refunded.",
     "The person who receives a gift gets its coins minus the app's share, and can use them to send gifts.",
@@ -48,10 +49,10 @@ const en: PolicyDoc = {
       ],
     },
     {
-      title: "3. Coins are not money",
+      title: "3. Coins and money",
       list: [
-        "Coins have no value in money and are not a currency, a deposit or a savings account.",
-        "Coins cannot be cashed out, withdrawn or exchanged for money, goods or services, by Kurd Tik or by anyone else.",
+        "Coins are not a currency, a deposit or a savings account, and they only work inside Kurd Tik.",
+        "Coins you bought or were given cannot be turned back into money, goods or services. Only coins you received as gifts can be cashed out, and only through Kurd Tik's Cash out in your Wallet, under the rules in section 6. Nobody else may buy coins back from you.",
         "Coins do not earn interest and do not belong to you as property: Kurd Tik gives you a personal, limited right to use them in the app.",
       ],
     },
@@ -80,7 +81,8 @@ const en: PolicyDoc = {
       title: "6. Receiving gifts",
       list: [
         "When someone sends you a gift, you receive its coins minus the app's share. The share in force is shown in your LIVE report.",
-        "Coins you receive can be used to send gifts, like any other coins. They cannot be turned into money.",
+        "Coins you receive as gifts can be used to send gifts, or cashed out through Cash out in your Wallet: only gift coins, after a waiting time, within the minimum amount, the weekly limit and the price shown on the Cash out page.",
+        "The first time you cash out, Kurd Tik checks your ID and the name must match it. For now the money is paid in cash and Kurd Tik contacts you on the phone number you give. You can cancel a request while it waits; if it is declined, the coins come back to your wallet. Kurd Tik may decline or hold a request that looks like fraud.",
         "If you were a guest on someone's mic, when the LIVE ends the host receives a share of the coins viewers gifted you in that LIVE (shown in the LIVE report).",
         "Kurd Tik may change the app's share. A change only applies to gifts sent after it.",
       ],
@@ -117,6 +119,7 @@ const en: PolicyDoc = {
         "Arranging gifts between accounts to fake popularity, rankings, PK results or levels, or using several accounts for this.",
         "Using bots, scripts or faults in the app to get coins, gifts, points or levels.",
         "Promising viewers money, prizes or anything outside the app in return for gifts.",
+        "Sending gifts between your own accounts, or with others, to turn bought or free coins into money.",
       ],
     },
     {
@@ -158,7 +161,7 @@ const ckb: PolicyDoc = {
   shortTitle: "بە کورتی",
   short: [
     "بۆ وەرگرتنی کۆین و ناردن و وەرگرتنی گیفت دەبێت تەمەنت ١٨ ساڵ یان زیاتر بێت.",
-    "کۆین پارە نییە. ناکرێتە پارە و ناگۆڕدرێتەوە بە پارە، و تەنها لە ناو کورد تیک بەکار دێت.",
+    "کۆین پارە نییە و تەنها لە ناو کورد تیک بەکار دێت. کۆینی کڕدراو ناکرێتەوە بە پارە؛ تەنها ئەو کۆینانەی بە گیفت وەریان دەگریت دەکرێنە پارە، لە ڕێگەی بەشی «وەرگرتنی پارە» لە جزدانەکەت.",
     "کۆین تەنها لە کورد تیک یان لە فرۆشیارێکی پەسەندکراو وەربگرە کە ناوی لە جزدانەکەتدایە.",
     "گیفت هەر کە نێردرا خەرج دەبێت و ناگەڕێتەوە.",
     "ئەو کەسەی گیفتی پێ دەگات، کۆینی گیفتەکە وەردەگرێت دوای لابردنی پشکی ئەپ، و دەتوانێت گیفتی پێ بنێرێت.",
@@ -180,10 +183,10 @@ const ckb: PolicyDoc = {
       ],
     },
     {
-      title: "٣. کۆین پارە نییە",
+      title: "٣. کۆین و پارە",
       list: [
-        "کۆین هیچ بەهایەکی پارەیی نییە و دراو یان پاشەکەوت یان هەژماری بانک نییە.",
-        "کۆین ناکرێتە پارە و ناکێشرێتەوە، و ناگۆڕدرێتەوە بە پارە یان کاڵا یان خزمەتگوزاری، نە لە لایەن کورد تیکەوە و نە لە لایەن هیچ کەسێکی ترەوە.",
+        "کۆین دراو یان پاشەکەوت یان هەژماری بانک نییە، و تەنها لە ناو کورد تیک بەکار دێت.",
+        "ئەو کۆینانەی کڕیوتن یان پێت دراون ناکرێنەوە بە پارە یان کاڵا یان خزمەتگوزاری. تەنها ئەو کۆینانەی بە گیفت وەرتگرتوون دەکرێنە پارە، ئەویش تەنها لە ڕێگەی «وەرگرتنی پارە»ی کورد تیک لە جزدانەکەت، بەپێی یاساکانی بەشی ٦. هیچ کەسێکی تر بۆی نییە کۆینت لێ بکڕێتەوە.",
         "کۆین قازانج ناهێنێت و موڵکی تۆ نییە: کورد تیک مافێکی کەسی و سنووردارت پێ دەدات کە لە ناو ئەپدا بەکاری بهێنیت.",
       ],
     },
@@ -212,7 +215,8 @@ const ckb: PolicyDoc = {
       title: "٦. وەرگرتنی گیفت",
       list: [
         "کاتێک کەسێک گیفتت بۆ دەنێرێت، کۆینی گیفتەکە وەردەگریت دوای لابردنی پشکی ئەپ. ڕێژەی ئێستای پشکی ئەپ لە ڕاپۆرتی لایڤەکەتدا دیارە.",
-        "ئەو کۆینانەی وەریان دەگریت وەک هەر کۆینێکی تر بۆ ناردنی گیفت بەکار دێن. ناکرێنە پارە.",
+        "ئەو کۆینانەی بە گیفت وەریان دەگریت بۆ ناردنی گیفت بەکار دێن، یان لە ڕێگەی «وەرگرتنی پارە» لە جزدانەکەت دەکرێنە پارە: تەنها کۆینی گیفت، دوای ماوەیەکی چاوەڕوانی، بەپێی کەمترین بڕ و سنووری هەفتانە و ئەو نرخەی لە پەڕەی «وەرگرتنی پارە» دیارە.",
+        "جاری یەکەم کە پارە وەردەگریت، کورد تیک ناسنامەکەت دەبینێت و دەبێت ناوەکە وەک ناسنامەکەت بێت. ئێستا پارەکە بە کاش دەدرێت و کورد تیک لەسەر ئەو ژمارە مۆبایلەی دەینووسیت پەیوەندیت پێوە دەکات. تا داواکارییەکە چاوەڕێیە دەتوانیت هەڵیبوەشێنیتەوە؛ ئەگەر ڕەت کرایەوە، کۆینەکان دەگەڕێنەوە بۆ جزدانەکەت. کورد تیک دەتوانێت داواکارییەک کە وەک ساختەکاری دەردەکەوێت ڕەت بکاتەوە یان ڕایبگرێت.",
         "ئەگەر لە سەر مایکی کەسێک گێست بوویت، کاتێک لایڤەکە کۆتایی دێت، لایڤچی بەشێک لەو کۆینانە وەردەگرێت کە بینەران لەو لایڤەدا بە گیفت بۆیان ناردوویت (لە ڕاپۆرتی لایڤدا دیارە).",
         "کورد تیک دەتوانێت پشکی ئەپ بگۆڕێت. گۆڕانکارییەکە تەنها بۆ ئەو گیفتانەیە کە دوای ئەو دەنێردرێن.",
       ],
@@ -249,6 +253,7 @@ const ckb: PolicyDoc = {
         "ڕێکخستنی گیفت لە نێوان هەژمارەکاندا بۆ دروستکردنی ناوبانگ یان ڕیزبەندی یان ئەنجامی پی کەی یان لیڤڵی ساختە، یان بەکارهێنانی چەند هەژمارێک بۆ ئەمە.",
         "بەکارهێنانی بۆت یان پرۆگرام یان هەڵەکانی ئەپ بۆ وەرگرتنی کۆین یان گیفت یان خاڵ یان لیڤڵ.",
         "بەڵێندان بە بینەران بە پارە یان خەڵات یان هەر شتێک لە دەرەوەی ئەپ لە بەرامبەر گیفتدا.",
+        "ناردنی گیفت لە نێوان هەژمارەکانی خۆتدا، یان لەگەڵ کەسانی تر، بۆ ئەوەی کۆینی کڕدراو یان بێبەرامبەر بکەیتە پارە.",
       ],
     },
     {
@@ -290,7 +295,7 @@ const ar: PolicyDoc = {
   shortTitle: "باختصار",
   short: [
     "يجب أن يكون عمرك ١٨ عامًا أو أكثر للحصول على العملات أو إرسال الهدايا أو استلامها.",
-    "العملات ليست نقودًا. لا يمكن صرفها أو استبدالها بالمال، وهي تعمل داخل كورد تيك فقط.",
+    "العملات ليست نقودًا وتعمل داخل كورد تيك فقط. لا يمكن تحويل العملات المشتراة إلى نقود؛ فقط العملات التي تستلمها كهدايا يمكن سحبها عبر «سحب الأموال» في محفظتك.",
     "احصل على العملات فقط من كورد تيك أو من بائع معتمد مذكور في محفظتك.",
     "تُستهلك الهدية لحظة إرسالها ولا يمكن استردادها.",
     "يحصل مستلم الهدية على عملاتها بعد خصم حصة التطبيق، ويمكنه استخدامها لإرسال الهدايا.",
@@ -312,10 +317,10 @@ const ar: PolicyDoc = {
       ],
     },
     {
-      title: "٣. العملات ليست نقودًا",
+      title: "٣. العملات والمال",
       list: [
-        "ليس للعملات أي قيمة نقدية، وهي ليست عملة ولا وديعة ولا حساب ادخار.",
-        "لا يمكن صرف العملات أو سحبها أو استبدالها بالمال أو السلع أو الخدمات، لا من كورد تيك ولا من أي شخص آخر.",
+        "العملات ليست عملة ولا وديعة ولا حساب ادخار، وتعمل داخل كورد تيك فقط.",
+        "لا يمكن تحويل العملات التي اشتريتها أو مُنحت لك إلى مال أو سلع أو خدمات. فقط العملات التي استلمتها كهدايا يمكن سحبها، وفقط عبر «سحب الأموال» من كورد تيك في محفظتك، وفق قواعد القسم ٦. لا يحق لأي شخص آخر شراء العملات منك.",
         "لا تدرّ العملات أي فائدة ولا تُعد ملكًا لك: يمنحك كورد تيك حقًا شخصيًا ومحدودًا لاستخدامها داخل التطبيق.",
       ],
     },
@@ -344,7 +349,8 @@ const ar: PolicyDoc = {
       title: "٦. استلام الهدايا",
       list: [
         "عندما يرسل لك أحدهم هدية، تحصل على عملاتها بعد خصم حصة التطبيق. تظهر النسبة المعمول بها في تقرير البث الخاص بك.",
-        "يمكن استخدام العملات التي تستلمها لإرسال الهدايا مثل أي عملات أخرى، ولا يمكن تحويلها إلى نقود.",
+        "يمكن استخدام العملات التي تستلمها كهدايا لإرسال الهدايا، أو سحبها عبر «سحب الأموال» في محفظتك: عملات الهدايا فقط، بعد مدة انتظار، وضمن الحد الأدنى والحد الأسبوعي والسعر الظاهر في صفحة سحب الأموال.",
+        "في أول عملية سحب يتحقق كورد تيك من هويتك ويجب أن يطابقها الاسم. يُدفع المال حاليًا نقدًا ويتواصل معك كورد تيك على رقم الهاتف الذي تكتبه. يمكنك إلغاء الطلب ما دام قيد الانتظار، وإذا رُفض تعود العملات إلى محفظتك. يجوز لكورد تيك رفض أو تعليق أي طلب يبدو احتيالًا.",
         "إذا كنت ضيفًا على مايك شخص ما، فعند انتهاء البث يحصل المضيف على حصة من العملات التي أهداك إياها المشاهدون في ذلك البث (تظهر في تقرير البث).",
         "يجوز لكورد تيك تغيير حصة التطبيق، ولا يسري التغيير إلا على الهدايا المرسلة بعده.",
       ],
@@ -381,6 +387,7 @@ const ar: PolicyDoc = {
         "تنسيق الهدايا بين الحسابات لاصطناع الشهرة أو التصنيفات أو نتائج المواجهات أو المستويات، أو استخدام عدة حسابات لذلك.",
         "استخدام البرامج الآلية أو الثغرات في التطبيق للحصول على العملات أو الهدايا أو النقاط أو المستويات.",
         "وعد المشاهدين بالمال أو الجوائز أو أي شيء خارج التطبيق مقابل الهدايا.",
+        "إرسال الهدايا بين حساباتك أو مع آخرين لتحويل العملات المشتراة أو المجانية إلى نقود.",
       ],
     },
     {

@@ -20,6 +20,12 @@ import {
   resellerListSchema,
   resellerSentSchema,
 } from "./reseller";
+import {
+  cashoutReason,
+  cashoutRequestSchema,
+  cashoutStateSchema,
+  coinPackageSchema,
+} from "./cashout";
 
 /**
  * Every community op used to read the caller's profile first (the busiest query on the
@@ -304,6 +310,39 @@ export async function communityOperation(
       );
     }
     return { sent: resellerSentSchema.parse(r.data) };
+  }
+  if (
+    data.op === "cashout_status" ||
+    data.op === "cashout_request" ||
+    data.op === "cashout_cancel" ||
+    data.op === "coin_packages"
+  ) {
+    // Cash out (service-only, caller-verified RPCs): gift coins after the hold, sold back for money.
+    const sb = db as unknown as SupabaseClient;
+    if (data.op === "coin_packages") {
+      const r = await sb.rpc("coin_package_list");
+      if (r.error) throw new Error("Unable to load coin packages");
+      return { packages: z.array(coinPackageSchema).parse(r.data ?? []) };
+    }
+    if (data.op === "cashout_request" || data.op === "cashout_cancel") {
+      const r =
+        data.op === "cashout_request"
+          ? await sb.rpc("cashout_request", {
+              _actor: actor,
+              _coins: data.coins,
+              _full_name: data.full_name,
+              _phone: data.phone,
+              _city: data.city,
+              _key: data.key,
+            })
+          : await sb.rpc("cashout_cancel", { _actor: actor, _id: data.id });
+      if (r.error)
+        throw new Error(cashoutReason(r.error.message ?? "", "Unable to send the request"));
+      cashoutRequestSchema.parse(r.data);
+    }
+    const r = await sb.rpc("cashout_status", { _actor: actor });
+    if (r.error) throw new Error("Unable to load cash out");
+    return { cashout: cashoutStateSchema.parse(r.data) };
   }
   if (data.op === "hide_level") {
     // Settings switch: hide my level badge everywhere (presentation only).

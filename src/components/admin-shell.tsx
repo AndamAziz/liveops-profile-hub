@@ -8,7 +8,15 @@ import { Button } from "./ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { LanguagePicker } from "./language-picker";
-import { ScrollText, ChartNoAxesCombined, Coins, Network, List, Trash2 } from "lucide-react";
+import {
+  ScrollText,
+  ChartNoAxesCombined,
+  Coins,
+  Network,
+  List,
+  Trash2,
+  Banknote,
+} from "lucide-react";
 const links = [
   { key: "users", to: "/admin/users" },
   { key: "live-rooms", to: "/admin/live-rooms" },
@@ -17,6 +25,7 @@ const links = [
   { key: "wallets", to: "/admin/wallets" },
   { key: "reports", to: "/admin/reports" },
   { key: "settings", to: "/admin/settings" },
+  { key: "cashouts", to: "/admin/cashouts" },
   { key: "coin-packages", to: "/admin/coin-packages" },
   { key: "transactions", to: "/admin/transactions" },
   { key: "analytics", to: "/admin/analytics" },
@@ -25,6 +34,7 @@ const links = [
   { key: "account-cleanup", to: "/admin/account-cleanup" },
 ] as const;
 const extra = {
+  cashouts: { title: "Cash out", icon: Banknote },
   "coin-packages": { title: "Coin packages", icon: Coins },
   transactions: { title: "Transactions", icon: List },
   analytics: { title: "Analytics", icon: ChartNoAxesCombined },

@@ -19,7 +19,10 @@ describe("Coins & Gifts Policy", () => {
   it("states the rules the app really follows", () => {
     const en = JSON.stringify(docs[0]);
     expect(en).toContain("18");
-    expect(en).toMatch(/cannot be cashed out/);
+    expect(en).toMatch(/Bought coins cannot be turned back into money/);
+    expect(en).toMatch(/only coins you receive as gifts can be cashed out/);
+    expect(en).toMatch(/checks your ID/);
+    expect(en).toMatch(/coins come back to your wallet/);
     expect(en).toMatch(/approved reseller/);
     expect(en).toMatch(/minus the app's share/);
     expect(en).toMatch(/not refundable/);

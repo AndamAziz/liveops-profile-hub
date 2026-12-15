@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { authenticatedApi } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
@@ -7,18 +7,35 @@ const presentationSchema = z.object({
   verified: z.array(z.string()),
   hiddenLevels: z.array(z.string()).default([]),
 });
-/** Verified (blue tick) ids and ids that hide their level badge: short public lists, cached a few minutes. */
+type Presentation = { verified: Set<string>; hiddenLevels: Set<string> };
+/**
+ * Verified (blue tick) ids and ids that hide their level badge: short public lists. Read again
+ * every 20s while the page is open, so someone turning "Show my level" off or on (or a new
+ * blue tick) shows on everyone's screen within seconds, not minutes.
+ */
 function usePresentation(enabled = true) {
   return useQuery({
     queryKey: ["verified-accounts"],
-    queryFn: async () => {
+    queryFn: async (): Promise<Presentation> => {
       const r = presentationSchema.parse(await authenticatedApi("community", { op: "verified" }));
       return { verified: new Set(r.verified), hiddenLevels: new Set(r.hiddenLevels) };
     },
-    staleTime: 5 * 60_000,
+    staleTime: 10_000,
+    refetchInterval: 20_000,
     retry: 1,
     enabled,
   }).data;
+}
+
+/** Hide or show my own level badge on this device at once (Settings → Show my level). */
+export function setOwnLevelHidden(cache: QueryClient, userId: string, hidden: boolean) {
+  cache.setQueryData<Presentation>(["verified-accounts"], (old) => {
+    if (!old) return old;
+    const next = new Set(old.hiddenLevels);
+    if (hidden) next.add(userId);
+    else next.delete(userId);
+    return { verified: old.verified, hiddenLevels: next };
+  });
 }
 
 /** Ids of verified (blue tick) accounts. */

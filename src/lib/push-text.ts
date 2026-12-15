@@ -54,6 +54,21 @@ const T = {
     ar: () => "نقاط مباراة PK",
   },
   someone: { en: () => "Someone", ckb: () => "کەسێک", ar: () => "شخص ما" },
+  tickAsk: {
+    en: (n: string) => `${n} asked for the blue tick`,
+    ckb: (n: string) => `${n} داوای تیکی شینی کرد`,
+    ar: (n: string) => `${n} طلب العلامة الزرقاء`,
+  },
+  tickYes: {
+    en: () => "Your blue tick request was approved",
+    ckb: () => "داواکاریی تیکی شینەکەت پەسەند کرا",
+    ar: () => "تمت الموافقة على طلب العلامة الزرقاء",
+  },
+  tickNo: {
+    en: () => "Your blue tick request was declined",
+    ckb: () => "داواکاریی تیکی شینەکەت ڕەت کرایەوە",
+    ar: () => "تم رفض طلب العلامة الزرقاء",
+  },
 } satisfies Record<string, Record<PushLang, (name: string) => string>>;
 
 export function pushMessage(row: PushRow, lang: PushLang): PushMessage | null {
@@ -85,6 +100,12 @@ export function pushMessage(row: PushRow, lang: PushLang): PushMessage | null {
       return { title: T.share[lang](), body: row.body, url: "/wallet", tag: `n:${row.id}` };
     case "pk_points":
       return { title: T.pk[lang](), body: row.body, url: "/notifications", tag: `n:${row.id}` };
+    case "verify_request":
+      return { title: app, body: T.tickAsk[lang](name), url: "/admin/users", tag: `n:${row.id}` };
+    case "verify_approved":
+      return { title: app, body: T.tickYes[lang](), url: "/account", tag: `n:${row.id}` };
+    case "verify_rejected":
+      return { title: app, body: T.tickNo[lang](), url: "/account", tag: `n:${row.id}` };
     default:
       return { title: row.title || app, body: row.body, url: "/notifications", tag: `n:${row.id}` };
   }

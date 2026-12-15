@@ -59,6 +59,11 @@ import {
   Maximize2,
   Minimize2,
   Dices,
+  ChevronLeft,
+  Lock,
+  LockOpen,
+  MessageCircle,
+  MessageCircleOff,
 } from "lucide-react";
 import {
   authenticatedApi,
@@ -111,7 +116,7 @@ import { Avatar } from "./kt/avatar";
 import { Sheet } from "./kt/sheet";
 import { LiveStage, type StageMember } from "./kt/live-stage";
 import { HostSeatPanel, SeatInvitePrompt, ViewerSeatPanel } from "./kt/room-seats";
-import { TeamMatchBar, TeamMatchPanel } from "./kt/team-match";
+import { TeamMatchBar, TeamMatchPanel, TeamWinCelebration } from "./kt/team-match";
 import { useHiddenLevels, VerifiedTick } from "./kt/verified";
 import { DisplayName } from "./kt/display-name";
 import { FitName } from "./kt/fit-name";
@@ -139,6 +144,7 @@ import { isFaceGift } from "@/lib/face-gifts";
 import { preloadVideoGifts, VIDEO_GIFT_KEYS, videoGift } from "@/lib/video-gifts";
 import { readLiveMode, type LiveMode } from "@/lib/live-mode";
 import { mergeFeed, type FeedLine } from "@/lib/chat-feed";
+import { enterLandscape, exitLandscape, onFullscreenLeft, turnedScroll } from "@/lib/landscape";
 import { GiftBoxIcon, GuestsIcon, MatchIcon, ShareArrowIcon, WaveIcon } from "./kt/room-icons";
 import { compactNumber } from "@/lib/video-queries";
 import { battleSnapshotSchema, type LiveSnapshot } from "@/lib/phase3-schemas";
@@ -216,6 +222,8 @@ type GiftBanner = {
   art: string;
   count: number;
   at: number;
+  /** Who the gift went to (shown small after the gift's name). */
+  to?: string | undefined;
 };
 /** A viewer's gift lifted their level: the whole LIVE sees it. */
 type LevelUp = {
@@ -282,12 +290,10 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const sentTotal = directory.self.total_coins_sent;
   useEffect(() => setSentHere(0), [sentTotal]);
   const levelRefresh = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const levelCoins = directory.self.level_coins ?? directory.self.total_coins_sent;
   const me: GifterMe = {
-    level: Math.max(
-      directory.self.level ?? 1,
-      levelForCoins(directory.self.total_coins_sent + sentHere),
-    ),
-    total: directory.self.total_coins_sent + sentHere,
+    level: Math.max(directory.self.level ?? 1, levelForCoins(levelCoins + sentHere)),
+    total: levelCoins + sentHere,
     name: directory.self.display_name || directory.self.username || "",
     avatar: directory.self.avatar_url,
   };
@@ -428,6 +434,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   >({});
   const eventCursor = useRef<number | null>(null);
   const [banners, setBanners] = useState<GiftBanner[]>([]);
+  const nameOfRef = useRef<(id: string) => string>(() => "");
   // People who turned "Show my level" off: no badge, entrance or LEVEL UP card for them.
   const hiddenLevels = useHiddenLevels();
   const hiddenRef = useRef(hiddenLevels);
@@ -450,12 +457,19 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const selfRef = useRef(selfId);
   selfRef.current = selfId;
   const showOwnGift = useCallback(
-    (g: { name: string; art: string; type: string; quantity: number; recipient?: string }) => {
+    (g: {
+      name: string;
+      art: string;
+      type: string;
+      quantity: number;
+      recipient?: string;
+      to?: string;
+    }) => {
       ownShown.current.set(g.art, (ownShown.current.get(g.art) ?? 0) + 1);
       const me = directory.self;
       const sender = me.display_name || me.username || "";
       const now = Date.now();
-      const key = `${me.id}:${g.name}`;
+      const key = `${me.id}:${g.name}:${g.recipient ?? ""}`;
       setBanners((list) => {
         const found = list.find((b) => b.key === key);
         const rest = list.filter((b) => b.key !== key);
@@ -473,6 +487,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 art: g.art,
                 count: g.quantity,
                 at: now,
+                to: g.to,
               },
         ].slice(-2);
       });
@@ -482,6 +497,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           id: `own-${now}-${Math.random()}`,
           type,
           target: g.recipient ?? null,
+          to: g.to,
           name: g.name,
           art: g.art,
           sender,
@@ -644,9 +660,106 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const onAir = p.is_host || mySeat?.status === "active";
   const ending = useRef(false);
   // A sheet, card or menu is open: the phone's Back closes it (TikTok style) instead of leaving.
-  const overlayOpen = Boolean(sheet || profile || actionsFor || menuFor || pointsFor || teamFor);
+  // Gaming LIVE watched in landscape full screen (TikTok style), see src/lib/landscape.ts.
+  const [hostScreen, setHostScreen] = useState(false);
+  const [land, setLand] = useState(false);
+  const [landChat, setLandChat] = useState(false);
+  const [landLocked, setLandLocked] = useState(false);
+  // The phone's keyboard only opens upright, so writing a comment turns the page back for a
+  // moment (the input keeps its focus) and full screen returns once the keyboard closes.
+  const landOn = land && !data.battle && !typing;
+  // TikTok style: in full screen the controls fade after a few quiet seconds; any touch on the
+  // LIVE (a like included) brings them back.
+  const [landIdle, setLandIdle] = useState(false);
+  const landWake = useRef<() => void>(() => {});
+  useEffect(() => {
+    const root = roomEl.current;
+    if (!landOn || !root) {
+      setLandIdle(false);
+      return undefined;
+    }
+    let timer = 0;
+    const wake = (landWake.current = () => {
+      setLandIdle(false);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setLandIdle(true), 4000);
+    });
+    wake();
+    root.addEventListener("pointerdown", wake, true);
+    root.addEventListener("touchstart", wake, { capture: true, passive: true });
+    root.addEventListener("keydown", wake, true);
+    return () => {
+      window.clearTimeout(timer);
+      root.removeEventListener("pointerdown", wake, true);
+      root.removeEventListener("touchstart", wake, true);
+      root.removeEventListener("keydown", wake, true);
+    };
+  }, [landOn]);
+  // Full screen ends when the host stops sharing, but not on a short hiccup of the screen track.
+  useEffect(() => {
+    if (!land || hostScreen) return undefined;
+    const t = window.setTimeout(() => setLand(false), 2500);
+    return () => window.clearTimeout(t);
+  }, [land, hostScreen]);
+  // The full-screen button sits in the room's own top layer (nothing on the stage can cover
+  // it), placed on the top end corner of the host's shared screen.
+  const [fullAt, setFullAt] = useState<{ top: number; end: number } | null>(null);
+  const canFull = hostScreen && !p.is_host && !data.battle && !landOn;
+  useEffect(() => {
+    if (!canFull) {
+      setFullAt(null);
+      return undefined;
+    }
+    const place = () => {
+      const root = roomEl.current;
+      const tile = root?.querySelector(".kt-stage.has-screen .kt-tile.is-host");
+      if (!root || !tile) return;
+      const r = root.getBoundingClientRect();
+      const b = tile.getBoundingClientRect();
+      const rtl = getComputedStyle(root).direction === "rtl";
+      const next = {
+        top: Math.round(b.top - r.top + 8),
+        end: Math.round(rtl ? b.left - r.left + 8 : r.right - b.right + 8),
+      };
+      setFullAt((cur) => (cur && cur.top === next.top && cur.end === next.end ? cur : next));
+    };
+    place();
+    const timer = window.setInterval(place, 1000);
+    window.addEventListener("resize", place);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("resize", place);
+    };
+  }, [canFull]);
+  // The page turns under the finger that tapped full screen: for a moment the controls that
+  // land where that finger was (back, host pill) ignore taps, so a second tap never leaves.
+  const [landSettling, setLandSettling] = useState(false);
+  useEffect(() => {
+    if (!landOn) return undefined;
+    void enterLandscape();
+    setLandSettling(true);
+    const settle = window.setTimeout(() => setLandSettling(false), 900);
+    const off = onFullscreenLeft(() => setLand(false));
+    const offScroll = turnedScroll();
+    return () => {
+      offScroll();
+      window.clearTimeout(settle);
+      off();
+      exitLandscape();
+    };
+  }, [landOn]);
+  useEffect(() => {
+    if (!land) {
+      setLandChat(false);
+      setLandLocked(false);
+    }
+  }, [land]);
+  const overlayOpen = Boolean(
+    sheet || profile || actionsFor || menuFor || pointsFor || teamFor || landOn,
+  );
   const dismissOnly = useRef(false);
   function closeOverlays() {
+    setLand(false);
     setSheet("");
     setProfile(null);
     setActionsFor(null);
@@ -906,6 +1019,32 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     return () => clearInterval(timer);
   }, [query]);
 
+  // A finished red / blue team match gets a chat line too: "Red team won the match · MVP".
+  const teamAnnounced = useRef(new Set<string>());
+  const finishedTeam = p.team?.phase === "ended" && p.team.winner_team ? p.team : null;
+  useEffect(() => {
+    if (!finishedTeam || teamAnnounced.current.has(finishedTeam.id)) return;
+    teamAnnounced.current.add(finishedTeam.id);
+    if (Date.now() - Date.parse(finishedTeam.ends_at) > 90000) return;
+    const side = finishedTeam.winner_team;
+    const top = finishedTeam.members
+      .filter((m) => m.team === side)
+      .sort((x, y) => y.score - x.score)[0];
+    pushFeed([
+      {
+        id: `team-${finishedTeam.id}`,
+        kind: "result",
+        at: Date.now(),
+        userId: "",
+        name: t(side === 1 ? "Red team" : "Blue team"),
+        avatar: null,
+        level: null,
+        ...(top && top.score > 0 ? { mvp: top.name } : {}),
+      },
+    ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finishedTeam?.id]);
+
   function pushFeed(lines: FeedLine[]) {
     if (!lines.length) return;
     setFeed((list) => mergeFeed(list, lines));
@@ -972,6 +1111,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             name: str(pl["giftName"]),
             art: str(pl["artKey"], "gift"),
             quantity: num(pl["quantity"]) ?? 1,
+            toId: str(pl["recipientId"]) || undefined,
+            to: str(pl["recipientName"]) || nameOfRef.current(str(pl["recipientId"])) || undefined,
           },
         };
         lines.push(line);
@@ -994,6 +1135,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             id: str(pl["eventId"], `e${e.id}`),
             type,
             target: str(pl["recipientId"]) || null,
+            to: line.gift!.to,
             name: line.gift!.name,
             art: line.gift!.art,
             sender: line.name,
@@ -1094,7 +1236,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     setBanners((list) => {
       let next = [...list];
       for (const g of gifts) {
-        const key = `${g.userId}:${g.gift!.name}`;
+        const key = `${g.userId}:${g.gift!.name}:${g.gift!.toId ?? ""}`;
         const found = next.find((b) => b.key === key);
         if (found)
           next = [
@@ -1112,6 +1254,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             art: g.gift!.art,
             count: g.gift!.quantity,
             at: now,
+            to: g.gift!.to,
           });
       }
       return next.slice(-2);
@@ -1441,11 +1584,11 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   }
   flushRef.current = flushTaps;
   /** One tap = one like, with a heart where the finger landed (or by the like button). */
-  function tapLike(x?: number, y?: number) {
+  function tapLike(x?: number, y?: number, local = false) {
     pendingTaps.current = Math.min(300, pendingTaps.current + 1);
     setPendingShown(pendingTaps.current);
     heartsRef.current?.float();
-    const box = stageRef.current?.getBoundingClientRect();
+    const box = local ? { left: 0, top: 0 } : stageRef.current?.getBoundingClientRect();
     if (box && x !== undefined && y !== undefined)
       heartsRef.current?.tap(x - box.left, y - box.top);
     // Every 100 likes of your own in this LIVE gets a small celebration by the like count.
@@ -1573,6 +1716,20 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       ? extras.data.followed.includes(s.user_id) || justFollowed.includes(s.user_id)
       : undefined,
   }));
+  // Names of everyone a gift can go to here (host, mic guests, PK hosts and their guests), so
+  // a gift's banner and chat line can say who it went to.
+  nameOfRef.current = (id: string) => {
+    if (!id) return "";
+    if (id === hostMember.id) return hostMember.name;
+    const guest = guestMembers.find((m) => m.id === id);
+    if (guest) return guest.name;
+    for (const h of battle?.participants ?? []) {
+      if (h.user_id === id) return h.name;
+      const g = h.guests?.find((x) => x.user_id === id);
+      if (g) return g.name;
+    }
+    return "";
+  };
   const publishing = p.is_host || mySeat?.status === "active";
   const openProfile = (id: string) => {
     if (!id) return;
@@ -1594,7 +1751,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     recipient: string;
   }) => {
     setSentHere((n) => n + g.coins);
-    showOwnGift(g);
+    showOwnGift({ ...g, to: nameOfRef.current(g.recipient) });
     addOwnPoints(g.recipient, g.coins);
     markGuestGift(g.recipient, g.art);
   };
@@ -1789,9 +1946,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       {p.is_host && <HostChannel selfId={selfId} />}
       <div
         ref={roomEl}
-        className={`kt-room ${battle ? "has-battle" : ""} ${clean ? "is-clean" : ""} ${typing ? "is-typing" : ""}`}
-        onTouchStart={onSwipeStart}
-        onTouchEnd={onSwipeEnd}
+        className={`kt-room ${battle ? "has-battle" : ""} ${clean && !landOn ? "is-clean" : ""} ${typing ? "is-typing" : ""} ${landOn ? "is-land" : ""} ${landOn && landChat ? "is-land-chat" : ""} ${landOn && landLocked ? "is-land-locked" : ""} ${landOn && landSettling ? "is-land-settling" : ""} ${landOn && landIdle && !typing && !sheet ? "is-land-idle" : ""}`}
+        onTouchStart={landOn ? undefined : onSwipeStart}
+        onTouchEnd={landOn ? undefined : onSwipeEnd}
       >
         <div className="kt-room-stage" ref={stageRef}>
           <div
@@ -1836,6 +1993,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 publishing={publishing}
                 startCamera={p.is_host ? hostCamera : mySeat?.media === "video"}
                 startScreen={p.is_host && liveMode === "screen"}
+                onHostScreen={setHostScreen}
                 hostMuted={!p.is_host && Boolean(mySeat?.host_muted)}
                 away={away}
                 onPoints={setPointsFor}
@@ -1879,6 +2037,88 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             {p.is_host && <LiveCountdown roomId={roomId} />}
           </div>
           <div className="kt-room-shade" />
+          {canFull && fullAt && (
+            <button
+              type="button"
+              className="kt-room-full"
+              style={{ top: fullAt.top, insetInlineEnd: fullAt.end }}
+              title={t("Full screen")}
+              aria-label={t("Full screen")}
+              onPointerUp={(e) => {
+                e.stopPropagation();
+                setLand(true);
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                setLand(true);
+              }}
+            >
+              <Maximize2 size={20} strokeWidth={2.4} />
+            </button>
+          )}
+          {landOn && (
+            // Full screen catches its own taps over the game: a touch brings the controls back
+            // and likes (hearts at the finger, in the turned page's own coordinates).
+            <div
+              className="kt-land-tap"
+              onPointerDown={() => landWake.current()}
+              onClick={(e) => {
+                landWake.current();
+                if (landLocked || p.is_host) return;
+                tapLike(e.nativeEvent.offsetX, e.nativeEvent.offsetY, true);
+              }}
+            />
+          )}
+          {landOn && (
+            <div className="kt-land-ui">
+              <button
+                type="button"
+                className="kt-land-back"
+                aria-label={t("Back")}
+                onClick={() => setLand(false)}
+              >
+                <ChevronLeft size={26} strokeWidth={2.6} />
+              </button>
+              <button
+                type="button"
+                className={`kt-land-lock ${landLocked ? "is-on" : ""}`}
+                aria-label={t(landLocked ? "Unlock screen" : "Lock screen")}
+                title={t(landLocked ? "Unlock screen" : "Lock screen")}
+                onClick={() => setLandLocked((v) => !v)}
+              >
+                {landLocked ? <Lock size={22} /> : <LockOpen size={22} />}
+              </button>
+              <div className="kt-land-actions">
+                <button
+                  type="button"
+                  className="kt-room-round kt-room-gift"
+                  aria-label={t("Gift")}
+                  title={t("Gift")}
+                  onClick={() => setSheet("gift")}
+                >
+                  <GiftBoxIcon size={25} />
+                </button>
+                <button
+                  type="button"
+                  className={`kt-room-round kt-land-chat ${landChat ? "is-on" : ""}`}
+                  aria-label={t(landChat ? "Hide comments" : "Show comments")}
+                  title={t(landChat ? "Hide comments" : "Show comments")}
+                  onClick={() => setLandChat((v) => !v)}
+                >
+                  {landChat ? <MessageCircleOff size={22} /> : <MessageCircle size={22} />}
+                </button>
+                <button
+                  type="button"
+                  className="kt-room-round kt-land-exit"
+                  aria-label={t("Exit full screen")}
+                  title={t("Exit full screen")}
+                  onClick={() => setLand(false)}
+                >
+                  <Minimize2 size={22} />
+                </button>
+              </div>
+            </div>
+          )}
 
           <header className="kt-room-top">
             {milestone && (
@@ -2017,6 +2257,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           {!battle && p.team && (
             <TeamMatchBar team={p.team} now={now + offset} onProfile={openProfile} />
           )}
+          {!battle && p.team && <TeamWinCelebration team={p.team} />}
           <div className="kt-gift-banners" aria-live="polite">
             {banners
               .filter((b) => !sameAsVideo(b))
@@ -2028,12 +2269,16 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                       <Avatar src={b.avatar} name={b.sender} size={26} />
                     </button>
                     {/* Name and "sent <gift>" shrink together to stay inside the pill. */}
-                    <FitLine className="kt-gift-banner-text" watch={`${b.sender}|${b.name}`}>
+                    <FitLine
+                      className="kt-gift-banner-text"
+                      watch={`${b.sender}|${b.name}|${b.to ?? ""}`}
+                    >
                       <strong>
                         <DisplayName name={b.sender} />
                       </strong>
                       <small>
                         {t("sent")} {b.name}
+                        {b.to && <GiftTo name={b.to} />}
                       </small>
                     </FitLine>
                     <span className="kt-gift-banner-art">
@@ -3076,6 +3321,7 @@ function FeedRow({
         <>
           <span>
             {t("sent")} {line.gift.name} ×{line.gift.quantity}
+            {line.gift.to && <GiftTo name={line.gift.to} />}
           </span>
           <span className="kt-room-line-art">
             <GiftArt artKey={line.gift.art} rarity="legendary" />
@@ -3137,6 +3383,17 @@ function EntranceBanner({ entrance }: { entrance: Entrance }) {
   );
 }
 
+/** "to <name>": who a gift went to, small after the gift's name. */
+function GiftTo({ name }: { name: string }) {
+  const { t } = useI18n();
+  return (
+    <span className="kt-gift-to">
+      {" "}
+      {t("to")} <DisplayName name={name} />
+    </span>
+  );
+}
+
 /** Who sent the playing video gift: an entrance-style pill above the chat for the whole clip. */
 function VideoGiftSender({ gift }: { gift: SceneGift }) {
   const { t } = useI18n();
@@ -3154,6 +3411,7 @@ function VideoGiftSender({ gift }: { gift: SceneGift }) {
         </span>
         <small>
           {t("sent")} {gift.name}
+          {gift.to && <GiftTo name={gift.to} />}
         </small>
       </span>
       <span className="kt-vgift-sender-art">

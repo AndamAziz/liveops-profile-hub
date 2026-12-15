@@ -1,11 +1,14 @@
 /**
  * Gifter level curve, mirrored from PostgreSQL level_threshold / level_for_coins.
  * Going from level k to k + 1 costs rate(k) · k² coins; the rate doubles every ten levels.
- * Earned levels stop at 50; higher (golden) levels are owner-only grants. The curve became
- * three times harder, then twice that again: profiles.level_floor keeps the level people had
- * before each change, so nobody dropped.
+ * Earned levels go up to 69 (51–60 cost 20× the royal rate, 61–69 another 3×: 480 million to
+ * 2.7 billion coins per level, 27.2 billion for level 69); 70+ (golden) levels are owner-only grants.
+ * The curve became three times harder, then twice that again: profiles.level_floor keeps the
+ * level people had before each change, so nobody dropped.
  */
-export const MAX_LEVEL = 50;
+export const MAX_LEVEL = 69;
+/** From this level a person may ask the owner for the blue tick. */
+export const VERIFY_LEVEL = 69;
 
 export const LEVEL_BANDS = [
   { group: "bronze", from: 1, to: 10, rate: 600, perk: "Level badge in chat and profile" },
@@ -19,9 +22,38 @@ export const LEVEL_BANDS = [
   { group: "gold", from: 21, to: 30, rate: 2400, perk: "Entrance chime for everyone in the room" },
   { group: "diamond", from: 31, to: 40, rate: 4800, perk: "Grand royal entrance with fanfare" },
   { group: "royal", from: 41, to: 50, rate: 9600, perk: "Shining royal badge everywhere" },
+  { group: "mythic", from: 51, to: 60, rate: 192000, perk: "Star badge with its own colour at every level" },
+  { group: "supreme", from: 61, to: 69, rate: 576000, perk: "Level 69: ask for the blue tick" },
 ] as const;
 
-const rateFor = (level: number): number => LEVEL_BANDS.find((b) => level <= b.to)?.rate ?? 9600;
+// The steps out of 50 and out of 60 already use the next band's rate (50→51 costs 480 million).
+const rateFor = (level: number): number =>
+  level >= 60 ? 576000 : level >= 50 ? 192000 : (LEVEL_BANDS.find((b) => level <= b.to)?.rate ?? 9600);
+
+/**
+ * Levels 51–69 each have their own colour: [light, dark, gem, text]. 69 is the rainbow diamond.
+ */
+export const HIGH_LEVEL_COLORS: Record<number, [string, string, string, string]> = {
+  51: ["#5ef0ff", "#0a9fc4", "#e6fdff", "#fff"],
+  52: ["#4fc3ff", "#1459e6", "#dff1ff", "#fff"],
+  53: ["#8fa8ff", "#2a2fc0", "#e5e9ff", "#fff"],
+  54: ["#cf9dff", "#6a1fd1", "#f3e6ff", "#fff"],
+  55: ["#ff9cf0", "#ad2bbf", "#ffe6fb", "#fff"],
+  56: ["#ff8fb8", "#d0185c", "#ffe3ee", "#fff"],
+  57: ["#ff6b7f", "#99001b", "#ffd9de", "#fff"],
+  58: ["#ffa47a", "#d9401f", "#ffe7dc", "#fff"],
+  59: ["#ffd76b", "#d97c00", "#fff6d6", "#3a1f00"],
+  60: ["#d8ff66", "#4e9a00", "#f6ffd9", "#1f3300"],
+  61: ["#6dffb8", "#008a55", "#e0fff0", "#fff"],
+  62: ["#5cffe3", "#00807c", "#dffffa", "#fff"],
+  63: ["#eaf7ff", "#5fa6db", "#ffffff", "#0d2f4a"],
+  64: ["#f7f7fb", "#8e94a8", "#ffffff", "#20232e"],
+  65: ["#ffb86b", "#ff2d87", "#fff0e0", "#fff"],
+  66: ["#6bffd9", "#7546ff", "#effffb", "#fff"],
+  67: ["#ff6fd8", "#3a1ca6", "#ffe3f7", "#fff"],
+  68: ["#7b3fd6", "#120526", "#e4cfff", "#f1e4ff"],
+  69: ["#ff5fa2", "#3d7bff", "#ffffff", "#fff"],
+};
 
 /** Coins it takes to go from `level` to `level + 1`. */
 export const stepCost = (level: number) => rateFor(level) * level * level;
@@ -57,6 +89,8 @@ export function levelProgress(level: number | null, total: number) {
  */
 export function levelColors(level: number): [string, string] {
   const v = Math.max(1, Math.floor(level));
+  const high = HIGH_LEVEL_COLORS[v];
+  if (high) return [high[1], high[0]];
   if (v >= 50) return ["#e7b53a", "#ffd24a"];
   if (v >= 40) return ["#8b3dff", "#c08bff"];
   const shades: [string, string][] = [

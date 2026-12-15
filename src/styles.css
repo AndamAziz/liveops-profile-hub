@@ -4327,3 +4327,118 @@ html.kt-pip .kt-room { --pk-top: 0px !important; --pk-h: calc(100dvh - 30px) !im
 /* Feed tabs: Friends · Following · For you fit narrow phones */
 @media (max-width: 420px) { .kt-feed-tabs { gap: 16px; } .kt-feed-tabs > a, .kt-feed-tabs > span { font-size: 16px; } }
 @media (max-width: 360px) { .kt-feed-tabs { gap: 12px; } .kt-feed-tabs > a, .kt-feed-tabs > span { font-size: 15px; } }
+/* Gift recipient: "to <name>", small after the gift's name (banners, chat, video gift pill) */
+.kt-gift-to{font-size:.86em;font-weight:500;opacity:.82}
+.kt-gift-to .kt-name{font-weight:700}
+.kt-room-line .kt-gift-to{color:oklch(0.86 0.02 280)}
+/* Team match winner: crown, "Congratulations! Red team won", winners */
+.kt-team-win{position:absolute;inset:0;z-index:40;display:grid;place-items:center;padding:16px;background:radial-gradient(circle at 50% 40%,oklch(0 0 0/.25),oklch(0 0 0/.6));animation:kt-tw-fade 8s ease forwards;--tw:#ff4d6d;--tw2:#ff8fa3}
+.kt-team-win.is-blue{--tw:#3b82f6;--tw2:#7cc4ff}
+.kt-team-win-card{position:relative;display:grid;justify-items:center;gap:6px;width:min(340px,100%);padding:54px 18px 18px;border-radius:24px;text-align:center;color:#fff;background:linear-gradient(170deg,color-mix(in oklab,var(--tw) 55%,#120a1c),#120a1c 70%);border:1.5px solid color-mix(in oklab,var(--tw2) 60%,transparent);box-shadow:0 0 40px color-mix(in oklab,var(--tw) 55%,transparent),0 18px 50px oklch(0 0 0/.5);animation:kt-tw-card .6s cubic-bezier(.2,1.4,.4,1) both;overflow:visible}
+.kt-team-win-rays{position:absolute;top:-70px;left:50%;width:200px;height:200px;margin-left:-100px;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(255,215,90,.35) 0 10deg,transparent 10deg 24deg);mask:radial-gradient(circle,#000 20%,transparent 68%);-webkit-mask:radial-gradient(circle,#000 20%,transparent 68%);animation:kt-tw-spin 9s linear infinite;pointer-events:none}
+.kt-team-win-crown{position:absolute;top:-40px;left:50%;display:grid;place-items:center;width:84px;height:84px;margin-left:-42px;color:#ffd54a;filter:drop-shadow(0 0 14px rgba(255,200,60,.9)) drop-shadow(0 4px 6px rgba(0,0,0,.5));animation:kt-tw-crown .9s cubic-bezier(.2,1.5,.4,1) .15s both}
+.kt-team-win-crown svg{fill:#ffc928;stroke:#fff3b0}
+.kt-team-win-title{font-size:26px;font-weight:900;letter-spacing:.01em;background:linear-gradient(180deg,#fff6c9,#ffc928);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))}
+.kt-team-win-team{font-size:17px;font-weight:800;color:var(--tw2)}
+.kt-team-win-score{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:900}
+.kt-team-win-score .is-red{color:#ff6b81}.kt-team-win-score .is-blue{color:#6fb6ff}.kt-team-win-score i{opacity:.5;font-style:normal}
+.kt-team-win-label{margin-top:4px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
+.kt-team-win-people{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 14px;margin:0;padding:0;list-style:none}
+.kt-team-win-people li{display:grid;justify-items:center;gap:3px;width:68px;animation:kt-pop .4s ease-out both}
+.kt-team-win-face{position:relative;padding:2px;border-radius:50%;background:linear-gradient(135deg,#ffe082,#ffb300)}
+.kt-team-win-face .kt-team-win-mini{position:absolute;top:-12px;left:50%;margin-left:-8px;z-index:1;color:#ffd54a;fill:#ffc928;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.kt-team-win-name{max-width:68px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:700}
+.kt-team-win-people em{font-style:normal;font-size:11px;font-weight:700;color:#ffd54a}
+.kt-team-win-confetti{position:absolute;inset:0;overflow:hidden;border-radius:24px;pointer-events:none}
+.kt-team-win-confetti i{position:absolute;top:-10px;width:6px;height:10px;border-radius:2px;background:#ffd54a;animation:kt-tw-fall 2.6s linear infinite}
+.kt-team-win-confetti i:nth-child(3n){background:var(--tw2)}.kt-team-win-confetti i:nth-child(3n+1){background:#fff}
+.kt-team-win-confetti i:nth-child(1){left:6%;animation-delay:0s}.kt-team-win-confetti i:nth-child(2){left:12%;animation-delay:.9s}.kt-team-win-confetti i:nth-child(3){left:18%;animation-delay:.3s}.kt-team-win-confetti i:nth-child(4){left:24%;animation-delay:1.5s}.kt-team-win-confetti i:nth-child(5){left:30%;animation-delay:.6s}.kt-team-win-confetti i:nth-child(6){left:36%;animation-delay:2s}.kt-team-win-confetti i:nth-child(7){left:42%;animation-delay:.2s}.kt-team-win-confetti i:nth-child(8){left:48%;animation-delay:1.2s}.kt-team-win-confetti i:nth-child(9){left:54%;animation-delay:.5s}.kt-team-win-confetti i:nth-child(10){left:60%;animation-delay:1.8s}.kt-team-win-confetti i:nth-child(11){left:66%;animation-delay:.1s}.kt-team-win-confetti i:nth-child(12){left:72%;animation-delay:1s}.kt-team-win-confetti i:nth-child(13){left:78%;animation-delay:.4s}.kt-team-win-confetti i:nth-child(14){left:84%;animation-delay:1.6s}.kt-team-win-confetti i:nth-child(15){left:90%;animation-delay:.8s}.kt-team-win-confetti i:nth-child(16){left:95%;animation-delay:2.2s}.kt-team-win-confetti i:nth-child(17){left:3%;animation-delay:1.4s}.kt-team-win-confetti i:nth-child(18){left:52%;animation-delay:2.4s}
+@keyframes kt-tw-fade{0%{opacity:0}5%{opacity:1}90%{opacity:1}100%{opacity:0;visibility:hidden}}
+@keyframes kt-tw-card{from{transform:scale(.5) translateY(30px);opacity:0}to{transform:none;opacity:1}}
+@keyframes kt-tw-crown{0%{transform:translateY(-120px) rotate(-20deg) scale(.6);opacity:0}70%{transform:translateY(6px) rotate(4deg) scale(1.1);opacity:1}100%{transform:none}}
+@keyframes kt-tw-spin{to{transform:rotate(360deg)}}
+@keyframes kt-tw-fall{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(460px) rotate(540deg)}}
+@media (pointer:coarse){.kt-team-win-rays{animation-duration:18s}}
+.kt-team-more{display:grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:999px;font-size:10px;font-weight:800;color:#fff;background:oklch(0.2 0.01 285/.8)}
+.kt-team-win-people{max-height:46vh;overflow-y:auto;scrollbar-width:none;padding-top:12px}
+/* Gaming LIVE in landscape full screen (TikTok style): src/lib/landscape.ts */
+.kt-stage-full{position:absolute;z-index:6;top:calc(100px + 8px);inset-inline-end:8px;display:grid;place-items:center;width:38px;height:38px;border:0;border-radius:50%;color:#fff;background:oklch(0 0 0/.45);box-shadow:0 0 0 1px oklch(1 0 0/.18) inset;cursor:pointer}
+@media (min-width:900px){.kt-stage-full{top:calc(88px + 8px)}}
+html.kt-land,html.kt-land body{overflow:hidden;overscroll-behavior:none}
+@media (orientation:portrait){html.kt-land body{position:fixed;top:0;left:0;width:100dvh;height:100vw;margin:0;transform-origin:top left;transform:translateX(100vw) rotate(90deg);overflow:hidden}}
+.kt-room.is-land{position:fixed;inset:0;z-index:70;width:auto;height:auto;padding:0!important;background:#000}
+.kt-room.is-land .kt-room-stage{width:100%;height:100%;max-width:none;border-radius:0;background:#000}
+.kt-room.is-land .kt-room-media{inset:0;top:0;bottom:0;height:auto;width:auto;transition:right .25s ease}
+.kt-room.is-land .kt-stage.has-screen{background:#000}
+.kt-room.is-land .kt-stage.has-screen .kt-stage-grid{top:0;bottom:0;left:0;right:0;height:auto;inset:0}
+.kt-room.is-land .kt-stage.has-screen .kt-tile.is-host{box-shadow:none}
+.kt-room.is-land .kt-stage.has-screen .kt-tile.is-host .kt-tile-label,.kt-room.is-land .kt-stage-side,.kt-room.is-land .kt-stage-tools,.kt-room.is-land .kt-stage-full,.kt-room.is-land .kt-stage-screen-cta,.kt-room.is-land .kt-stage-hostmute{display:none!important}
+.kt-room.is-land .kt-room-shade{background:linear-gradient(to bottom,oklch(0 0 0/.5),transparent 22%,transparent 72%,oklch(0 0 0/.45))}
+.kt-room.is-land .kt-room-title,.kt-room.is-land .kt-room-gifters,.kt-room.is-land .kt-room-top-end .kt-room-icon,.kt-room.is-land .kt-team,.kt-room.is-land .kt-room-newmsg,.kt-room.is-land .kt-room-combo{display:none!important}
+.kt-room.is-land .kt-room-top{top:10px;inset-inline-start:58px;inset-inline-end:auto;justify-content:flex-start;gap:10px}
+.kt-room.is-land:not(.is-land-chat) .kt-room-chat,.kt-room.is-land:not(.is-land-chat) .kt-room-bar{display:none!important}
+.kt-room.is-land .kt-gift-banners{position:absolute;inset-inline-start:14px;inset-inline-end:auto;bottom:14px;top:auto;width:min(46%,320px);z-index:9}
+.kt-land-ui{position:absolute;inset:0;z-index:12;pointer-events:none}
+.kt-land-ui>*{pointer-events:auto}
+.kt-land-back{position:absolute;top:14px;inset-inline-start:10px;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:50%;color:#fff;background:transparent;filter:drop-shadow(0 1px 2px oklch(0 0 0/.6));cursor:pointer}
+.kt-land-lock{position:absolute;top:50%;inset-inline-start:18px;transform:translateY(-50%);display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;color:#fff;background:transparent;filter:drop-shadow(0 1px 2px oklch(0 0 0/.7));cursor:pointer}
+.kt-land-lock.is-on{background:oklch(0 0 0/.4)}
+.kt-land-actions{position:absolute;bottom:14px;inset-inline-end:14px;display:flex;gap:10px}
+.kt-land-actions .kt-room-round{width:46px;height:46px}
+.kt-land-chat.is-on{background:oklch(1 0 0/.22)}
+/* Comments open: the game moves left and the chat takes a panel on the right. */
+.kt-room.is-land-chat .kt-room-media{right:min(36%,380px)}
+.kt-room.is-land-chat .kt-room-chat{position:absolute;display:flex!important;top:0;bottom:70px;inset-inline-start:auto;inset-inline-end:0;width:min(36%,380px);max-height:none;padding:64px 12px 8px;background:#0b0b10;-webkit-mask-image:none;mask-image:none;margin:0}
+.kt-room.is-land-chat .kt-room-bar{position:absolute;display:flex!important;inset-inline-start:auto;inset-inline-end:0;bottom:0;width:min(36%,380px);padding:10px 12px;background:#0b0b10;flex-wrap:nowrap}
+.kt-room.is-land-chat .kt-room-bar .kt-room-round{display:none}
+.kt-room.is-land-chat .kt-room-bar .kt-room-input{flex:1}
+.kt-room.is-land-chat .kt-land-actions{inset-inline-end:calc(min(36%,380px) + 14px)}
+.kt-room.is-land-chat .kt-room-top{inset-inline-end:calc(min(36%,380px) + 10px)}
+/* Locked: only the game and the lock. */
+.kt-room.is-land-locked .kt-room-top,.kt-room.is-land-locked .kt-room-shade,.kt-room.is-land-locked .kt-land-back,.kt-room.is-land-locked .kt-land-actions,.kt-room.is-land-locked .kt-gift-banners,.kt-room.is-land-locked .kt-room-chat,.kt-room.is-land-locked .kt-room-bar{display:none!important}
+.kt-room.is-land-locked .kt-room-media{right:0}
+
+/* landscape: clear back / lock / exit buttons on any game picture */
+.kt-land-back,.kt-land-lock{background:oklch(0 0 0/.58)!important;box-shadow:0 0 0 1.5px oklch(1 0 0/.35) inset,0 2px 8px oklch(0 0 0/.45);filter:none!important;width:42px;height:42px}
+.kt-land-lock.is-on{background:var(--kt-crimson,#fe2c55)!important}
+.kt-land-actions .kt-room-round{background:oklch(0 0 0/.58);box-shadow:0 0 0 1.5px oklch(1 0 0/.3) inset,0 2px 8px oklch(0 0 0/.45)}
+.kt-land-actions .kt-land-chat.is-on{background:oklch(1 0 0/.28)}
+.kt-room.is-land-settling .kt-land-ui>*,.kt-room.is-land-settling .kt-room-top{pointer-events:none!important}
+.kt-room-full{position:absolute;z-index:11;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:50%;color:#fff;background:oklch(0 0 0/.55);box-shadow:0 0 0 1.5px oklch(1 0 0/.3) inset,0 2px 8px oklch(0 0 0/.4);cursor:pointer;touch-action:manipulation}
+.kt-room.is-clean .kt-room-full{display:none}
+/* full screen: quiet controls fade away, a touch brings them back; sheets open above it */
+.kt-room.is-land .kt-room-top,.kt-room.is-land .kt-land-ui>*{transition:opacity .35s ease}
+.kt-room.is-land-idle .kt-room-top,.kt-room.is-land-idle .kt-land-ui>*{opacity:0;pointer-events:none!important}
+html.kt-land .kt-sheet-overlay{z-index:90}
+html.kt-land .kt-sheet{z-index:91;max-height:min(90vh,90vw)}
+/* sheets opened from the story viewer (Seen by) sit above it */
+body:has(.kt-story-viewer) .kt-sheet-overlay{z-index:90}
+body:has(.kt-story-viewer) .kt-sheet{z-index:91}
+.kt-land-tap{position:absolute;top:0;bottom:0;left:0;right:0;z-index:9;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.kt-room.is-land-chat .kt-land-tap{inset-inline-end:min(36%,380px)}
+/* full screen: the gift box is a slim panel on the right of the game, TikTok style */
+html.kt-land .kt-gift-sheet{inset:0 0 0 auto!important;margin:0;width:min(400px,46%);max-width:none;max-height:none!important;height:auto;border-radius:18px 0 0 18px}
+html.kt-land .kt-gift-sheet .kt-sheet-handle{display:none}
+html.kt-land .kt-gift-sheet .kt-sheet-title{margin-top:10px}
+html.kt-land .kt-gift-sheet .kt-gift-grid{max-height:none!important}
+html.kt-land .kt-gift-sheet .kt-sheet-body{gap:10px;padding:8px 10px 10px}
+html.kt-land .kt-sheet-overlay{background:oklch(0 0 0/.25)}
+/* Levels 51–69: each its own colour (LevelBadge inline --lb-bg), a white double rim, a soft glow and a light sweep; 51–60 star, 61–69 winged diamond; 69 is a moving rainbow. */
+.level-badge.lb-hi{position:relative;overflow:hidden;box-shadow:inset 0 0 0 1.5px oklch(1 0 0 / .7),0 0 0 1px var(--lb-glow),0 0 10px -1px var(--lb-glow);text-shadow:0 1px 1px oklch(0 0 0 / .3);font-weight:900}
+.level-badge.lb-hi svg{stroke:#fff;filter:drop-shadow(0 0 2px oklch(1 0 0 / .8))}
+.level-badge.lb-hi::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,oklch(1 0 0 / .55) 50%,transparent 65%);background-size:250% 100%;background-position:120% 0;animation:lb-hi-sweep 3.2s ease-in-out infinite;pointer-events:none}
+@keyframes lb-hi-sweep{60%,100%{background-position:-120% 0}}
+.badge-supreme.lb-hi{box-shadow:inset 0 0 0 1.5px oklch(1 0 0 / .8),0 0 0 1.5px var(--lb-glow),0 0 14px 0 var(--lb-glow)}
+.level-badge.lb-69{--lb-bg:linear-gradient(110deg,#ff5fa2,#ffb86b,#ffe66b,#6bffb8,#5ec8ff,#a16bff,#ff5fa2)!important;background-size:300% 100%;animation:lb-69 4s linear infinite;box-shadow:inset 0 0 0 1.5px #fff,0 0 0 1.5px #a16bff,0 0 14px 1px #ff5fa2;text-shadow:0 1px 2px #3a0a5a,0 0 3px #3a0a5a}
+@keyframes lb-69{to{background-position:-300% 0}}
+@media (pointer:coarse),(prefers-reduced-motion:reduce){.level-badge.lb-hi::after,.level-badge.lb-69{animation:none}}
+
+/* Settings → Blue tick */
+.kt-bluetick .kt-bluetick-ico{color:#1d9bf0}
+.kt-bluetick-state{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:650;margin:0}
+.kt-bluetick-state.is-done{color:#1d9bf0}
+.kt-bluetick-state.is-wait{color:var(--muted-foreground)}
+.kt-bluetick-lock p{display:flex;align-items:center;gap:6px;margin:0 0 6px}
+.kt-bluetick-need{font-size:13px;font-weight:700}
+.verify-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:#fe2c55;color:#fff;font-size:11px;margin-inline-start:6px}
+.verify-requests .level-event small{opacity:.65;font-weight:500}

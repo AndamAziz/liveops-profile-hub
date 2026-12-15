@@ -43,6 +43,9 @@ export const communityRequestSchema = z.discriminatedUnion("op", [
     .strict(),
   z.object({ op: z.literal("private_account"), private: z.boolean() }).strict(),
   z.object({ op: z.literal("hide_level"), hide: z.boolean() }).strict(),
+  /** Blue tick: read my request, or ask the owner for it (level 69+). */
+  z.object({ op: z.literal("verify_status") }).strict(),
+  z.object({ op: z.literal("verify_request") }).strict(),
   z.object({ op: z.literal("blocked") }).strict(),
   z.object({ op: z.literal("close_account"), confirmation: z.literal("DELETE") }).strict(),
   z
@@ -101,6 +104,8 @@ export const directorySchema = z.object({
     bio: z.string(),
     level: z.number().nullable(),
     total_coins_sent: z.number(),
+    /** Coins that count toward the level (additive): coins sent before levels 51–69 count only up to 50. */
+    level_coins: z.number().optional(),
   }),
   profiles: z.array(personSchema),
   listHidden: z.boolean().optional(),
@@ -177,6 +182,9 @@ export const adminCommunitySchema = z.discriminatedUnion("op", [
     })
     .strict(),
   z.object({ op: z.literal("end_room"), id }).strict(),
+  /** Blue tick requests from level 69 members: list them, approve or decline one. */
+  z.object({ op: z.literal("verify_requests") }).strict(),
+  z.object({ op: z.literal("verify_decide"), id, approve: z.boolean() }).strict(),
   ...adminResellerOps,
 ]);
 export type AdminCommunityRequest = z.infer<typeof adminCommunitySchema>;

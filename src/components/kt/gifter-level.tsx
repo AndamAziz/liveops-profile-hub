@@ -26,7 +26,7 @@ import { LevelBadge } from "../level-badge";
 import { Avatar } from "./avatar";
 import { Sheet } from "./sheet";
 
-const ROMAN = ["I", "II", "III", "IV", "V"];
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII"];
 
 export type GifterMe = {
   level: number | null;
@@ -146,7 +146,7 @@ const RULES: { icon: typeof Coins; title: string; text: string }[] = [
   {
     icon: Layers,
     title: "Each level costs more",
-    text: "Every level needs more coins than the one before, and the cost doubles every 10 levels.",
+    text: "Every level needs more coins than the one before. After level 50 each level costs from 480 million up to about 2.7 billion coins.",
   },
   {
     icon: Palette,
@@ -155,8 +155,8 @@ const RULES: { icon: typeof Coins; title: string; text: string }[] = [
   },
   {
     icon: Crown,
-    title: "Level 50 is the top",
-    text: "Levels above 50 are honorary and only the Kurd Tik owner can have them.",
+    title: "Level 69 is the top",
+    text: "Levels 51–69 each have their own colour. At level 69 you can ask for the blue tick, and the Kurd Tik owner approves it. Levels above 69 are honorary, owner only.",
   },
   {
     icon: Heart,
@@ -312,7 +312,7 @@ export function GifterLevelSheet({
                 </span>
                 <div className="kt-glp-gems" aria-hidden="true">
                   <LevelBadge level={b.from} />
-                  <LevelBadge level={b.to === MAX_LEVEL ? MAX_LEVEL : b.from + 5} />
+                  <LevelBadge level={b.to} />
                 </div>
               </div>
               {here && p.next !== null ? (

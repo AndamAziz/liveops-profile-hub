@@ -3,7 +3,7 @@ import { useI18n } from "@/lib/i18n";
 import { LEVEL_BANDS as TIERS, MAX_LEVEL, coinsFor } from "@/lib/levels";
 import { LevelBadge } from "../level-badge";
 
-/** Gifter level programme: the level grows with every coin spent on gifts, up to level 50. */
+/** Gifter level programme: the level grows with every coin spent on gifts, up to level 69. */
 export function LevelProgram({ level, coins }: { level: number | null; coins: number }) {
   const { t, locale } = useI18n();
   const current = Math.min(MAX_LEVEL, Math.max(1, level ?? 1));
@@ -61,7 +61,7 @@ export function LevelProgram({ level, coins }: { level: number | null; coins: nu
               </span>
               <span className="kt-levels-text">
                 <strong>
-                  {["I", "II", "III", "IV", "V"][i]} · {t("Level")} {tier.from}–{tier.to}
+                  {["I", "II", "III", "IV", "V", "VI", "VII"][i]} · {t("Level")} {tier.from}–{tier.to}
                 </strong>
                 <small>{t(tier.perk)}</small>
               </span>

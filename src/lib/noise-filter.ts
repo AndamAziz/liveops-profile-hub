@@ -21,6 +21,23 @@ export type NoiseState = "on" | `off:${string}`;
 let wasm: Promise<ArrayBuffer> | null = null;
 const modules = new WeakMap<BaseAudioContext, Promise<void>>();
 let lastState: NoiseState = "off:not-started";
+// When the running filter's audio context stopped running (0 while it runs).
+let stoppedSince = 0;
+
+/**
+ * How long the running filter's audio context has not been running (ms, 0 while fine). A
+ * suspended context sends no sound at all, so the mic guard drops the filter after a while
+ * and the plain microphone goes out again.
+ */
+export function noiseFilterStoppedMs() {
+  return stoppedSince ? Date.now() - stoppedSince : 0;
+}
+
+/** Marks the filter as given up (the mic guard took it off). */
+export function noiseFilterDropped(reason: string) {
+  stoppedSince = 0;
+  lastState = `off:${reason}`;
+}
 
 /** What the filter did for the latest microphone (for the sound report). */
 export function noiseFilterState() {
@@ -59,6 +76,24 @@ class NoiseFilter implements TrackProcessor<Track.Kind.Audio, AudioProcessorOpti
   processedTrack?: MediaStreamTrack;
   private nodes: AudioNode[] = [];
   private rnnoise: RnnoiseWorkletNode | null = null;
+  private ctx: AudioContext | null = null;
+  // The phone may suspend the context (another app's sound, a call, the page in the
+  // background): wake it at once, since a suspended context sends silence to every listener.
+  private wake = () => {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === "closed") return;
+    if (ctx.state === "running") {
+      stoppedSince = 0;
+      return;
+    }
+    stoppedSince ||= Date.now();
+    void ctx.resume().then(
+      () => {
+        if (ctx.state === "running") stoppedSince = 0;
+      },
+      () => {},
+    );
+  };
 
   async init(opts: AudioProcessorOptions) {
     await this.build(opts);
@@ -103,6 +138,10 @@ class NoiseFilter implements TrackProcessor<Track.Kind.Audio, AudioProcessorOpti
       this.nodes = [source, highpass, rnnoise, out];
       this.rnnoise = rnnoise;
       this.processedTrack = processed;
+      this.ctx = ctx;
+      stoppedSince = 0;
+      ctx.addEventListener("statechange", this.wake);
+      document.addEventListener("visibilitychange", this.wake);
       lastState = "on";
     } catch (e) {
       this.teardown();
@@ -112,6 +151,10 @@ class NoiseFilter implements TrackProcessor<Track.Kind.Audio, AudioProcessorOpti
   }
 
   private teardown() {
+    this.ctx?.removeEventListener("statechange", this.wake);
+    document.removeEventListener("visibilitychange", this.wake);
+    this.ctx = null;
+    stoppedSince = 0;
     for (const n of this.nodes) n.disconnect();
     this.rnnoise?.destroy();
     this.rnnoise = null;

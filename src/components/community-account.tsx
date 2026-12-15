@@ -57,7 +57,7 @@ import {
 } from "@/lib/community-queries";
 import { cleanLinks, SOCIALS, type ProfileLinks, type Social } from "@/lib/profile-links";
 import { ProfileLinksRow, SOCIAL_NAMES, SocialMark } from "./kt/profile-links";
-import { KonkanProfileRow } from "./kt/konkan-level";
+import { KonkanSocial } from "./kt/konkan-level";
 import { compactNumber, creatorStatsQuery, timeAgo, videoFeedQuery } from "@/lib/video-queries";
 import { pkPoints } from "@/lib/pk-notice";
 import { useI18n } from "@/lib/i18n";
@@ -181,8 +181,7 @@ export function ProfilePage({ id }: { id: string }) {
                 {bio}
               </p>
             )}
-            <ProfileLinksRow links={links.data} />
-            <KonkanProfileRow userId={id} self={self} />
+            <ProfileLinksRow links={links.data} lead={<KonkanSocial userId={id} self={self} />} />
           </div>
           {live ? (
             <Link to="/room/$roomId" params={{ roomId: live.id }} className="kt-profile-avatar">

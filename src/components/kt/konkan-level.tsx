@@ -1,6 +1,6 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Spade, Trophy } from "lucide-react";
+import { Spade, Trophy } from "lucide-react";
 import { Avatar } from "./avatar";
 import { UserShell } from "../user-shell";
 import { community } from "@/lib/community.functions";
@@ -49,35 +49,66 @@ export function KonkanBadge({ level, className = "" }: { level: number; classNam
   );
 }
 
-/** Profile row: Konkan level, tier, games and wins; opens the best players. */
-export function KonkanProfileRow({ userId, self = false }: { userId: string; self?: boolean }) {
+/** Konkan's own mark: two ivory tiles on green felt, the front one with the golden sun (the joker). */
+export function KonkanMark({ size = 22 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="kk-mark">
+      <rect
+        x="4.2"
+        y="4.6"
+        width="9.6"
+        height="13.4"
+        rx="2"
+        transform="rotate(-14 9 11.3)"
+        fill="#e9dcc0"
+        stroke="#8a6a2e"
+        strokeWidth=".8"
+      />
+      <text
+        x="8.4"
+        y="13.4"
+        transform="rotate(-14 9 11.3)"
+        fontSize="7.4"
+        fontWeight="900"
+        fontFamily="system-ui, sans-serif"
+        textAnchor="middle"
+        fill="#c4122f"
+      >
+        7
+      </text>
+      <rect
+        x="10"
+        y="6.4"
+        width="9.6"
+        height="13.4"
+        rx="2"
+        transform="rotate(9 14.8 13.1)"
+        fill="#fffaf0"
+        stroke="#a9772b"
+        strokeWidth=".9"
+      />
+      <g transform="rotate(9 14.8 13.1)">
+        <g stroke="#d99a1e" strokeWidth="1" strokeLinecap="round">
+          <path d="M14.8 9.4v1M14.8 15.8v1M11.6 13.1h1M17 13.1h1M12.5 10.8l.7.7M16.4 14.7l.7.7M17.1 10.8l-.7.7M13.2 14.7l-.7.7" />
+        </g>
+        <circle cx="14.8" cy="13.1" r="1.9" fill="#f3b72a" stroke="#b97d12" strokeWidth=".5" />
+      </g>
+    </svg>
+  );
+}
+
+/** Profile icon row: a round Konkan button (like the social links, first in the row) with the level. */
+export function KonkanSocial({ userId, self = false }: { userId: string; self?: boolean }) {
   const { t } = useI18n();
   const q = useQuery(konkanProfileQuery(userId));
   const k = q.data;
   if (!k || (!self && k.games === 0)) return null;
-  const pg = konkanProgress(k.xp);
-  const pct = k.games ? Math.round((k.wins / k.games) * 100) : 0;
+  const tier = konkanTier(k.level);
+  const label = `${t("Konkan")} · ${t(tier.name)} · ${t("Level {n}").replace("{n}", String(k.level))}`;
   return (
-    <Link to="/konkan" className="kk-row">
-      <KonkanBadge level={k.level} />
-      <span className="kk-row-text">
-        <b>
-          {t("Konkan")} · {t(konkanTier(k.level).name)}
-          {k.rank && k.rank <= 50 && <em> #{k.rank}</em>}
-        </b>
-        <small>
-          {t("{g} games · {w} wins · {p}%")
-            .replace("{g}", String(k.games))
-            .replace("{w}", String(k.wins))
-            .replace("{p}", String(pct))}
-        </small>
-        {self && (
-          <span className="kk-bar" aria-hidden="true">
-            <i style={{ width: `${Math.round(pg.frac * 100)}%` }} />
-          </span>
-        )}
-      </span>
-      <ChevronRight size={16} />
+    <Link to="/konkan" className="kt-social is-konkan" title={label} aria-label={label}>
+      <KonkanMark size={25} />
+      <span className={`kk-soc-lv kk-b-${tier.key}`}>{k.level}</span>
     </Link>
   );
 }

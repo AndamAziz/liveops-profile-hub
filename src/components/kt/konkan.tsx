@@ -16,6 +16,7 @@ import {
   Minimize2,
   Spade,
   Trophy,
+  Info,
   Undo2,
   X,
 } from "lucide-react";
@@ -236,6 +237,9 @@ export function KonkanLayer({
   const [selected, setSelected] = useState<Card[]>([]);
   const [staged, setStaged] = useState<Card[][]>([]);
   const [sortBy, setSortBy] = useState<"suit" | "rank">("suit");
+  /** People watching (not playing): whose rack they look at, and the short rules. */
+  const [watch, setWatch] = useState<string | null>(null);
+  const [rules, setRules] = useState(false);
   /** The player's own full screen (landscape where the phone allows it), only on this device. */
   const [full, setFull] = useState(false);
   useEffect(() => {
@@ -354,6 +358,14 @@ export function KonkanLayer({
           </small>
         )}
         <span className={`kt-kk-status ${myTurn ? "is-me" : ""}`}>{status}</span>
+        <button
+          type="button"
+          className={`kt-kk-icon ${rules ? "is-on" : ""}`}
+          aria-label={t("How to play")}
+          onClick={() => setRules(!rules)}
+        >
+          <Info size={16} />
+        </button>
         <Link to="/konkan" className="kt-kk-icon" aria-label={t("Konkan · best players")}>
           <Trophy size={15} />
         </Link>
@@ -389,13 +401,21 @@ export function KonkanLayer({
         )}
       </header>
 
-      {game.status === "lobby" && (
+      {rules && <KonkanRules watching={!isPlayer} onClose={() => setRules(false)} />}
+
+      {!rules && game.status === "lobby" && (
         <Lobby game={game} selfId={selfId} canPlay={canPlay} busy={busy} run={run} />
       )}
 
-      {view && game.status !== "lobby" && (
+      {!rules && view && game.status !== "lobby" && (
         <>
-          <Players game={game} view={view} now={now} />
+          <Players
+            game={game}
+            view={view}
+            now={now}
+            picked={view.hands ? watch : null}
+            onPick={view.hands ? (id) => setWatch(id === watch ? null : id) : undefined}
+          />
           {game.status === "playing" ? (
             <Table
               game={game}
@@ -411,6 +431,7 @@ export function KonkanLayer({
               setSortBy={setSortBy}
               setError={setError}
               run={run}
+              watch={watch}
             />
           ) : (
             <Results game={game} view={view} />
@@ -514,7 +535,20 @@ function Lobby({
   );
 }
 
-function Players({ game, view, now }: { game: KonkanGame; view: KonkanView; now: number }) {
+function Players({
+  game,
+  view,
+  now,
+  picked = null,
+  onPick,
+}: {
+  game: KonkanGame;
+  view: KonkanView;
+  now: number;
+  /** Watchers: the player whose rack is shown, and a tap to pick one. */
+  picked?: string | null;
+  onPick?: ((id: string) => void) | undefined;
+}) {
   const { t } = useI18n();
   const ends = game.turnEndsAt ? Date.parse(game.turnEndsAt) : 0;
   const frac =
@@ -528,7 +562,17 @@ function Players({ game, view, now }: { game: KonkanGame; view: KonkanView; now:
             key={p.id}
             className={`kt-kk-player ${turn ? "is-turn" : ""} ${p.out ? "is-out" : ""} ${
               p.team !== null ? `is-team-${p.team}` : ""
-            }`}
+            } ${onPick ? "is-pick" : ""} ${picked === p.id ? "is-picked" : ""}`}
+            {...(onPick && !p.out
+              ? {
+                  role: "button",
+                  tabIndex: 0,
+                  onClick: () => onPick(p.id),
+                  onKeyDown: (e: React.KeyboardEvent) => {
+                    if (e.key === "Enter" || e.key === " ") onPick(p.id);
+                  },
+                }
+              : {})}
             style={turn ? ({ "--kk-left": frac } as React.CSSProperties) : undefined}
           >
             <span className="kt-kk-ring">
@@ -572,6 +616,7 @@ function Table({
   setSortBy,
   setError,
   run,
+  watch,
 }: {
   game: KonkanGame;
   view: KonkanView;
@@ -586,6 +631,7 @@ function Table({
   setSortBy: (s: "suit" | "rank") => void;
   setError: (s: string) => void;
   run: (m: Move) => Promise<void>;
+  watch: string | null;
 }) {
   const { t } = useI18n();
   const me = view.players.find((p) => p.id === selfId);
@@ -793,6 +839,8 @@ function Table({
       </div>
       {hint && <p className={`kt-kk-turnhint ${busy ? "is-busy" : ""}`}>{hint}</p>}
 
+      {!view.hand && view.hands && <WatchRack game={game} view={view} id={watch} />}
+
       {view.hand && (
         <div className="kt-kk-mine">
           {staged.length > 0 && (
@@ -898,6 +946,57 @@ function Table({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** People watching see the rack of the player they tapped (players never see each other's). */
+function WatchRack({ game, view, id }: { game: KonkanGame; view: KonkanView; id: string | null }) {
+  const { t } = useI18n();
+  const tiles = id ? view.hands?.[id] : undefined;
+  if (!id || !tiles)
+    return <p className="kt-kk-watchhint">{t("Tap a player to see their tiles")}</p>;
+  const rack = sortedRack(tiles, "suit", view.joker);
+  return (
+    <div className="kt-kk-mine is-watch">
+      <p className="kt-kk-watchname">
+        <Avatar src={game.people[id]?.avatar} size={20} />
+        {t("{name}'s tiles").replace("{name}", game.people[id]?.name ?? "")}
+      </p>
+      <div className="kt-kk-hand" style={{ ["--cols" as string]: RACK_COLS }}>
+        {rack.map((c, i) => (
+          <span key={i} className="kt-kk-slot">
+            {c !== null && <PlayingCard card={c} joker={view.joker} />}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The short rules, from the ⓘ in the table's header. */
+const RULES = [
+  "Goal: use all your tiles in groups. After 5 rounds the fewest penalty points wins.",
+  "Groups: 3–4 of one number in different colours, or 3 or more numbers in a row in one colour (1-2-3 or 12-13-1).",
+  "Joker: one number below the turned-over tile, same colour. It stands for any tile; the sun tile is that tile itself.",
+  "Each turn: take a tile from the deck or the last thrown tile, lay down or add to groups, then throw one tile.",
+  "First lay down needs 81 points (61 once your partner has opened). 1 and 10–13 count 10, 2–9 their number.",
+  "Four players play two teams of two. You can't take your partner's thrown tile.",
+  "Penalties: 100 if you never opened, otherwise the tiles left in your hand (a joker 25).",
+];
+function KonkanRules({ watching, onClose }: { watching: boolean; onClose: () => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="kt-kk-rules">
+      <ol>
+        {RULES.map((r) => (
+          <li key={r}>{t(r)}</li>
+        ))}
+        {watching && <li>{t("Watching? Tap a player to see their tiles.")}</li>}
+      </ol>
+      <button type="button" className="kt-kk-btn is-main" onClick={onClose}>
+        {t("Got it")}
+      </button>
     </div>
   );
 }

@@ -624,6 +624,11 @@ export type KonkanView = {
   /** Team totals (two teams) when four play two against two. */
   teamTotals: [number, number] | null;
   hand: Card[] | null;
+  /**
+   * Every player's tiles, only for people watching who are not in this game (players never see
+   * each other's): tapping a player at the table shows their rack.
+   */
+  hands?: Record<string, Card[]> | null;
   /** The points this person's first lay down needs now. */
   need: number;
   took: Card | null;
@@ -656,6 +661,7 @@ export function viewFor(s: KonkanState, me: string): KonkanView {
     })),
     teamTotals: s.teams ? [teamTotal(s, 0), teamTotal(s, 1)] : null,
     hand: isPlayer ? (s.hands[me] ?? []) : null,
+    hands: s.players.includes(me) ? null : { ...s.hands },
     need: isPlayer ? openNeed(s, me) : OPEN_MIN,
     took: currentPlayer(s) === me ? s.took : null,
     acted: currentPlayer(s) === me ? s.acted : false,

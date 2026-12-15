@@ -85,6 +85,17 @@ function setup(phase: "draw" | "play") {
 }
 const sent = () => api.mock.calls.map((c) => (c[1] as { action: string }).action);
 
+function watcher() {
+  const g = game("draw");
+  g.view = { ...g.view!, hand: null, hands: { me: hand, b: [7, 8, 9] } };
+  api.mockImplementation(() => Promise.resolve({ serverTime: new Date().toISOString(), game: g }));
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <KonkanLayer roomId="r1" selfId="viewer" canPlay={false} onWin={() => {}} />
+    </QueryClientProvider>,
+  );
+}
+
 describe("Konkan table", () => {
   beforeEach(() => {
     api.mockReset();
@@ -115,5 +126,17 @@ describe("Konkan table", () => {
     await waitFor(() =>
       expect(api.mock.calls.some((c) => c[1].action === "discard" && c[1].card === 5)).toBe(true),
     );
+  });
+
+  it("people watching tap a player to see their tiles, and read the rules", async () => {
+    const { container, findByText, getByLabelText } = watcher();
+    fireEvent.click(await findByText("Konkan"));
+    const farhad = await findByText("Farhad");
+    expect(container.querySelector(".kt-kk-watchhint")).toBeTruthy();
+    fireEvent.click(farhad.closest(".kt-kk-player")!);
+    await waitFor(() => expect(container.querySelectorAll(".is-watch .kt-kk-card").length).toBe(3));
+    if (process.env["KK_SHOT2"]) writeFileSync(process.env["KK_SHOT2"], document.body.innerHTML);
+    fireEvent.click(getByLabelText("How to play"));
+    expect(container.querySelectorAll(".kt-kk-rules li").length).toBe(8);
   });
 });

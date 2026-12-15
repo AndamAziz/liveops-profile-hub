@@ -273,6 +273,10 @@ describe("konkan game", () => {
     expect(viewFor(s, "c").hand).toHaveLength(1);
     expect(viewFor(s, "a").hand).toBeNull();
     expect(viewFor(s, "viewer").hand).toBeNull();
+    // People watching see every player's tiles; players never see each other's.
+    expect(viewFor(s, "viewer").hands?.["b"]).toEqual([c(4, 0)]);
+    expect(viewFor(s, "c").hands).toBeNull();
+    expect(viewFor(s, "a").hands).toBeNull();
   });
   it("a whole team leaving ends the game for the other team", () => {
     let s = fixed({ a: [c(3, 0)], b: [c(4, 0)], c: [c(5, 0)], d: [c(6, 0)] });

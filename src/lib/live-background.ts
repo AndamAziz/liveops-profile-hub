@@ -73,12 +73,16 @@ async function decode(file: File): Promise<Drawable> {
   }
 }
 
-/** Shrinks a photo to at most 1280 px on its long side as WebP (JPEG where WebP is missing). */
-async function shrink(file: File): Promise<Blob> {
+/**
+ * Shrinks a photo to at most `maxSide` px on its long side as WebP (JPEG where WebP is missing),
+ * so any phone photo (often 3-8 MB, or HEIC on iPhone) fits the 2 MB storage limit.
+ */
+export async function shrinkPhoto(file: File, maxSide = 1280): Promise<Blob> {
+  if (file.type && !file.type.startsWith("image/")) throw new BackgroundError("Choose a picture");
   const pic = await decode(file);
   try {
     if (!pic.width || !pic.height) throw new BackgroundError("Choose a picture");
-    const scale = Math.min(1, 1280 / Math.max(pic.width, pic.height));
+    const scale = Math.min(1, maxSide / Math.max(pic.width, pic.height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(pic.width * scale));
     canvas.height = Math.max(1, Math.round(pic.height * scale));
@@ -124,7 +128,7 @@ export async function cleanupLiveBackgrounds(userId: string, keep: (string | nul
 /** Uploads a background picture into the host's own avatar folder and returns its public URL. */
 export async function uploadLiveBackground(userId: string, file: File): Promise<string> {
   if (file.type && !file.type.startsWith("image/")) throw new BackgroundError("Choose a picture");
-  const blob = await shrink(file);
+  const blob = await shrinkPhoto(file);
   if (blob.size > MAX_BYTES) throw new BackgroundError("Picture is too large");
   const ext = blob.type === "image/webp" ? "webp" : "jpg";
   const path = `${userId}/${PREFIX}${Date.now()}.${ext}`;

@@ -13,7 +13,8 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { verifyAdmin } from "@/lib/admin.functions";
 import {
   Save,
-  Upload,
+  Camera,
+  LoaderCircle,
   Trash2,
   ArrowLeft,
   ArrowRight,
@@ -66,6 +67,7 @@ import { compactNumber, creatorStatsQuery, timeAgo, videoFeedQuery } from "@/lib
 import { pkPoints } from "@/lib/pk-notice";
 import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
+import { avatarErrorKey, uploadAvatar } from "@/lib/avatar-upload";
 import { UserShell } from "./user-shell";
 import { ProfilePreview } from "./profile-preview";
 import { LevelBadge } from "./level-badge";
@@ -202,6 +204,17 @@ export function ProfilePage({ id }: { id: string }) {
                 avatar={avatar}
                 size={88}
               />
+              {self && !avatar && (
+                <button
+                  type="button"
+                  className="kt-avatar-add"
+                  aria-label={t("Add a profile photo")}
+                  title={t("Add a profile photo")}
+                  onClick={() => setEdit(true)}
+                >
+                  <Camera size={15} />
+                </button>
+              )}
             </span>
           )}
           <div className="kt-profile-actions">
@@ -446,6 +459,50 @@ function ProfileEditor({ onDone }: { onDone: () => void }) {
   }, [saved.data, links]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoNote, setPhotoNote] = useState<{ ok: boolean; text: string } | null>(null);
+  /** Saves the photo at once, so a new photo is never lost by closing the editor. */
+  async function savePhoto(url: string | null) {
+    const before = p.avatar_url;
+    setP((v) => ({ ...v, avatar_url: url }));
+    setPhotoBusy(true);
+    setPhotoNote(null);
+    try {
+      await run({
+        data: {
+          op: "save_profile",
+          profile: {
+            display_name: data.self.display_name,
+            bio: data.self.bio,
+            username: data.self.username ?? p.username,
+            avatar_url: url,
+          },
+        },
+      });
+      await cache.invalidateQueries({ queryKey: ["community-directory"] });
+      await cache.invalidateQueries({ queryKey: ["community-profile"] });
+      setPhotoNote({ ok: true, text: url ? "Photo saved" : "Photo removed" });
+    } catch {
+      // The photo stays chosen; the Save button below tries again with everything else.
+      if (!url) setP((v) => ({ ...v, avatar_url: before }));
+      setPhotoNote({ ok: false, text: "Could not save the photo. Tap Save." });
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+  async function pickPhoto(file: File) {
+    setPhotoBusy(true);
+    setPhotoNote(null);
+    let url: string;
+    try {
+      url = await uploadAvatar(data.self.id, file);
+    } catch (err) {
+      setPhotoNote({ ok: false, text: avatarErrorKey(err) });
+      setPhotoBusy(false);
+      return;
+    }
+    await savePhoto(url);
+  }
   async function save(e: FormEvent) {
     e.preventDefault();
     setError("");
@@ -473,6 +530,45 @@ function ProfileEditor({ onDone }: { onDone: () => void }) {
   }
   return (
     <form onSubmit={save} className="space-y-4">
+      <div className="kt-avatar-edit">
+        <label className={`kt-avatar-pick ${photoBusy ? "is-busy" : ""}`}>
+          <Avatar src={p.avatar_url} name={p.display_name || p.username} size={96} />
+          <span className="kt-avatar-cam" aria-hidden="true">
+            {photoBusy ? <LoaderCircle className="spinner" size={18} /> : <Camera size={18} />}
+          </span>
+          <input
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            disabled={photoBusy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void pickPhoto(file);
+            }}
+          />
+        </label>
+        <div className="kt-avatar-edit-text">
+          <b>{t(p.avatar_url ? "Change photo" : "Add a profile photo")}</b>
+          <small>{t("Tap the picture to choose a photo")}</small>
+          {p.avatar_url && (
+            <button
+              type="button"
+              className="kt-avatar-remove"
+              disabled={photoBusy}
+              onClick={() => void savePhoto(null)}
+            >
+              <Trash2 size={14} />
+              {t("Remove photo")}
+            </button>
+          )}
+          {photoNote && (
+            <span className={`kt-avatar-note ${photoNote.ok ? "is-ok" : "is-bad"}`} role="status">
+              {t(photoNote.text)}
+            </span>
+          )}
+        </div>
+      </div>
       <label className="block text-sm">
         {t("Display name")}
         <Input
@@ -538,64 +634,6 @@ function ProfileEditor({ onDone }: { onDone: () => void }) {
           />
         ))}
       </fieldset>
-      <label className="block text-sm">
-        <span className="flex gap-2 items-center mb-2">
-          <Upload size={15} />
-          {t("Profile photo")}
-        </span>
-        <Input
-          type="file"
-          accept="image/*"
-          disabled={busy}
-          onChange={async (e) => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            if (
-              file.size > 2 * 1024 * 1024 ||
-              !["image/png", "image/jpeg", "image/webp"].includes(file.type)
-            ) {
-              setError("PNG / JPEG / WebP · ≤2 MB");
-              return;
-            }
-            setBusy(true);
-            try {
-              const path = `${data.self.id}/${crypto.randomUUID()}.${file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp"}`;
-              const r = await supabase.storage
-                .from("profile-avatars")
-                .upload(path, file, { contentType: file.type, upsert: false });
-              if (r.error) throw r.error;
-              setP((v) => ({
-                ...v,
-                avatar_url: supabase.storage.from("profile-avatars").getPublicUrl(path).data
-                  .publicUrl,
-              }));
-            } catch {
-              setError(t("Try again"));
-            } finally {
-              setBusy(false);
-            }
-          }}
-        />
-      </label>
-      {p.avatar_url && (
-        <div className="flex items-center gap-3">
-          <img
-            src={p.avatar_url}
-            alt={t("Profile photo")}
-            className="w-14 h-14 rounded-md object-cover"
-          />
-          <Button
-            variant="ghost"
-            size="icon"
-            type="button"
-            aria-label={t("Delete account")}
-            title={t("Profile photo")}
-            onClick={() => setP({ ...p, avatar_url: null })}
-          >
-            <Trash2 />
-          </Button>
-        </div>
-      )}
       {error && (
         <p className="text-destructive text-sm" role="alert">
           {error}

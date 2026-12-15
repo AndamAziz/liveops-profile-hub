@@ -4974,3 +4974,118 @@ html.kt-land .kt-sheet-overlay{background:oklch(0 0 0/.25)}
 .kt-kk .kt-kk-rules li::before { color: #2a1a04; background: linear-gradient(180deg, var(--kk-gold-hi), var(--kk-gold)); }
 .kt-kk .kt-kk-seat-empty { border-color: oklch(0.85 0.12 85 / .45); color: var(--kk-gold-hi); }
 .kt-kk-head small { flex: none; padding: 1px 7px; font-size: 11px; }
+/* Konkan on the profile: a round button first in the social icon row (owner: the old wide card was too big) */
+.kt-profile-socials:empty{display:none}
+.kt-profile-links:has(>.kt-profile-socials:only-child:empty){display:none}
+.kt-social.is-konkan{position:relative;margin-inline-end:4px;background:radial-gradient(circle at 50% 30%,#1c7a55 0%,#0e4a34 58%,#062a1d 100%);border:1.5px solid #e9c46a;box-shadow:inset 0 0 0 1.5px #4a2a14,0 0 0 1px #a9772b66,0 2px 6px oklch(0 0 0 / .45)}
+.kt-social.is-konkan .kk-mark{filter:drop-shadow(0 1px 1px oklch(0 0 0 / .5))}
+.kk-soc-lv{position:absolute;inset-inline-end:-6px;bottom:-4px;min-width:16px;height:15px;padding:0 4px;border-radius:8px;display:grid;place-items:center;color:#fff;font:800 9.5px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 0 0 1.5px var(--background,#0b0b10),0 1px 3px oklch(0 0 0 / .4)}
+/* Profile: a smaller Follow/Friends button beside the bell, share and more (owner: TikTok style) */
+.kt-profile-head .kt-profile-actions:has(.is-follow){justify-content:flex-start}
+.kt-profile-head .kt-profile-actions .kt-btn.kt-btn-wide.is-follow{flex:0 1 auto;width:min(46%,200px);min-width:112px}
+.kt-alert-btn.is-off{color:oklch(0.7 0.01 285)}
+.kt-alerts{display:grid;gap:14px}
+.kt-alerts-note{margin:0;color:oklch(0.72 0.01 285);font-size:13px;line-height:1.45}
+.kt-alerts-group{display:grid;padding:4px 0;border-radius:14px;background:oklch(1 0 0 / .05)}
+.kt-alerts-group h3{margin:0;padding:12px 16px 6px;font-size:15px;font-weight:800}
+.kt-alerts-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:0 16px;border:0;background:none;color:inherit;font:inherit;font-size:15px;text-align:start;cursor:pointer}
+.kt-alerts-row i{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid oklch(1 0 0 / .3);transition:border-color .15s,box-shadow .15s}
+.kt-alerts-row.is-on i{border-color:#fe2c55;box-shadow:inset 0 0 0 5px #fe2c55}
+.kt-alerts-error{margin:0;color:#ff6b81;font-size:13px}
+/* Follow lists, TikTok style: three tabs, a search box, pill buttons, a "…" menu per person */
+.kt-follow-top{position:sticky;top:-14px;z-index:3;margin:-14px -16px 6px;padding:0 16px 10px;background:oklch(0.17 0.008 285)}
+.kt-follow-top .kt-follow-tabs{position:static;margin:0 -16px 10px;padding-top:2px}
+.kt-follow-tabs.is-three{display:flex;overflow-x:auto;scrollbar-width:none;gap:4px;padding-inline:8px}
+.kt-follow-tabs.is-three::-webkit-scrollbar{display:none}
+.kt-follow-tabs.is-three button{flex:1 0 auto;white-space:nowrap;padding:10px 12px 11px;font-size:14.5px}
+.kt-follow-tabs.is-three button.is-active::after{left:12px;right:12px}
+.kt-follow-search{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:10px;background:oklch(1 0 0 / .08);color:oklch(0.72 0.01 285)}
+.kt-follow-search input{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;color:#fff;font:inherit;font-size:15px}
+.kt-follow-search input::placeholder{color:oklch(0.62 0.01 285)}
+.kt-follow-search input::-webkit-search-cancel-button{display:none}
+.kt-follow-search button{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:oklch(1 0 0 / .16);color:#fff}
+.kt-follow-row{padding:7px 0;gap:12px}
+.kt-follow-avatar .kt-avatar{width:56px!important;height:56px!important}
+.kt-follow-who strong{font-size:15.5px}
+.kt-follow-who small{font-size:13px}
+.kt-follow-new{display:inline-block;padding:2px 7px;border-radius:5px;background:oklch(1 0 0 / .1);color:oklch(0.9 0.005 285);font-size:12.5px;font-weight:600}
+.kt-follow-btn{min-width:0;width:104px;height:34px;border-radius:999px;font-size:14px;font-weight:700}
+.kt-follow-btn.is-on{background:oklch(1 0 0 / .1);color:#fff}
+.kt-follow-dots{flex:none;display:grid;place-items:center;width:30px;height:34px;margin-inline-start:-4px;color:oklch(0.85 0.005 285);border-radius:8px}
+.kt-follow-dots:active{background:oklch(1 0 0 / .08)}
+.kt-follow-menu-wrap{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:flex-end}
+.kt-follow-menu-scrim{position:absolute;inset:0;background:oklch(0 0 0 / .5);border:0}
+.kt-follow-menu{position:relative;max-height:85%;overflow-y:auto;padding:6px 16px calc(14px + var(--kt-safe-b));border-radius:20px 20px 0 0;background:oklch(0.2 0.008 285);box-shadow:0 -8px 30px oklch(0 0 0 / .4);animation:kt-follow-menu-in .2s ease-out}
+@keyframes kt-follow-menu-in{from{transform:translateY(24px);opacity:0}}
+.kt-follow-menu header{display:flex;align-items:center;gap:10px;padding:8px 0 10px;border-bottom:1px solid oklch(1 0 0 / .08);margin-bottom:6px}
+.kt-follow-menu header strong{flex:1;min-width:0;font-size:15.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kt-follow-menu header button{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;color:#fff;background:oklch(1 0 0 / .08)}
+.kt-follow-actions{display:grid}
+.kt-follow-actions button{display:flex;align-items:center;gap:14px;min-height:52px;padding:0 4px;border-radius:10px;color:#fff;font-size:15.5px;font-weight:600;text-align:start}
+.kt-follow-actions button:active{background:oklch(1 0 0 / .06)}
+.kt-follow-actions button svg{color:oklch(0.82 0.005 285)}
+.kt-follow-confirm{display:grid;justify-items:center;gap:8px;padding:10px 0 4px;text-align:center}
+.kt-follow-confirm p{margin:6px 0 0;font-size:17px;font-weight:800}
+.kt-follow-confirm small{color:oklch(0.72 0.01 285);font-size:13.5px;line-height:1.45}
+.kt-follow-confirm .is-danger{display:grid;place-items:center;width:100%;height:46px;margin-top:10px;border-radius:999px;background:#fe2c55;color:#fff;font-weight:800;font-size:15px}
+.kt-follow-error{margin:8px 0 0;color:#ff6b81;font-size:13px}
+.kt-follow-menu .kt-alerts{padding-top:6px}
+.kt-follow-btn{width:auto;min-width:100px;max-width:132px;padding:0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Follow lists as their own page, TikTok style (owner: not a sheet rising from the bottom) */
+.kt-follow-page{display:flex;flex-direction:column;min-height:100%;max-width:640px;margin:0 auto;width:100%}
+.kt-follow-head{position:sticky;top:0;z-index:4;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;height:52px;padding:0 6px;background:var(--background,#0b0b10)}
+.kt-follow-head h1{margin:0;text-align:center;font-size:17px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kt-follow-head button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:#fff}
+.kt-follow-head button:active{background:oklch(1 0 0 / .08)}
+.kt-follow-page .kt-follow-top{position:sticky;top:52px;z-index:3;margin:0;padding:0 16px 10px;background:var(--background,#0b0b10)}
+.kt-follow-page .kt-follow-top .kt-follow-tabs{margin:0 -16px 12px;padding-top:0;background:var(--background,#0b0b10)}
+.kt-follow-page .kt-follow-list{padding:0 16px calc(16px + var(--kt-safe-b));min-height:0}
+.kt-follow-page .kt-follow-menu-wrap{z-index:90}
+.kt-follow-page .kt-follow-menu{max-width:620px;width:100%;margin:0 auto}
+@media (max-width:899.98px){
+  .kt-app:has(.kt-follow-page) .kt-tabbar{display:none}
+  .kt-app:has(.kt-follow-page) .kt-main{padding-bottom:0}
+}
+.kt-follow-who small{align-items:center}
+.kt-follow-who small .level-badge{flex-shrink:0;height:16px;min-width:28px;font-size:9.5px}
+.kt-follow-who small > span[dir]{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.kt-follow-who small > span[dir]{flex:0 1 auto;min-width:4ch}
+.kt-follow-who small > em:not(.kt-follow-new){flex:0 100 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* Profile header: no level badge here (it stays on the person card and in comments), so the name sits a little lower, beside the picture. */
+.kt-profile-head.is-split .kt-profile-id{padding-top:15px;gap:2px}
+@media (max-width: 899.98px){.kt-profile-head.is-split .kt-profile-id{padding-top:13px}}
+/* Discover "New users": name, @username and Follow only, so the cards are shorter. */
+.kt-creator-link small{margin-top:1px}
+/* Person card, TikTok's LIVE layout: face on the start side with name and username beside it, followers · following, bio, level cards (big gem over a card in the level's colours), then "@" + Follow. */
+.kt-person.is-tt{align-items:stretch;text-align:start}
+.kt-person.is-tt .kt-person-row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px;margin-top:2px}
+.kt-person.is-tt .kt-person-face{margin:0}
+.kt-person-id{min-width:0;display:grid;gap:3px}
+.kt-person.is-tt .kt-person-name{justify-content:flex-start;margin:0;font-size:19px;font-weight:800;gap:5px}
+.kt-person.is-tt .kt-person-handle{margin:0;font-size:14px}
+.kt-person.is-tt .kt-person-stats{justify-content:flex-start;flex-wrap:wrap;margin-top:14px;font-size:14px;gap:6px 10px}
+.kt-person.is-tt .kt-person-stats a{margin-inline-start:auto}
+.kt-person.is-tt .kt-person-bio{margin-top:6px;text-align:start}
+.kt-person-levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:22px}
+.kt-lvcard{position:relative;display:grid;align-content:end;justify-items:start;gap:0;min-height:62px;padding:22px 11px 8px;border-radius:12px;text-align:start;color:var(--lv-b,#fff);background:linear-gradient(160deg,color-mix(in oklab,var(--lv-b,#888) 24%,transparent),color-mix(in oklab,var(--lv-a,#666) 12%,transparent));border:1px solid color-mix(in oklab,var(--lv-b,#888) 30%,transparent);touch-action:manipulation}
+.kt-lvcard b{font-size:17px;font-weight:850;line-height:1.1;font-variant-numeric:tabular-nums}
+.kt-lvcard small{font-size:10.5px;font-weight:650;color:var(--muted-foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.kt-lvcard .kt-level-gem,.kt-lvcard-mark{position:absolute;top:-17px;inset-inline-start:8px;filter:drop-shadow(0 3px 5px oklch(0 0 0/.45))}
+.kt-lvcard .kt-level-gem path{stroke:oklch(1 0 0/.85);stroke-width:.7;stroke-linejoin:round}
+.kt-lvcard .kt-level-gem .lb-facet{fill:none;stroke:oklch(1 0 0/.6);stroke-width:.5}
+.kt-lvcard.is-konkan{--lv-a:#0f5a3a;--lv-b:#e9c25b}
+.kt-lvcard-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#1d7a4f,#0b3f28);border:2px solid #d9b04f}
+.kt-person .kt-person-cta.has-at{grid-template-columns:42px 1fr}
+.kt-person .kt-person-cta.has-at.is-pair{grid-template-columns:42px 1fr 1fr}
+.kt-person-at{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:oklch(1 0 0/.1);color:var(--foreground)}
+.kt-person-at svg{width:21px;height:21px}
+.kt-person.is-tt .kt-person-cta{margin-top:18px}
+/* "Full screen" with people on the mic (StageView "duo"), TikTok style: equal tall tiles, host first. 2 people side by side 9:16, 3 = host tall on the left and two stacked on the right, 4 = 2×2, 5–6 = 3×2, then 3×3 / 3×4 squares; back to full screen when the last guest leaves. */
+.kt-stage.is-tiktok.is-layout-duo .kt-stage-grid{grid-template-columns:repeat(var(--g-cols,2),minmax(0,1fr));gap:4px}
+.kt-stage.is-tiktok.is-layout-duo .kt-stage-grid>.kt-tile,.kt-stage.is-tiktok.is-layout-duo .kt-stage-grid>.kt-tile:nth-child(-n+2){grid-column:auto;grid-row:auto;aspect-ratio:var(--d-aspect,9/16);border-radius:8px;background:oklch(0.22 0.02 270)}
+.kt-stage.is-tiktok.is-layout-duo[data-people="3"] .kt-stage-grid{grid-template-rows:1fr 1fr}
+.kt-stage.is-tiktok.is-layout-duo[data-people="3"] .kt-stage-grid>.kt-tile:first-child{grid-row:span 2}
+.kt-stage.is-tiktok.is-layout-duo[data-people="3"] .kt-stage-grid>.kt-tile:not(:first-child){aspect-ratio:auto;min-height:0}
+.kt-stage.is-tiktok.is-layout-duo .kt-stage-grid>.kt-tile .kt-tile-avatar .kt-avatar,.kt-stage.is-tiktok.is-layout-duo .kt-stage-grid>.kt-tile:nth-child(-n+2) .kt-tile-avatar .kt-avatar{width:min(84px,40cqw) !important;height:min(84px,40cqw) !important;font-size:min(30px,14cqw) !important}
+.kt-stage.is-tiktok.is-layout-duo .kt-stage-grid>.kt-tile.is-speaking{border-color:oklch(0.8 0.13 200);box-shadow:0 0 0 1.5px oklch(0.8 0.13 200/.8)}
+.kt-stage.is-tiktok.is-layout-duo .kt-stage-grid>.kt-tile:nth-child(-n+2):has(.kt-tile-own) .kt-tile-label{bottom:4px}

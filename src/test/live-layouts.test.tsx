@@ -54,8 +54,8 @@ describe("LIVE stage layouts", () => {
     const list = guests.map((g, i) =>
       i === 1 ? { ...g, coins: 250, gift: { art: "rose", key: "rose-1" } } : g,
     );
-    // "full" shows the host alone to viewers, so there is no guest tile to mark.
-    for (const layout of STAGE_LAYOUTS.filter((l) => l !== "full")) {
+    // "full" turns into equal tiles while someone is on the mic, so every layout shows the mark.
+    for (const layout of STAGE_LAYOUTS) {
       const el = stage(layout, "viewer", list);
       const marks = el.querySelectorAll(".kt-tile-points .kt-tile-gift");
       expect(marks.length, layout).toBe(1);
@@ -81,12 +81,31 @@ describe("LIVE stage layouts", () => {
     expect(el.querySelectorAll(".kt-stage-side .kt-tile")).toHaveLength(3);
   });
 
-  it("full screen: guests hidden, except your own tile", () => {
-    expect(stage("full").querySelectorAll(".kt-stage-side .kt-tile")).toHaveLength(0);
-    const mine = stage("full", "g2");
-    expect(mine.querySelectorAll(".kt-stage-side .kt-tile")).toHaveLength(1);
-    expect(mine.querySelector(".kt-stage-side")?.textContent).toContain("Guest 2");
+  it("full screen: the host alone fills the LIVE", () => {
+    const el = stage("full", "viewer", []);
+    expect(el.classList.contains("is-layout-full")).toBe(true);
+    expect(el.classList.contains("is-tiktok")).toBe(false);
+    expect(el.querySelectorAll(".kt-tile")).toHaveLength(1);
   });
+
+  it.each([
+    [1, "2"],
+    [2, "3"],
+    [3, "4"],
+  ] as const)(
+    "full screen with %i on the mic: everyone in equal tall tiles, no free seats",
+    (n, people) => {
+      const el = stage("full", "viewer", guests.slice(0, n));
+      expect(el.classList.contains("is-layout-duo")).toBe(true);
+      expect(el.classList.contains("is-tiktok")).toBe(true);
+      expect(el.dataset["people"]).toBe(people);
+      expect(el.querySelectorAll(".kt-stage-grid > .kt-tile")).toHaveLength(n + 1);
+      expect(el.querySelectorAll(".kt-tile-free")).toHaveLength(0);
+      expect(el.querySelector(".kt-stage-grid > .kt-tile.is-host")).not.toBeNull();
+      expect(el.textContent).toContain("Guest 1");
+      document.body.innerHTML = "";
+    },
+  );
 
   it("roundtable: guests split down both sides", () => {
     const el = stage("roundtable");

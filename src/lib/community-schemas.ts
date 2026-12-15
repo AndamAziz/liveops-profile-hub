@@ -15,6 +15,15 @@ export const communityProfileSchema = z
     avatar_url: z.url().max(2048).nullable(),
   })
   .strict();
+export const alertLevel = z.enum(["all", "personalised", "none"]);
+export type AlertLevel = z.infer<typeof alertLevel>;
+export const followAlertsSchema = z.object({
+  following: z.boolean(),
+  posts: alertLevel,
+  lives: alertLevel,
+});
+export type FollowAlerts = z.infer<typeof followAlertsSchema>;
+
 export const communityRequestSchema = z.discriminatedUnion("op", [
   z
     .object({
@@ -22,7 +31,7 @@ export const communityRequestSchema = z.discriminatedUnion("op", [
       q: z.string().trim().max(80).default(""),
       page: z.number().int().min(0).max(100000).default(0),
       feed: z
-        .enum(["recommended", "popular", "following", "pk", "followers", "followed"])
+        .enum(["recommended", "popular", "following", "pk", "followers", "followed", "friends"])
         .default("recommended"),
       target: id.optional(),
     })
@@ -81,6 +90,19 @@ export const communityRequestSchema = z.discriminatedUnion("op", [
     })
     .strict(),
   z.object({ op: z.literal("save_links"), links: saveLinksSchema }).strict(),
+  /** Follow lists: the Friends tab count, and removing someone from your own followers. */
+  z.object({ op: z.literal("friends_count"), target: id }).strict(),
+  z.object({ op: z.literal("remove_follower"), target: id }).strict(),
+  /** The bell on someone's profile: which of their posts and LIVEs notify me. */
+  z.object({ op: z.literal("follow_alerts"), target: id }).strict(),
+  z
+    .object({
+      op: z.literal("set_follow_alerts"),
+      target: id,
+      posts: alertLevel.optional(),
+      lives: alertLevel.optional(),
+    })
+    .strict(),
   z.object({ op: z.literal("live_report"), room: id }).strict(),
   z.object({ op: z.literal("live_reports") }).strict(),
   ...resellerOps,
@@ -101,6 +123,8 @@ export const personSchema = z.object({
   follows_you: z.boolean().default(false),
   /** Their LIVE room while they are LIVE. */
   live_room_id: z.string().nullable().default(null),
+  /** Follow lists: their videos from the last 7 days the caller has not watched (additive). */
+  new_posts: z.number().int().nonnegative().default(0),
 });
 export const directorySchema = z.object({
   self: z.object({

@@ -41,6 +41,7 @@ import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authen
 import { Route as AuthenticatedAdminTransactionsRouteImport } from './routes/_authenticated/admin/transactions'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin/users'
 import { Route as AuthenticatedAdminWalletsRouteImport } from './routes/_authenticated/admin/wallets'
+import { Route as AuthenticatedFollowsUserIdRouteImport } from './routes/_authenticated/follows.$userId'
 import { Route as AuthenticatedLiveReportRoomIdRouteImport } from './routes/_authenticated/live-report.$roomId'
 import { Route as AuthenticatedProfileUserIdRouteImport } from './routes/_authenticated/profile.$userId'
 import { Route as AuthenticatedRoomRoomIdRouteImport } from './routes/_authenticated/room.$roomId'
@@ -232,6 +233,12 @@ const AuthenticatedAdminWalletsRoute =
     path: '/wallets',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedFollowsUserIdRoute =
+  AuthenticatedFollowsUserIdRouteImport.update({
+    id: '/follows/$userId',
+    path: '/follows/$userId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedLiveReportRoomIdRoute =
   AuthenticatedLiveReportRoomIdRouteImport.update({
     id: '/live-report/$roomId',
@@ -365,6 +372,7 @@ export interface FileRoutesByFullPath {
   '/admin/transactions': typeof AuthenticatedAdminTransactionsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/admin/wallets': typeof AuthenticatedAdminWalletsRoute
+  '/follows/$userId': typeof AuthenticatedFollowsUserIdRoute
   '/live-report/$roomId': typeof AuthenticatedLiveReportRoomIdRoute
   '/profile/$userId': typeof AuthenticatedProfileUserIdRoute
   '/room/$roomId': typeof AuthenticatedRoomRoomIdRoute
@@ -417,6 +425,7 @@ export interface FileRoutesByTo {
   '/admin/transactions': typeof AuthenticatedAdminTransactionsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/admin/wallets': typeof AuthenticatedAdminWalletsRoute
+  '/follows/$userId': typeof AuthenticatedFollowsUserIdRoute
   '/live-report/$roomId': typeof AuthenticatedLiveReportRoomIdRoute
   '/profile/$userId': typeof AuthenticatedProfileUserIdRoute
   '/room/$roomId': typeof AuthenticatedRoomRoomIdRoute
@@ -471,6 +480,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/transactions': typeof AuthenticatedAdminTransactionsRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/_authenticated/admin/wallets': typeof AuthenticatedAdminWalletsRoute
+  '/_authenticated/follows/$userId': typeof AuthenticatedFollowsUserIdRoute
   '/_authenticated/live-report/$roomId': typeof AuthenticatedLiveReportRoomIdRoute
   '/_authenticated/profile/$userId': typeof AuthenticatedProfileUserIdRoute
   '/_authenticated/room/$roomId': typeof AuthenticatedRoomRoomIdRoute
@@ -525,6 +535,7 @@ export interface FileRouteTypes {
     | '/admin/transactions'
     | '/admin/users'
     | '/admin/wallets'
+    | '/follows/$userId'
     | '/live-report/$roomId'
     | '/profile/$userId'
     | '/room/$roomId'
@@ -577,6 +588,7 @@ export interface FileRouteTypes {
     | '/admin/transactions'
     | '/admin/users'
     | '/admin/wallets'
+    | '/follows/$userId'
     | '/live-report/$roomId'
     | '/profile/$userId'
     | '/room/$roomId'
@@ -630,6 +642,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/transactions'
     | '/_authenticated/admin/users'
     | '/_authenticated/admin/wallets'
+    | '/_authenticated/follows/$userId'
     | '/_authenticated/live-report/$roomId'
     | '/_authenticated/profile/$userId'
     | '/_authenticated/room/$roomId'
@@ -900,6 +913,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminWalletsRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/follows/$userId': {
+      id: '/_authenticated/follows/$userId'
+      path: '/follows/$userId'
+      fullPath: '/follows/$userId'
+      preLoaderRoute: typeof AuthenticatedFollowsUserIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/live-report/$roomId': {
       id: '/_authenticated/live-report/$roomId'
       path: '/live-report/$roomId'
@@ -1087,6 +1107,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedResellerRoute: typeof AuthenticatedResellerRoute
   AuthenticatedStudioRoute: typeof AuthenticatedStudioRoute
   AuthenticatedWalletRoute: typeof AuthenticatedWalletRoute
+  AuthenticatedFollowsUserIdRoute: typeof AuthenticatedFollowsUserIdRoute
   AuthenticatedLiveReportRoomIdRoute: typeof AuthenticatedLiveReportRoomIdRoute
   AuthenticatedProfileUserIdRoute: typeof AuthenticatedProfileUserIdRoute
   AuthenticatedRoomRoomIdRoute: typeof AuthenticatedRoomRoomIdRoute
@@ -1105,6 +1126,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedResellerRoute: AuthenticatedResellerRoute,
   AuthenticatedStudioRoute: AuthenticatedStudioRoute,
   AuthenticatedWalletRoute: AuthenticatedWalletRoute,
+  AuthenticatedFollowsUserIdRoute: AuthenticatedFollowsUserIdRoute,
   AuthenticatedLiveReportRoomIdRoute: AuthenticatedLiveReportRoomIdRoute,
   AuthenticatedProfileUserIdRoute: AuthenticatedProfileUserIdRoute,
   AuthenticatedRoomRoomIdRoute: AuthenticatedRoomRoomIdRoute,

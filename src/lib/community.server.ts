@@ -6,7 +6,12 @@ const visibility = z.enum(["everyone", "followers", "only_me"]).catch("everyone"
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { CommunityRequest } from "./community-schemas";
-import { directorySchema, liveReportRowSchema, liveReportSchema } from "./community-schemas";
+import {
+  directorySchema,
+  followAlertsSchema,
+  liveReportRowSchema,
+  liveReportSchema,
+} from "./community-schemas";
 import { liveSnapshotSchema } from "./phase3-schemas";
 import { cleanLinks, profileLinksSchema } from "./profile-links";
 import {
@@ -205,6 +210,37 @@ export async function communityOperation(
     });
     if (r.error) throw new Error("Unable to load links");
     return { links: profileLinksSchema.parse(r.data ?? {}) };
+  }
+  if (data.op === "friends_count") {
+    const r = await (db as unknown as SupabaseClient).rpc("friends_count", {
+      _actor: actor,
+      _target: data.target,
+    });
+    if (r.error) throw new Error("Unable to load");
+    return { friends: typeof r.data === "number" ? r.data : null };
+  }
+  if (data.op === "remove_follower") {
+    const r = await (db as unknown as SupabaseClient).rpc("remove_follower", {
+      _actor: actor,
+      _follower: data.target,
+    });
+    if (r.error) throw new Error("Unable to remove this follower");
+    return { ok: true, removed: Boolean(r.data) };
+  }
+  if (data.op === "follow_alerts" || data.op === "set_follow_alerts") {
+    // Per-person alerts (service-only follow_alerts; only someone you follow can be set).
+    const sb = db as unknown as SupabaseClient;
+    const r =
+      data.op === "follow_alerts"
+        ? await sb.rpc("get_follow_alerts", { _actor: actor, _target: data.target })
+        : await sb.rpc("set_follow_alerts", {
+            _actor: actor,
+            _target: data.target,
+            _posts: data.posts ?? null,
+            _lives: data.lives ?? null,
+          });
+    if (r.error) throw new Error("Unable to save notification settings");
+    return { alerts: followAlertsSchema.parse(r.data) };
   }
   if (data.op === "save_links") {
     const c = cleanLinks(data.links);

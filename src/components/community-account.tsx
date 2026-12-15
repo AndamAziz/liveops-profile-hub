@@ -45,6 +45,7 @@ import {
   Swords,
   Link2,
   BadgeCheck,
+  Play,
 } from "lucide-react";
 import { community } from "@/lib/community.functions";
 import {
@@ -57,7 +58,8 @@ import {
 } from "@/lib/community-queries";
 import { cleanLinks, SOCIALS, type ProfileLinks, type Social } from "@/lib/profile-links";
 import { ProfileLinksRow, SOCIAL_NAMES, SocialMark } from "./kt/profile-links";
-import { KonkanProfileRow } from "./kt/konkan-level";
+import { KonkanSocial } from "./kt/konkan-level";
+import { FollowAlertsButton } from "./kt/follow-alerts";
 import { compactNumber, creatorStatsQuery, timeAgo, videoFeedQuery } from "@/lib/video-queries";
 import { pkPoints } from "@/lib/pk-notice";
 import { useI18n } from "@/lib/i18n";
@@ -68,7 +70,6 @@ import { LevelBadge } from "./level-badge";
 import { LanguagePicker } from "./language-picker";
 import { useLiveHosts } from "@/lib/live-hosts";
 import { Avatar } from "./kt/avatar";
-import { FollowListSheet } from "./kt/follow-list";
 import { VideoGrid } from "./kt/video-grid";
 import { StoriesBar, StoryRingAvatar } from "./kt/stories";
 import { LevelProgram } from "./kt/level-program";
@@ -98,8 +99,10 @@ export function ProfilePage({ id }: { id: string }) {
   const [more, setMore] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [tab, setTab] = useState<"videos" | "liked" | "saved">("videos");
-  const [list, setList] = useState<"followers" | "followed" | null>(null);
   const liveHosts = useLiveHosts();
+  const goTo = useNavigate();
+  const openList = (list: "followed" | "followers") =>
+    void goTo({ to: "/follows/$userId", params: { userId: id }, search: { tab: list } });
   const self = data.self.id === id;
   const p = person.data?.profiles.find((v) => v.id === id);
   const [following, setFollowing] = useState<boolean | null>(null);
@@ -119,7 +122,6 @@ export function ProfilePage({ id }: { id: string }) {
   const username = self ? data.self.username : p?.username;
   const avatar = self ? data.self.avatar_url : (p?.avatar_url ?? null);
   const bio = self ? data.self.bio : (p?.bio ?? "");
-  const level = self ? data.self.level : (p?.level ?? null);
   async function share() {
     const url = `${window.location.origin}/profile/${id}`;
     try {
@@ -156,16 +158,15 @@ export function ProfilePage({ id }: { id: string }) {
               <h1 className={[...name].length > 14 ? "is-long" : ""}>
                 <DisplayName name={name} />
                 <VerifiedTick id={id} size={20} />
-                <LevelBadge level={level} userId={id} />
               </h1>
               <CopyUsername username={username} className="kt-profile-user" />
             </div>
             <div className="kt-stats">
-              <button type="button" onClick={() => setList("followed")}>
+              <button type="button" onClick={() => openList("followed")}>
                 <strong>{compactNumber(stats.data?.following ?? 0, locale)}</strong>
                 <span>{t("Following")}</span>
               </button>
-              <button type="button" onClick={() => setList("followers")}>
+              <button type="button" onClick={() => openList("followers")}>
                 <strong>
                   {compactNumber(stats.data?.followers ?? p?.followers_count ?? 0, locale)}
                 </strong>
@@ -181,8 +182,7 @@ export function ProfilePage({ id }: { id: string }) {
                 {bio}
               </p>
             )}
-            <ProfileLinksRow links={links.data} />
-            <KonkanProfileRow userId={id} self={self} />
+            <ProfileLinksRow links={links.data} lead={<KonkanSocial userId={id} self={self} />} />
           </div>
           {live ? (
             <Link to="/room/$roomId" params={{ roomId: live.id }} className="kt-profile-avatar">
@@ -223,7 +223,7 @@ export function ProfilePage({ id }: { id: string }) {
               <>
                 <button
                   type="button"
-                  className={`kt-btn ${isFollowing ? "kt-btn-ghost" : "kt-btn-grad"} kt-btn-wide`}
+                  className={`kt-btn ${isFollowing ? "kt-btn-ghost" : "kt-btn-grad"} kt-btn-wide is-follow`}
                   onClick={async () => {
                     const next = !isFollowing;
                     setFollowing(next);
@@ -251,6 +251,7 @@ export function ProfilePage({ id }: { id: string }) {
                         : "Follow",
                   )}
                 </button>
+                {isFollowing && <FollowAlertsButton userId={id} name={name} />}
                 <button
                   type="button"
                   className="kt-btn kt-btn-ghost kt-btn-icon"
@@ -345,17 +346,6 @@ export function ProfilePage({ id }: { id: string }) {
           </button>
         )}
       </div>
-      <FollowListSheet
-        userId={id}
-        selfId={data.self.id}
-        tab={list}
-        onTab={setList}
-        onClose={() => setList(null)}
-        counts={{
-          following: stats.data?.following ?? 0,
-          followers: stats.data?.followers ?? p?.followers_count ?? 0,
-        }}
-      />
       <ProfilePreview id={more} onClose={() => setMore(null)} />
       <Dialog open={edit} onOpenChange={setEdit}>
         <DialogContent className="kt-dialog kt-edit-dialog">
@@ -771,6 +761,7 @@ const NOTIFICATION_ICONS: Record<string, ReactNode> = {
   video_comment: <MessageCircle size={18} />,
   live: <Radio size={18} />,
   live_started: <Radio size={18} />,
+  video_posted: <Play size={18} />,
   guest_invitation: <Users size={18} />,
   coins_received: <Coins size={18} />,
   host_share: <Coins size={18} />,
@@ -779,6 +770,7 @@ const NOTIFICATION_ICONS: Record<string, ReactNode> = {
   verify_approved: <BadgeCheck size={18} />,
   verify_rejected: <BadgeCheck size={18} />,
 };
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** "+1,000 coins · balance 5,000" (written by the server) → amount and new balance. */
 function topUp(body: string) {
   const m = /^\+([\d,]+)\D+([\d,]+)/.exec(body);
@@ -805,7 +797,8 @@ export function NotificationsPage() {
     (filter === "likes" && kind === "video_like") ||
     (filter === "comments" && kind === "video_comment") ||
     (filter === "follows" && kind === "follow") ||
-    (filter === "live" && !["video_like", "video_comment", "follow"].includes(kind));
+    (filter === "live" &&
+      !["video_like", "video_comment", "follow", "video_posted"].includes(kind));
   const items = data.filter((n) => match(n.kind));
   const unread = data.filter((n) => !n.read_at);
   const liveHosts = useLiveHosts();
@@ -886,7 +879,9 @@ export function NotificationsPage() {
                   if (n.kind === "coins_received" || n.kind === "pk_points") {
                     void cache.invalidateQueries({ queryKey: ["community-history"] });
                     void navigate({ to: "/wallet" });
-                  } else if (n.kind === "live_started" && room)
+                  } else if (n.kind === "video_posted" && UUID_RE.test(n.body ?? ""))
+                    void navigate({ to: "/video/$videoId", params: { videoId: n.body! } });
+                  else if (n.kind === "live_started" && room)
                     void navigate({ to: "/room/$roomId", params: { roomId: room } });
                   else if (n.actor)
                     void navigate({ to: "/profile/$userId", params: { userId: n.actor.id } });
@@ -949,7 +944,7 @@ export function NotificationsPage() {
                   <span className="kt-note-main">
                     <strong>
                       {n.actor?.name ||
-                        (n.kind === "live_started"
+                        (n.kind === "live_started" || n.kind === "video_posted"
                           ? "Kurd Tik"
                           : n.kind.startsWith("verify_")
                             ? t(n.body ?? "")

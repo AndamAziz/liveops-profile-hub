@@ -2,7 +2,7 @@ import { canShareNatively, copyText, shareLink } from "@/lib/share";
 import { LiveCountdown } from "@/components/kt/live-countdown";
 import { beautySupported, useBeauty } from "@/lib/beauty";
 import { CameraFilters } from "@/components/kt/camera-filters";
-import { isTiledLayout, type StageLayout } from "@/lib/stage-layout";
+import { isTiledLayout, stageView, type StageLayout } from "@/lib/stage-layout";
 import {
   useCallback,
   useEffect,
@@ -1992,7 +1992,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       >
         <div className="kt-room-stage" ref={stageRef}>
           <div
-            className={`kt-room-media ${battle ? "is-battle" : ""} ${!battle && guestMembers.length && isTiledLayout(p.stage_layout) ? "has-guests" : ""}`}
+            className={`kt-room-media ${battle ? "is-battle" : ""} ${!battle && guestMembers.length && isTiledLayout(stageView(p.stage_layout, guestMembers.length, hostScreen)) ? "has-guests" : ""}`}
             onClick={onStageTap}
           >
             {battle ? (
@@ -2669,6 +2669,18 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       <ProfilePreview
         id={profile}
         onClose={() => setProfile(null)}
+        onMention={
+          p.comments_enabled
+            ? (handle) => {
+                setMessage((cur) =>
+                  `@${handle} ${cur.replace(/^@[a-z0-9_]+\s*/i, "")}`.slice(0, 500),
+                );
+                messageKey.current = null;
+                // Let the card close before the keyboard opens on the chat input.
+                setTimeout(() => input.current?.focus(), 60);
+              }
+            : undefined
+        }
         currentRoom={roomId}
         room={battle?.participants.find((x) => x.user_id === profile)?.room_id ?? null}
       />

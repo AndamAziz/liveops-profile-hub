@@ -35,7 +35,7 @@ import {
   micGuardAction,
   isAppleMobile,
 } from "@/lib/sound-check";
-import { isTiledLayout, type StageLayout } from "@/lib/stage-layout";
+import { duoShape, isTiledLayout, stageView, type StageLayout } from "@/lib/stage-layout";
 import {
   BEAUTY_PROCESSOR,
   beautySupported,
@@ -1123,10 +1123,14 @@ export function LiveStage({
   const hostIsSelf = host.id === selfId;
   // Overlay layouts keep the host full screen with guests floating on top; tiled ones
   // (grid, fixed, spotlight) put everyone in tiles near the top with the chat below.
-  const tiled = isTiledLayout(layout);
+  const leadScreen = !compact && Boolean(screenOf(participant(lead.id)));
+  // "Full screen" turns into equal tall tiles while someone is on the mic (see stageView).
+  const view = compact ? layout : stageView(layout, guests.length, leadScreen);
+  const duo = view === "duo";
+  const tiled = isTiledLayout(view);
   const panel = !tiled && !compact;
   // The host's shared screen gets its own 16:9 band at the top with the mic guests in a row below.
-  const hostScreen = panel && !compact && Boolean(screenOf(participant(lead.id)));
+  const hostScreen = panel && leadScreen;
   const screenReport = useRef(onHostScreen);
   screenReport.current = onHostScreen;
   useEffect(() => {
@@ -1201,38 +1205,37 @@ export function LiveStage({
   // topped up with empty seats ("+ Request" for viewers, "+ Invite" for the host).
   const tiktokGrid = !panel && !compact && guests.length > 0;
   // Fill the last row with free seats: 4 per row below the big tiles, or 3 per row in "fixed".
-  const perRow = layout === "fixed" ? 3 : 4;
+  const perRow = view === "fixed" ? 3 : 4;
   const smalls =
-    layout === "fixed"
-      ? guests.length + 1
-      : layout === "spotlight"
-        ? guests.length
-        : guests.length - 1;
-  const free = tiktokGrid
-    ? Math.max(
-        0,
-        Math.min(
-          Math.max(perRow * (layout === "fixed" ? 2 : 1), Math.ceil(smalls / perRow) * perRow) -
-            smalls,
-          capacity - guests.length,
-        ),
-      )
-    : 0;
+    view === "fixed" ? guests.length + 1 : view === "spotlight" ? guests.length : guests.length - 1;
+  // Duo tiles have no empty seats: only the people on the stage, each in an equal tall tile.
+  const duoFit = duoShape(members.length);
+  const free =
+    tiktokGrid && !duo
+      ? Math.max(
+          0,
+          Math.min(
+            Math.max(perRow * (view === "fixed" ? 2 : 1), Math.ceil(smalls / perRow) * perRow) -
+              smalls,
+            capacity - guests.length,
+          ),
+        )
+      : 0;
   // The grid always fits the stage's height: its height in rows of small (square) tiles, so the
   // grid can narrow itself and every seat stays whole (styles: --g-cols / --g-rows).
   // Spotlight: the host is 4:3 wide, or 2:1 once three rows of guests sit under them.
   const spotHost = smalls + free > 8 ? 2 : 3;
   const gridRows =
-    layout === "fixed"
+    view === "fixed"
       ? Math.ceil((smalls + free) / 3)
-      : layout === "spotlight"
+      : view === "spotlight"
         ? spotHost + Math.ceil((smalls + free) / 4)
         : 2 + Math.ceil(Math.max(0, smalls + free) / 4);
   // Full screen shows only the host; a guest still sees their own small tile (with its mic switch).
   // With a guest made big, the host keeps a small tile there too.
   const sideGuests =
-    layout === "full" ? rest.filter((g) => g.id === selfId || (feat && g.id === host.id)) : rest;
-  const round = layout === "roundtable" && !hostScreen;
+    view === "full" ? rest.filter((g) => g.id === selfId || (feat && g.id === host.id)) : rest;
+  const round = view === "roundtable" && !hostScreen;
   // The side column always fits everyone on the mic (up to ten): one column up to four tiles,
   // then two, each tile as big as the column's height allows (styles: .kt-stage-side.is-fit).
   const sideFit = (n: number) => {
@@ -1269,18 +1272,25 @@ export function LiveStage({
 
   return (
     <section
-      className={`kt-stage ${compact ? "is-compact" : ""} is-${panel ? "panel" : "grid"} is-layout-${compact ? "compact" : layout} ${hostScreen ? "has-screen" : ""} ${tiktokGrid ? "is-tiktok" : ""} ${team ? "is-team" : ""}`}
+      className={`kt-stage ${compact ? "is-compact" : ""} is-${panel ? "panel" : "grid"} is-layout-${compact ? "compact" : view} ${hostScreen ? "has-screen" : ""} ${tiktokGrid ? "is-tiktok" : ""} ${team ? "is-team" : ""}`}
       data-count={panel ? 1 : members.length + (request ? 1 : 0)}
       style={
         tiktokGrid
-          ? ({
-              "--g-cols": perRow,
-              "--g-rows": Math.max(1, gridRows),
-              "--g-host": `4 / ${spotHost}`,
-            } as CSSProperties)
+          ? duo
+            ? ({
+                "--g-cols": duoFit.cols,
+                "--g-rows": duoFit.rows,
+                "--d-aspect": duoFit.aspect,
+              } as CSSProperties)
+            : ({
+                "--g-cols": perRow,
+                "--g-rows": Math.max(1, gridRows),
+                "--g-host": `4 / ${spotHost}`,
+              } as CSSProperties)
           : undefined
       }
       data-guests={team ? members.length - 1 : undefined}
+      data-people={duo ? members.length : undefined}
       aria-label={t("LIVE")}
     >
       <div className="kt-stage-grid">

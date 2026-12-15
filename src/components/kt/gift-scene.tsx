@@ -8,6 +8,8 @@ export type SceneGift = {
   name: string;
   art: string;
   sender: string;
+  /** The sender's id (cheap repeats of one sender's gift merge into one scene). */
+  senderId?: string;
   avatar?: string | null;
   /** Sender level, for the badge on the video gift's name pill. */
   level?: number | null;

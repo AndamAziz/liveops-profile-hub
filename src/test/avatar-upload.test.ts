@@ -38,7 +38,7 @@ describe("uploadAvatar", () => {
     upload.mockResolvedValue({ error: null });
     const url = await uploadAvatar("user-1", big);
     expect(shrinkPhoto).toHaveBeenCalledWith(big, 720);
-    const [path, blob, opts] = upload.mock.calls[0];
+    const [path, blob, opts] = upload.mock.calls[0]!;
     expect(path).toMatch(/^user-1\/[0-9a-f-]+\.webp$/);
     expect((blob as Blob).size).toBe(90_000);
     expect(opts.contentType).toBe("image/webp");

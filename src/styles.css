@@ -5056,3 +5056,27 @@ html.kt-land .kt-sheet-overlay{background:oklch(0 0 0/.25)}
 @media (max-width: 899.98px){.kt-profile-head.is-split .kt-profile-id{padding-top:13px}}
 /* Discover "New users": name, @username and Follow only, so the cards are shorter. */
 .kt-creator-link small{margin-top:1px}
+/* Person card, TikTok's LIVE layout: face on the start side with name and username beside it, followers · following, bio, level cards (big gem over a card in the level's colours), then "@" + Follow. */
+.kt-person.is-tt{align-items:stretch;text-align:start}
+.kt-person.is-tt .kt-person-row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px;margin-top:2px}
+.kt-person.is-tt .kt-person-face{margin:0}
+.kt-person-id{min-width:0;display:grid;gap:3px}
+.kt-person.is-tt .kt-person-name{justify-content:flex-start;margin:0;font-size:19px;font-weight:800;gap:5px}
+.kt-person.is-tt .kt-person-handle{margin:0;font-size:14px}
+.kt-person.is-tt .kt-person-stats{justify-content:flex-start;flex-wrap:wrap;margin-top:14px;font-size:14px;gap:6px 10px}
+.kt-person.is-tt .kt-person-stats a{margin-inline-start:auto}
+.kt-person.is-tt .kt-person-bio{margin-top:6px;text-align:start}
+.kt-person-levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:22px}
+.kt-lvcard{position:relative;display:grid;align-content:end;justify-items:start;gap:0;min-height:62px;padding:22px 11px 8px;border-radius:12px;text-align:start;color:var(--lv-b,#fff);background:linear-gradient(160deg,color-mix(in oklab,var(--lv-b,#888) 24%,transparent),color-mix(in oklab,var(--lv-a,#666) 12%,transparent));border:1px solid color-mix(in oklab,var(--lv-b,#888) 30%,transparent);touch-action:manipulation}
+.kt-lvcard b{font-size:17px;font-weight:850;line-height:1.1;font-variant-numeric:tabular-nums}
+.kt-lvcard small{font-size:10.5px;font-weight:650;color:var(--muted-foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.kt-lvcard .kt-level-gem,.kt-lvcard-mark{position:absolute;top:-17px;inset-inline-start:8px;filter:drop-shadow(0 3px 5px oklch(0 0 0/.45))}
+.kt-lvcard .kt-level-gem path{stroke:oklch(1 0 0/.85);stroke-width:.7;stroke-linejoin:round}
+.kt-lvcard .kt-level-gem .lb-facet{fill:none;stroke:oklch(1 0 0/.6);stroke-width:.5}
+.kt-lvcard.is-konkan{--lv-a:#0f5a3a;--lv-b:#e9c25b}
+.kt-lvcard-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#1d7a4f,#0b3f28);border:2px solid #d9b04f}
+.kt-person .kt-person-cta.has-at{grid-template-columns:42px 1fr}
+.kt-person .kt-person-cta.has-at.is-pair{grid-template-columns:42px 1fr 1fr}
+.kt-person-at{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:oklch(1 0 0/.1);color:var(--foreground)}
+.kt-person-at svg{width:21px;height:21px}
+.kt-person.is-tt .kt-person-cta{margin-top:18px}

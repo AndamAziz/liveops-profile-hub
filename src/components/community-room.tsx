@@ -2669,6 +2669,18 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       <ProfilePreview
         id={profile}
         onClose={() => setProfile(null)}
+        onMention={
+          p.comments_enabled
+            ? (handle) => {
+                setMessage((cur) =>
+                  `@${handle} ${cur.replace(/^@[a-z0-9_]+\s*/i, "")}`.slice(0, 500),
+                );
+                messageKey.current = null;
+                // Let the card close before the keyboard opens on the chat input.
+                setTimeout(() => input.current?.focus(), 60);
+              }
+            : undefined
+        }
         currentRoom={roomId}
         room={battle?.participants.find((x) => x.user_id === profile)?.room_id ?? null}
       />

@@ -13,7 +13,7 @@ export function LevelInfoHost() {
   useEffect(() => {
     const badgeOf = (e: Event) =>
       e.target instanceof Element
-        ? e.target.closest<HTMLElement>(".level-badge[data-level]")
+        ? e.target.closest<HTMLElement>(".level-badge[data-level], [data-level-guide]")
         : null;
     const swallow = (e: Event) => {
       if (badgeOf(e)) e.stopPropagation();
@@ -24,7 +24,7 @@ export function LevelInfoHost() {
       e.preventDefault();
       e.stopPropagation();
       setMounted(true);
-      setLevel(Number(badge.dataset["level"]) || 1);
+      setLevel(Number(badge.dataset["level"] ?? badge.dataset["levelGuide"]) || 1);
     };
     document.addEventListener("pointerdown", swallow, true);
     document.addEventListener("pointerup", swallow, true);

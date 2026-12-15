@@ -1,5 +1,5 @@
 import { badgeForLevel } from "@/lib/phase2-schemas";
-import { HIGH_LEVEL_COLORS } from "@/lib/levels";
+import { HIGH_LEVEL_COLORS, levelColors } from "@/lib/levels";
 import { useHiddenLevels } from "@/components/kt/verified";
 
 /** Gem shapes per level group, drawn for Kurd Tik: copper, silver, gold, diamond, royal. */
@@ -95,5 +95,28 @@ export function LevelBadge({
       </svg>
       {value}
     </span>
+  );
+}
+
+/** The level's gem on its own, large (TikTok's level card on the person card). */
+export function LevelGem({ level, size = 40 }: { level: number; size?: number }) {
+  const value = Math.max(1, Math.floor(level));
+  const group = HIGH_LEVEL_COLORS[value]
+    ? value <= 60
+      ? "mythic"
+      : "supreme"
+    : badgeForLevel(value);
+  const [dark, light] = levelColors(value);
+  const id = `lg-${value}`;
+  return (
+    <svg className="kt-level-gem" viewBox="0 0 16 16" width={size} height={size} aria-hidden="true">
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={light} />
+          <stop offset="1" stopColor={dark} />
+        </linearGradient>
+      </defs>
+      <g fill={`url(#${id})`}>{GEMS[group]}</g>
+    </svg>
   );
 }

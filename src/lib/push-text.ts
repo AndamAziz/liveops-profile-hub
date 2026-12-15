@@ -74,6 +74,21 @@ const T = {
     ckb: () => "داواکاریی تیکی شینەکەت ڕەت کرایەوە",
     ar: () => "تم رفض طلب العلامة الزرقاء",
   },
+  cashAsk: {
+    en: (n: string) => `${n} asked to cash out coins`,
+    ckb: (n: string) => `${n} داوای گۆڕینی کۆین بە پارەی کرد`,
+    ar: (n: string) => `${n} طلب تحويل العملات إلى نقود`,
+  },
+  cashPaid: {
+    en: () => "Your cash out was paid",
+    ckb: () => "پارەی کۆینەکانت درا",
+    ar: () => "تم دفع طلب السحب",
+  },
+  cashNo: {
+    en: () => "Your cash out was declined and the coins came back",
+    ckb: () => "داواکاریی پارەکەت ڕەت کرایەوە و کۆینەکان گەڕانەوە",
+    ar: () => "تم رفض طلب السحب وأعيدت العملات",
+  },
 } satisfies Record<string, Record<PushLang, (name: string) => string>>;
 
 export function pushMessage(row: PushRow, lang: PushLang): PushMessage | null {
@@ -119,6 +134,27 @@ export function pushMessage(row: PushRow, lang: PushLang): PushMessage | null {
       return { title: app, body: T.tickYes[lang](), url: "/account", tag: `n:${row.id}` };
     case "verify_rejected":
       return { title: app, body: T.tickNo[lang](), url: "/account", tag: `n:${row.id}` };
+    case "cashout_request":
+      return {
+        title: app,
+        body: T.cashAsk[lang](name),
+        url: "/admin/cashouts",
+        tag: `n:${row.id}`,
+      };
+    case "cashout_paid":
+      return {
+        title: T.cashPaid[lang](),
+        body: row.body,
+        url: "/wallet/cashout",
+        tag: `n:${row.id}`,
+      };
+    case "cashout_rejected":
+      return {
+        title: T.cashNo[lang](),
+        body: row.body,
+        url: "/wallet/cashout",
+        tag: `n:${row.id}`,
+      };
     default:
       return { title: row.title || app, body: row.body, url: "/notifications", tag: `n:${row.id}` };
   }

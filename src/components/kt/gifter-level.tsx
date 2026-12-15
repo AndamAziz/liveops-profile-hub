@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { CoinsPolicyLink } from "../coins-policy-page";
 import {
   ChevronRight,
   Coins,
@@ -100,10 +101,7 @@ export function GiftLevelStrip({
             </button>
           )}
         </span>
-        <LevelBar
-          pct={owner || p.next === null ? 100 : p.overall}
-          level={p.next ?? MAX_LEVEL}
-        />
+        <LevelBar pct={owner || p.next === null ? 100 : p.overall} level={p.next ?? MAX_LEVEL} />
         {!owner && p.next !== null && (
           <small className="kt-glv-nums" dir="ltr">
             {fmt(p.sent)} / {fmt(p.to)}
@@ -195,6 +193,7 @@ export function GifterRulesSheet({ open, onClose }: { open: boolean; onClose: ()
           </li>
         ))}
       </ol>
+      <CoinsPolicyLink className="is-sheet" />
     </Sheet>
   );
 }
@@ -253,7 +252,10 @@ export function GifterLevelSheet({
       const card = el?.children[0] as HTMLElement | undefined;
       if (!el || !card) return;
       const step = card.offsetWidth + 12;
-      const i = Math.min(LEVEL_BANDS.length - 1, Math.max(0, Math.round(Math.abs(el.scrollLeft) / step)));
+      const i = Math.min(
+        LEVEL_BANDS.length - 1,
+        Math.max(0, Math.round(Math.abs(el.scrollLeft) / step)),
+      );
       if (i !== shown.current) setActive(i);
     });
   }
@@ -338,7 +340,8 @@ export function GifterLevelSheet({
                       </span>
                       <LevelBar pct={(me.total / coinsFor(b.from)) * 100} level={b.from} />
                       <span className="kt-glp-lock">
-                        <Lock size={12} /> <b dir="ltr">{fmt(Math.max(0, coinsFor(b.from) - me.total))}</b>{" "}
+                        <Lock size={12} />{" "}
+                        <b dir="ltr">{fmt(Math.max(0, coinsFor(b.from) - me.total))}</b>{" "}
                         {t("coins to level")} {b.from}
                       </span>
                     </span>
@@ -354,16 +357,12 @@ export function GifterLevelSheet({
         <h3>{t("Rewards")}</h3>
         <ul>
           <li>
-            <span>
-              Lv.{band.from}
-            </span>
+            <span>Lv.{band.from}</span>
             <em>{t("Gifter badge")}</em>
             <LevelBadge level={band.from} />
           </li>
           <li>
-            <span>
-              Lv.{band.from}
-            </span>
+            <span>Lv.{band.from}</span>
             <em>{t(band.perk)}</em>
             <Sparkles size={16} />
           </li>
@@ -381,7 +380,6 @@ export function GifterLevelSheet({
           </p>
         )}
       </section>
-
     </Sheet>
   );
 }

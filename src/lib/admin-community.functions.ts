@@ -6,6 +6,7 @@ import { adminCommunitySchema } from "./community-schemas";
 import { z } from "zod";
 import { adminResellerSchema } from "./reseller";
 import { adminVerifyRowSchema } from "./verify-request";
+import { adminCashoutSchema, cashoutReason, cashoutSettingsSchema } from "./cashout";
 
 export const adminCommunity = createServerFn({ method: "POST" })
   .middleware([adminAccess])
@@ -140,6 +141,46 @@ export const adminCommunity = createServerFn({ method: "POST" })
       const r = await sb.rpc("admin_verify_requests", { _actor: context.userId });
       if (r.error) throw new Error("Unable to load requests");
       return { requests: z.array(adminVerifyRowSchema).parse(r.data ?? []) };
+    }
+    if (data.op === "cashouts" || data.op === "cashout_decide" || data.op === "cashout_settings") {
+      // Cash-out requests: list, mark paid (ID checked the first time) or decline with a refund.
+      const sb = db as unknown as SupabaseClient;
+      if (data.op === "cashout_settings") {
+        const r = await sb.rpc("admin_cashout_settings", {
+          _actor: context.userId,
+          _enabled: data.enabled ?? null,
+          _iqd_per_million: data.iqd_per_million ?? null,
+          _usd_per_million: data.usd_per_million ?? null,
+          _min_coins: data.min_coins ?? null,
+          _weekly_max_coins: data.weekly_max_coins ?? null,
+          _hold_days: data.hold_days ?? null,
+        });
+        if (r.error) throw new Error("Unable to save the settings");
+        return { settings: cashoutSettingsSchema.parse(r.data) };
+      }
+      if (data.op === "cashout_decide") {
+        const d = await sb.rpc("admin_cashout_decide", {
+          _actor: context.userId,
+          _id: data.id,
+          _paid: data.paid,
+          _note: data.note,
+          _id_checked: data.id_checked,
+        });
+        if (d.error)
+          throw new Error(cashoutReason(d.error.message ?? "", "Unable to save the decision"));
+      }
+      const [r, s] = await Promise.all([
+        sb.rpc("admin_cashout_requests", {
+          _actor: context.userId,
+          _status: data.op === "cashouts" ? data.status : "pending",
+        }),
+        sb.rpc("admin_cashout_settings", { _actor: context.userId }),
+      ]);
+      if (r.error || s.error) throw new Error("Unable to load requests");
+      return {
+        requests: z.array(adminCashoutSchema).parse(r.data ?? []),
+        settings: cashoutSettingsSchema.parse(s.data),
+      };
     }
     if (data.op === "coin_grant") {
       // Credits a member's wallet by username: ledger row + audit log, retry-safe by key.

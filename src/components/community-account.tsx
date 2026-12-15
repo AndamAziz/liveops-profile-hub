@@ -1,5 +1,6 @@
 import { canShareNatively, copyText, shareLink } from "@/lib/share";
 import { AppBadges } from "./kt/app-badges";
+import { CoinsPolicyLink } from "./coins-policy-page";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   useInfiniteQuery,
@@ -45,6 +46,7 @@ import {
   Swords,
   Link2,
   BadgeCheck,
+  Banknote,
   Play,
 } from "lucide-react";
 import { community } from "@/lib/community.functions";
@@ -87,6 +89,8 @@ import { PushAsk, PushToggle } from "./kt/push-toggle";
 import { forgetPushDevice } from "@/lib/push";
 import { CopyUsername } from "./kt/copy-username";
 import { ResellerCorner } from "./kt/reseller";
+import { WalletCashCard, cashoutQuery } from "./kt/cashout";
+import { cashoutAccess } from "@/lib/cashout";
 
 export function ProfilePage({ id }: { id: string }) {
   const { data } = useSuspenseQuery(directoryQuery());
@@ -609,6 +613,7 @@ export function WalletPage() {
   const [showHistory, setShowHistory] = useState(false);
   const { data } = useSuspenseQuery(historyQuery(page));
   const { data: me } = useSuspenseQuery(directoryQuery());
+  const cashState = useQuery(cashoutQuery());
   const { t, locale } = useI18n();
   const reasonLabel = (r: string) =>
     t(
@@ -632,7 +637,11 @@ export function WalletPage() {
                         ? "LIVE host share (15%)"
                         : r === "purchase"
                           ? "Recharge"
-                          : r,
+                          : r === "cashout"
+                            ? "Cash out request"
+                            : r === "cashout_refund"
+                              ? "Cash out returned"
+                              : r,
     );
   return (
     <UserShell>
@@ -643,93 +652,90 @@ export function WalletPage() {
             <p>{t("Coins let you send gifts to creators during LIVE.")}</p>
           </div>
         </header>
-        <section className="kt-wallet-card">
-          <span className="kt-wallet-label">
-            <Coins size={18} /> {t("Balance")}
-          </span>
-          <strong>
-            {data.wallet.unlimited
-              ? "∞"
-              : data.wallet.balance.toLocaleString(locale === "ckb" ? "en" : locale)}
-          </strong>
-          <span className="kt-wallet-unit">{t("Coins")}</span>
-          <div className="kt-wallet-actions">
-            <button type="button" className="kt-btn kt-btn-light" disabled title={t("Coming soon")}>
-              <Plus size={17} /> {t("Recharge")}
+        <WalletCashCard
+          balance={data.wallet.balance}
+          unlimited={data.wallet.unlimited}
+          locale={locale}
+        />
+        <div className="kt-co-sec-row">
+          <h2 className="kt-co-sec">
+            <History size={18} /> {t("Recent transactions")}
+          </h2>
+          {(data.ledger.length > 4 || page > 0) && (
+            <button
+              type="button"
+              className="kt-co-all"
+              aria-expanded={showHistory}
+              onClick={() => {
+                setShowHistory((v) => !v);
+                setPage(0);
+              }}
+            >
+              {t(showHistory ? "Less" : "All")}
             </button>
-            <Link to="/live" className="kt-btn kt-btn-glass">
-              <Gift size={17} /> {t("Send gifts")}
-            </Link>
+          )}
+        </div>
+        <div className="kt-ledger kt-co-ledger">
+          {(showHistory ? data.ledger : data.ledger.slice(0, 4)).map((l) => (
+            <div key={l.id} className="kt-ledger-row">
+              <span className={`kt-ledger-icon ${l.delta > 0 ? "is-in" : "is-out"}`}>
+                {l.delta > 0 ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}
+              </span>
+              <span className="kt-ledger-main">
+                <strong>{reasonLabel(l.reason)}</strong>
+                <small>{new Date(l.created_at).toLocaleString()}</small>
+              </span>
+              <span className="kt-ledger-amount">
+                <strong className={l.delta > 0 ? "is-in" : ""} dir="ltr">
+                  {l.delta > 0 ? "+" : ""}
+                  {l.delta.toLocaleString()}
+                </strong>
+                <small>{l.balance_after.toLocaleString()}</small>
+              </span>
+            </div>
+          ))}
+          {data.ledger.length === 0 && (
+            <p className="kt-muted kt-center kt-pad">{t("No transactions")}</p>
+          )}
+        </div>
+        {showHistory && (
+          <div className="kt-pager">
+            <button
+              type="button"
+              className="kt-icon-btn"
+              aria-label={t("Previous")}
+              disabled={page === 0}
+              onClick={() => setPage(page - 1)}
+            >
+              <ArrowLeft size={18} className="rtl:rotate-180" />
+            </button>
+            <span>{page + 1}</span>
+            <button
+              type="button"
+              className="kt-icon-btn"
+              aria-label={t("Next")}
+              disabled={data.ledger.length < 25}
+              onClick={() => setPage(page + 1)}
+            >
+              <ArrowRight size={18} className="rtl:rotate-180" />
+            </button>
           </div>
-          <small className="kt-wallet-note">{t("Recharge opens with Google Play Billing.")}</small>
-        </section>
+        )}
+        <p className="kt-co-note">
+          {t(
+            cashoutAccess(cashState.data) === "open" || cashoutAccess(cashState.data) === "preview"
+              ? "Only gift coins can become money."
+              : "Buying coins and cash out are coming soon.",
+          )}{" "}
+          <CoinsPolicyLink className="is-inline" />
+        </p>
         <ResellerCorner username={me.self.username} />
         <LevelProgram
           level={me.self.level}
           coins={me.self.level_coins ?? me.self.total_coins_sent}
         />
-        <button
-          type="button"
-          className={`kt-history-toggle ${showHistory ? "is-open" : ""}`}
-          aria-expanded={showHistory}
-          onClick={() => setShowHistory((v) => !v)}
-        >
-          <History size={18} />
-          <span>{t("History")}</span>
-          <ChevronDown size={18} className="kt-history-chevron" />
-        </button>
-        {showHistory && (
-          <>
-            <div className="kt-ledger">
-              {data.ledger.map((l) => (
-                <div key={l.id} className="kt-ledger-row">
-                  <span className={`kt-ledger-icon ${l.delta > 0 ? "is-in" : "is-out"}`}>
-                    {l.delta > 0 ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}
-                  </span>
-                  <span className="kt-ledger-main">
-                    <strong>{reasonLabel(l.reason)}</strong>
-                    <small>{new Date(l.created_at).toLocaleString()}</small>
-                  </span>
-                  <span className="kt-ledger-amount">
-                    <strong className={l.delta > 0 ? "is-in" : ""}>
-                      {l.delta > 0 ? "+" : ""}
-                      {l.delta.toLocaleString()}
-                    </strong>
-                    <small>{l.balance_after.toLocaleString()}</small>
-                  </span>
-                </div>
-              ))}
-              {data.ledger.length === 0 && (
-                <p className="kt-muted kt-center kt-pad">{t("No transactions")}</p>
-              )}
-            </div>
-            <div className="kt-pager">
-              <button
-                type="button"
-                className="kt-icon-btn"
-                aria-label={t("Previous")}
-                disabled={page === 0}
-                onClick={() => setPage(page - 1)}
-              >
-                <ArrowLeft size={18} className="rtl:rotate-180" />
-              </button>
-              <span>{page + 1}</span>
-              <button
-                type="button"
-                className="kt-icon-btn"
-                aria-label={t("Next")}
-                disabled={data.ledger.length < 25}
-                onClick={() => setPage(page + 1)}
-              >
-                <ArrowRight size={18} className="rtl:rotate-180" />
-              </button>
-            </div>
-          </>
-        )}
-        <h2 className="kt-h2">{t("Purchases")}</h2>
-        {data.purchases.length === 0 ? (
-          <p className="kt-muted">{t("No purchases")}</p>
-        ) : (
+        {data.purchases.length > 0 && <h2 className="kt-h2">{t("Purchases")}</h2>}
+        {data.purchases.length > 0 && (
           <div className="kt-ledger">
             {data.purchases.map((pu) => (
               <div key={pu.id} className="kt-ledger-row">
@@ -769,7 +775,17 @@ const NOTIFICATION_ICONS: Record<string, ReactNode> = {
   verify_request: <BadgeCheck size={18} />,
   verify_approved: <BadgeCheck size={18} />,
   verify_rejected: <BadgeCheck size={18} />,
+  cashout_request: <Banknote size={18} />,
+  cashout_paid: <Banknote size={18} />,
+  cashout_rejected: <Banknote size={18} />,
 };
+/** "26,100 IQD · 300,000 coins" (cashout_paid, written by the server) → dinars and coins. */
+function cashPaid(body: string) {
+  const m = /^([\d,]+) IQD\D+([\d,]+)/.exec(body);
+  return m
+    ? { iqd: Number(m[1]!.replace(/,/g, "")), coins: Number(m[2]!.replace(/,/g, "")) }
+    : null;
+}
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** "+1,000 coins · balance 5,000" (written by the server) → amount and new balance. */
 function topUp(body: string) {
@@ -876,7 +892,12 @@ export function NotificationsPage() {
                     await read(n.id);
                     void cache.invalidateQueries({ queryKey: ["community-notifications"] });
                   }
-                  if (n.kind === "coins_received" || n.kind === "pk_points") {
+                  if (n.kind === "cashout_paid" || n.kind === "cashout_rejected") {
+                    void cache.invalidateQueries({ queryKey: ["cashout"] });
+                    void cache.invalidateQueries({ queryKey: ["community-history"] });
+                    void navigate({ to: "/wallet/cashout" });
+                  } else if (n.kind === "cashout_request") void navigate({ to: "/admin/cashouts" });
+                  else if (n.kind === "coins_received" || n.kind === "pk_points") {
                     void cache.invalidateQueries({ queryKey: ["community-history"] });
                     void navigate({ to: "/wallet" });
                   } else if (n.kind === "video_posted" && UUID_RE.test(n.body ?? ""))
@@ -915,6 +936,27 @@ export function NotificationsPage() {
                     <span>
                       {t(n.title)} · {t("Balance")}:{" "}
                       {topUp(n.body ?? "")!.balance.toLocaleString("en")}
+                    </span>
+                  </span>
+                ) : n.kind === "cashout_paid" && cashPaid(n.body ?? "") ? (
+                  <span className="kt-note-main">
+                    <strong className="kt-note-coins">
+                      {cashPaid(n.body ?? "")!.iqd.toLocaleString("en")} {t("dinars")}
+                    </strong>
+                    <span>
+                      {t("Your cash out was paid")} ·{" "}
+                      {cashPaid(n.body ?? "")!.coins.toLocaleString("en")} {t("coins")}
+                    </span>
+                  </span>
+                ) : n.kind === "cashout_rejected" && topUp(n.body ?? "") ? (
+                  <span className="kt-note-main">
+                    <strong className="kt-note-coins">
+                      +{topUp(n.body ?? "")!.amount.toLocaleString("en")} {t("Coins")}
+                    </strong>
+                    <span>
+                      {t("Your cash out was declined and the coins came back")}
+                      {(n.body ?? "").split(" · ").slice(2).join(" · ") &&
+                        ` · ${(n.body ?? "").split(" · ").slice(2).join(" · ")}`}
                     </span>
                   </span>
                 ) : n.kind === "pk_points" && pkPoints(n.body ?? "") ? (
@@ -1210,6 +1252,7 @@ export function AccountPage() {
         <section className="kt-card kt-apps-card">
           <AppBadges />
         </section>
+        <CoinsPolicyLink className="is-settings" />
         <AdminEntry />
         {account.data && <FollowPrivacy initial={account.data} userId={me.self.id} />}
         <section className="kt-card">

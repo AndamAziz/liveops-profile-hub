@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AdminLoginRouteImport } from './routes/admin-login'
 import { Route as AppLoginRouteImport } from './routes/app-login'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as CoinsPolicyRouteImport } from './routes/coins-policy'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as TestUserRouteImport } from './routes/test-user'
@@ -31,6 +32,7 @@ import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedAdminAccountCleanupRouteImport } from './routes/_authenticated/admin/account-cleanup'
 import { Route as AuthenticatedAdminAnalyticsRouteImport } from './routes/_authenticated/admin/analytics'
 import { Route as AuthenticatedAdminAuditLogRouteImport } from './routes/_authenticated/admin/audit-log'
+import { Route as AuthenticatedAdminCashoutsRouteImport } from './routes/_authenticated/admin/cashouts'
 import { Route as AuthenticatedAdminCoinPackagesRouteImport } from './routes/_authenticated/admin/coin-packages'
 import { Route as AuthenticatedAdminGiftsRouteImport } from './routes/_authenticated/admin/gifts'
 import { Route as AuthenticatedAdminIntegrationsRouteImport } from './routes/_authenticated/admin/integrations'
@@ -46,6 +48,8 @@ import { Route as AuthenticatedLiveReportRoomIdRouteImport } from './routes/_aut
 import { Route as AuthenticatedProfileUserIdRouteImport } from './routes/_authenticated/profile.$userId'
 import { Route as AuthenticatedRoomRoomIdRouteImport } from './routes/_authenticated/room.$roomId'
 import { Route as AuthenticatedVideoVideoIdRouteImport } from './routes/_authenticated/video.$videoId'
+import { Route as AuthenticatedWalletBuyRouteImport } from './routes/_authenticated/wallet_.buy'
+import { Route as AuthenticatedWalletCashoutRouteImport } from './routes/_authenticated/wallet_.cashout'
 import { Route as ApiPublicGiftVideoFileRouteImport } from './routes/api/public/gift-video.$file'
 import { Route as ApiPublicLivekitWebhookRouteImport } from './routes/api/public/livekit.webhook'
 import { Route as ApiPublicV1ChatRouteImport } from './routes/api/public/v1/chat'
@@ -84,6 +88,11 @@ const AppLoginRoute = AppLoginRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CoinsPolicyRoute = CoinsPolicyRouteImport.update({
+  id: '/coins-policy',
+  path: '/coins-policy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -175,6 +184,12 @@ const AuthenticatedAdminAuditLogRoute =
     path: '/audit-log',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedAdminCashoutsRoute =
+  AuthenticatedAdminCashoutsRouteImport.update({
+    id: '/cashouts',
+    path: '/cashouts',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const AuthenticatedAdminCoinPackagesRoute =
   AuthenticatedAdminCoinPackagesRouteImport.update({
     id: '/coin-packages',
@@ -262,6 +277,17 @@ const AuthenticatedVideoVideoIdRoute =
     path: '/video/$videoId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedWalletBuyRoute = AuthenticatedWalletBuyRouteImport.update({
+  id: '/wallet_/buy',
+  path: '/wallet/buy',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedWalletCashoutRoute =
+  AuthenticatedWalletCashoutRouteImport.update({
+    id: '/wallet_/cashout',
+    path: '/wallet/cashout',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const ApiPublicGiftVideoFileRoute = ApiPublicGiftVideoFileRouteImport.update({
   id: '/api/public/gift-video/$file',
   path: '/api/public/gift-video/$file',
@@ -345,6 +371,7 @@ export interface FileRoutesByFullPath {
   '/admin-login': typeof AdminLoginRoute
   '/app-login': typeof AppLoginRoute
   '/auth': typeof AuthRoute
+  '/coins-policy': typeof CoinsPolicyRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/test-user': typeof TestUserRoute
@@ -362,6 +389,7 @@ export interface FileRoutesByFullPath {
   '/admin/account-cleanup': typeof AuthenticatedAdminAccountCleanupRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
+  '/admin/cashouts': typeof AuthenticatedAdminCashoutsRoute
   '/admin/coin-packages': typeof AuthenticatedAdminCoinPackagesRoute
   '/admin/gifts': typeof AuthenticatedAdminGiftsRoute
   '/admin/integrations': typeof AuthenticatedAdminIntegrationsRoute
@@ -377,6 +405,8 @@ export interface FileRoutesByFullPath {
   '/profile/$userId': typeof AuthenticatedProfileUserIdRoute
   '/room/$roomId': typeof AuthenticatedRoomRoomIdRoute
   '/video/$videoId': typeof AuthenticatedVideoVideoIdRoute
+  '/wallet/buy': typeof AuthenticatedWalletBuyRoute
+  '/wallet/cashout': typeof AuthenticatedWalletCashoutRoute
   '/api/public/gift-video/$file': typeof ApiPublicGiftVideoFileRoute
   '/api/public/livekit/webhook': typeof ApiPublicLivekitWebhookRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
@@ -398,6 +428,7 @@ export interface FileRoutesByTo {
   '/admin-login': typeof AdminLoginRoute
   '/app-login': typeof AppLoginRoute
   '/auth': typeof AuthRoute
+  '/coins-policy': typeof CoinsPolicyRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/test-user': typeof TestUserRoute
@@ -415,6 +446,7 @@ export interface FileRoutesByTo {
   '/admin/account-cleanup': typeof AuthenticatedAdminAccountCleanupRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
+  '/admin/cashouts': typeof AuthenticatedAdminCashoutsRoute
   '/admin/coin-packages': typeof AuthenticatedAdminCoinPackagesRoute
   '/admin/gifts': typeof AuthenticatedAdminGiftsRoute
   '/admin/integrations': typeof AuthenticatedAdminIntegrationsRoute
@@ -430,6 +462,8 @@ export interface FileRoutesByTo {
   '/profile/$userId': typeof AuthenticatedProfileUserIdRoute
   '/room/$roomId': typeof AuthenticatedRoomRoomIdRoute
   '/video/$videoId': typeof AuthenticatedVideoVideoIdRoute
+  '/wallet/buy': typeof AuthenticatedWalletBuyRoute
+  '/wallet/cashout': typeof AuthenticatedWalletCashoutRoute
   '/api/public/gift-video/$file': typeof ApiPublicGiftVideoFileRoute
   '/api/public/livekit/webhook': typeof ApiPublicLivekitWebhookRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
@@ -453,6 +487,7 @@ export interface FileRoutesById {
   '/admin-login': typeof AdminLoginRoute
   '/app-login': typeof AppLoginRoute
   '/auth': typeof AuthRoute
+  '/coins-policy': typeof CoinsPolicyRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/test-user': typeof TestUserRoute
@@ -470,6 +505,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/account-cleanup': typeof AuthenticatedAdminAccountCleanupRoute
   '/_authenticated/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/_authenticated/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
+  '/_authenticated/admin/cashouts': typeof AuthenticatedAdminCashoutsRoute
   '/_authenticated/admin/coin-packages': typeof AuthenticatedAdminCoinPackagesRoute
   '/_authenticated/admin/gifts': typeof AuthenticatedAdminGiftsRoute
   '/_authenticated/admin/integrations': typeof AuthenticatedAdminIntegrationsRoute
@@ -485,6 +521,8 @@ export interface FileRoutesById {
   '/_authenticated/profile/$userId': typeof AuthenticatedProfileUserIdRoute
   '/_authenticated/room/$roomId': typeof AuthenticatedRoomRoomIdRoute
   '/_authenticated/video/$videoId': typeof AuthenticatedVideoVideoIdRoute
+  '/_authenticated/wallet_/buy': typeof AuthenticatedWalletBuyRoute
+  '/_authenticated/wallet_/cashout': typeof AuthenticatedWalletCashoutRoute
   '/api/public/gift-video/$file': typeof ApiPublicGiftVideoFileRoute
   '/api/public/livekit/webhook': typeof ApiPublicLivekitWebhookRoute
   '/api/public/v1/chat': typeof ApiPublicV1ChatRoute
@@ -508,6 +546,7 @@ export interface FileRouteTypes {
     | '/admin-login'
     | '/app-login'
     | '/auth'
+    | '/coins-policy'
     | '/forgot-password'
     | '/reset-password'
     | '/test-user'
@@ -525,6 +564,7 @@ export interface FileRouteTypes {
     | '/admin/account-cleanup'
     | '/admin/analytics'
     | '/admin/audit-log'
+    | '/admin/cashouts'
     | '/admin/coin-packages'
     | '/admin/gifts'
     | '/admin/integrations'
@@ -540,6 +580,8 @@ export interface FileRouteTypes {
     | '/profile/$userId'
     | '/room/$roomId'
     | '/video/$videoId'
+    | '/wallet/buy'
+    | '/wallet/cashout'
     | '/api/public/gift-video/$file'
     | '/api/public/livekit/webhook'
     | '/api/public/v1/chat'
@@ -561,6 +603,7 @@ export interface FileRouteTypes {
     | '/admin-login'
     | '/app-login'
     | '/auth'
+    | '/coins-policy'
     | '/forgot-password'
     | '/reset-password'
     | '/test-user'
@@ -578,6 +621,7 @@ export interface FileRouteTypes {
     | '/admin/account-cleanup'
     | '/admin/analytics'
     | '/admin/audit-log'
+    | '/admin/cashouts'
     | '/admin/coin-packages'
     | '/admin/gifts'
     | '/admin/integrations'
@@ -593,6 +637,8 @@ export interface FileRouteTypes {
     | '/profile/$userId'
     | '/room/$roomId'
     | '/video/$videoId'
+    | '/wallet/buy'
+    | '/wallet/cashout'
     | '/api/public/gift-video/$file'
     | '/api/public/livekit/webhook'
     | '/api/public/v1/chat'
@@ -615,6 +661,7 @@ export interface FileRouteTypes {
     | '/admin-login'
     | '/app-login'
     | '/auth'
+    | '/coins-policy'
     | '/forgot-password'
     | '/reset-password'
     | '/test-user'
@@ -632,6 +679,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/account-cleanup'
     | '/_authenticated/admin/analytics'
     | '/_authenticated/admin/audit-log'
+    | '/_authenticated/admin/cashouts'
     | '/_authenticated/admin/coin-packages'
     | '/_authenticated/admin/gifts'
     | '/_authenticated/admin/integrations'
@@ -647,6 +695,8 @@ export interface FileRouteTypes {
     | '/_authenticated/profile/$userId'
     | '/_authenticated/room/$roomId'
     | '/_authenticated/video/$videoId'
+    | '/_authenticated/wallet_/buy'
+    | '/_authenticated/wallet_/cashout'
     | '/api/public/gift-video/$file'
     | '/api/public/livekit/webhook'
     | '/api/public/v1/chat'
@@ -670,6 +720,7 @@ export interface RootRouteChildren {
   AdminLoginRoute: typeof AdminLoginRoute
   AppLoginRoute: typeof AppLoginRoute
   AuthRoute: typeof AuthRoute
+  CoinsPolicyRoute: typeof CoinsPolicyRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   TestUserRoute: typeof TestUserRoute
@@ -722,6 +773,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/coins-policy': {
+      id: '/coins-policy'
+      path: '/coins-policy'
+      fullPath: '/coins-policy'
+      preLoaderRoute: typeof CoinsPolicyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -843,6 +901,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminAuditLogRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/admin/cashouts': {
+      id: '/_authenticated/admin/cashouts'
+      path: '/cashouts'
+      fullPath: '/admin/cashouts'
+      preLoaderRoute: typeof AuthenticatedAdminCashoutsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/_authenticated/admin/coin-packages': {
       id: '/_authenticated/admin/coin-packages'
       path: '/coin-packages'
@@ -946,6 +1011,20 @@ declare module '@tanstack/react-router' {
       path: '/video/$videoId'
       fullPath: '/video/$videoId'
       preLoaderRoute: typeof AuthenticatedVideoVideoIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/wallet_/buy': {
+      id: '/_authenticated/wallet_/buy'
+      path: '/wallet/buy'
+      fullPath: '/wallet/buy'
+      preLoaderRoute: typeof AuthenticatedWalletBuyRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/wallet_/cashout': {
+      id: '/_authenticated/wallet_/cashout'
+      path: '/wallet/cashout'
+      fullPath: '/wallet/cashout'
+      preLoaderRoute: typeof AuthenticatedWalletCashoutRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/api/public/gift-video/$file': {
@@ -1060,6 +1139,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminAccountCleanupRoute: typeof AuthenticatedAdminAccountCleanupRoute
   AuthenticatedAdminAnalyticsRoute: typeof AuthenticatedAdminAnalyticsRoute
   AuthenticatedAdminAuditLogRoute: typeof AuthenticatedAdminAuditLogRoute
+  AuthenticatedAdminCashoutsRoute: typeof AuthenticatedAdminCashoutsRoute
   AuthenticatedAdminCoinPackagesRoute: typeof AuthenticatedAdminCoinPackagesRoute
   AuthenticatedAdminGiftsRoute: typeof AuthenticatedAdminGiftsRoute
   AuthenticatedAdminIntegrationsRoute: typeof AuthenticatedAdminIntegrationsRoute
@@ -1078,6 +1158,7 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
       AuthenticatedAdminAccountCleanupRoute,
     AuthenticatedAdminAnalyticsRoute: AuthenticatedAdminAnalyticsRoute,
     AuthenticatedAdminAuditLogRoute: AuthenticatedAdminAuditLogRoute,
+    AuthenticatedAdminCashoutsRoute: AuthenticatedAdminCashoutsRoute,
     AuthenticatedAdminCoinPackagesRoute: AuthenticatedAdminCoinPackagesRoute,
     AuthenticatedAdminGiftsRoute: AuthenticatedAdminGiftsRoute,
     AuthenticatedAdminIntegrationsRoute: AuthenticatedAdminIntegrationsRoute,
@@ -1112,6 +1193,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedProfileUserIdRoute: typeof AuthenticatedProfileUserIdRoute
   AuthenticatedRoomRoomIdRoute: typeof AuthenticatedRoomRoomIdRoute
   AuthenticatedVideoVideoIdRoute: typeof AuthenticatedVideoVideoIdRoute
+  AuthenticatedWalletBuyRoute: typeof AuthenticatedWalletBuyRoute
+  AuthenticatedWalletCashoutRoute: typeof AuthenticatedWalletCashoutRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -1131,6 +1214,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedProfileUserIdRoute: AuthenticatedProfileUserIdRoute,
   AuthenticatedRoomRoomIdRoute: AuthenticatedRoomRoomIdRoute,
   AuthenticatedVideoVideoIdRoute: AuthenticatedVideoVideoIdRoute,
+  AuthenticatedWalletBuyRoute: AuthenticatedWalletBuyRoute,
+  AuthenticatedWalletCashoutRoute: AuthenticatedWalletCashoutRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -1166,6 +1251,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminLoginRoute: AdminLoginRoute,
   AppLoginRoute: AppLoginRoute,
   AuthRoute: AuthRoute,
+  CoinsPolicyRoute: CoinsPolicyRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   TestUserRoute: TestUserRoute,

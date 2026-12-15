@@ -28,8 +28,8 @@ describe("konkan melds", () => {
     expect(meldInfo([c(1, 0), c(1, 1), c(1, 2), c(1, 3)])?.value).toBe(44);
     expect(meldInfo([c(5, 1), c(6, 1), c(7, 1)])).toMatchObject({ kind: "run", value: 18 });
     expect(meldInfo([c(1, 1), c(2, 1), c(3, 1)])?.value).toBe(6);
-    expect(meldInfo([c(12, 1), c(13, 1), c(1, 1)])?.value).toBe(31);
-    expect(meldInfo([c(10, 3), c(11, 3), c(12, 3), c(13, 3)])?.value).toBe(40);
+    expect(meldInfo([c(12, 1), c(13, 1), c(1, 1)])?.value).toBe(36);
+    expect(meldInfo([c(10, 3), c(11, 3), c(12, 3), c(13, 3)])?.value).toBe(46);
   });
   it("refuses bad melds", () => {
     expect(meldInfo([c(7, 0), c(7, 0, 1), c(7, 2)])).toBeNull(); // same suit twice
@@ -52,7 +52,7 @@ describe("konkan melds", () => {
   it("counts penalties", () => {
     expect(cardPoints(J1)).toBe(25);
     expect(cardPoints(c(1, 0))).toBe(11);
-    expect(cardPoints(c(12, 0))).toBe(10);
+    expect(cardPoints(c(12, 0))).toBe(12);
     expect(cardPoints(c(4, 0))).toBe(4);
   });
 });

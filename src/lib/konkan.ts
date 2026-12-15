@@ -2,8 +2,10 @@
  * Konkan (Kurdish/Iraqi rummy) for the LIVE stage: the host and mic guests play, viewers watch.
  * Pure game rules shared by the server (authoritative) and the client (hints and display).
  *
- * Cards are numbers 0–105: two 52-card decks (id % 52: suit = ⌊/13⌋, rank = %13 + 1, ace = 1)
- * and two jokers (104, 105). For fun only: no coins, no stakes.
+ * Played with tiles, Kurdish style: 106 tiles = numbers 1–13 in four colours, twice, plus two
+ * jokers. Tiles are numbers 0–105 (id % 52: colour = ⌊/13⌋, number = %13 + 1) and the jokers are
+ * 104 and 105. Values: 2–13 count their number; a 1 counts 1 at the low end of a run (1-2-3) and
+ * 11 everywhere else (sets of 1s, after 13 in 12-13-1, left in the hand). For fun only: no coins.
  */
 
 export type Card = number;
@@ -57,14 +59,13 @@ export const isJoker = (c: Card) => c >= 104;
 export const rankOf = (c: Card) => (isJoker(c) ? 0 : ((c % 52) % 13) + 1);
 /** 0 ♠, 1 ♥, 2 ♦, 3 ♣; -1 for a joker. */
 export const suitOf = (c: Card) => (isJoker(c) ? -1 : Math.floor((c % 52) / 13));
-export const SUITS = ["♠", "♥", "♦", "♣"] as const;
-export const RANKS = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
-export const isRed = (c: Card) => suitOf(c) === 1 || suitOf(c) === 2;
+/** Tile colours by `suitOf`: black, red, yellow, blue. */
+export const TILE_COLORS = ["black", "red", "yellow", "blue"] as const;
 
 /** A card's value inside a set (ace 11, faces 10). */
-const setValue = (rank: number) => (rank === 1 ? 11 : Math.min(rank, 10));
+const setValue = (rank: number) => (rank === 1 ? 11 : rank);
 /** A position's value inside a run: 1 is the low ace, 14 the high ace. */
-const runValue = (pos: number) => (pos === 1 ? 1 : pos === 14 ? 11 : Math.min(pos, 10));
+const runValue = (pos: number) => (pos === 1 ? 1 : pos === 14 ? 11 : pos);
 /** Penalty points of a card left in the hand. */
 export const cardPoints = (c: Card) => (isJoker(c) ? JOKER_PENALTY : setValue(rankOf(c)));
 

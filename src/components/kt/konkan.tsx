@@ -1,10 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import { createPortal } from "react-dom";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDownUp,
   ChevronDown,
   Crown,
   LoaderCircle,
+  Maximize2,
+  Minimize2,
   Spade,
   Trophy,
   Undo2,
@@ -15,13 +24,12 @@ import { Avatar } from "./avatar";
 import { KonkanBadge } from "./konkan-level";
 import { authenticatedApi } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
+import { enterLandscape, exitLandscape, onFullscreenLeft } from "@/lib/landscape";
 import {
   OPEN_MIN,
-  RANKS,
   ROUNDS,
-  SUITS,
+  TILE_COLORS,
   isJoker,
-  isRed,
   meldInfo,
   rankOf,
   sortHand,
@@ -99,44 +107,70 @@ const REASONS: Record<string, string> = {
   not_allowed: "Action not permitted",
 };
 
-/** One playing card (or its back). */
+/** The joker tile's mark: our own golden Kurdish sun. */
+function SunMark() {
+  return (
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <g fill="#f4b400">
+        {Array.from({ length: 21 }, (_, i) => (
+          <path
+            key={i}
+            d="M16 1.5 17.4 8.6 14.6 8.6Z"
+            transform={`rotate(${(i * 360) / 21} 16 16)`}
+          />
+        ))}
+      </g>
+      <circle cx="16" cy="16" r="7" fill="#ffcd2e" stroke="#e08a00" strokeWidth="1.2" />
+    </svg>
+  );
+}
+
+/** One Konkan tile (or its back): a number in one of four colours, or the joker's sun. */
 export function PlayingCard({
   card,
   size = "md",
   selected = false,
   onClick,
+  onPointerDown,
+  dragging = false,
+  style,
 }: {
   card: Card | null;
   size?: "sm" | "md";
   selected?: boolean;
   onClick?: (() => void) | undefined;
+  onPointerDown?: ((e: ReactPointerEvent<HTMLButtonElement>) => void) | undefined;
+  dragging?: boolean;
+  style?: React.CSSProperties;
 }) {
+  const colour = card !== null && !isJoker(card) ? TILE_COLORS[suitOf(card)] : "";
   const cls = `kt-kk-card is-${size} ${card === null ? "is-back" : ""} ${
-    card !== null && isJoker(card) ? "is-joker" : card !== null && isRed(card) ? "is-red" : ""
-  } ${selected ? "is-sel" : ""}`;
+    card !== null && isJoker(card) ? "is-joker" : colour ? `is-c-${colour}` : ""
+  } ${selected ? "is-sel" : ""} ${dragging ? "is-drag" : ""}`;
   const body =
     card === null ? (
       <span className="kt-kk-back" />
     ) : isJoker(card) ? (
-      <>
-        <b>★</b>
-        <i>JOKER</i>
-      </>
+      <SunMark />
     ) : (
       <>
-        <b>{RANKS[rankOf(card)]}</b>
-        <i>{SUITS[suitOf(card)]}</i>
+        <b>{rankOf(card)}</b>
+        <i />
       </>
     );
-  const suit = card !== null && !isJoker(card) ? SUITS[suitOf(card)] : undefined;
   return onClick ? (
-    <button type="button" className={cls} data-suit={suit} onClick={onClick}>
+    <button
+      type="button"
+      className={cls}
+      data-card={card ?? undefined}
+      style={style}
+      onClick={onClick}
+      onPointerDown={onPointerDown}
+    >
       {body}
     </button>
   ) : (
-    <span className={cls} data-suit={suit}>
-      {body}
-    </span>
+    <span className={cls}>{body}</span>
   );
 }
 
@@ -176,6 +210,17 @@ export function KonkanLayer({
   const [selected, setSelected] = useState<Card[]>([]);
   const [staged, setStaged] = useState<Card[][]>([]);
   const [sortBy, setSortBy] = useState<"suit" | "rank">("suit");
+  /** The player's own full screen (landscape where the phone allows it), only on this device. */
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    if (!full) return;
+    void enterLandscape();
+    const off = onFullscreenLeft(() => setFull(false));
+    return () => {
+      off();
+      exitLandscape();
+    };
+  }, [full]);
   const announced = useRef("");
   const live = Boolean(game && game.status !== "stopped");
   const now = useClock(live) + skew;
@@ -231,7 +276,8 @@ export function KonkanLayer({
     }
   };
 
-  if (!game || game.status === "stopped") return null;
+  if (!game || game.status === "stopped")
+    return full ? <FullOff onOff={() => setFull(false)} /> : null;
   const name = (id: string) => game.people[id]?.name || "…";
   const myTurn = view?.turn === selfId && game.status === "playing";
   const left = (at: string | null) =>
@@ -248,7 +294,7 @@ export function KonkanLayer({
             ? t("Your turn · {n}s").replace("{n}", String(left(game.turnEndsAt)))
             : t("{name}'s turn").replace("{name}", name(view?.turn ?? ""));
 
-  if (!open)
+  if (!open && !full)
     return (
       <button type="button" className="kt-kk-pill" data-no-swipe onClick={() => setOpen(true)}>
         <span className="kt-kk-pill-ico">
@@ -263,8 +309,14 @@ export function KonkanLayer({
     );
 
   const canStop = selfId === game.hostId || selfId === game.createdBy;
-  return (
-    <section className="kt-kk" data-no-swipe data-vaul-no-drag aria-label={t("Konkan")}>
+  const panel = (
+    <section
+      className={`kt-kk ${full ? "is-full" : ""}`}
+      data-no-swipe
+      data-vaul-no-drag
+      data-turned-native
+      aria-label={t("Konkan")}
+    >
       <header className="kt-kk-head">
         <span className="kt-kk-pill-ico">
           <Spade size={13} />
@@ -293,12 +345,22 @@ export function KonkanLayer({
         )}
         <button
           type="button"
-          className="kt-kk-icon"
-          aria-label={t("Minimise")}
-          onClick={() => setOpen(false)}
+          className={`kt-kk-icon ${full ? "is-on" : ""}`}
+          aria-label={t(full ? "Exit full screen" : "Full screen")}
+          onClick={() => setFull(!full)}
         >
-          <ChevronDown size={18} />
+          {full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
         </button>
+        {!full && (
+          <button
+            type="button"
+            className="kt-kk-icon"
+            aria-label={t("Minimise")}
+            onClick={() => setOpen(false)}
+          >
+            <ChevronDown size={18} />
+          </button>
+        )}
       </header>
 
       {game.status === "lobby" && (
@@ -336,6 +398,14 @@ export function KonkanLayer({
       )}
     </section>
   );
+  // Full screen leaves the room's stage (whose containers would trap a fixed panel) for the body.
+  return full && typeof document !== "undefined" ? createPortal(panel, document.body) : panel;
+}
+
+/** Leaves full screen once the game is gone. */
+function FullOff({ onOff }: { onOff: () => void }) {
+  useEffect(() => onOff(), [onOff]);
+  return null;
 }
 
 function Lobby({
@@ -492,15 +562,66 @@ function Table({
   const { t } = useI18n();
   const me = view.players.find((p) => p.id === selfId);
   const opened = Boolean(me?.opened);
-  const stagedFlat = staged.flat();
-  const hand = useMemo(
-    () =>
-      sortHand(
-        (view.hand ?? []).filter((c) => !stagedFlat.includes(c)),
-        sortBy,
-      ),
-    [view.hand, stagedFlat.join(","), sortBy],
-  );
+  // The rack keeps the player's own order: tiles they drag stay put, a new tile joins at the end.
+  const [order, setOrder] = useState<Card[]>(() => sortHand(view.hand ?? [], sortBy));
+  const handKey = (view.hand ?? []).join(",");
+  useEffect(() => {
+    const h = view.hand ?? [];
+    setOrder((o) => {
+      const kept = o.filter((c) => h.includes(c));
+      return [...kept, ...h.filter((c) => !kept.includes(c))];
+    });
+  }, [handKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hand = useMemo(() => {
+    const out = new Set(staged.flat());
+    return order.filter((c) => !out.has(c));
+  }, [order, staged]);
+  const [dragging, setDragging] = useState<{ card: Card; dx: number; dy: number } | null>(null);
+  const dragged = useRef(false);
+  /** Drag a tile to another place on the rack (a short tap still selects it). */
+  const dragTile = (e: ReactPointerEvent<HTMLButtonElement>, card: Card) => {
+    if (e.button !== 0) return;
+    const sx = e.clientX;
+    const sy = e.clientY;
+    // In the turned full screen the page is a quarter turn from the glass.
+    const turned =
+      document.documentElement.classList.contains("kt-land") &&
+      window.matchMedia("(orientation: portrait)").matches;
+    let moved = false;
+    const move = (ev: PointerEvent) => {
+      const dx = ev.clientX - sx;
+      const dy = ev.clientY - sy;
+      if (!moved && Math.hypot(dx, dy) < 8) return;
+      moved = true;
+      ev.preventDefault();
+      setDragging({ card, dx: turned ? dy : dx, dy: turned ? -dx : dy });
+    };
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      setDragging(null);
+      if (!moved) return;
+      dragged.current = true;
+      setTimeout(() => (dragged.current = false), 60);
+      const target = document
+        .elementFromPoint(ev.clientX, ev.clientY)
+        ?.closest<HTMLElement>(".kt-kk-hand [data-card]");
+      const to = target ? Number(target.dataset["card"]) : null;
+      setOrder((o) => {
+        const from = o.indexOf(card);
+        if (from < 0 || to === card) return o;
+        const rest = o.filter((c) => c !== card);
+        if (to === null) return [...rest, card];
+        const at = rest.indexOf(to);
+        rest.splice(o.indexOf(to) > from ? at + 1 : at, 0, card);
+        return rest;
+      });
+    };
+    window.addEventListener("pointermove", move, { passive: false });
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  };
   const play = myTurn && view.phase === "play";
   const sel = selected.length ? meldInfo(selected) : null;
   const stagedValue = staged.reduce((s, m) => s + (meldInfo(m)?.value ?? 0), 0);
@@ -607,9 +728,15 @@ function Table({
                 key={c}
                 card={c}
                 selected={selected.includes(c)}
-                onClick={() =>
-                  setSelected((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]))
-                }
+                dragging={dragging?.card === c}
+                {...(dragging?.card === c
+                  ? { style: { translate: `${dragging.dx}px ${dragging.dy}px` } }
+                  : {})}
+                onPointerDown={(e) => dragTile(e, c)}
+                onClick={() => {
+                  if (dragged.current) return;
+                  setSelected((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]));
+                }}
               />
             ))}
           </div>
@@ -618,7 +745,11 @@ function Table({
               type="button"
               className="kt-kk-btn is-icon"
               aria-label={t("Sort")}
-              onClick={() => setSortBy(sortBy === "suit" ? "rank" : "suit")}
+              onClick={() => {
+                const next = sortBy === "suit" ? "rank" : "suit";
+                setSortBy(next);
+                setOrder(sortHand(view.hand ?? [], next));
+              }}
             >
               <ArrowDownUp size={16} />
             </button>

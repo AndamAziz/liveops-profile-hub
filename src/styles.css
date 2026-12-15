@@ -4618,3 +4618,73 @@ html.kt-land .kt-sheet-overlay{background:oklch(0 0 0/.25)}
 .kk-tiers { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .kk-tiers span { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 8px; border-radius: 12px; background: oklch(0.5 0 0 / .1); font-size: 12.5px; }
 .kk-tiers small { color: var(--muted-foreground, #aaa); }
+/* Konkan with tiles: cream tiles with coloured numbers (black, red, yellow, blue), the joker is our golden sun; a wooden two-row rack; green felt table; the player's own full screen. */
+.kt-kk { background: radial-gradient(140% 100% at 50% 0%, #1f6b47 0%, #134a33 55%, #0d3524 100%); }
+.kt-kk-card, .kt-kk-card:not(.is-back):not(.is-slot) { align-items: center; justify-content: center; flex-direction: column; gap: 0; padding: 0; border-radius: 6px; color: #222; background: linear-gradient(180deg, #fffdf6 0%, #f3ecd9 82%, #e2d6b8 100%); box-shadow: 0 2px 0 #cbbd98, 0 3px 6px oklch(0 0 0 / .35); }
+.kt-kk-card.is-md { width: 38px; height: 52px; }
+.kt-kk-card.is-sm { width: 24px; height: 33px; border-radius: 4px; }
+.kt-kk-card b { font: 900 22px/1 system-ui, sans-serif; letter-spacing: -.04em; }
+.kt-kk-card.is-sm b { font-size: 13px; }
+.kt-kk-card i { display: block; width: 6px; height: 6px; margin-top: 3px; border-radius: 50%; background: currentColor; }
+.kt-kk-card.is-sm i { width: 4px; height: 4px; margin-top: 2px; }
+.kt-kk-card.is-md:not(.is-joker)::after { content: none; }
+.kt-kk-card.is-c-black { color: #1c1c1c; }
+.kt-kk-card.is-c-red { color: #d4233b; }
+.kt-kk-card.is-c-yellow { color: #e39b00; }
+.kt-kk-card.is-c-blue { color: #1d56c9; }
+.kt-kk-card.is-joker { background: linear-gradient(180deg, #fffdf6, #f3ecd9 82%, #e2d6b8); }
+.kt-kk-card.is-joker svg { width: 78%; height: auto; }
+.kt-kk-card.is-back { background: linear-gradient(180deg, #fffdf6, #efe6cf); box-shadow: 0 2px 0 #cbbd98, 0 3px 6px oklch(0 0 0 / .35), inset 0 0 0 4px #fffdf6, inset 0 0 0 5.5px #e2b53f; }
+.kt-kk-card.is-back .kt-kk-back { width: 55%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #ffcd2e 38%, transparent 40%), repeating-conic-gradient(#f4b400 0 8deg, transparent 8deg 17.14deg); }
+.kt-kk-card.is-sel { translate: 0 -9px; box-shadow: 0 0 0 2px #ffd34d, 0 8px 14px oklch(0 0 0 / .45); }
+.kt-kk-meld .kt-kk-card + .kt-kk-card, .kt-kk-group .kt-kk-card + .kt-kk-card { margin-inline-start: 2px; }
+.kt-kk-melds { background: oklch(0 0 0 / .16); }
+.kt-kk-meld { background: oklch(0 0 0 / .12); }
+.kt-kk-hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 3px; max-width: 360px; margin: 0 auto; padding: 10px 10px 14px; overflow: visible; border-radius: 10px; background: linear-gradient(180deg, #d9a96b 0%, #c08a4c 45%, #a87238 100%); box-shadow: inset 0 2px 0 oklch(1 0 0 / .35), inset 0 -4px 0 oklch(0 0 0 / .2), 0 8px 18px oklch(0 0 0 / .4); background-image: linear-gradient(180deg, transparent 49%, oklch(0 0 0 / .18) 49.5%, oklch(1 0 0 / .18) 51%, transparent 51.5%), linear-gradient(180deg, #d9a96b 0%, #c08a4c 45%, #a87238 100%); }
+.kt-kk-hand .kt-kk-card + .kt-kk-card { margin-inline-start: 0; }
+.kt-kk-hand .kt-kk-card { touch-action: none; user-select: none; -webkit-user-select: none; }
+.kt-kk-card.is-drag { position: relative; z-index: 5; pointer-events: none; transition: none; scale: 1.12; box-shadow: 0 12px 22px oklch(0 0 0 / .5); }
+.kt-kk-player { background: oklch(0 0 0 / .22); }
+.kt-kk-icon.is-on { background: #fe2c55; }
+/* Full screen: the whole page (turned to landscape where the phone allows it). */
+.kt-kk.is-full { position: fixed; inset: 0; z-index: 95; max-height: none; width: auto; border-radius: 0; border: 0; padding: calc(8px + var(--kt-safe-t, 0px)) 12px calc(10px + var(--kt-safe-b, 0px)); }
+.kt-kk.is-full .kt-kk-table { flex: 1; }
+.kt-kk.is-full .kt-kk-melds { max-height: none; flex: 1; min-height: 80px; align-content: flex-start; }
+.kt-kk.is-full .kt-kk-hand { max-width: 560px; }
+.kt-kk.is-full .kt-kk-card.is-md { width: 42px; height: 58px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .kt-kk.is-full { display: grid; grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px 12px; overflow: hidden; }
+  .kt-kk.is-full .kt-kk-head { grid-column: 1 / -1; }
+  .kt-kk.is-full .kt-kk-players { grid-row: 2 / 4; flex-direction: column; overflow-y: auto; }
+  .kt-kk.is-full .kt-kk-player { flex: none; flex-direction: row; justify-content: flex-start; padding: 5px 7px; }
+  .kt-kk.is-full .kt-kk-player .kt-kk-pmeta { justify-content: flex-start; }
+  .kt-kk.is-full .kt-kk-table, .kt-kk.is-full .kt-kk-lobby, .kt-kk.is-full .kt-kk-results { grid-column: 2; grid-row: 2 / 4; min-height: 0; overflow-y: auto; }
+  .kt-kk.is-full .kt-kk-card.is-md { width: 36px; height: 50px; }
+  .kt-kk.is-full .kt-kk-hand { max-width: none; flex-wrap: wrap; }
+  .kt-kk.is-full .kt-kk-error { grid-column: 2; }
+}
+@media (orientation: portrait) { html.kt-land .kt-kk.is-full { display: grid; grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px 12px; overflow: hidden; }
+  html.kt-land .kt-kk.is-full .kt-kk-head { grid-column: 1 / -1; }
+  html.kt-land .kt-kk.is-full .kt-kk-players { grid-row: 2 / 4; flex-direction: column; overflow-y: auto; }
+  html.kt-land .kt-kk.is-full .kt-kk-player { flex: none; flex-direction: row; justify-content: flex-start; padding: 5px 7px; }
+  html.kt-land .kt-kk.is-full .kt-kk-player .kt-kk-pmeta { justify-content: flex-start; }
+  html.kt-land .kt-kk.is-full .kt-kk-table, html.kt-land .kt-kk.is-full .kt-kk-lobby, html.kt-land .kt-kk.is-full .kt-kk-results { grid-column: 2; grid-row: 2 / 4; min-height: 0; overflow-y: auto; }
+  html.kt-land .kt-kk.is-full .kt-kk-card.is-md { width: 36px; height: 50px; }
+  html.kt-land .kt-kk.is-full .kt-kk-hand { max-width: none; }
+}
+.kt-kk-card.is-c-black:not(.is-back) { color: #1c1c1c; }
+.kt-kk-card.is-c-red:not(.is-back) { color: #d4233b; }
+.kt-kk-card.is-c-yellow:not(.is-back) { color: #e39b00; }
+.kt-kk-card.is-c-blue:not(.is-back) { color: #1d56c9; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .kt-kk.is-full { grid-template-columns: 170px minmax(0, 1fr); }
+  .kt-kk.is-full .kt-kk-player { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 7px; row-gap: 2px; align-items: center; }
+  .kt-kk.is-full .kt-kk-player .kt-kk-ring { grid-row: 1 / 3; }
+  .kt-kk.is-full .kt-kk-player .kt-kk-pname { justify-content: flex-start; }
+}
+@media (orientation: portrait) {
+  html.kt-land .kt-kk.is-full { grid-template-columns: 170px minmax(0, 1fr); }
+  html.kt-land .kt-kk.is-full .kt-kk-player { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 7px; row-gap: 2px; align-items: center; }
+  html.kt-land .kt-kk.is-full .kt-kk-player .kt-kk-ring { grid-row: 1 / 3; }
+  html.kt-land .kt-kk.is-full .kt-kk-player .kt-kk-pname { justify-content: flex-start; }
+}

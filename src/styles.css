@@ -5250,3 +5250,12 @@ html.kt-land .kt-sheet-overlay{background:oklch(0 0 0/.25)}
    Phones skip the slow zoom and the full-screen blend layers, so the clip plays smoothly without stalling. */
 .kt-vgift{top:40%}
 @media (pointer:coarse){.kt-vgift-stage{animation:none;transform:none}.kt-vgift-shine,.kt-vgift-flash{display:none}}
+/* Full screen stays clear of the notch / Dynamic Island / status bar and the home bar on every phone.
+   --kt-land-l / --kt-land-r are the page's left / right insets: in real landscape the browser's own
+   left / right safe areas; on a turned page (rotate(90deg) on an upright phone) the page's left is the
+   phone's top (status bar, island) and its right is the phone's bottom (home bar). The Android app pads itself. */
+html.kt-land{--kt-land-l:env(safe-area-inset-left,0px);--kt-land-r:env(safe-area-inset-right,0px)}
+@media (orientation:portrait){html.kt-land{--kt-land-l:var(--kt-safe-t,0px);--kt-land-r:var(--kt-safe-b,0px)}html.kt-land body{background:#000}html.kt-land .kt-kk.is-full{padding-top:8px;padding-bottom:10px}}
+html.kt-native.kt-land{--kt-land-l:0px;--kt-land-r:0px}
+.kt-kk.is-full{padding-left:max(16px,calc(var(--kt-land-l,0px) + 8px));padding-right:max(16px,calc(var(--kt-land-r,0px) + 6px))}
+html.kt-land .kt-room.is-land{left:var(--kt-land-l,0px);right:var(--kt-land-r,0px)}

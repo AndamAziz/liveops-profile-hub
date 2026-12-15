@@ -1871,6 +1871,19 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
         avatar: game.people[first]?.avatar ?? null,
         level: null,
       },
+      // Konkan level-ups (separate from gift levels) get their own line.
+      ...(game.awards ?? [])
+        .filter((a) => a.to > a.from)
+        .map((a) => ({
+          id: `konkan-${game.id}-${a.user}`,
+          kind: "konkanlevel" as const,
+          at: Date.now(),
+          userId: a.user,
+          name: game.people[a.user]?.name ?? "",
+          avatar: game.people[a.user]?.avatar ?? null,
+          level: null,
+          to: a.to,
+        })),
     ]);
   }, []);
   const selectOnStage = (id: string) => {
@@ -3285,6 +3298,17 @@ function FeedRow({
                 .replace("{place}", t(placeLabel(line.place)))}
             </em>
           )}
+        </span>
+      </div>
+    );
+  if (line.kind === "konkanlevel")
+    return (
+      <div className="kt-room-line is-match is-result is-dice">
+        <Spade size={14} />
+        <span>
+          {t("{name} reached Konkan level {n}")
+            .replace("{name}", line.name)
+            .replace("{n}", String(line.to ?? ""))}
         </span>
       </div>
     );

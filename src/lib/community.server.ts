@@ -184,6 +184,19 @@ export async function communityOperation(
     if (r.error) throw new Error("Unable to search");
     return searchSuggestSchema.parse(r.data);
   }
+  if (data.op === "konkan_profile" || data.op === "konkan_top") {
+    // Konkan levels (service-only konkan_stats): anyone signed in may read a card or the top 50.
+    const { konkanProfileSchema, konkanTopSchema } = await import("@/lib/konkan-schemas");
+    const sb = db as unknown as SupabaseClient;
+    if (data.op === "konkan_top") {
+      const r = await sb.rpc("konkan_leaderboard", { _actor: actor, _limit: 50 });
+      if (r.error) throw new Error("Unable to load the list");
+      return { konkanTop: konkanTopSchema.parse(r.data ?? []) };
+    }
+    const r = await sb.rpc("konkan_profile", { _user: data.target });
+    if (r.error) throw new Error("Unable to load");
+    return { konkan: r.data ? konkanProfileSchema.parse(r.data) : null };
+  }
   if (data.op === "links") {
     // Website and social links under a bio (service-only profile_links; blocked people see none).
     const r = await (db as unknown as SupabaseClient).rpc("get_profile_links", {
@@ -268,13 +281,18 @@ export async function communityOperation(
   if (data.op === "verify_status" || data.op === "verify_request") {
     // Blue tick requests (service-only, caller-verified): level 69 may ask, the owner decides.
     const sb = db as unknown as SupabaseClient;
-    const r = await sb.rpc(data.op === "verify_request" ? "request_verification" : "my_verify_request", {
-      _actor: actor,
-    });
+    const r = await sb.rpc(
+      data.op === "verify_request" ? "request_verification" : "my_verify_request",
+      {
+        _actor: actor,
+      },
+    );
     if (r.error) {
       const m = r.error.message ?? "";
       throw new Error(
-        /Level 69 required|Already verified|Try again later/.test(m) ? m : "Unable to send the request",
+        /Level 69 required|Already verified|Try again later/.test(m)
+          ? m
+          : "Unable to send the request",
       );
     }
     return verifyStatusSchema.parse(r.data);

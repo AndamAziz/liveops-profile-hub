@@ -10,6 +10,7 @@ function fakeDb(host: string, seats: string[]) {
     live_rooms: [{ id: "room", host_id: host, status: "live" }],
     live_seats: seats.map((u) => ({ room_id: "room", user_id: u, status: "active" })),
     konkan_games: [],
+    konkan_stats: [],
     profiles: [host, ...seats].map((id) => ({
       id,
       display_name: id,
@@ -67,6 +68,7 @@ function fakeDb(host: string, seats: string[]) {
     from,
     rpc: (name: string, args: Rec) => {
       if (name === "konkan_ring") rings.push(args["_version"] as number);
+      if (name === "konkan_award") return Promise.resolve({ data: [], error: null });
       return Promise.resolve({ data: true, error: null });
     },
   } as unknown as SupabaseClient;

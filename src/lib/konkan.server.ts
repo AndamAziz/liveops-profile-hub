@@ -6,6 +6,7 @@ import {
   MAX_PLAYERS,
   TURN_SECONDS,
   activePlayers,
+  konkanLevel,
   currentPlayer,
   dealRound,
   gameOver,
@@ -33,7 +34,10 @@ type Row = {
   next_at: string | null;
   winners: string[];
   finished_at: string | null;
+  awards?: KonkanAward[] | null;
 };
+/** XP a finished game gave each player, and their Konkan level before and after. */
+export type KonkanAward = { user: string; xp: number; from: number; to: number };
 export type KonkanCommand =
   { action: "state" | "create" | "join" | "leave" | "start" | "stop" } | Action;
 
@@ -165,6 +169,7 @@ export async function konkanCommand(
       const saved = await save(db, row, created);
       if (!saved) continue; // someone else changed it first: read again
       row = saved;
+      if (row.status === "finished" && row.state && !row.awards) row = await award(db, row);
       void db.rpc("konkan_ring", { _room: roomId, _version: row.version }).then(
         () => {},
         () => {},
@@ -304,6 +309,25 @@ async function save(db: SupabaseClient, row: Row, created: boolean): Promise<Row
   return (r.data as Row | null) ?? null;
 }
 
+/**
+ * Konkan XP for a finished game (once per game and player, in konkan_award): players who stayed to
+ * the end get 10, +5 per round won, +40 for the win (+10 more at a 4-player table); leavers get none.
+ */
+async function award(db: SupabaseClient, row: Row): Promise<Row> {
+  const s = row.state!;
+  const awards = s.players.map((p) => ({
+    user: p,
+    finished: !s.out.includes(p),
+    rounds: s.rounds.filter((r) => r.winner === p).length,
+    won: row.winners.includes(p),
+  }));
+  const r = await db.rpc("konkan_award", { _game: row.id, _players: s.players, _awards: awards });
+  if (r.error) return row;
+  const given = (r.data ?? []) as KonkanAward[];
+  await db.from("konkan_games").update({ awards: given }).eq("id", row.id);
+  return { ...row, awards: given };
+}
+
 async function present(
   db: SupabaseClient,
   row: Row | null,
@@ -313,15 +337,20 @@ async function present(
 ) {
   if (!row) return { game: null, serverTime: iso(now) };
   const ids = row.state ? row.state.players : row.players;
-  const profiles = ids.length
-    ? await db.from("profiles").select("id,display_name,username,avatar_url").in("id", ids)
-    : { data: [] };
+  const [profiles, stats] = ids.length
+    ? await Promise.all([
+        db.from("profiles").select("id,display_name,username,avatar_url").in("id", ids),
+        db.from("konkan_stats").select("user_id,xp").in("user_id", ids),
+      ])
+    : [{ data: [] }, { data: [] }];
+  const xp = new Map((stats.data ?? []).map((x) => [x.user_id as string, Number(x.xp) || 0]));
   const people = Object.fromEntries(
     (profiles.data ?? []).map((p) => [
       p.id as string,
       {
         name: ((p.display_name as string | null) || (p.username as string | null) || "") as string,
         avatar: (p.avatar_url as string | null) ?? null,
+        konkanLevel: konkanLevel(xp.get(p.id as string) ?? 0),
       },
     ]),
   );
@@ -338,6 +367,7 @@ async function present(
       turnEndsAt: row.turn_ends_at,
       nextAt: row.next_at,
       winners: row.winners,
+      awards: row.awards ?? [],
       people,
       view: row.state ? viewFor(row.state, actor) : null,
     },

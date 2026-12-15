@@ -159,3 +159,16 @@ describe("konkan game", () => {
     expect(viewFor(s, "viewer").hand).toBeNull();
   });
 });
+
+describe("konkan levels", () => {
+  it("match the database curve (konkan_level_for_xp)", async () => {
+    const { konkanLevel, konkanProgress, konkanTier } = await import("@/lib/konkan");
+    expect([0, 49, 50, 149, 150, 21749, 21750, 99999].map(konkanLevel)).toEqual([
+      1, 1, 2, 2, 3, 29, 30, 30,
+    ]);
+    expect(konkanProgress(100)).toMatchObject({ level: 2, need: 50 });
+    expect(konkanTier(1).name).toBe("Beginner");
+    expect(konkanTier(30).name).toBe("Konkan Legend");
+    expect(konkanTier(27).name).toBe("Konkan King");
+  });
+});

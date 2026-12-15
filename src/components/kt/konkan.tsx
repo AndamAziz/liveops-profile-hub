@@ -1,7 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownUp, ChevronDown, Crown, LoaderCircle, Spade, Undo2, X } from "lucide-react";
+import {
+  ArrowDownUp,
+  ChevronDown,
+  Crown,
+  LoaderCircle,
+  Spade,
+  Trophy,
+  Undo2,
+  X,
+} from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { Avatar } from "./avatar";
+import { KonkanBadge } from "./konkan-level";
 import { authenticatedApi } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
 import {
@@ -30,7 +41,9 @@ export type KonkanGame = {
   turnEndsAt: string | null;
   nextAt: string | null;
   winners: string[];
-  people: Record<string, { name: string; avatar: string | null }>;
+  people: Record<string, { name: string; avatar: string | null; konkanLevel?: number }>;
+  /** XP each player got when the game finished, with their Konkan level before and after. */
+  awards?: { user: string; xp: number; from: number; to: number }[];
   view: KonkanView | null;
 };
 type KonkanAnswer = { serverTime: string; game: KonkanGame | null };
@@ -187,7 +200,7 @@ export function KonkanLayer({
 
   // A finished game names its winners in the chat, once.
   useEffect(() => {
-    if (game?.status === "finished" && announced.current !== game.id) {
+    if (game?.status === "finished" && game.awards?.length && announced.current !== game.id) {
       announced.current = game.id;
       onWin(game);
     }
@@ -263,6 +276,9 @@ export function KonkanLayer({
           </small>
         )}
         <span className={`kt-kk-status ${myTurn ? "is-me" : ""}`}>{status}</span>
+        <Link to="/konkan" className="kt-kk-icon" aria-label={t("Konkan · best players")}>
+          <Trophy size={15} />
+        </Link>
         {canStop && game.status !== "finished" && (
           <button
             type="button"
@@ -350,6 +366,7 @@ function Lobby({
                 <>
                   <Avatar src={game.people[id]?.avatar} size={46} />
                   <span>{game.people[id]?.name}</span>
+                  <KonkanBadge level={game.people[id]?.konkanLevel ?? 1} />
                 </>
               ) : (
                 <>
@@ -419,7 +436,10 @@ function Players({ game, view, now }: { game: KonkanGame; view: KonkanView; now:
             <span className="kt-kk-ring">
               <Avatar src={game.people[p.id]?.avatar} size={34} />
             </span>
-            <span className="kt-kk-pname">{game.people[p.id]?.name}</span>
+            <span className="kt-kk-pname">
+              <KonkanBadge level={game.people[p.id]?.konkanLevel ?? 1} />
+              {game.people[p.id]?.name}
+            </span>
             <span className="kt-kk-pmeta">
               {p.out ? (
                 t("Out")
@@ -657,6 +677,7 @@ function Results({ game, view }: { game: KonkanGame; view: KonkanView }) {
   const { t } = useI18n();
   const last = view.rounds[view.rounds.length - 1];
   const done = game.status === "finished";
+  const award = (id: string) => game.awards?.find((a) => a.user === id);
   const order = [...view.players].sort(
     (a, b) => Number(a.out) - Number(b.out) || a.total - b.total,
   );
@@ -695,7 +716,12 @@ function Results({ game, view }: { game: KonkanGame; view: KonkanView }) {
           <li key={p.id} className={p.out ? "is-out" : ""}>
             <Avatar src={game.people[p.id]?.avatar} size={24} />
             <span>{game.people[p.id]?.name}</span>
-            {last && !p.out && <em>+{last.penalties[p.id] ?? 0}</em>}
+            <KonkanBadge level={award(p.id)?.to ?? game.people[p.id]?.konkanLevel ?? 1} />
+            {done && award(p.id) ? (
+              <em className="is-xp">+{award(p.id)!.xp} XP</em>
+            ) : (
+              last && !p.out && <em>+{last.penalties[p.id] ?? 0}</em>
+            )}
             <b>{p.out ? t("Out") : p.total}</b>
           </li>
         ))}

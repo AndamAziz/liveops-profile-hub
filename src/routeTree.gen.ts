@@ -22,6 +22,7 @@ import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authentic
 import { Route as AuthenticatedCreateRouteImport } from './routes/_authenticated/create'
 import { Route as AuthenticatedDiscoverRouteImport } from './routes/_authenticated/discover'
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
+import { Route as AuthenticatedKonkanRouteImport } from './routes/_authenticated/konkan'
 import { Route as AuthenticatedLiveRouteImport } from './routes/_authenticated/live'
 import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
 import { Route as AuthenticatedResellerRouteImport } from './routes/_authenticated/reseller'
@@ -122,6 +123,11 @@ const AuthenticatedDiscoverRoute = AuthenticatedDiscoverRouteImport.update({
 const AuthenticatedHomeRoute = AuthenticatedHomeRouteImport.update({
   id: '/home',
   path: '/home',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedKonkanRoute = AuthenticatedKonkanRouteImport.update({
+  id: '/konkan',
+  path: '/konkan',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedLiveRoute = AuthenticatedLiveRouteImport.update({
@@ -340,6 +346,7 @@ export interface FileRoutesByFullPath {
   '/create': typeof AuthenticatedCreateRoute
   '/discover': typeof AuthenticatedDiscoverRoute
   '/home': typeof AuthenticatedHomeRoute
+  '/konkan': typeof AuthenticatedKonkanRoute
   '/live': typeof AuthenticatedLiveRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/reseller': typeof AuthenticatedResellerRoute
@@ -391,6 +398,7 @@ export interface FileRoutesByTo {
   '/create': typeof AuthenticatedCreateRoute
   '/discover': typeof AuthenticatedDiscoverRoute
   '/home': typeof AuthenticatedHomeRoute
+  '/konkan': typeof AuthenticatedKonkanRoute
   '/live': typeof AuthenticatedLiveRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/reseller': typeof AuthenticatedResellerRoute
@@ -444,6 +452,7 @@ export interface FileRoutesById {
   '/_authenticated/create': typeof AuthenticatedCreateRoute
   '/_authenticated/discover': typeof AuthenticatedDiscoverRoute
   '/_authenticated/home': typeof AuthenticatedHomeRoute
+  '/_authenticated/konkan': typeof AuthenticatedKonkanRoute
   '/_authenticated/live': typeof AuthenticatedLiveRoute
   '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
   '/_authenticated/reseller': typeof AuthenticatedResellerRoute
@@ -497,6 +506,7 @@ export interface FileRouteTypes {
     | '/create'
     | '/discover'
     | '/home'
+    | '/konkan'
     | '/live'
     | '/notifications'
     | '/reseller'
@@ -548,6 +558,7 @@ export interface FileRouteTypes {
     | '/create'
     | '/discover'
     | '/home'
+    | '/konkan'
     | '/live'
     | '/notifications'
     | '/reseller'
@@ -600,6 +611,7 @@ export interface FileRouteTypes {
     | '/_authenticated/create'
     | '/_authenticated/discover'
     | '/_authenticated/home'
+    | '/_authenticated/konkan'
     | '/_authenticated/live'
     | '/_authenticated/notifications'
     | '/_authenticated/reseller'
@@ -753,6 +765,13 @@ declare module '@tanstack/react-router' {
       path: '/home'
       fullPath: '/home'
       preLoaderRoute: typeof AuthenticatedHomeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/konkan': {
+      id: '/_authenticated/konkan'
+      path: '/konkan'
+      fullPath: '/konkan'
+      preLoaderRoute: typeof AuthenticatedKonkanRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/live': {
@@ -1062,6 +1081,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCreateRoute: typeof AuthenticatedCreateRoute
   AuthenticatedDiscoverRoute: typeof AuthenticatedDiscoverRoute
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
+  AuthenticatedKonkanRoute: typeof AuthenticatedKonkanRoute
   AuthenticatedLiveRoute: typeof AuthenticatedLiveRoute
   AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
   AuthenticatedResellerRoute: typeof AuthenticatedResellerRoute
@@ -1079,6 +1099,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCreateRoute: AuthenticatedCreateRoute,
   AuthenticatedDiscoverRoute: AuthenticatedDiscoverRoute,
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
+  AuthenticatedKonkanRoute: AuthenticatedKonkanRoute,
   AuthenticatedLiveRoute: AuthenticatedLiveRoute,
   AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
   AuthenticatedResellerRoute: AuthenticatedResellerRoute,

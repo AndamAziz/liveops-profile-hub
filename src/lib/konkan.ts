@@ -496,3 +496,31 @@ export function viewFor(s: KonkanState, me: string): KonkanView {
     acted: currentPlayer(s) === me ? s.acted : false,
   };
 }
+
+/** Konkan levels (separate from gift levels): level k → k+1 costs 50·k XP, 30 is the top. */
+export const KONKAN_MAX_LEVEL = 30;
+export const konkanXpFor = (level: number) => 25 * level * (level - 1);
+export function konkanLevel(xp: number) {
+  let l = 1;
+  while (l < KONKAN_MAX_LEVEL && xp >= konkanXpFor(l + 1)) l++;
+  return l;
+}
+export const KONKAN_TIERS = [
+  { from: 1, to: 4, name: "Beginner", key: "k1" },
+  { from: 5, to: 9, name: "Player", key: "k2" },
+  { from: 10, to: 14, name: "Skilled", key: "k3" },
+  { from: 15, to: 19, name: "Master", key: "k4" },
+  { from: 20, to: 24, name: "Champion", key: "k5" },
+  { from: 25, to: 29, name: "Konkan King", key: "k6" },
+  { from: 30, to: 30, name: "Konkan Legend", key: "k7" },
+] as const;
+export const konkanTier = (level: number) =>
+  KONKAN_TIERS.find((t) => level >= t.from && level <= t.to) ?? KONKAN_TIERS[0];
+/** Progress inside the current level (0–1) and the XP still missing. */
+export function konkanProgress(xp: number) {
+  const level = konkanLevel(xp);
+  if (level >= KONKAN_MAX_LEVEL) return { level, frac: 1, need: 0 };
+  const a = konkanXpFor(level);
+  const b = konkanXpFor(level + 1);
+  return { level, frac: (xp - a) / (b - a), need: b - xp };
+}

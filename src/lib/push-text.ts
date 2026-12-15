@@ -59,6 +59,11 @@ const T = {
     ckb: (n: string) => `${n} داوای تیکی شینی کرد`,
     ar: (n: string) => `${n} طلب العلامة الزرقاء`,
   },
+  posted: {
+    en: (n: string) => `${n} posted a new video`,
+    ckb: (n: string) => `${n} ڤیدیۆیەکی نوێی بڵاوکردەوە`,
+    ar: (n: string) => `${n} نشر فيديو جديدًا`,
+  },
   tickYes: {
     en: () => "Your blue tick request was approved",
     ckb: () => "داواکاریی تیکی شینەکەت پەسەند کرا",
@@ -89,6 +94,14 @@ export function pushMessage(row: PushRow, lang: PushLang): PushMessage | null {
         body: T.follow[lang](name),
         url: row.actor_id ? `/profile/${row.actor_id}` : "/notifications",
         tag: `follow:${row.actor_id ?? row.id}`,
+      };
+    case "video_posted":
+      if (!UUID.test(row.body)) return null;
+      return {
+        title: app,
+        body: T.posted[lang](name),
+        url: `/video/${row.body}`,
+        tag: `post:${row.actor_id ?? row.body}`,
       };
     case "video_like":
       return { title: app, body: T.like[lang](name), url: "/notifications", tag: "video_like" };

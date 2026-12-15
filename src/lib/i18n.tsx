@@ -6,6 +6,20 @@ const words: Record<string, [string, string]> = {
   Skilled: ["لێهاتوو", "ماهر"],
   Master: ["مامۆستا", "محترف"],
   Champion: ["پاڵەوان", "بطل"],
+  "Notification settings": ["ڕێکخستنی ئاگادارکردنەوە", "إعدادات الإشعارات"],
+  Personalised: ["تایبەتکراو", "مخصّص"],
+  "{name}'s posts": ["پۆستەکانی {name}", "منشورات {name}"],
+  "{name}'s LIVE streams": ["لایڤەکانی {name}", "بثوث {name} المباشرة"],
+  "Personalised sends fewer alerts: at most one LIVE alert every 30 minutes and one post alert every 6 hours from this account.":
+    [
+      "تایبەتکراو ئاگادارکردنەوەی کەمتر دەنێرێت: لەم هەژمارەوە لە هەر ٣٠ خولەکدا تەنها یەک ئاگاداری لایڤ و لە هەر ٦ کاتژمێردا یەک ئاگاداری پۆست.",
+      "المخصّص يرسل إشعارات أقل: إشعار بث واحد كل 30 دقيقة وإشعار منشور واحد كل 6 ساعات من هذا الحساب.",
+    ],
+  "Unable to save notification settings": [
+    "ڕێکخستنەکان پاشەکەوت نەکران",
+    "تعذّر حفظ إعدادات الإشعارات",
+  ],
+  "Posted a new video": ["ڤیدیۆیەکی نوێی بڵاوکردەوە", "نشر فيديو جديدًا"],
   "Konkan King": ["شای کۆنکان", "ملك الكونكان"],
   "Konkan Legend": ["ئەفسانەی کۆنکان", "أسطورة الكونكان"],
   "{g} games · {w} wins · {p}%": ["{g} یاری · {w} بردنەوە · ٪{p}", "{g} لعبة · {w} فوز · {p}٪"],

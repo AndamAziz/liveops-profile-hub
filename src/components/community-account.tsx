@@ -45,6 +45,7 @@ import {
   Swords,
   Link2,
   BadgeCheck,
+  Play,
 } from "lucide-react";
 import { community } from "@/lib/community.functions";
 import {
@@ -58,6 +59,7 @@ import {
 import { cleanLinks, SOCIALS, type ProfileLinks, type Social } from "@/lib/profile-links";
 import { ProfileLinksRow, SOCIAL_NAMES, SocialMark } from "./kt/profile-links";
 import { KonkanSocial } from "./kt/konkan-level";
+import { FollowAlertsButton } from "./kt/follow-alerts";
 import { compactNumber, creatorStatsQuery, timeAgo, videoFeedQuery } from "@/lib/video-queries";
 import { pkPoints } from "@/lib/pk-notice";
 import { useI18n } from "@/lib/i18n";
@@ -222,7 +224,7 @@ export function ProfilePage({ id }: { id: string }) {
               <>
                 <button
                   type="button"
-                  className={`kt-btn ${isFollowing ? "kt-btn-ghost" : "kt-btn-grad"} kt-btn-wide`}
+                  className={`kt-btn ${isFollowing ? "kt-btn-ghost" : "kt-btn-grad"} kt-btn-wide is-follow`}
                   onClick={async () => {
                     const next = !isFollowing;
                     setFollowing(next);
@@ -250,6 +252,7 @@ export function ProfilePage({ id }: { id: string }) {
                         : "Follow",
                   )}
                 </button>
+                {isFollowing && <FollowAlertsButton userId={id} name={name} />}
                 <button
                   type="button"
                   className="kt-btn kt-btn-ghost kt-btn-icon"
@@ -770,6 +773,7 @@ const NOTIFICATION_ICONS: Record<string, ReactNode> = {
   video_comment: <MessageCircle size={18} />,
   live: <Radio size={18} />,
   live_started: <Radio size={18} />,
+  video_posted: <Play size={18} />,
   guest_invitation: <Users size={18} />,
   coins_received: <Coins size={18} />,
   host_share: <Coins size={18} />,
@@ -778,6 +782,7 @@ const NOTIFICATION_ICONS: Record<string, ReactNode> = {
   verify_approved: <BadgeCheck size={18} />,
   verify_rejected: <BadgeCheck size={18} />,
 };
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** "+1,000 coins · balance 5,000" (written by the server) → amount and new balance. */
 function topUp(body: string) {
   const m = /^\+([\d,]+)\D+([\d,]+)/.exec(body);
@@ -804,7 +809,8 @@ export function NotificationsPage() {
     (filter === "likes" && kind === "video_like") ||
     (filter === "comments" && kind === "video_comment") ||
     (filter === "follows" && kind === "follow") ||
-    (filter === "live" && !["video_like", "video_comment", "follow"].includes(kind));
+    (filter === "live" &&
+      !["video_like", "video_comment", "follow", "video_posted"].includes(kind));
   const items = data.filter((n) => match(n.kind));
   const unread = data.filter((n) => !n.read_at);
   const liveHosts = useLiveHosts();
@@ -885,7 +891,9 @@ export function NotificationsPage() {
                   if (n.kind === "coins_received" || n.kind === "pk_points") {
                     void cache.invalidateQueries({ queryKey: ["community-history"] });
                     void navigate({ to: "/wallet" });
-                  } else if (n.kind === "live_started" && room)
+                  } else if (n.kind === "video_posted" && UUID_RE.test(n.body ?? ""))
+                    void navigate({ to: "/video/$videoId", params: { videoId: n.body! } });
+                  else if (n.kind === "live_started" && room)
                     void navigate({ to: "/room/$roomId", params: { roomId: room } });
                   else if (n.actor)
                     void navigate({ to: "/profile/$userId", params: { userId: n.actor.id } });
@@ -948,7 +956,7 @@ export function NotificationsPage() {
                   <span className="kt-note-main">
                     <strong>
                       {n.actor?.name ||
-                        (n.kind === "live_started"
+                        (n.kind === "live_started" || n.kind === "video_posted"
                           ? "Kurd Tik"
                           : n.kind.startsWith("verify_")
                             ? t(n.body ?? "")

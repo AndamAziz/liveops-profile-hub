@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { searchSuggestSchema } from "./smart-search";
 import { liveRankSchema } from "./live-rank";
+import { verifyStatusSchema } from "./verify-request";
 const visibility = z.enum(["everyone", "followers", "only_me"]).catch("everyone");
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
@@ -263,6 +264,20 @@ export async function communityOperation(
     });
     if (r.error) throw new Error("Unable to save this setting");
     return { hide_level: data.hide };
+  }
+  if (data.op === "verify_status" || data.op === "verify_request") {
+    // Blue tick requests (service-only, caller-verified): level 69 may ask, the owner decides.
+    const sb = db as unknown as SupabaseClient;
+    const r = await sb.rpc(data.op === "verify_request" ? "request_verification" : "my_verify_request", {
+      _actor: actor,
+    });
+    if (r.error) {
+      const m = r.error.message ?? "";
+      throw new Error(
+        /Level 69 required|Already verified|Try again later/.test(m) ? m : "Unable to send the request",
+      );
+    }
+    return verifyStatusSchema.parse(r.data);
   }
   if (data.op === "notifications") {
     // Service read scoped to the verified caller; the actor profile is a public projection.

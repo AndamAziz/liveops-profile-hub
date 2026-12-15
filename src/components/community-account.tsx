@@ -44,6 +44,7 @@ import {
   History,
   Swords,
   Link2,
+  BadgeCheck,
 } from "lucide-react";
 import { community } from "@/lib/community.functions";
 import {
@@ -75,10 +76,11 @@ import { Input } from "./ui/input";
 import { Switch } from "./ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
-import { VerifiedTick } from "./kt/verified";
+import { VerifiedTick, setOwnLevelHidden } from "./kt/verified";
 import { DisplayName } from "./kt/display-name";
 import { LiveReportsCard } from "./kt/live-report";
 import { PasswordCard } from "./kt/password-card";
+import { BlueTickCard } from "./kt/blue-tick-card";
 import { PushAsk, PushToggle } from "./kt/push-toggle";
 import { forgetPushDevice } from "@/lib/push";
 import { CopyUsername } from "./kt/copy-username";
@@ -768,6 +770,9 @@ const NOTIFICATION_ICONS: Record<string, ReactNode> = {
   coins_received: <Coins size={18} />,
   host_share: <Coins size={18} />,
   pk_points: <Swords size={18} />,
+  verify_request: <BadgeCheck size={18} />,
+  verify_approved: <BadgeCheck size={18} />,
+  verify_rejected: <BadgeCheck size={18} />,
 };
 /** "+1,000 coins · balance 5,000" (written by the server) → amount and new balance. */
 function topUp(body: string) {
@@ -939,7 +944,11 @@ export function NotificationsPage() {
                   <span className="kt-note-main">
                     <strong>
                       {n.actor?.name ||
-                        (n.kind === "live_started" ? "Kurd Tik" : n.body) ||
+                        (n.kind === "live_started"
+                          ? "Kurd Tik"
+                          : n.kind.startsWith("verify_")
+                            ? t(n.body ?? "")
+                            : n.body) ||
                         "Kurd Tik"}
                     </strong>
                     {n.actor?.username && <em>@{n.actor.username}</em>}
@@ -966,6 +975,7 @@ type ListVisibility = "everyone" | "followers" | "only_me";
 /** Who can see my Following and Followers lists. Enforced by the server, not just hidden here. */
 function FollowPrivacy({
   initial,
+  userId,
 }: {
   initial: {
     following_list_visibility: ListVisibility;
@@ -973,6 +983,7 @@ function FollowPrivacy({
     private_account: boolean;
     hide_level?: boolean | undefined;
   };
+  userId: string;
 }) {
   const { t } = useI18n();
   const cache = useQueryClient();
@@ -986,6 +997,8 @@ function FollowPrivacy({
   async function saveShowLevel(next: boolean) {
     setShowLevel(next);
     setState("saving");
+    // Show the change on every badge of this device at once, before the server answers.
+    setOwnLevelHidden(cache, userId, !next);
     try {
       await community({ data: { op: "hide_level", hide: !next } });
       await Promise.all([
@@ -996,6 +1009,7 @@ function FollowPrivacy({
       setState("saved");
     } catch {
       setShowLevel(!next);
+      setOwnLevelHidden(cache, userId, next);
       setState("error");
     }
   }
@@ -1181,6 +1195,7 @@ export function AccountPage() {
           </dl>
         </section>
         <PasswordCard username={me.self.username} />
+        <BlueTickCard coins={me.self.total_coins_sent} />
         <BalanceCard />
         <LiveReportsCard />
         <section className="kt-card">
@@ -1196,7 +1211,7 @@ export function AccountPage() {
           <AppBadges />
         </section>
         <AdminEntry />
-        {account.data && <FollowPrivacy initial={account.data} />}
+        {account.data && <FollowPrivacy initial={account.data} userId={me.self.id} />}
         <section className="kt-card">
           <h2 className="kt-card-title">
             <Bell size={18} /> {t("Notifications")}

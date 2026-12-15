@@ -5,6 +5,7 @@ import { adminAccess } from "./admin-data.functions";
 import { adminCommunitySchema } from "./community-schemas";
 import { z } from "zod";
 import { adminResellerSchema } from "./reseller";
+import { adminVerifyRowSchema } from "./verify-request";
 
 export const adminCommunity = createServerFn({ method: "POST" })
   .middleware([adminAccess])
@@ -124,6 +125,21 @@ export const adminCommunity = createServerFn({ method: "POST" })
       const r = await sb.rpc("admin_resellers", { _actor: context.userId });
       if (r.error) throw new Error("Unable to load resellers");
       return { resellers: z.array(adminResellerSchema).parse(r.data ?? []) };
+    }
+    if (data.op === "verify_requests" || data.op === "verify_decide") {
+      // Blue tick requests (admin-checked; approving gives the tick through the audited action).
+      const sb = db as unknown as SupabaseClient;
+      if (data.op === "verify_decide") {
+        const d = await sb.rpc("admin_decide_verification", {
+          _actor: context.userId,
+          _request: data.id,
+          _approve: data.approve,
+        });
+        if (d.error) throw new Error("Unable to save the decision");
+      }
+      const r = await sb.rpc("admin_verify_requests", { _actor: context.userId });
+      if (r.error) throw new Error("Unable to load requests");
+      return { requests: z.array(adminVerifyRowSchema).parse(r.data ?? []) };
     }
     if (data.op === "coin_grant") {
       // Credits a member's wallet by username: ledger row + audit log, retry-safe by key.

@@ -1,6 +1,26 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 export type Locale = "ckb" | "en" | "ar";
 const words: Record<string, [string, string]> = {
+  "Every level needs more coins than the one before. After level 50 each level costs tens to hundreds of millions of coins.": ["هەر لیڤڵێک کۆینی زیاتری لە لیڤڵی پێشوو دەوێت. دوای لیڤڵی ٥٠ هەر لیڤڵێک دەیان تا سەدان ملیۆن کۆینی دەوێت.", "كل مستوى يحتاج عملات أكثر من سابقه. بعد المستوى 50 يكلّف كل مستوى عشرات إلى مئات الملايين من العملات."],
+  "Level 69 is the top": ["لیڤڵی ٦٩ بەرزترینە", "المستوى 69 هو الأعلى"],
+  "Levels 51–69 each have their own colour. At level 69 you can ask for the blue tick, and the Kurd Tik owner approves it. Levels above 69 are honorary, owner only.": ["لیڤڵەکانی ٥١ تا ٦٩ هەریەکەیان ڕەنگی تایبەتی خۆی هەیە. لە لیڤڵی ٦٩ دەتوانیت داوای تیکی شین بکەیت و خاوەنی کورد تیک پەسەندی دەکات. لیڤڵەکانی سەرووی ٦٩ تەنها بۆ خاوەنی ئەپەکەن.", "لكل مستوى من 51 إلى 69 لونه الخاص. في المستوى 69 يمكنك طلب العلامة الزرقاء ويوافق عليها مالك كورد تيك. المستويات فوق 69 شرفية للمالك فقط."],
+  "Send gifts to level up. Every level costs more than the one before. Levels 51–69 need millions of coins each and have their own colours; at level 69 you can ask for the blue tick.": ["دیاری بنێرە بۆ بەرزکردنەوەی لیڤڵ. هەر لیڤڵێک لە پێشووتر گرانترە. لیڤڵەکانی ٥١ تا ٦٩ هەریەکەیان ملیۆنەها کۆینی دەوێت و ڕەنگی تایبەتی خۆیان هەیە؛ لە لیڤڵی ٦٩ دەتوانیت داوای تیکی شین بکەیت.", "أرسل الهدايا لترفع مستواك. كل مستوى يكلّف أكثر من الذي قبله. المستويات 51–69 تحتاج ملايين العملات ولكل منها لونه؛ في المستوى 69 يمكنك طلب العلامة الزرقاء."],
+  "Star badge with its own colour at every level": ["نیشانەی ئەستێرە بە ڕەنگێکی تایبەت بۆ هەر لیڤڵێک", "شارة نجمة بلون خاص لكل مستوى"],
+  "Level 69: ask for the blue tick": ["لیڤڵی ٦٩: داوای تیکی شین بکە", "المستوى 69: اطلب العلامة الزرقاء"],
+  "Blue tick": ["تیکی شین", "العلامة الزرقاء"],
+  "Your account has the blue tick.": ["هەژمارەکەت تیکی شینی هەیە.", "حسابك يحمل العلامة الزرقاء."],
+  "Request sent. The Kurd Tik owner will review it.": ["داواکارییەکە نێردرا. خاوەنی کورد تیک سەیری دەکات.", "تم إرسال الطلب. سيراجعه مالك كورد تيك."],
+  "Reach level 69 to ask for the blue tick.": ["بگە بە لیڤڵی ٦٩ بۆ ئەوەی داوای تیکی شین بکەیت.", "صل إلى المستوى 69 لطلب العلامة الزرقاء."],
+  "You reached level 69. Ask the Kurd Tik owner for the blue tick.": ["گەیشتیتە لیڤڵی ٦٩. داوای تیکی شین لە خاوەنی کورد تیک بکە.", "وصلت إلى المستوى 69. اطلب العلامة الزرقاء من مالك كورد تيك."],
+  "Your last request was declined. You can ask again 24 hours after a declined request.": ["داواکارییە پێشووەکەت ڕەت کرایەوە. ٢٤ کاتژمێر دوای ڕەتکردنەوە دەتوانیت دووبارە داوا بکەیتەوە.", "تم رفض طلبك السابق. يمكنك الطلب مجددًا بعد 24 ساعة من الرفض."],
+  "You can ask again 24 hours after a declined request.": ["٢٤ کاتژمێر دوای ڕەتکردنەوە دەتوانیت دووبارە داوا بکەیتەوە.", "يمكنك الطلب مجددًا بعد 24 ساعة من الرفض."],
+  "Unable to send the request": ["نەتوانرا داواکارییەکە بنێردرێت", "تعذر إرسال الطلب"],
+  "Request the blue tick": ["داوای تیکی شین بکە", "اطلب العلامة الزرقاء"],
+  "Blue tick request": ["داواکاریی تیکی شین", "طلب العلامة الزرقاء"],
+  "Blue tick approved": ["تیکی شین پەسەند کرا", "تمت الموافقة على العلامة الزرقاء"],
+  "Blue tick request declined": ["داواکاریی تیکی شین ڕەت کرایەوە", "تم رفض طلب العلامة الزرقاء"],
+  "Your blue tick request was approved": ["داواکاریی تیکی شینەکەت پەسەند کرا 🎉", "تمت الموافقة على طلب العلامة الزرقاء 🎉"],
+  "Your blue tick request was declined": ["داواکاریی تیکی شینەکەت ڕەت کرایەوە", "تم رفض طلب العلامة الزرقاء"],
   "Account, privacy and notifications": [
     "هەژمار، تایبەتمەندی و ئاگادارکردنەوەکان",
     "الحساب والخصوصية والإشعارات",

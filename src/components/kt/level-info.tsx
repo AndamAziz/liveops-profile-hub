@@ -40,7 +40,7 @@ export default function LevelInfoSheet({
       <p className="kt-li-lead">
         <TrendingUp size={15} />
         {t(
-          "Send gifts to level up. Every level costs more than the one before, and the rate doubles every 10 levels.",
+          "Send gifts to level up. Every level costs more than the one before. Levels 51–69 need millions of coins each and have their own colours; at level 69 you can ask for the blue tick.",
         )}
       </p>
       <ol className="kt-li-bands">
@@ -52,12 +52,12 @@ export default function LevelInfoSheet({
             <span className="kt-li-gem">
               {/* Each band has two colours: one for its first five levels, one for the rest. */}
               <LevelBadge level={band.from} />
-              <LevelBadge level={band.to === MAX_LEVEL ? MAX_LEVEL : band.from + 5} />
+              <LevelBadge level={band.to} />
             </span>
             <span className="kt-li-text">
               <strong>
                 {t("Level")} {band.from}–{band.to}
-                <em>×{2 ** i}</em>
+                <em>×{band.rate / 600}</em>
               </strong>
               <small>
                 {t("Each level")}: {fmt(stepCost(band.from))} –{" "}

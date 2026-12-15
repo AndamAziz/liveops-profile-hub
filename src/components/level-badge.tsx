@@ -1,4 +1,5 @@
 import { badgeForLevel } from "@/lib/phase2-schemas";
+import { HIGH_LEVEL_COLORS } from "@/lib/levels";
 import { useHiddenLevels } from "@/components/kt/verified";
 
 /** Gem shapes per level group, drawn for Kurd Tik: copper, silver, gold, diamond, royal. */
@@ -23,6 +24,21 @@ const GEMS: Record<string, React.ReactNode> = {
       <path d="M3.1 13.8h9.8M8 2.2v11.6" className="lb-facet" />
     </>
   ),
+  // Levels 51–60: a faceted star.
+  mythic: (
+    <>
+      <path d="M8 .9 10 5.6 15.1 6 11.2 9.3 12.4 14.4 8 11.7 3.6 14.4 4.8 9.3.9 6 6 5.6Z" />
+      <path d="M8 .9v10.8M.9 6l7.1 5.7L15.1 6" className="lb-facet" />
+    </>
+  ),
+  // Levels 61–69: a winged diamond.
+  supreme: (
+    <>
+      <path d="M8 2.2 11 6.4 8 14 5 6.4Z" />
+      <path d="M5.6 5.2C3.6 4.2 1.8 4.4.6 5.6c1.4.3 2.6 1.1 3.4 2.6M10.4 5.2c2-1 3.8-.8 5 .4-1.4.3-2.6 1.1-3.4 2.6" />
+      <path d="M5 6.4h6M8 2.2v11.8" className="lb-facet" />
+    </>
+  ),
   royal: (
     <>
       <path d="M8 .8 14.5 4.5v7L8 15.2 1.5 11.5v-7Z" />
@@ -45,17 +61,30 @@ export function LevelBadge({
   const hidden = useHiddenLevels(Boolean(userId));
   if (userId && hidden?.has(userId)) return null;
   const value = level ?? 1;
-  const group = badgeForLevel(value);
+  // Levels 51–69 each have their own colour (HIGH_LEVEL_COLORS) on a star (51–60) or a
+  // winged diamond (61–69); 70+ is the owner's golden crown.
+  const high = HIGH_LEVEL_COLORS[value];
+  const group = high ? (value <= 60 ? "mythic" : "supreme") : badgeForLevel(value);
   // The colour changes every five levels (lb-s1 … lb-s10), levels 40–49 share TikTok's
   // shining purple (lb-tt) and 50 is black with a gold rim; the gem shape changes every ten.
-  const shade =
-    value > 50
+  const shade = high
+    ? ` lb-hi${value === 69 ? " lb-69" : ""}`
+    : value > 50
       ? ""
       : value >= 40 && value <= 49
         ? " lb-tt"
         : ` lb-s${Math.max(1, Math.ceil(value / 5))}`;
+  const style = high
+    ? ({
+        "--lb-bg": `linear-gradient(135deg, ${high[0]}, ${high[1]})`,
+        "--lb-gem": high[2],
+        "--lb-glow": high[1],
+        color: high[3],
+      } as React.CSSProperties)
+    : undefined;
   return (
     <span
+      style={style}
       className={`level-badge badge-${group}${shade}`}
       data-level={value}
       title={`${group} · Level ${value}`}

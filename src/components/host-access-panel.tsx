@@ -46,8 +46,8 @@ export function HostAccessPanel({ userId }: { userId: string }) {
     }
   }
   const verified = status.data?.verified ?? false;
-  // The database keeps golden levels (above 50) for the owner's own account.
-  const maxGrant = status.data?.admin ? 99 : 50;
+  // The database keeps golden levels (above 69) for the owner's own account.
+  const maxGrant = status.data?.admin ? 99 : 69;
   return (
     <div className="activity-sections">
       <h3>
@@ -78,7 +78,7 @@ export function HostAccessPanel({ userId }: { userId: string }) {
             {status.data?.levelGrant ? `Level ${status.data.levelGrant}` : "No honorary level"}
           </strong>
           <span>
-            Shown when higher than the level earned from gifts. Levels above 50 (the golden badge)
+            Shown when higher than the level earned from gifts. Levels above 69 (the golden badge)
             are reserved for the owner.
           </span>
         </div>

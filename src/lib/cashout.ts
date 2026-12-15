@@ -45,6 +45,8 @@ export const cashoutStateSchema = z.object({
   settings: cashoutSettingsSchema,
   numbers: cashoutNumbersSchema,
   verified: z.boolean().default(false),
+  /** The caller is an admin: sees the pages while cash out is still closed (additive). */
+  admin: z.boolean().default(false),
   contact: z
     .object({ full_name: z.string(), phone: z.string(), city: z.string().default("") })
     .nullable()
@@ -152,6 +154,16 @@ export const CASHOUT_REASONS = [
 ] as const;
 export function cashoutReason(message: string, fallback: string): string {
   return CASHOUT_REASONS.find((r) => message.includes(r)) ?? fallback;
+}
+
+/**
+ * Buying and cash out open together. While closed (testing with free coins), people see
+ * "Coming soon" and only admins see the real pages as a preview; the server refuses requests.
+ */
+export function cashoutAccess(st: CashoutState | undefined) {
+  if (!st) return "loading" as const;
+  if (st.settings.enabled) return "open" as const;
+  return st.admin ? ("preview" as const) : ("soon" as const);
 }
 
 /** The same rounding as the server: whole dinars and whole cents, always down. */

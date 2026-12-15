@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Circle,
   Clock,
+  Hourglass,
   Loader2,
   ShoppingBag,
   Store,
@@ -18,6 +19,7 @@ import { directoryQuery } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
 import {
   aboutUsd,
+  cashoutAccess,
   cashoutIqd,
   cashoutMax,
   cashoutProblem,
@@ -104,6 +106,8 @@ export function WalletCashCard({
   const cash = useQuery(cashoutQuery());
   const n = cash.data?.numbers;
   const s = cash.data?.settings;
+  const access = cashoutAccess(cash.data);
+  const soon = access === "soon" || access === "loading";
   return (
     <section className="kt-wallet-card kt-co-card">
       <span className="kt-wallet-label">
@@ -112,7 +116,7 @@ export function WalletCashCard({
       <strong dir="ltr">
         {unlimited ? "∞" : balance.toLocaleString(locale === "ckb" ? "en" : locale)}
       </strong>
-      {!unlimited && (
+      {!unlimited && !soon && (
         <div className="kt-co-split">
           <div>
             <small>{t("Ready for cash")}</small>
@@ -132,14 +136,30 @@ export function WalletCashCard({
           </div>
         </div>
       )}
-      <div className="kt-co-acts">
-        <Link to="/wallet/buy" className="kt-co-btn is-white">
-          <ShoppingBag size={17} /> {t("Buy coins")}
-        </Link>
-        <Link to="/wallet/cashout" className="kt-co-btn is-glass">
-          <Banknote size={17} /> {t("Cash out")}
-        </Link>
-      </div>
+      {soon ? (
+        <div className="kt-co-acts">
+          <span className="kt-co-btn is-white is-soon" aria-disabled>
+            <ShoppingBag size={17} /> {t("Buy coins")}
+            <em>{t("Coming soon")}</em>
+          </span>
+          <span className="kt-co-btn is-glass is-soon" aria-disabled>
+            <Banknote size={17} /> {t("Cash out")}
+            <em>{t("Coming soon")}</em>
+          </span>
+        </div>
+      ) : (
+        <div className="kt-co-acts">
+          <Link to="/wallet/buy" className="kt-co-btn is-white">
+            <ShoppingBag size={17} /> {t("Buy coins")}
+          </Link>
+          <Link to="/wallet/cashout" className="kt-co-btn is-glass">
+            <Banknote size={17} /> {t("Cash out")}
+          </Link>
+        </div>
+      )}
+      {access === "preview" && (
+        <small className="kt-co-preview">{t("Only you see this. Users see Coming soon.")}</small>
+      )}
     </section>
   );
 }
@@ -154,6 +174,28 @@ function PageHead({ title }: { title: string }) {
       <h1>{title}</h1>
     </header>
   );
+}
+
+/** Shown to people while buying and cash out are still closed. */
+export function CashoutSoon() {
+  const { t } = useI18n();
+  return (
+    <div className="kt-co-soon">
+      <span className="kt-co-soon-icon">
+        <Hourglass size={30} />
+      </span>
+      <h2>{t("Coming soon")}</h2>
+      <p>{t("Buying coins and turning gift coins into money will open soon.")}</p>
+      <Link to="/wallet" className="kt-co-cta">
+        {t("Back to wallet")}
+      </Link>
+    </div>
+  );
+}
+
+function PreviewNote() {
+  const { t } = useI18n();
+  return <p className="kt-co-warn">{t("Only you see this. Users see Coming soon.")}</p>;
 }
 
 function Method({
@@ -188,6 +230,7 @@ function Method({
 export function BuyCoinsPage() {
   const { t } = useI18n();
   const packs = useQuery(coinPackagesQuery());
+  const access = cashoutAccess(useQuery(cashoutQuery()).data);
   const dir = useQuery(directoryQuery());
   const username = dir.data?.self.username ?? null;
   const list = packs.data ?? [];
@@ -199,68 +242,79 @@ export function BuyCoinsPage() {
     <UserShell>
       <div className="kt-page kt-narrow kt-co-page">
         <PageHead title={t("Buy coins")} />
-        {packs.isPending ? (
+        {access === "soon" ? (
+          <CashoutSoon />
+        ) : access === "loading" ? (
           <div className="kt-co-loading">
             <Loader2 className="animate-spin" />
           </div>
-        ) : list.length === 0 ? (
-          <p className="kt-muted kt-center kt-pad">{t("No coin packages yet.")}</p>
         ) : (
-          <div className="kt-co-packs" role="radiogroup" aria-label={t("Coin packages")}>
-            {list.map((p) => (
-              <PackTile
-                key={p.id}
-                p={p}
-                all={list}
-                on={chosen?.id === p.id}
-                onPick={() => {
-                  setPick(p.id);
-                  setShowSellers(false);
-                }}
-              />
-            ))}
-          </div>
-        )}
-        <div className="kt-co-box">
-          <h3>{t("Payment method")}</h3>
-          <div role="radiogroup">
-            <Method on label={t("Cash to a reseller")} />
-            <Method soon label="FastPay" />
-            <Method soon label="ZainCash" />
-            <Method soon label="FIB" />
-          </div>
-        </div>
-        {chosen && (
-          <button
-            type="button"
-            className="kt-co-cta"
-            onClick={() => setShowSellers(true)}
-            aria-expanded={showSellers}
-          >
-            <span dir="ltr">{fmt(chosen.coins)}</span> {t("coins")} ·{" "}
-            <span dir="ltr">{fmt(chosen.price)}</span> {t("dinars")}
-          </button>
-        )}
-        {showSellers && chosen && (
-          <div className="kt-co-next" role="status">
-            <Store size={20} />
-            <div>
-              <strong>{t("Pay a reseller in cash")}</strong>
-              <p>
-                {t("Tell the reseller your username and the package:")}{" "}
-                <b dir="ltr">
-                  {fmt(chosen.coins)} · {fmt(chosen.price)} IQD
-                </b>
-              </p>
-              {username && <CopyUsername username={username} />}
+          <>
+            {access === "preview" && <PreviewNote />}
+            {packs.isPending ? (
+              <div className="kt-co-loading">
+                <Loader2 className="animate-spin" />
+              </div>
+            ) : list.length === 0 ? (
+              <p className="kt-muted kt-center kt-pad">{t("No coin packages yet.")}</p>
+            ) : (
+              <div className="kt-co-packs" role="radiogroup" aria-label={t("Coin packages")}>
+                {list.map((p) => (
+                  <PackTile
+                    key={p.id}
+                    p={p}
+                    all={list}
+                    on={chosen?.id === p.id}
+                    onPick={() => {
+                      setPick(p.id);
+                      setShowSellers(false);
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+            <div className="kt-co-box">
+              <h3>{t("Payment method")}</h3>
+              <div role="radiogroup">
+                <Method on label={t("Cash to a reseller")} />
+                <Method soon label="FastPay" />
+                <Method soon label="ZainCash" />
+                <Method soon label="FIB" />
+              </div>
             </div>
-          </div>
+            {chosen && (
+              <button
+                type="button"
+                className="kt-co-cta"
+                onClick={() => setShowSellers(true)}
+                aria-expanded={showSellers}
+              >
+                <span dir="ltr">{fmt(chosen.coins)}</span> {t("coins")} ·{" "}
+                <span dir="ltr">{fmt(chosen.price)}</span> {t("dinars")}
+              </button>
+            )}
+            {showSellers && chosen && (
+              <div className="kt-co-next" role="status">
+                <Store size={20} />
+                <div>
+                  <strong>{t("Pay a reseller in cash")}</strong>
+                  <p>
+                    {t("Tell the reseller your username and the package:")}{" "}
+                    <b dir="ltr">
+                      {fmt(chosen.coins)} · {fmt(chosen.price)} IQD
+                    </b>
+                  </p>
+                  {username && <CopyUsername username={username} />}
+                </div>
+              </div>
+            )}
+            {showSellers && <ResellerCorner username={username} />}
+            <p className="kt-co-foot">
+              {t("Prices are in Iraqi dinars. Coins arrive as soon as the reseller sends them.")}{" "}
+              <CoinsPolicyLink className="is-inline" />
+            </p>
+          </>
         )}
-        {showSellers && <ResellerCorner username={username} />}
-        <p className="kt-co-foot">
-          {t("Prices are in Iraqi dinars. Coins arrive as soon as the reseller sends them.")}{" "}
-          <CoinsPolicyLink className="is-inline" />
-        </p>
       </div>
     </UserShell>
   );
@@ -333,7 +387,9 @@ export function CashoutPage() {
     <UserShell>
       <div className="kt-page kt-narrow kt-co-page">
         <PageHead title={t("Cash out")} />
-        {q.data ? (
+        {cashoutAccess(q.data) === "soon" ? (
+          <CashoutSoon />
+        ) : q.data ? (
           <CashoutForm
             st={q.data}
             onChange={(next) => cache.setQueryData(cashoutQuery().queryKey, next)}
@@ -437,7 +493,8 @@ export function CashoutForm({
           </div>
         </div>
       )}
-      {!s.enabled && <p className="kt-co-warn">{t("Cash out is paused for now.")}</p>}
+      {!s.enabled && st.admin && <PreviewNote />}
+      {!s.enabled && !st.admin && <p className="kt-co-warn">{t("Cash out is paused for now.")}</p>}
       {n.unlimited && <p className="kt-co-warn">{t("This wallet cannot cash out.")}</p>}
 
       {!pending && (

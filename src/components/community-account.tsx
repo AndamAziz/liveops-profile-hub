@@ -89,7 +89,8 @@ import { PushAsk, PushToggle } from "./kt/push-toggle";
 import { forgetPushDevice } from "@/lib/push";
 import { CopyUsername } from "./kt/copy-username";
 import { ResellerCorner } from "./kt/reseller";
-import { WalletCashCard } from "./kt/cashout";
+import { WalletCashCard, cashoutQuery } from "./kt/cashout";
+import { cashoutAccess } from "@/lib/cashout";
 
 export function ProfilePage({ id }: { id: string }) {
   const { data } = useSuspenseQuery(directoryQuery());
@@ -612,6 +613,7 @@ export function WalletPage() {
   const [showHistory, setShowHistory] = useState(false);
   const { data } = useSuspenseQuery(historyQuery(page));
   const { data: me } = useSuspenseQuery(directoryQuery());
+  const cashState = useQuery(cashoutQuery());
   const { t, locale } = useI18n();
   const reasonLabel = (r: string) =>
     t(
@@ -720,7 +722,12 @@ export function WalletPage() {
           </div>
         )}
         <p className="kt-co-note">
-          {t("Only gift coins can become money.")} <CoinsPolicyLink className="is-inline" />
+          {t(
+            cashoutAccess(cashState.data) === "open" || cashoutAccess(cashState.data) === "preview"
+              ? "Only gift coins can become money."
+              : "Buying coins and cash out are coming soon.",
+          )}{" "}
+          <CoinsPolicyLink className="is-inline" />
         </p>
         <ResellerCorner username={me.self.username} />
         <LevelProgram

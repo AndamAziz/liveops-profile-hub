@@ -289,3 +289,25 @@ DO $$ DECLARE f text; BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO service_role', f);
   END LOOP;
 END $$;
+
+-- Later (migration cashout_coming_soon): closed while people test with free coins. People see
+-- "Coming soon"; cashout_status adds `admin` (additive) so the owner still sees the real pages.
+-- Open it from Admin -> Cash out ("Cash out is open") or: update public.cashout_settings set enabled = true;
+UPDATE public.cashout_settings SET enabled = false, updated_at = now();
+CREATE OR REPLACE FUNCTION public.cashout_status(_actor uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE idn public.cashout_identity%ROWTYPE; last public.cashout_requests%ROWTYPE; BEGIN
+  IF _actor IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501'; END IF;
+  SELECT * INTO idn FROM public.cashout_identity WHERE user_id = _actor;
+  SELECT * INTO last FROM public.cashout_requests WHERE user_id = _actor ORDER BY created_at DESC LIMIT 1;
+  RETURN jsonb_build_object(
+    'settings', public.cashout_settings_json(),
+    'numbers', public.cashout_numbers(_actor),
+    'verified', idn.user_id IS NOT NULL,
+    'admin', public.has_role(_actor, 'admin'),
+    'contact', CASE WHEN last.id IS NOT NULL THEN jsonb_build_object('full_name', last.full_name, 'phone', last.phone, 'city', last.city) END,
+    'requests', coalesce((SELECT jsonb_agg(public.cashout_request_json(r) ORDER BY r.created_at DESC)
+      FROM (SELECT * FROM public.cashout_requests WHERE user_id = _actor ORDER BY created_at DESC LIMIT 20) r), '[]'::jsonb));
+END $$;
+REVOKE ALL ON FUNCTION public.cashout_status(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.cashout_status(uuid) TO service_role;

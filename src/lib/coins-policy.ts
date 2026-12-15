@@ -81,7 +81,7 @@ const en: PolicyDoc = {
       title: "6. Receiving gifts",
       list: [
         "When someone sends you a gift, you receive its coins minus the app's share. The share in force is shown in your LIVE report.",
-        "Coins you receive as gifts can be used to send gifts, or cashed out through Cash out in your Wallet: only gift coins, after a waiting time, within the minimum amount, the weekly limit and the price shown on the Cash out page.",
+        "Coins you receive as gifts can be used to send gifts, or cashed out through Cash out in your Wallet: only gift coins, after a waiting time, within the minimum amount, the weekly limit and the price shown on the Cash out page. Cash out is not open yet: until it opens, the Wallet shows Coming soon.",
         "The first time you cash out, Kurd Tik checks your ID and the name must match it. For now the money is paid in cash and Kurd Tik contacts you on the phone number you give. You can cancel a request while it waits; if it is declined, the coins come back to your wallet. Kurd Tik may decline or hold a request that looks like fraud.",
         "If you were a guest on someone's mic, when the LIVE ends the host receives a share of the coins viewers gifted you in that LIVE (shown in the LIVE report).",
         "Kurd Tik may change the app's share. A change only applies to gifts sent after it.",
@@ -215,7 +215,7 @@ const ckb: PolicyDoc = {
       title: "٦. وەرگرتنی گیفت",
       list: [
         "کاتێک کەسێک گیفتت بۆ دەنێرێت، کۆینی گیفتەکە وەردەگریت دوای لابردنی پشکی ئەپ. ڕێژەی ئێستای پشکی ئەپ لە ڕاپۆرتی لایڤەکەتدا دیارە.",
-        "ئەو کۆینانەی بە گیفت وەریان دەگریت بۆ ناردنی گیفت بەکار دێن، یان لە ڕێگەی «وەرگرتنی پارە» لە جزدانەکەت دەکرێنە پارە: تەنها کۆینی گیفت، دوای ماوەیەکی چاوەڕوانی، بەپێی کەمترین بڕ و سنووری هەفتانە و ئەو نرخەی لە پەڕەی «وەرگرتنی پارە» دیارە.",
+        "ئەو کۆینانەی بە گیفت وەریان دەگریت بۆ ناردنی گیفت بەکار دێن، یان لە ڕێگەی «وەرگرتنی پارە» لە جزدانەکەت دەکرێنە پارە: تەنها کۆینی گیفت، دوای ماوەیەکی چاوەڕوانی، بەپێی کەمترین بڕ و سنووری هەفتانە و ئەو نرخەی لە پەڕەی «وەرگرتنی پارە» دیارە. وەرگرتنی پارە هێشتا نەکراوەتەوە: تا دەکرێتەوە، جزدانەکە «بەم زووانە» پیشان دەدات.",
         "جاری یەکەم کە پارە وەردەگریت، کورد تیک ناسنامەکەت دەبینێت و دەبێت ناوەکە وەک ناسنامەکەت بێت. ئێستا پارەکە بە کاش دەدرێت و کورد تیک لەسەر ئەو ژمارە مۆبایلەی دەینووسیت پەیوەندیت پێوە دەکات. تا داواکارییەکە چاوەڕێیە دەتوانیت هەڵیبوەشێنیتەوە؛ ئەگەر ڕەت کرایەوە، کۆینەکان دەگەڕێنەوە بۆ جزدانەکەت. کورد تیک دەتوانێت داواکارییەک کە وەک ساختەکاری دەردەکەوێت ڕەت بکاتەوە یان ڕایبگرێت.",
         "ئەگەر لە سەر مایکی کەسێک گێست بوویت، کاتێک لایڤەکە کۆتایی دێت، لایڤچی بەشێک لەو کۆینانە وەردەگرێت کە بینەران لەو لایڤەدا بە گیفت بۆیان ناردوویت (لە ڕاپۆرتی لایڤدا دیارە).",
         "کورد تیک دەتوانێت پشکی ئەپ بگۆڕێت. گۆڕانکارییەکە تەنها بۆ ئەو گیفتانەیە کە دوای ئەو دەنێردرێن.",
@@ -349,7 +349,7 @@ const ar: PolicyDoc = {
       title: "٦. استلام الهدايا",
       list: [
         "عندما يرسل لك أحدهم هدية، تحصل على عملاتها بعد خصم حصة التطبيق. تظهر النسبة المعمول بها في تقرير البث الخاص بك.",
-        "يمكن استخدام العملات التي تستلمها كهدايا لإرسال الهدايا، أو سحبها عبر «سحب الأموال» في محفظتك: عملات الهدايا فقط، بعد مدة انتظار، وضمن الحد الأدنى والحد الأسبوعي والسعر الظاهر في صفحة سحب الأموال.",
+        "يمكن استخدام العملات التي تستلمها كهدايا لإرسال الهدايا، أو سحبها عبر «سحب الأموال» في محفظتك: عملات الهدايا فقط، بعد مدة انتظار، وضمن الحد الأدنى والحد الأسبوعي والسعر الظاهر في صفحة سحب الأموال. سحب الأموال غير متاح بعد: حتى يُفتح تعرض المحفظة «قريبًا».",
         "في أول عملية سحب يتحقق كورد تيك من هويتك ويجب أن يطابقها الاسم. يُدفع المال حاليًا نقدًا ويتواصل معك كورد تيك على رقم الهاتف الذي تكتبه. يمكنك إلغاء الطلب ما دام قيد الانتظار، وإذا رُفض تعود العملات إلى محفظتك. يجوز لكورد تيك رفض أو تعليق أي طلب يبدو احتيالًا.",
         "إذا كنت ضيفًا على مايك شخص ما، فعند انتهاء البث يحصل المضيف على حصة من العملات التي أهداك إياها المشاهدون في ذلك البث (تظهر في تقرير البث).",
         "يجوز لكورد تيك تغيير حصة التطبيق، ولا يسري التغيير إلا على الهدايا المرسلة بعده.",

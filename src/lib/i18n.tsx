@@ -1864,6 +1864,19 @@ const words: Record<string, [string, string]> = {
   "Cash-out request": ["داواکاریی گۆڕینی کۆین بە پارە", "طلب تحويل العملات إلى نقود"],
   "Cash-out paid": ["پارەی کۆینەکانت درا", "تم دفع طلب السحب"],
   "Cash-out declined": ["داواکاریی پارە ڕەت کرایەوە", "تم رفض طلب السحب"],
+  "Only you see this. Users see Coming soon.": [
+    "تەنها تۆ ئەمە دەبینیت. بەکارهێنەران «بەم زووانە» دەبینن.",
+    "أنت فقط ترى هذا. يرى المستخدمون «قريبًا».",
+  ],
+  "Buying coins and turning gift coins into money will open soon.": [
+    "کڕینی کۆین و گۆڕینی کۆینی گیفت بە پارە بەم زووانە دەکرێتەوە.",
+    "سيُفتح شراء العملات وتحويل عملات الهدايا إلى نقود قريبًا.",
+  ],
+  "Buying coins and cash out are coming soon.": [
+    "کڕینی کۆین و وەرگرتنی پارە بەم زووانە.",
+    "شراء العملات وسحب الأموال قريبًا.",
+  ],
+  "Back to wallet": ["گەڕانەوە بۆ جزدان", "العودة إلى المحفظة"],
 };
 const Context = createContext({
   locale: "en" as Locale,

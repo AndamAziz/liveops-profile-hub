@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
+  cashoutAccess,
   cashoutIqd,
   cashoutMax,
   cashoutProblem,
@@ -16,12 +17,15 @@ import {
 import { pushMessage } from "@/lib/push-text";
 
 vi.mock("@/lib/community.functions", () => ({ community: vi.fn() }));
+vi.mock("@/components/user-shell", () => ({
+  UserShell: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
 vi.mock("@tanstack/react-router", async (orig) => ({
   ...(await orig<typeof import("@tanstack/react-router")>()),
   Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
 }));
 import { community } from "@/lib/community.functions";
-import { CashoutForm } from "@/components/kt/cashout";
+import { CashoutForm, CashoutPage } from "@/components/kt/cashout";
 
 const mocked = vi.mocked(community) as unknown as ReturnType<typeof vi.fn>;
 
@@ -50,6 +54,7 @@ const state = (
       ...over,
     },
     verified: false,
+    admin: false,
     contact: null,
     requests,
   }) satisfies CashoutState;
@@ -139,6 +144,30 @@ describe("cash out numbers", () => {
   });
 });
 
+describe("coming soon while testing with free coins", () => {
+  it("only admins see the pages while cash out is closed", () => {
+    const closed = { ...state(), settings: { ...settings, enabled: false } };
+    expect(cashoutAccess(undefined)).toBe("loading");
+    expect(cashoutAccess(state())).toBe("open");
+    expect(cashoutAccess(closed)).toBe("soon");
+    expect(cashoutAccess({ ...closed, admin: true })).toBe("preview");
+  });
+
+  it("shows Coming soon instead of the form to people", async () => {
+    mocked.mockReset();
+    mocked.mockResolvedValue({
+      cashout: { ...state(), settings: { ...settings, enabled: false } },
+    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CashoutPage />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("Coming soon")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Send request" })).toBeNull();
+  });
+});
+
 describe("cash out form", () => {
   it("sends one request with the chosen amount and details", async () => {
     const after = state({ balance: 500_000, cashable: 200_000 }, [
@@ -154,6 +183,7 @@ describe("cash out form", () => {
         note: "",
       },
     ]);
+    mocked.mockReset();
     mocked.mockResolvedValue({ cashout: after });
     const onChange = vi.fn();
     const qc = new QueryClient();

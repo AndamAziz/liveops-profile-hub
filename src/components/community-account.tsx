@@ -57,6 +57,7 @@ import {
 } from "@/lib/community-queries";
 import { cleanLinks, SOCIALS, type ProfileLinks, type Social } from "@/lib/profile-links";
 import { ProfileLinksRow, SOCIAL_NAMES, SocialMark } from "./kt/profile-links";
+import { KonkanProfileRow } from "./kt/konkan-level";
 import { compactNumber, creatorStatsQuery, timeAgo, videoFeedQuery } from "@/lib/video-queries";
 import { pkPoints } from "@/lib/pk-notice";
 import { useI18n } from "@/lib/i18n";
@@ -181,6 +182,7 @@ export function ProfilePage({ id }: { id: string }) {
               </p>
             )}
             <ProfileLinksRow links={links.data} />
+            <KonkanProfileRow userId={id} self={self} />
           </div>
           {live ? (
             <Link to="/room/$roomId" params={{ roomId: live.id }} className="kt-profile-avatar">
@@ -672,7 +674,10 @@ export function WalletPage() {
           <small className="kt-wallet-note">{t("Recharge opens with Google Play Billing.")}</small>
         </section>
         <ResellerCorner username={me.self.username} />
-        <LevelProgram level={me.self.level} coins={me.self.level_coins ?? me.self.total_coins_sent} />
+        <LevelProgram
+          level={me.self.level}
+          coins={me.self.level_coins ?? me.self.total_coins_sent}
+        />
         <button
           type="button"
           className={`kt-history-toggle ${showHistory ? "is-open" : ""}`}

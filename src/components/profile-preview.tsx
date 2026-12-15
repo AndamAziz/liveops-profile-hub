@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { KonkanCardLine } from "./kt/konkan-level";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -134,6 +135,7 @@ export function PersonDetails({
         </Link>
       </div>
       {p.bio && <p className="kt-person-bio">{p.bio}</p>}
+      <KonkanCardLine userId={id} />
       {/* TikTok style: Watch LIVE beside Follow when this person is on another LIVE. */}
       {(watch || !self) && (
         <div className={`kt-person-cta ${watch && !self ? "is-pair" : ""}`}>

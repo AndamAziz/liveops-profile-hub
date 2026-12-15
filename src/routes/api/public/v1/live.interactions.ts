@@ -207,6 +207,40 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
               );
             return apiResponse(r.data);
           }
+          if (d.op === "konkan") {
+            // The stage Konkan game: the server deals, checks every move and keeps hands private.
+            const { konkanCommand, KonkanReject } = await import("@/lib/konkan.server");
+            const cmd =
+              d.action === "lay"
+                ? d.melds
+                  ? { type: "lay" as const, melds: d.melds }
+                  : null
+                : d.action === "add"
+                  ? d.meld && d.cards
+                    ? { type: "add" as const, meld: d.meld, cards: d.cards }
+                    : null
+                  : d.action === "swap"
+                    ? d.meld && d.card !== undefined
+                      ? { type: "swap" as const, meld: d.meld, card: d.card }
+                      : null
+                    : d.action === "discard"
+                      ? d.card !== undefined
+                        ? { type: "discard" as const, card: d.card }
+                        : null
+                      : d.action === "draw" || d.action === "take" || d.action === "return"
+                        ? { type: d.action }
+                        : { action: d.action };
+            if (!cmd) return apiResponse({ error: "invalid_input" }, 400);
+            try {
+              return apiResponse(
+                await konkanCommand(db as unknown as SupabaseClient, auth.userId, d.roomId, cmd),
+              );
+            } catch (e) {
+              if (e instanceof KonkanReject)
+                return apiResponse({ error: "konkan_rejected", reason: e.code }, e.status);
+              throw e;
+            }
+          }
           if (d.op === "viewer_ranking") {
             // Viewers ranked by the coins they sent in this LIVE (the RPC checks room access).
             const r = await (db as unknown as SupabaseClient).rpc("room_viewer_ranking", {

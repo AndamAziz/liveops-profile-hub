@@ -138,3 +138,8 @@ ALTER TABLE public.profiles ALTER COLUMN level SET EXPRESSION AS
   (GREATEST(public.level_for_coins(total_coins_sent - level_coins_offset), level_grant, level_floor));
 -- apply_gift_level subtracts level_coins_offset too; community_snapshot's `self` adds
 -- level_coins = total_coins_sent - level_coins_offset (additive).
+
+-- Follow-up (migration levels_51_69_much_harder): the owner asked for far higher costs. The step
+-- out of k costs rate·k² with rate 9600 up to k=49, 192000 for k=50–59 and 576000 for k=60–68:
+-- 50→51 = 480,000,000; level 51 = 735,441,000; level 61 = 8,047,761,000; level 69 = 27,242,385,000.
+-- Level 50's total (255,441,000) is unchanged, so level_coins_offset still holds.

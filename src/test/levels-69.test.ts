@@ -7,17 +7,19 @@ describe("levels up to 69", () => {
   it("keeps the old curve up to 50 and climbs steeply after it", () => {
     expect(MAX_LEVEL).toBe(69);
     expect(coinsFor(50)).toBe(255_441_000);
-    expect(coinsFor(51)).toBe(279_441_000);
-    expect(coinsFor(61)).toBe(1_168_929_000);
-    expect(coinsFor(69)).toBe(4_048_122_600);
-    for (let l = 50; l < 69; l += 1) expect(stepCost(l)).toBeGreaterThan(20_000_000);
+    expect(coinsFor(51)).toBe(735_441_000);
+    expect(coinsFor(52)).toBe(1_234_833_000);
+    expect(coinsFor(61)).toBe(8_047_761_000);
+    expect(coinsFor(69)).toBe(27_242_385_000);
+    for (let l = 50; l < 69; l += 1) expect(stepCost(l)).toBeGreaterThanOrEqual(480_000_000);
   });
   it("reads the level from lifetime coins like the database", () => {
-    expect(levelForCoins(990_258_146)).toBe(59);
-    expect(levelForCoins(703_518_036)).toBe(56);
-    expect(levelForCoins(4_439_675_054)).toBe(69);
-    expect(levelProgress(68, 3_700_000_000).next).toBe(69);
-    expect(levelProgress(69, 5_000_000_000).next).toBeNull();
+    expect(levelForCoins(735_440_999)).toBe(50);
+    expect(levelForCoins(735_441_000)).toBe(51);
+    expect(levelForCoins(4_439_675_054)).toBe(57);
+    expect(levelForCoins(27_242_385_000)).toBe(69);
+    expect(levelProgress(68, 26_000_000_000).next).toBe(69);
+    expect(levelProgress(69, 30_000_000_000).next).toBeNull();
   });
   it("gives every level from 51 to 69 its own colour", () => {
     const seen = new Set<string>();

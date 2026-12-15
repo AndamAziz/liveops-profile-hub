@@ -40,7 +40,7 @@ export default function LevelInfoSheet({
       <p className="kt-li-lead">
         <TrendingUp size={15} />
         {t(
-          "Send gifts to level up. Every level costs more than the one before. Levels 51–69 need millions of coins each and have their own colours; at level 69 you can ask for the blue tick.",
+          "Send gifts to level up. Every level costs more than the one before. Levels 51–69 need hundreds of millions to billions of coins each and have their own colours; at level 69 you can ask for the blue tick.",
         )}
       </p>
       <ol className="kt-li-bands">

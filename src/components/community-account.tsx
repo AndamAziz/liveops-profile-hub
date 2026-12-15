@@ -122,7 +122,6 @@ export function ProfilePage({ id }: { id: string }) {
   const username = self ? data.self.username : p?.username;
   const avatar = self ? data.self.avatar_url : (p?.avatar_url ?? null);
   const bio = self ? data.self.bio : (p?.bio ?? "");
-  const level = self ? data.self.level : (p?.level ?? null);
   async function share() {
     const url = `${window.location.origin}/profile/${id}`;
     try {
@@ -159,7 +158,6 @@ export function ProfilePage({ id }: { id: string }) {
               <h1 className={[...name].length > 14 ? "is-long" : ""}>
                 <DisplayName name={name} />
                 <VerifiedTick id={id} size={20} />
-                <LevelBadge level={level} userId={id} />
               </h1>
               <CopyUsername username={username} className="kt-profile-user" />
             </div>

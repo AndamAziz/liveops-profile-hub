@@ -5051,3 +5051,8 @@ html.kt-land .kt-sheet-overlay{background:oklch(0 0 0/.25)}
 .kt-follow-who small > span[dir]{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .kt-follow-who small > span[dir]{flex:0 1 auto;min-width:4ch}
 .kt-follow-who small > em:not(.kt-follow-new){flex:0 100 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* Profile header: no level badge here (it stays on the person card and in comments), so the name sits a little lower, beside the picture. */
+.kt-profile-head.is-split .kt-profile-id{padding-top:15px;gap:2px}
+@media (max-width: 899.98px){.kt-profile-head.is-split .kt-profile-id{padding-top:13px}}
+/* Discover "New users": name, @username and Follow only, so the cards are shorter. */
+.kt-creator-link small{margin-top:1px}

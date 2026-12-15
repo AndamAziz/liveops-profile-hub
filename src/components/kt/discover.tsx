@@ -443,7 +443,7 @@ export function CreatorRow({ people }: { people: Person[] }) {
 }
 
 function CreatorCard({ person }: { person: Person }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const cache = useQueryClient();
   const [following, setFollowing] = useState(person.following);
   const live = useLiveHosts().has(person.id);
@@ -455,11 +455,7 @@ function CreatorCard({ person }: { person: Person }) {
           <DisplayName name={person.display_name || person.username || ""} />
           <VerifiedTick id={person.id} />
         </strong>
-        <LevelBadge level={person.level} userId={person.id} />
         <small dir="ltr">@{person.username}</small>
-        <small>
-          {compactNumber(person.followers_count, locale)} {t("Followers")}
-        </small>
       </Link>
       <button
         type="button"

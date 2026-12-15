@@ -4777,3 +4777,6 @@ html.kt-land .kt-sheet-overlay{background:oklch(0 0 0/.25)}
 .kt-kk-watchname { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; color: #7ff0b8; font-size: 13px; font-weight: 800; }
 .kt-kk-mine.is-watch .kt-kk-card { pointer-events: none; }
 .kt-kk.is-full .kt-kk-mine.is-watch { display: flex; flex-direction: column; }
+/* Konkan watchers in full screen: the read-only rack keeps its full width (the players' two-column grid put it in a 41px column) */
+.kt-kk.is-full .kt-kk-mine.is-watch, html.kt-land .kt-kk.is-full .kt-kk-mine.is-watch { display: flex; flex-direction: column; align-items: stretch; flex: none; }
+.kt-kk.is-full .kt-kk-mine.is-watch .kt-kk-hand, html.kt-land .kt-kk.is-full .kt-kk-mine.is-watch .kt-kk-hand { width: 100%; max-width: min(100%, 520px); margin: 0 auto; flex: none; }

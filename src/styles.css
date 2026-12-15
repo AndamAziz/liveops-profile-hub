@@ -4780,3 +4780,41 @@ html.kt-land .kt-sheet-overlay{background:oklch(0 0 0/.25)}
 /* Konkan watchers in full screen: the read-only rack keeps its full width (the players' two-column grid put it in a 41px column) */
 .kt-kk.is-full .kt-kk-mine.is-watch, html.kt-land .kt-kk.is-full .kt-kk-mine.is-watch { display: flex; flex-direction: column; align-items: stretch; flex: none; }
 .kt-kk.is-full .kt-kk-mine.is-watch .kt-kk-hand, html.kt-land .kt-kk.is-full .kt-kk-mine.is-watch .kt-kk-hand { width: 100%; max-width: min(100%, 520px); margin: 0 auto; flex: none; }
+/* Konkan: the player's buttons (Find groups, Group, Lay down, Throw) sit right above the rack, never scrolled off below it */
+.kt-kk-mine > .kt-kk-staged { order: -2; }
+.kt-kk-mine > .kt-kk-actions { order: -1; }
+.kt-kk-btn:disabled { opacity: .55; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .kt-kk.is-full .kt-kk-mine:not(.is-watch) > .kt-kk-hand { grid-column: 1; grid-row: 2; }
+  .kt-kk.is-full .kt-kk-mine:not(.is-watch) > .kt-kk-actions { grid-column: 2; grid-row: 2; }
+}
+@media (orientation: portrait) {
+  html.kt-land .kt-kk.is-full .kt-kk-mine:not(.is-watch) > .kt-kk-hand { grid-column: 1; grid-row: 2; }
+  html.kt-land .kt-kk.is-full .kt-kk-mine:not(.is-watch) > .kt-kk-actions { grid-column: 2; grid-row: 2; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .kt-kk.is-full .kt-kk-table { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto; align-content: start; }
+  .kt-kk.is-full .kt-kk-table > * { grid-column: 1 / -1; }
+  .kt-kk.is-full .kt-kk-table > .kt-kk-melds { grid-column: 1; grid-row: 1; min-height: 48px; }
+  .kt-kk.is-full .kt-kk-table > .kt-kk-piles { grid-column: 2; grid-row: 1; align-self: center; gap: 10px; }
+  .kt-kk.is-full .kt-kk-mine .kt-kk-staged .kt-kk-card.is-sm { width: 22px; height: 30px; }
+}
+@media (orientation: portrait) {
+  html.kt-land .kt-kk.is-full .kt-kk-table { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto; align-content: start; }
+  html.kt-land .kt-kk.is-full .kt-kk-table > * { grid-column: 1 / -1; }
+  html.kt-land .kt-kk.is-full .kt-kk-table > .kt-kk-melds { grid-column: 1; grid-row: 1; min-height: 48px; }
+  html.kt-land .kt-kk.is-full .kt-kk-table > .kt-kk-piles { grid-column: 2; grid-row: 1; align-self: center; gap: 10px; }
+  html.kt-land .kt-kk.is-full .kt-kk-mine .kt-kk-staged .kt-kk-card.is-sm { width: 22px; height: 30px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .kt-kk.is-full .kt-kk-table > .kt-kk-melds { max-height: 96px; }
+  .kt-kk.is-full .kt-kk-mine .kt-kk-actions { gap: 5px; }
+  .kt-kk.is-full .kt-kk-mine .kt-kk-btn { min-height: 31px; padding: 0 11px; font-size: 12px; }
+}
+@media (orientation: portrait) {
+  html.kt-land .kt-kk.is-full .kt-kk-table > .kt-kk-melds { max-height: 96px; }
+  html.kt-land .kt-kk.is-full .kt-kk-mine .kt-kk-actions { gap: 5px; }
+  html.kt-land .kt-kk.is-full .kt-kk-mine .kt-kk-btn { min-height: 31px; padding: 0 11px; font-size: 12px; }
+}
+@media (orientation: landscape) and (max-height: 520px) { .kt-kk.is-full .kt-kk-table:has(.kt-kk-staged) > .kt-kk-turnhint { display: none; } .kt-kk.is-full .kt-kk-table > .kt-kk-melds { max-height: 72px; } }
+@media (orientation: portrait) { html.kt-land .kt-kk.is-full .kt-kk-table:has(.kt-kk-staged) > .kt-kk-turnhint { display: none; } html.kt-land .kt-kk.is-full .kt-kk-table > .kt-kk-melds { max-height: 72px; } }

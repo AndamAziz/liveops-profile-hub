@@ -18,6 +18,7 @@ import {
   Trophy,
   Info,
   Undo2,
+  WandSparkles,
   X,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
@@ -37,6 +38,7 @@ import {
   meldInfo,
   rankOf,
   suitOf,
+  suggestMelds,
   type Card,
   type KonkanView,
 } from "@/lib/konkan";
@@ -742,6 +744,23 @@ function Table({
     me?.team != null &&
     view.players.find((p) => p.id === view.discardBy)?.team === me.team;
 
+  // "Find groups": the best groups in the hand (with the taken discard when one must be used).
+  const findGroups = () => {
+    const free = (view.hand ?? []).filter((c) => !out.has(c));
+    const must = view.took !== null && !opened && !out.has(view.took) ? view.took : null;
+    const found = suggestMelds(free, view.joker, must);
+    setSelected(() => []);
+    if (!found.melds.length) return setError(t("No groups in your tiles yet"));
+    setStaged((g) => [...g, ...found.melds]);
+    const total = stagedValue + found.value;
+    if (!opened && total < view.need && leftAfter - found.melds.flat().length > 1)
+      setError(
+        t("Your groups are worth {n}: you need {m} to lay down")
+          .replace("{n}", String(total))
+          .replace("{m}", String(view.need)),
+      );
+  };
+
   const tapMeld = (id: number, cards: Card[]) => {
     if (!play || !selected.length) return;
     if (!opened) return setError(t("Open first: lay down your groups"));
@@ -922,14 +941,20 @@ function Table({
                 {sel ? t("Group · {n}").replace("{n}", String(sel.value)) : t("Not a group")}
               </button>
             )}
-            {canLay && (
+            {play && selected.length < 3 && (
+              <button type="button" className="kt-kk-btn" disabled={busy} onClick={findGroups}>
+                <WandSparkles size={15} /> {t("Find groups")}
+              </button>
+            )}
+            {play && staged.length > 0 && (
               <button
                 type="button"
                 className="kt-kk-btn is-main"
-                disabled={busy}
+                disabled={busy || !canLay}
                 onClick={() => void run({ action: "lay", melds: staged })}
               >
                 {t("Lay down")}
+                {!opened && !canLay ? ` ${stagedValue}/${view.need}` : ""}
               </button>
             )}
             {play && selected.length === 1 && (

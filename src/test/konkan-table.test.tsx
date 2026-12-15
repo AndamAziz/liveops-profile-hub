@@ -128,6 +128,20 @@ describe("Konkan table", () => {
     );
   });
 
+  it("finds the groups in the hand and shows Lay down above the rack", async () => {
+    const { container, findByText } = setup("play");
+    fireEvent.click(await findByText("Find groups"));
+    await waitFor(() =>
+      expect(container.querySelectorAll(".kt-kk-group").length).toBeGreaterThan(0),
+    );
+    const lay = (await findByText(/Lay down/)).closest("button")!;
+    const mine = container.querySelector(".kt-kk-mine")!;
+    const kids = [...mine.children].map((e) => e.className);
+    expect(kids.indexOf("kt-kk-actions")).toBeGreaterThan(-1);
+    expect(lay).toBeTruthy();
+    if (process.env["KK_SHOT3"]) writeFileSync(process.env["KK_SHOT3"], document.body.innerHTML);
+  });
+
   it("people watching tap a player to see their tiles, and read the rules", async () => {
     const { container, findByText, getByLabelText } = watcher();
     fireEvent.click(await findByText("Konkan"));

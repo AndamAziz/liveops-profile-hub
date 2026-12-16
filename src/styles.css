@@ -5277,3 +5277,9 @@ html.kt-land .kt-room.is-land{left:var(--kt-land-l,0px);right:var(--kt-land-r,0p
 .kt-kk .kt-kk-btn.is-main.is-lay{color:#fff;background:linear-gradient(180deg,#4be08c,#1fa858 55%,#14803f);box-shadow:inset 0 1px 0 oklch(1 0 0 / .45),0 4px 14px oklch(0.7 0.17 150 / .5)}
 .kt-kk .kt-kk-pile.is-win .kt-kk-card:not(.is-back){box-shadow:inset 0 1px 0 #fff,0 0 0 3px #2ecc71,0 0 20px oklch(0.75 0.18 150 / .8)}
 .kt-kk .kt-kk-card.is-hint.is-wild:not(.is-back):not(.is-slot){box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1.5px #e0a91e,0 0 0 2px #2ecc71,0 3px 8px oklch(0 0 0 / .35)}
+/* On a wide stage (a computer, above all a PK) a full-width clip grew far taller than the LIVE and only a close-up
+   of it showed (fur or clouds over both hosts). The clip is now at most about as wide as on a phone for that height
+   (90% of its band's height, centred with soft side edges); phones, whose stage is narrow, keep the full width. */
+.kt-vgift{container-type:size}
+.kt-vgift-video,.kt-vgift-canvas{left:0;right:0;margin-inline:auto;width:min(100%,90cqh)}
+@container (min-aspect-ratio:9/10){.kt-vgift-video,.kt-vgift-canvas{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 12%,#000 88%,transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 12%,#000 88%,transparent 100%)}}

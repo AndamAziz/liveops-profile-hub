@@ -1029,7 +1029,7 @@ export function NotificationsPage() {
                     </strong>
                     <span className="is-wrap">
                       {t(
-                        "Every wallet goes back to 10,000 coins. Coins bought from a seller stay, and everyone here now gets the Founder badge.",
+                        "Every wallet goes back to 10,000 coins, and everyone here now gets the Founder badge.",
                       )}
                     </span>
                   </span>

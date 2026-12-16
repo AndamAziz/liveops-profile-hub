@@ -8,15 +8,15 @@ const words: Record<string, [string, string]> = {
   ],
   "Test coins end on {date}": ["کۆینی تاقیکردنەوە {date} کۆتایی دێت", "تنتهي عملات التجربة في {date}"],
   "{n} days left": ["{n} ڕۆژی ماوە", "باقي {n} أيام"],
-  "On that day every wallet goes back to {n} coins. Coins you bought from a seller stay. Everyone here now gets the Founder badge.":
+  "On that day every wallet goes back to {n} coins. Everyone here now gets the Founder badge.":
     [
-      "لەو ڕۆژەدا جزدانی هەمووان دەگەڕێتەوە بۆ {n} کۆین. ئەو کۆینانەی لە فرۆشیار کڕیوتن دەمێنن. هەموو ئەوانەی ئێستا لێرەن نیشانەی دامەزرێنەر وەردەگرن.",
-      "في ذلك اليوم تعود كل محفظة إلى {n} عملة. العملات التي اشتريتها من بائع تبقى. وكل الموجودين الآن يحصلون على شارة المؤسس.",
+      "لەو ڕۆژەدا جزدانی هەمووان دەگەڕێتەوە بۆ {n} کۆین. هەموو ئەوانەی ئێستا لێرەن نیشانەی دامەزرێنەر وەردەگرن.",
+      "في ذلك اليوم تعود كل محفظة إلى {n} عملة. وكل الموجودين الآن يحصلون على شارة المؤسس.",
     ],
-  "Every wallet goes back to 10,000 coins. Coins bought from a seller stay, and everyone here now gets the Founder badge.":
+  "Every wallet goes back to 10,000 coins, and everyone here now gets the Founder badge.":
     [
-      "جزدانی هەمووان دەگەڕێتەوە بۆ 10,000 کۆین. کۆینی کڕاو لە فرۆشیار دەمێنێت، و هەموو ئەوانەی ئێستا لێرەن نیشانەی دامەزرێنەر وەردەگرن.",
-      "ستعود كل محفظة إلى 10,000 عملة. العملات المشتراة من بائع تبقى، وكل الموجودين الآن يحصلون على شارة المؤسس.",
+      "جزدانی هەمووان دەگەڕێتەوە بۆ 10,000 کۆین، و هەموو ئەوانەی ئێستا لێرەن نیشانەی دامەزرێنەر وەردەگرن.",
+      "ستعود كل محفظة إلى 10,000 عملة، وكل الموجودين الآن يحصلون على شارة المؤسس.",
     ],
   "The test period ended: your gift and the Founder badge are here": [
     "قۆناغی تاقیکردنەوە کۆتایی هات: دیاریەکەت و نیشانەی دامەزرێنەر گەیشتن",

@@ -96,11 +96,10 @@ const T = {
   },
   resetSoon: {
     en: () =>
-      "Every wallet goes back to 10,000 coins. Coins bought from a seller stay, and everyone here now gets the Founder badge.",
+      "Every wallet goes back to 10,000 coins, and everyone here now gets the Founder badge.",
     ckb: () =>
-      "جزدانی هەمووان دەگەڕێتەوە بۆ 10,000 کۆین. کۆینی کڕاو لە فرۆشیار دەمێنێت، و هەموو ئەوانەی ئێستا لێرەن نیشانەی دامەزرێنەر وەردەگرن.",
-    ar: () =>
-      "ستعود كل محفظة إلى 10,000 عملة. العملات المشتراة من بائع تبقى، وكل الموجودين الآن يحصلون على شارة المؤسس.",
+      "جزدانی هەمووان دەگەڕێتەوە بۆ 10,000 کۆین، و هەموو ئەوانەی ئێستا لێرەن نیشانەی دامەزرێنەر وەردەگرن.",
+    ar: () => "ستعود كل محفظة إلى 10,000 عملة، وكل الموجودين الآن يحصلون على شارة المؤسس.",
   },
   resetDone: {
     en: () => "The test period ended: your gift and the Founder badge are here",

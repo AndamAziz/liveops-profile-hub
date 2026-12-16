@@ -14,29 +14,26 @@ CREATE TABLE IF NOT EXISTS public.coin_resets (
 ALTER TABLE public.coin_resets ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.coin_resets FROM anon, authenticated;
 
--- The end of the free test coins: every normal wallet keeps only coins bought from a reseller
--- (never more than its balance) plus the starter gift. Unlimited wallets and active resellers
--- (their coins are stock for sale) are left alone. Everyone with an account gets the Founder
--- badge. Wallets are locked in user order, like gifts, so a gift at that moment never deadlocks.
+-- The end of the free test coins: every normal wallet of an open account becomes exactly the
+-- starter gift (owner's choice: no coins were ever sold for real money, reseller transfers
+-- included, so resellers and their customers are reset too). Only unlimited wallets are left
+-- alone. Everyone with an account gets the Founder badge. Wallets are locked in user order,
+-- like gifts, so a gift at that moment never deadlocks.
 CREATE OR REPLACE FUNCTION public.run_coin_reset()
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
-DECLARE r public.coin_resets%ROWTYPE; w record; kept bigint; nb bigint; n int := 0; removed bigint := 0; founders int; BEGIN
+DECLARE r public.coin_resets%ROWTYPE; w record; n int := 0; removed bigint := 0; founders int; BEGIN
   SELECT * INTO r FROM public.coin_resets WHERE done_at IS NULL AND run_at <= now() ORDER BY run_at LIMIT 1 FOR UPDATE SKIP LOCKED;
   IF NOT FOUND THEN RETURN NULL; END IF;
   FOR w IN
     SELECT wl.* FROM public.wallets wl JOIN public.profiles p ON p.id = wl.user_id
      WHERE p.closed_at IS NULL AND NOT coalesce(wl.unlimited, false)
-       AND NOT EXISTS (SELECT 1 FROM public.resellers rs WHERE rs.user_id = wl.user_id AND rs.active)
      ORDER BY wl.user_id FOR UPDATE OF wl
   LOOP
-    SELECT least(w.balance, coalesce(sum(delta), 0)) INTO kept FROM public.wallet_ledger
-     WHERE user_id = w.user_id AND reason = 'reseller_purchase';
-    nb := greatest(kept, 0) + r.starter;
-    IF nb <> w.balance THEN
-      UPDATE public.wallets SET balance = nb, updated_at = now() WHERE id = w.id;
+    IF r.starter <> w.balance THEN
+      UPDATE public.wallets SET balance = r.starter, updated_at = now() WHERE id = w.id;
       INSERT INTO public.wallet_ledger(wallet_id, user_id, delta, balance_after, reason)
-        VALUES (w.id, w.user_id, nb - w.balance, nb, 'test_reset');
-      removed := removed + (w.balance - nb);
+        VALUES (w.id, w.user_id, r.starter - w.balance, r.starter, 'test_reset');
+      removed := removed + (w.balance - r.starter);
     END IF;
     n := n + 1;
   END LOOP;

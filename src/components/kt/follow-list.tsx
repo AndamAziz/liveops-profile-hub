@@ -23,6 +23,7 @@ import { Avatar } from "./avatar";
 import { LevelBadge } from "../level-badge";
 import { VerifiedTick } from "./verified";
 import { FollowAlertsBody, followAlertsQuery } from "./follow-alerts";
+import { useRoomLayer } from "@/lib/room-layer";
 
 export type FollowTab = "followed" | "followers" | "friends";
 type Person = ReturnType<typeof directorySchema.parse>["profiles"][number];
@@ -40,6 +41,7 @@ export function FollowListPage({
   onBack,
   counts,
   title,
+  headEnd,
 }: {
   userId: string;
   selfId: string;
@@ -49,6 +51,8 @@ export function FollowListPage({
   counts: { following: number; followers: number };
   /** The page's heading: the profile's username, TikTok style. */
   title?: string;
+  /** In place of the find-people button (inside a LIVE: the way back to it). */
+  headEnd?: React.ReactNode;
 }) {
   const { t } = useI18n();
   const active = tab;
@@ -115,13 +119,15 @@ export function FollowListPage({
           <ArrowLeft size={24} className="rtl:rotate-180" />
         </button>
         <h1 dir="auto">{title || t("Followers")}</h1>
-        <button
-          type="button"
-          aria-label={t("Find people")}
-          onClick={() => void navigate({ to: "/discover" })}
-        >
-          <UserPlus size={23} />
-        </button>
+        {headEnd ?? (
+          <button
+            type="button"
+            aria-label={t("Find people")}
+            onClick={() => void navigate({ to: "/discover" })}
+          >
+            <UserPlus size={23} />
+          </button>
+        )}
       </header>
       <div className="kt-follow-top">
         <div className="kt-follow-tabs is-three" role="tablist">
@@ -225,6 +231,7 @@ function FollowMenu({
 }) {
   const { t } = useI18n();
   const navigate = useNavigate();
+  const layer = useRoomLayer();
   const cache = useQueryClient();
   const [view, setView] = useState<"menu" | "alerts" | "remove">("menu");
   const [busy, setBusy] = useState(false);
@@ -320,7 +327,8 @@ function FollowMenu({
               type="button"
               onClick={() => {
                 onLeave();
-                void navigate({ to: "/profile/$userId", params: { userId: person.id } });
+                if (layer) layer.open({ kind: "profile", id: person.id });
+                else void navigate({ to: "/profile/$userId", params: { userId: person.id } });
               }}
             >
               <UserRound size={19} />
@@ -352,6 +360,7 @@ function FollowRow({
 }) {
   const { t } = useI18n();
   const navigate = useNavigate();
+  const layer = useRoomLayer();
   const cache = useQueryClient();
   const [following, setFollowing] = useState(person.following);
   const [busy, setBusy] = useState(false);
@@ -362,7 +371,10 @@ function FollowRow({
   const name = person.display_name || person.username || "";
   function open(toLive: boolean) {
     onLeave();
-    if (toLive && live) void navigate({ to: "/room/$roomId", params: { roomId: live } });
+    if (toLive && live) {
+      if (layer?.roomId === live) layer.close();
+      else void navigate({ to: "/room/$roomId", params: { roomId: live } });
+    } else if (layer) layer.open({ kind: "profile", id: person.id });
     else void navigate({ to: "/profile/$userId", params: { userId: person.id } });
   }
   async function toggle() {

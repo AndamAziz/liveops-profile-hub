@@ -71,6 +71,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { avatarErrorKey, uploadAvatar } from "@/lib/avatar-upload";
 import { UserShell } from "./user-shell";
 import { ProfilePreview } from "./profile-preview";
+import { useRoomLayer } from "@/lib/room-layer";
 import { LevelBadge } from "./level-badge";
 import { LanguagePicker } from "./language-picker";
 import { useLiveHosts } from "@/lib/live-hosts";
@@ -96,6 +97,20 @@ import { WalletCashCard, cashoutQuery } from "./kt/cashout";
 import { cashoutAccess } from "@/lib/cashout";
 
 export function ProfilePage({ id }: { id: string }) {
+  return (
+    <UserShell>
+      <ProfileBody id={id} />
+    </UserShell>
+  );
+}
+
+/**
+ * The profile itself, without the app frame: the profile page, and inside a LIVE the in-LIVE
+ * profile layer (kt/room-layer.tsx), where following lists and videos open in the same layer so
+ * the LIVE, its sound and a mic seat keep running underneath.
+ */
+export function ProfileBody({ id }: { id: string }) {
+  const layer = useRoomLayer();
   const { data } = useSuspenseQuery(directoryQuery());
   const person = useQuery(profileQuery(id));
   const links = useQuery(profileLinksQuery(id));
@@ -109,7 +124,9 @@ export function ProfilePage({ id }: { id: string }) {
   const liveHosts = useLiveHosts();
   const goTo = useNavigate();
   const openList = (list: "followed" | "followers") =>
-    void goTo({ to: "/follows/$userId", params: { userId: id }, search: { tab: list } });
+    layer
+      ? layer.open({ kind: "follows", id, tab: list })
+      : void goTo({ to: "/follows/$userId", params: { userId: id }, search: { tab: list } });
   const self = data.self.id === id;
   const p = person.data?.profiles.find((v) => v.id === id);
   const [following, setFollowing] = useState<boolean | null>(null);
@@ -143,21 +160,15 @@ export function ProfilePage({ id }: { id: string }) {
     }
   }
   if (!self && person.isPending)
-    return (
-      <UserShell>
-        <p className="kt-muted kt-center kt-pad">{t("Loading…")}</p>
-      </UserShell>
-    );
+    return <p className="kt-muted kt-center kt-pad">{t("Loading…")}</p>;
   if (!self && !p)
     return (
-      <UserShell>
-        <div className="kt-empty">
-          <h2>{t("No results")}</h2>
-        </div>
-      </UserShell>
+      <div className="kt-empty">
+        <h2>{t("No results")}</h2>
+      </div>
     );
   return (
-    <UserShell>
+    <>
       <div className="kt-page kt-profile">
         <ProfileCover userId={id} self={self} />
         <header className="kt-profile-head is-split">
@@ -193,7 +204,18 @@ export function ProfilePage({ id }: { id: string }) {
             <ProfileLinksRow links={links.data} lead={<KonkanSocial userId={id} self={self} />} />
           </div>
           {live ? (
-            <Link to="/room/$roomId" params={{ roomId: live.id }} className="kt-profile-avatar">
+            <Link
+              to="/room/$roomId"
+              params={{ roomId: live.id }}
+              className="kt-profile-avatar"
+              onClick={(e) => {
+                // Inside that same LIVE the picture just goes back to it.
+                if (layer && layer.roomId === live.id) {
+                  e.preventDefault();
+                  layer.close();
+                }
+              }}
+            >
               <Avatar src={avatar} name={name} size={88} live />
               <span className="kt-live-badge">LIVE</span>
             </Link>
@@ -375,7 +397,7 @@ export function ProfilePage({ id }: { id: string }) {
           <ProfileEditor onDone={() => setEdit(false)} />
         </DialogContent>
       </Dialog>
-    </UserShell>
+    </>
   );
 }
 /** Bios hold up to 200 characters (counted like the database: an emoji is one), TikTok's 160 + more. */

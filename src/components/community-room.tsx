@@ -184,6 +184,8 @@ import { useSharingScreen } from "@/lib/screen-share";
 import { useWakeLock } from "@/hooks/use-wake-lock";
 import { markWatched } from "@/lib/recent-lives";
 import { createChatSender } from "@/lib/chat-send";
+import { RoomLayerContext, pushView, type LayerView, type RoomLayerApi } from "@/lib/room-layer";
+import { RoomLayer } from "./kt/room-layer";
 
 /** What a refused comment tells its writer (the server's 403/409 are muted, off or filtered). */
 function chatError(message: string) {
@@ -328,6 +330,16 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const inbox = useQuery(pkInboxQuery(p.is_host));
   const search = usePkSearch(roomId, inbox.data, selfId);
   const [profile, setProfile] = useState<string | null>(null);
+  /** Profiles, follow lists and videos opened over the LIVE (it keeps playing underneath). */
+  const [layer, setLayer] = useState<LayerView[]>([]);
+  const layerApi = useMemo<RoomLayerApi>(
+    () => ({
+      roomId,
+      open: (view) => setLayer((cur) => pushView(cur, view)),
+      close: () => setLayer([]),
+    }),
+    [roomId],
+  );
   /** Person picked by tapping their tile on the stage; the gift panel opens for them. */
   const [giftTo, setGiftTo] = useState<string | null>(null);
   const [actionsFor, setActionsFor] = useState<{
@@ -794,7 +806,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     }
   }, [land]);
   const overlayOpen = Boolean(
-    sheet || profile || actionsFor || menuFor || pointsFor || teamFor || landOn,
+    sheet || profile || actionsFor || menuFor || pointsFor || teamFor || landOn || layer.length,
   );
   const dismissOnly = useRef(false);
   function closeOverlays() {
@@ -805,6 +817,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     setMenuFor(null);
     setPointsFor(null);
     setTeamFor(null);
+    setLayer([]);
   }
   const leave = useBlocker({
     shouldBlockFn: ({ next, action }) => {
@@ -820,7 +833,18 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const blocked = leave.status === "blocked";
   useEffect(() => {
     if (!blocked) return;
-    closeOverlays();
+    // The phone's Back inside the profile layer steps back one view (a card or sheet open on
+    // top of it closes first).
+    const sheetsOpen = Boolean(sheet || profile || actionsFor || menuFor || pointsFor || teamFor);
+    if (dismissOnly.current && layer.length && !sheetsOpen) setLayer((cur) => cur.slice(0, -1));
+    else if (dismissOnly.current && layer.length) {
+      setSheet("");
+      setProfile(null);
+      setActionsFor(null);
+      setMenuFor(null);
+      setPointsFor(null);
+      setTeamFor(null);
+    } else closeOverlays();
     if (dismissOnly.current) {
       dismissOnly.current = false;
       leave.reset?.();
@@ -2014,1251 +2038,1278 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const sameAsVideo = (b: GiftBanner) =>
     !!videoScene && b.art === videoScene.art && b.sender === videoScene.sender;
   return (
-    <UserShell immersive>
-      {p.is_host && <HostChannel selfId={selfId} />}
-      <div
-        ref={roomEl}
-        className={`kt-room ${battle ? "has-battle" : ""} ${clean && !landOn ? "is-clean" : ""} ${typing ? "is-typing" : ""} ${landOn ? "is-land" : ""} ${landOn && landChat ? "is-land-chat" : ""} ${landOn && landLocked ? "is-land-locked" : ""} ${landOn && landSettling ? "is-land-settling" : ""} ${landOn && landIdle && !typing && !sheet ? "is-land-idle" : ""}`}
-        onTouchStart={landOn ? undefined : onSwipeStart}
-        onTouchEnd={landOn ? undefined : onSwipeEnd}
-      >
-        <div className="kt-room-stage" ref={stageRef}>
-          <div
-            className={`kt-room-media ${battle ? "is-battle" : ""} ${!battle && guestMembers.length && isTiledLayout(stageView(p.stage_layout, guestMembers.length, hostScreen)) ? "has-guests" : ""}`}
-            onClick={onStageTap}
-          >
-            {battle ? (
-              <BattleView
-                battle={battle}
-                roomId={roomId}
-                selfId={selfId}
-                now={now}
-                offset={offset}
-                hostAvatar={p.host_avatar}
-                hostBackground={p.background_url}
-                opponentMuted={p.opponent_muted}
-                mutedByOpponent={p.muted_by_opponent}
-                mutedRooms={p.muted_rooms}
-                mutedMe={p.muted_me}
-                canManage={p.can_moderate}
-                own={{
-                  guests: guestMembers,
-                  publishing,
-                  startCamera: p.is_host ? hostCamera : mySeat?.media === "video",
-                  hostMuted: !p.is_host && Boolean(mySeat?.host_muted),
-                  away,
+    <RoomLayerContext.Provider value={layerApi}>
+      <UserShell immersive>
+        {p.is_host && <HostChannel selfId={selfId} />}
+        <div
+          ref={roomEl}
+          className={`kt-room ${battle ? "has-battle" : ""} ${clean && !landOn ? "is-clean" : ""} ${typing ? "is-typing" : ""} ${landOn ? "is-land" : ""} ${landOn && landChat ? "is-land-chat" : ""} ${landOn && landLocked ? "is-land-locked" : ""} ${landOn && landSettling ? "is-land-settling" : ""} ${landOn && landIdle && !typing && !sheet ? "is-land-idle" : ""}`}
+          onTouchStart={landOn ? undefined : onSwipeStart}
+          onTouchEnd={landOn ? undefined : onSwipeEnd}
+        >
+          <div className="kt-room-stage" ref={stageRef}>
+            <div
+              className={`kt-room-media ${battle ? "is-battle" : ""} ${!battle && guestMembers.length && isTiledLayout(stageView(p.stage_layout, guestMembers.length, hostScreen)) ? "has-guests" : ""}`}
+              onClick={onStageTap}
+            >
+              {battle ? (
+                <BattleView
+                  battle={battle}
+                  roomId={roomId}
+                  selfId={selfId}
+                  now={now}
+                  offset={offset}
+                  hostAvatar={p.host_avatar}
+                  hostBackground={p.background_url}
+                  opponentMuted={p.opponent_muted}
+                  mutedByOpponent={p.muted_by_opponent}
+                  mutedRooms={p.muted_rooms}
+                  mutedMe={p.muted_me}
+                  canManage={p.can_moderate}
+                  own={{
+                    guests: guestMembers,
+                    publishing,
+                    startCamera: p.is_host ? hostCamera : mySeat?.media === "video",
+                    hostMuted: !p.is_host && Boolean(mySeat?.host_muted),
+                    away,
+                  }}
+                  onProfile={setProfile}
+                  onSelectOwn={selectOnStage}
+                  onPoints={setPointsFor}
+                  onTeam={setTeamFor}
+                  onGiftOwn={giftOnStage}
+                  onAddHost={p.is_host ? () => setSheet("pkadd") : undefined}
+                  onMatchSetup={p.is_host ? () => openMatchSetup(null) : undefined}
+                />
+              ) : (
+                <LiveStage
+                  roomId={roomId}
+                  host={hostMember}
+                  guests={guestMembers}
+                  selfId={selfId}
+                  publishing={publishing}
+                  startCamera={p.is_host ? hostCamera : mySeat?.media === "video"}
+                  startScreen={p.is_host && liveMode === "screen"}
+                  onHostScreen={setHostScreen}
+                  hostMuted={!p.is_host && Boolean(mySeat?.host_muted)}
+                  away={away}
+                  onPoints={setPointsFor}
+                  layout={p.stage_layout}
+                  featured={p.featured_user_id}
+                  onRequest={
+                    !p.is_host && canRequest && guestMembers.length > 0
+                      ? () => setSheet("seats")
+                      : undefined
+                  }
+                  onInvite={manager ? () => setSheet("seats") : undefined}
+                  onClosed={() =>
+                    void cache.invalidateQueries({ queryKey: ["community-room", roomId] })
+                  }
+                  capacity={capacity}
+                  onLeaveSeat={
+                    !p.is_host && mySeat?.status === "active"
+                      ? () =>
+                          void seatAction(roomId, "leave")
+                            .then(() =>
+                              cache.invalidateQueries({ queryKey: ["community-room", roomId] }),
+                            )
+                            .catch(() => setError(t("Try again")))
+                      : undefined
+                  }
+                  onSelect={selectOnStage}
+                  onGift={giftOnStage}
+                  onFollow={(id) => void follow(id)}
+                  onGuestMic={
+                    manager
+                      ? (id, mute) =>
+                          void seatAction(roomId, mute ? "mute" : "unmute", { targetId: id })
+                            .then(() =>
+                              cache.invalidateQueries({ queryKey: ["community-room", roomId] }),
+                            )
+                            .catch(() => setError(t("Try again")))
+                      : undefined
+                  }
+                />
+              )}
+              {p.is_host && <LiveCountdown roomId={roomId} />}
+            </div>
+            <div className="kt-room-shade" />
+            {canFull && fullAt && (
+              <button
+                type="button"
+                className="kt-room-full"
+                style={{ top: fullAt.top, insetInlineEnd: fullAt.end }}
+                title={t("Full screen")}
+                aria-label={t("Full screen")}
+                onPointerUp={(e) => {
+                  e.stopPropagation();
+                  setLand(true);
                 }}
-                onProfile={setProfile}
-                onSelectOwn={selectOnStage}
-                onPoints={setPointsFor}
-                onTeam={setTeamFor}
-                onGiftOwn={giftOnStage}
-                onAddHost={p.is_host ? () => setSheet("pkadd") : undefined}
-                onMatchSetup={p.is_host ? () => openMatchSetup(null) : undefined}
-              />
-            ) : (
-              <LiveStage
-                roomId={roomId}
-                host={hostMember}
-                guests={guestMembers}
-                selfId={selfId}
-                publishing={publishing}
-                startCamera={p.is_host ? hostCamera : mySeat?.media === "video"}
-                startScreen={p.is_host && liveMode === "screen"}
-                onHostScreen={setHostScreen}
-                hostMuted={!p.is_host && Boolean(mySeat?.host_muted)}
-                away={away}
-                onPoints={setPointsFor}
-                layout={p.stage_layout}
-                featured={p.featured_user_id}
-                onRequest={
-                  !p.is_host && canRequest && guestMembers.length > 0
-                    ? () => setSheet("seats")
-                    : undefined
-                }
-                onInvite={manager ? () => setSheet("seats") : undefined}
-                onClosed={() =>
-                  void cache.invalidateQueries({ queryKey: ["community-room", roomId] })
-                }
-                capacity={capacity}
-                onLeaveSeat={
-                  !p.is_host && mySeat?.status === "active"
-                    ? () =>
-                        void seatAction(roomId, "leave")
-                          .then(() =>
-                            cache.invalidateQueries({ queryKey: ["community-room", roomId] }),
-                          )
-                          .catch(() => setError(t("Try again")))
-                    : undefined
-                }
-                onSelect={selectOnStage}
-                onGift={giftOnStage}
-                onFollow={(id) => void follow(id)}
-                onGuestMic={
-                  manager
-                    ? (id, mute) =>
-                        void seatAction(roomId, mute ? "mute" : "unmute", { targetId: id })
-                          .then(() =>
-                            cache.invalidateQueries({ queryKey: ["community-room", roomId] }),
-                          )
-                          .catch(() => setError(t("Try again")))
-                    : undefined
-                }
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLand(true);
+                }}
+              >
+                <Maximize2 size={20} strokeWidth={2.4} />
+              </button>
+            )}
+            {landOn && (
+              // Full screen catches its own taps over the game: a touch brings the controls back
+              // and likes (hearts at the finger, in the turned page's own coordinates).
+              <div
+                className="kt-land-tap"
+                onPointerDown={() => landWake.current()}
+                onClick={(e) => {
+                  landWake.current();
+                  if (landLocked || p.is_host) return;
+                  tapLike(e.nativeEvent.offsetX, e.nativeEvent.offsetY, true);
+                }}
               />
             )}
-            {p.is_host && <LiveCountdown roomId={roomId} />}
-          </div>
-          <div className="kt-room-shade" />
-          {canFull && fullAt && (
-            <button
-              type="button"
-              className="kt-room-full"
-              style={{ top: fullAt.top, insetInlineEnd: fullAt.end }}
-              title={t("Full screen")}
-              aria-label={t("Full screen")}
-              onPointerUp={(e) => {
-                e.stopPropagation();
-                setLand(true);
-              }}
-              onClick={(e) => {
-                e.stopPropagation();
-                setLand(true);
-              }}
-            >
-              <Maximize2 size={20} strokeWidth={2.4} />
-            </button>
-          )}
-          {landOn && (
-            // Full screen catches its own taps over the game: a touch brings the controls back
-            // and likes (hearts at the finger, in the turned page's own coordinates).
-            <div
-              className="kt-land-tap"
-              onPointerDown={() => landWake.current()}
-              onClick={(e) => {
-                landWake.current();
-                if (landLocked || p.is_host) return;
-                tapLike(e.nativeEvent.offsetX, e.nativeEvent.offsetY, true);
-              }}
-            />
-          )}
-          {landOn && (
-            <div className="kt-land-ui">
-              <button
-                type="button"
-                className="kt-land-back"
-                aria-label={t("Back")}
-                onClick={() => setLand(false)}
-              >
-                <ChevronLeft size={26} strokeWidth={2.6} />
-              </button>
-              <button
-                type="button"
-                className={`kt-land-lock ${landLocked ? "is-on" : ""}`}
-                aria-label={t(landLocked ? "Unlock screen" : "Lock screen")}
-                title={t(landLocked ? "Unlock screen" : "Lock screen")}
-                onClick={() => setLandLocked((v) => !v)}
-              >
-                {landLocked ? <Lock size={22} /> : <LockOpen size={22} />}
-              </button>
-              <div className="kt-land-actions">
+            {landOn && (
+              <div className="kt-land-ui">
                 <button
                   type="button"
-                  className="kt-room-round kt-room-gift"
-                  aria-label={t("Gift")}
-                  title={t("Gift")}
-                  onClick={() => setSheet("gift")}
-                >
-                  <GiftBoxIcon size={25} />
-                </button>
-                <button
-                  type="button"
-                  className={`kt-room-round kt-land-chat ${landChat ? "is-on" : ""}`}
-                  aria-label={t(landChat ? "Hide comments" : "Show comments")}
-                  title={t(landChat ? "Hide comments" : "Show comments")}
-                  onClick={() => setLandChat((v) => !v)}
-                >
-                  {landChat ? <MessageCircleOff size={22} /> : <MessageCircle size={22} />}
-                </button>
-                <button
-                  type="button"
-                  className="kt-room-round kt-land-exit"
-                  aria-label={t("Exit full screen")}
-                  title={t("Exit full screen")}
+                  className="kt-land-back"
+                  aria-label={t("Back")}
                   onClick={() => setLand(false)}
                 >
-                  <Minimize2 size={22} />
+                  <ChevronLeft size={26} strokeWidth={2.6} />
                 </button>
-              </div>
-            </div>
-          )}
-
-          <header className="kt-room-top">
-            {milestone && (
-              <LikeMilestone
-                key={milestone.id}
-                count={milestone.count}
-                onDone={() => setMilestone(null)}
-              />
-            )}
-            <div className="kt-room-host">
-              <button
-                type="button"
-                className="kt-room-host-id"
-                onClick={() => setProfile(data.room.host_id)}
-              >
-                <Avatar src={p.host_avatar} name={p.host_name} size={34} />
-                <span>
-                  <strong>
-                    <DisplayName name={p.host_name || p.host_username || ""} />
-                    <VerifiedTick id={data.room.host_id} size={15} />
-                  </strong>
-                  <small>
-                    {/* TikTok shows the LIVE's likes under the host's name, never their coins. */}
-                    <span className="kt-room-host-likes" title={t("Likes")}>
-                      <Heart size={10} fill="currentColor" /> {compactNumber(likes, locale)}
-                    </span>
-                  </small>
-                </span>
-              </button>
-              {showFollow && (
                 <button
                   type="button"
-                  className="kt-room-follow"
-                  disabled={followBusy}
-                  onClick={() => void follow()}
-                  aria-label={t(extras.data?.follows_you ? "Follow back" : "Follow")}
+                  className={`kt-land-lock ${landLocked ? "is-on" : ""}`}
+                  aria-label={t(landLocked ? "Unlock screen" : "Lock screen")}
+                  title={t(landLocked ? "Unlock screen" : "Lock screen")}
+                  onClick={() => setLandLocked((v) => !v)}
                 >
-                  {followBusy ? <LoaderCircle className="spinner" size={14} /> : <Plus size={15} />}
-                  <span>{t(extras.data?.follows_you ? "Follow back" : "Follow")}</span>
+                  {landLocked ? <Lock size={22} /> : <LockOpen size={22} />}
                 </button>
-              )}
-              {!p.is_host && extras.data?.following && (
-                <span className="kt-room-following" title={t("Following")}>
-                  <Check size={14} />
-                </span>
-              )}
-            </div>
-            <div className="kt-room-top-end">
-              {/* TikTok's two seats: Top 1 gold and Top 2 silver, a chair while nobody holds it. */}
-              <div className="kt-room-gifters is-seats">
-                {[0, 1].map((i) => {
-                  const g = giftersHere[i];
-                  return g ? (
-                    <button
-                      key={g.user_id}
-                      type="button"
-                      className={`rank-${i + 1}`}
-                      title={`No. ${i + 1} · ${g.name} · ${g.coins.toLocaleString()}`}
-                      onClick={() => setProfile(g.user_id)}
-                    >
-                      <Avatar src={g.avatar_url} name={g.name} size={32} />
-                      {/* Coins first; a viewer who only liked shows their likes. */}
-                      {g.coins > 0 ? (
-                        <em>{compactNumber(g.coins, locale)}</em>
-                      ) : g.likes > 0 ? (
-                        <em className="is-likes">
-                          <Heart size={7} fill="currentColor" strokeWidth={0} />
-                          {compactNumber(g.likes, locale)}
-                        </em>
-                      ) : null}
-                    </button>
-                  ) : (
-                    <button
-                      key={`seat-${i}`}
-                      type="button"
-                      className={`kt-room-seat rank-${i + 1}`}
-                      aria-label={`${t("Top gifters")} · No. ${i + 1}`}
-                      onClick={() => setSheet("viewers")}
-                    >
-                      <Armchair size={15} strokeWidth={2.2} />
-                    </button>
-                  );
-                })}
-              </div>
-              <button type="button" className="kt-room-viewers" onClick={() => setSheet("viewers")}>
-                <UserRound size={14} />
-                {compactNumber(data.viewerCount, locale)}
-              </button>
-              <Link to="/live" className="kt-room-icon" aria-label={t("Close")}>
-                <X size={20} />
-              </Link>
-            </div>
-          </header>
-          <div className="kt-room-title">
-            <span className="kt-live-badge">LIVE</span>
-            <span className="kt-room-title-text">{data.room.title}</span>
-            {activeSeats.length > 0 && (
-              <button type="button" className="kt-room-chip" onClick={() => setSheet("seats")}>
-                <Mic size={12} /> {activeSeats.length}/{capacity}
-              </button>
-            )}
-            <button
-              type="button"
-              className="kt-room-chip"
-              aria-pressed={sound}
-              title={t(sound ? "Gift sounds on" : "Gift sounds off")}
-              aria-label={t(sound ? "Gift sounds on" : "Gift sounds off")}
-              onClick={toggleSound}
-            >
-              {sound ? <Volume2 size={13} /> : <VolumeX size={13} />}
-            </button>
-            {p.is_host && (
-              <button
-                type="button"
-                className="kt-room-chip"
-                title={t("LIVE admins")}
-                aria-label={t("LIVE admins")}
-                onClick={() => setSheet("admins")}
-              >
-                <ShieldCheck size={13} /> {p.admins.length}
-              </button>
-            )}
-            {p.can_moderate && (
-              <button
-                type="button"
-                className="kt-room-chip"
-                title={t("Room controls")}
-                aria-label={t("Room controls")}
-                onClick={() => setSheet("settings")}
-              >
-                <Settings size={13} />
-              </button>
-            )}
-          </div>
-
-          {!battle && p.team && (
-            <TeamMatchBar team={p.team} now={now + offset} onProfile={openProfile} />
-          )}
-          {!battle && p.team && <TeamWinCelebration team={p.team} />}
-          <div className="kt-gift-banners" aria-live="polite">
-            {banners
-              .filter((b) => !sameAsVideo(b))
-              .map((b) => {
-                const heat = giftHeat((priceOf.get(b.art) ?? 0) * b.count);
-                return (
-                  <div key={b.key} className="kt-gift-banner" data-heat={heat || undefined}>
-                    <button type="button" onClick={() => setProfile(b.senderId)}>
-                      <Avatar src={b.avatar} name={b.sender} size={26} />
-                    </button>
-                    {/* Name and "sent <gift>" shrink together to stay inside the pill. */}
-                    <FitLine
-                      className="kt-gift-banner-text"
-                      watch={`${b.sender}|${b.name}|${b.to ?? ""}`}
-                    >
-                      <strong>
-                        <DisplayName name={b.sender} />
-                      </strong>
-                      <small>
-                        {t("sent")} {b.name}
-                        {b.to && <GiftTo name={b.to} />}
-                      </small>
-                    </FitLine>
-                    <span className="kt-gift-banner-art">
-                      <GiftArt artKey={b.art} rarity="legendary" animate />
-                    </span>
-                    <b key={b.count} className="kt-gift-combo">
-                      <i>x</i>
-                      {b.count}
-                    </b>
-                    {heat > 0 && <i key={heat} className="kt-heat-flash" aria-hidden="true" />}
-                  </div>
-                );
-              })}
-            {/* A playing video gift names its sender here, where entrances appear. */}
-            {videoScene && <VideoGiftSender key={videoScene.id} gift={videoScene} />}
-            {/* High-level entrances sit right above the chat, like the newest line of it. */}
-            {entrance && <EntranceBanner key={entrance.id} entrance={entrance} />}
-          </div>
-
-          {scene &&
-            (scene.type === "face" ? (
-              <FaceGiftScene
-                key={scene.id}
-                gift={scene}
-                target={scene.target ?? null}
-                onDone={nextScene}
-              />
-            ) : scene.type === "video" && videoGift(scene.art) ? (
-              <VideoGiftScene key={scene.id} video={videoGift(scene.art)!} onDone={nextScene} />
-            ) : (
-              <GiftScene key={scene.id} gift={scene} />
-            ))}
-          {levelUp && <LevelUpBanner key={levelUp.id} up={levelUp} />}
-
-          <LikeHearts ref={heartsRef} />
-
-          {giftCombo && <GiftComboButton combo={giftCombo} onTap={comboTap} />}
-
-          {dice && (
-            <DiceLayer
-              key={dice.id}
-              round={dice}
-              hostId={hostMember.id}
-              canRoll={canDice}
-              selfId={selfId}
-              busy={diceBusy}
-              onRoll={rollDice}
-              onResult={onDiceResult}
-              onDone={onDiceDone}
-            />
-          )}
-
-          <KonkanCrowns roomId={roomId} hostId={hostMember.id} />
-          <KonkanLayer roomId={roomId} selfId={selfId} canPlay={canDice} onWin={onKonkanWin} />
-
-          <section
-            ref={chatBox}
-            className={`kt-room-chat ${typing ? "is-open" : ""}`}
-            aria-label={t("Comments")}
-            onScroll={onChatScroll}
-            onTouchStart={onChatHand}
-            onTouchMove={onChatHand}
-            onWheel={onChatHand}
-            onPointerDown={onChatHand}
-            onKeyDown={onChatHand}
-            onClick={onChatTap}
-          >
-            {/* A pinned comment sits right above the chat and stays there while it scrolls. */}
-            {pinned && (
-              <div key={pinned.id + pinned.until} className="kt-room-pin" role="status">
-                <Avatar src={pinned.avatar} name={pinned.name} size={30} />
-                <div>
-                  <span className="kt-room-pin-head">
-                    <Pin size={12} /> {t("Pinned")} ·{" "}
-                    <LevelBadge level={pinned.level} userId={pinned.userId} />
-                    {pinned.name}
-                  </span>
-                  <p>{pinned.body}</p>
-                </div>
-                {p.can_moderate && (
-                  <button
-                    type="button"
-                    aria-label={t("Unpin")}
-                    title={t("Unpin")}
-                    onClick={() => void control("unpin")}
-                  >
-                    <X size={14} />
-                  </button>
-                )}
-                <i
-                  className="kt-room-pin-time"
-                  style={{ animationDuration: `${Math.max(0, pinnedLeft)}ms` }}
-                />
-              </div>
-            )}
-            <div className="kt-room-chat-welcome">
-              {t("Welcome to Kurd Tik LIVE! Be kind and respect the community guidelines.")}
-            </div>
-            {chatItems.map((item) =>
-              item.type === "msg" ? (
-                <div
-                  key={item.key}
-                  className={`kt-room-msg ${p.can_moderate ? "is-tappable" : ""} ${
-                    item.m.user_id !== selfId && mentions(item.m.body, myHandle) ? "is-mention" : ""
-                  }`}
-                >
-                  <button type="button" onClick={() => openProfile(item.m.user_id)}>
-                    <Avatar src={item.m.avatar_url ?? null} name={item.m.name} size={32} />
-                  </button>
-                  <div>
-                    <button
-                      type="button"
-                      className="kt-room-msg-name"
-                      data-fit-row
-                      onClick={() => openMessage(item.m)}
-                    >
-                      <LevelBadge level={item.m.level} userId={item.m.user_id} />
-                      {item.m.user_id === data.room.host_id && (
-                        <span className="kt-room-tag">{t("Host")}</span>
-                      )}
-                      <FitName
-                        name={item.m.name}
-                        className={`kt-room-msg-who ${nameTier(hiddenLevels?.has(item.m.user_id) ? null : item.m.level) ?? ""}`}
-                      />
-                      <VerifiedTick id={item.m.user_id} size={13} />
-                      {item.m.user_id !== data.room.host_id && admins.has(item.m.user_id) && (
-                        <ModIcon />
-                      )}
-                      {topRank.get(item.m.user_id) ? (
-                        <span
-                          className={`kt-gifter-rank is-${topRank.get(item.m.user_id)}`}
-                          title={t("Top gifter")}
-                        >
-                          <Crown size={9} strokeWidth={2.8} />
-                          Top {topRank.get(item.m.user_id)}
-                        </span>
-                      ) : (
-                        (giftCounts[item.m.user_id] ?? 0) > 0 && (
-                          <span
-                            className="kt-room-gifts"
-                            title={`${giftCounts[item.m.user_id]} ${t("gifts")}`}
-                          >
-                            <Gift size={10} strokeWidth={2.6} />
-                            {compactNumber(giftCounts[item.m.user_id] ?? 0, locale)}
-                          </span>
-                        )
-                      )}
-                    </button>
-                    <p
-                      onClick={() => {
-                        // A comment still on its way has no server id to reply to or report.
-                        if (!item.m.id.startsWith("local-")) setMenuFor(item.m);
-                      }}
-                    >
-                      <ChatBody
-                        body={(() => {
-                          const tr = translations[item.m.id];
-                          return tr && typeof tr === "object" && !tr.same ? tr.text : item.m.body;
-                        })()}
-                        me={myHandle}
-                      />
-                    </p>
-                    {(() => {
-                      const tr = translations[item.m.id];
-                      if (!tr) return null;
-                      if (tr === "loading")
-                        return (
-                          <small className="kt-room-tr">
-                            <LoaderCircle className="spinner" size={11} /> {t("Translating…")}
-                          </small>
-                        );
-                      if (tr === "error")
-                        return (
-                          <small className="kt-room-tr is-error">
-                            {t("Translation is unavailable right now.")}
-                          </small>
-                        );
-                      return (
-                        <button
-                          type="button"
-                          className="kt-room-tr"
-                          onClick={() => void translateMessage(item.m)}
-                        >
-                          <Languages size={11} strokeWidth={2.4} />
-                          {t(tr.same ? "Already in your language" : "Translated · Show original")}
-                        </button>
-                      );
-                    })()}
-                    {item.m.user_id !== selfId && mentions(item.m.body, myHandle) && (
-                      <small className="kt-room-to-you">
-                        <Reply size={11} strokeWidth={2.6} /> {t("Replied to you")}
-                      </small>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <FeedRow
-                  key={item.key}
-                  line={item.l}
-                  mod={admins.has(item.l.userId)}
-                  onProfile={openProfile}
-                />
-              ),
-            )}
-          </section>
-          {unread > 0 && (
-            <button type="button" className="kt-room-newmsg" onClick={toLatest}>
-              <ChevronDown size={14} />
-              {t("New comments")}
-            </button>
-          )}
-
-          {mySeat?.status === "invited" && (
-            <SeatInvitePrompt key={mySeat.id} roomId={roomId} seat={mySeat} />
-          )}
-          {p.is_host && !search.searching && incoming[0] && (
-            <PkIncoming
-              key={incoming[0].id}
-              battle={incoming[0]}
-              selfId={selfId}
-              skew={skew}
-              onProfile={setProfile}
-            />
-          )}
-          {battle && matchPending && !incoming[0] && sheet !== "match" && (
-            <PkMatchIncoming
-              key={`${battle.id}-${battle.match_requested_at}`}
-              battle={battle}
-              selfId={selfId}
-              at={(now || Date.now()) + offset}
-              onProfile={setProfile}
-              onChange={openMatchSetup}
-            />
-          )}
-          {joinAsk && !incoming[0] && !matchPending && (
-            <PkJoinIncoming key={joinAsk.id} invite={joinAsk} skew={skew} onProfile={setProfile} />
-          )}
-          {joinInvite &&
-            !incoming[0] &&
-            !(
-              battle && ["connected", "countdown", "active", "victory_lap"].includes(battle.phase)
-            ) && (
-              <PkJoinIncoming
-                key={joinInvite.id}
-                invite={joinInvite}
-                skew={skew}
-                onProfile={setProfile}
-              />
-            )}
-
-          <footer className={`kt-room-bar ${typing ? "is-typing" : ""}`}>
-            <form onSubmit={send} className="kt-room-input">
-              <input
-                ref={input}
-                value={message}
-                maxLength={500}
-                disabled={!p.comments_enabled}
-                aria-label={t("Comment")}
-                placeholder={t(
-                  p.comments_enabled ? "Type…" : "Comments are off · tap the screen to like",
-                )}
-                onFocus={() => setTyping(true)}
-                onBlur={() => setTyping(false)}
-                onChange={(e) => {
-                  setMessage(e.target.value);
-                  messageKey.current = null;
-                }}
-              />
-              {message.trim() && (
-                <button
-                  type="submit"
-                  disabled={!p.comments_enabled}
-                  title={t("Send")}
-                  aria-label={t("Send")}
-                  onMouseDown={(ev) => ev.preventDefault()}
-                >
-                  <Send size={16} />
-                </button>
-              )}
-            </form>
-            {!typing && (
-              <>
-                <button
-                  type="button"
-                  className={`kt-room-round kt-room-guests ${mySeat?.status === "active" ? "is-on" : ""}`}
-                  title={t("Guests")}
-                  aria-label={t("Guests")}
-                  onClick={() => setSheet("seats")}
-                >
-                  <GuestsIcon size={24} />
-                  {manager && pendingRequests > 0 && <em>{pendingRequests}</em>}
-                </button>
-                {p.is_host && !inbox.isError ? (
-                  <button
-                    type="button"
-                    className={`kt-room-round kt-room-pk ${search.searching ? "is-on" : ""}`}
-                    title={t("PK Battles")}
-                    aria-label={t("PK Battles")}
-                    onClick={() => setSheet(battle?.phase === "connected" ? "pkadd" : "pk")}
-                  >
-                    <MatchIcon size={24} />
-                    {incoming.length > 0 && <em>{incoming.length}</em>}
-                  </button>
-                ) : (
-                  !p.is_host && (
-                    <button
-                      type="button"
-                      className="kt-room-round kt-room-gift"
-                      title={t("Gift")}
-                      aria-label={t("Gift")}
-                      onClick={() => setSheet("gift")}
-                    >
-                      <GiftBoxIcon size={25} />
-                    </button>
-                  )
-                )}
-                {p.is_host && guestMembers.some((m) => m.id !== selfId) && (
+                <div className="kt-land-actions">
                   <button
                     type="button"
                     className="kt-room-round kt-room-gift"
-                    title={t("Gift your guests")}
-                    aria-label={t("Gift your guests")}
+                    aria-label={t("Gift")}
+                    title={t("Gift")}
                     onClick={() => setSheet("gift")}
                   >
                     <GiftBoxIcon size={25} />
                   </button>
-                )}
+                  <button
+                    type="button"
+                    className={`kt-room-round kt-land-chat ${landChat ? "is-on" : ""}`}
+                    aria-label={t(landChat ? "Hide comments" : "Show comments")}
+                    title={t(landChat ? "Hide comments" : "Show comments")}
+                    onClick={() => setLandChat((v) => !v)}
+                  >
+                    {landChat ? <MessageCircleOff size={22} /> : <MessageCircle size={22} />}
+                  </button>
+                  <button
+                    type="button"
+                    className="kt-room-round kt-land-exit"
+                    aria-label={t("Exit full screen")}
+                    title={t("Exit full screen")}
+                    onClick={() => setLand(false)}
+                  >
+                    <Minimize2 size={22} />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <header className="kt-room-top">
+              {milestone && (
+                <LikeMilestone
+                  key={milestone.id}
+                  count={milestone.count}
+                  onDone={() => setMilestone(null)}
+                />
+              )}
+              <div className="kt-room-host">
                 <button
                   type="button"
-                  className="kt-room-round kt-room-share"
-                  aria-label={`${t("Share")} · ${shares}`}
-                  title={t("Share")}
-                  onClick={() => void share()}
+                  className="kt-room-host-id"
+                  onClick={() => setProfile(data.room.host_id)}
                 >
-                  <ShareArrowIcon size={22} />
-                  {shares > 0 && <small>{compactNumber(shares, locale)}</small>}
+                  <Avatar src={p.host_avatar} name={p.host_name} size={34} />
+                  <span>
+                    <strong>
+                      <DisplayName name={p.host_name || p.host_username || ""} />
+                      <VerifiedTick id={data.room.host_id} size={15} />
+                    </strong>
+                    <small>
+                      {/* TikTok shows the LIVE's likes under the host's name, never their coins. */}
+                      <span className="kt-room-host-likes" title={t("Likes")}>
+                        <Heart size={10} fill="currentColor" /> {compactNumber(likes, locale)}
+                      </span>
+                    </small>
+                  </span>
                 </button>
-              </>
-            )}
-          </footer>
-          {error && (
-            <p role="alert" className="kt-room-error">
-              {error}
-            </p>
-          )}
-        </div>
-      </div>
-      <ProfilePreview
-        id={profile}
-        onClose={() => setProfile(null)}
-        onMention={
-          p.comments_enabled
-            ? (handle) => {
-                setMessage((cur) =>
-                  `@${handle} ${cur.replace(/^@[a-z0-9_]+\s*/i, "")}`.slice(0, 500),
-                );
-                messageKey.current = null;
-                // Let the card close before the keyboard opens on the chat input.
-                setTimeout(() => input.current?.focus(), 60);
-              }
-            : undefined
-        }
-        currentRoom={roomId}
-        room={battle?.participants.find((x) => x.user_id === profile)?.room_id ?? null}
-      />
-      <GifterLevelSheet open={sheet === "level"} onClose={() => setSheet("gift")} me={me} />
-      <GifterRulesSheet open={sheet === "rules"} onClose={() => setSheet("gift")} />
-      <Sheet
-        open={sheet === "gift"}
-        onOpenChange={(o) => {
-          setSheet(o ? "gift" : "");
-          if (!o) setGiftTo(null);
-        }}
-        title={t("Send a gift")}
-        className="kt-gift-sheet"
-      >
-        {/* Mounted with the drawer (it unmounts after closing), so the gifts stay in place while
-            the drawer slides away instead of collapsing first. */}
-        {
-          <GiftPanel
-            roomId={roomId}
-            host={data.room.host_id}
-            hostName={p.host_name || p.host_username || ""}
-            hostAvatar={p.host_avatar}
-            hosts={
-              p.is_host
-                ? guestMembers
-                    .filter((m) => m.id !== selfId)
-                    .map((m) => ({
-                      user_id: m.id,
-                      room_id: roomId,
-                      name: m.name,
-                      avatar: m.avatar,
-                      coins: extras.data?.received[m.id] ?? 0,
-                    }))
-                : (battle?.participants.map((h) => ({ ...h, avatar: h.avatar_url ?? null })) ??
-                  (guestMembers.length
-                    ? [hostMember, ...guestMembers]
-                        .filter((m) => m.id !== selfId)
-                        .map((m) => ({
-                          user_id: m.id,
-                          room_id: roomId,
-                          name: m.name,
-                          avatar: m.avatar,
-                          coins: extras.data?.received[m.id] ?? 0,
-                        }))
-                    : []))
-            }
-            initialRecipient={giftTo ?? undefined}
-            onSent={() => {
-              pullBattle.current();
-              void query.refetch({ cancelRefetch: false });
-              if (levelRefresh.current) clearTimeout(levelRefresh.current);
-              levelRefresh.current = setTimeout(
-                () => void cache.invalidateQueries({ queryKey: directoryQuery().queryKey }),
-                5000,
-              );
-            }}
-            me={me}
-            onLevel={() => setSheet("level")}
-            onRules={() => setSheet("rules")}
-            onTap={giftTapped}
-            onFail={(art, message) => {
-              forgetOwnGift(art);
-              setOwnPoints([]);
-              // The drawer may already be closed (its combo moved to the LIVE): say why here.
-              setGiftCombo((c) => {
-                if (!c || c.gift.art_key !== art) return c;
-                if (!comboFailed.current) setError(t(message));
-                comboFailed.current = true;
-                return null;
-              });
-            }}
-            onClose={() => {
-              setSheet("");
-              setGiftTo(null);
-            }}
-            onCombo={(c) => {
-              // TikTok style: the drawer closes at once and the round Combo button waits in
-              // the LIVE's corner for more taps.
-              comboFailed.current = false;
-              setGiftCombo(c);
-              setSheet("");
-              setGiftTo(null);
-            }}
-          />
-        }
-      </Sheet>
-      <Sheet
-        open={sheet === "seats"}
-        onOpenChange={(o) => setSheet(o ? "seats" : "")}
-        title={t(managing ? "Guests" : "Request to join as a guest")}
-        className={managing ? "" : "kt-join-sheet"}
-      >
-        {sheet === "seats" && !p.is_host && p.can_moderate && (
-          <div className="kt-seat-switch" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={seatView === "join"}
-              className={seatView === "join" ? "is-active" : ""}
-              onClick={() => setSeatView("join")}
-            >
-              {t("Join the mic")}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={seatView === "manage"}
-              className={seatView === "manage" ? "is-active" : ""}
-              onClick={() => setSeatView("manage")}
-            >
-              {t("Manage guests")}
-              {pendingRequests > 0 && <em>{pendingRequests}</em>}
-            </button>
-          </div>
-        )}
-        {sheet === "seats" &&
-          (managing ? (
-            <>
+                {showFollow && (
+                  <button
+                    type="button"
+                    className="kt-room-follow"
+                    disabled={followBusy}
+                    onClick={() => void follow()}
+                    aria-label={t(extras.data?.follows_you ? "Follow back" : "Follow")}
+                  >
+                    {followBusy ? (
+                      <LoaderCircle className="spinner" size={14} />
+                    ) : (
+                      <Plus size={15} />
+                    )}
+                    <span>{t(extras.data?.follows_you ? "Follow back" : "Follow")}</span>
+                  </button>
+                )}
+                {!p.is_host && extras.data?.following && (
+                  <span className="kt-room-following" title={t("Following")}>
+                    <Check size={14} />
+                  </span>
+                )}
+              </div>
+              <div className="kt-room-top-end">
+                {/* TikTok's two seats: Top 1 gold and Top 2 silver, a chair while nobody holds it. */}
+                <div className="kt-room-gifters is-seats">
+                  {[0, 1].map((i) => {
+                    const g = giftersHere[i];
+                    return g ? (
+                      <button
+                        key={g.user_id}
+                        type="button"
+                        className={`rank-${i + 1}`}
+                        title={`No. ${i + 1} · ${g.name} · ${g.coins.toLocaleString()}`}
+                        onClick={() => setProfile(g.user_id)}
+                      >
+                        <Avatar src={g.avatar_url} name={g.name} size={32} />
+                        {/* Coins first; a viewer who only liked shows their likes. */}
+                        {g.coins > 0 ? (
+                          <em>{compactNumber(g.coins, locale)}</em>
+                        ) : g.likes > 0 ? (
+                          <em className="is-likes">
+                            <Heart size={7} fill="currentColor" strokeWidth={0} />
+                            {compactNumber(g.likes, locale)}
+                          </em>
+                        ) : null}
+                      </button>
+                    ) : (
+                      <button
+                        key={`seat-${i}`}
+                        type="button"
+                        className={`kt-room-seat rank-${i + 1}`}
+                        aria-label={`${t("Top gifters")} · No. ${i + 1}`}
+                        onClick={() => setSheet("viewers")}
+                      >
+                        <Armchair size={15} strokeWidth={2.2} />
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  className="kt-room-viewers"
+                  onClick={() => setSheet("viewers")}
+                >
+                  <UserRound size={14} />
+                  {compactNumber(data.viewerCount, locale)}
+                </button>
+                <Link to="/live" className="kt-room-icon" aria-label={t("Close")}>
+                  <X size={20} />
+                </Link>
+              </div>
+            </header>
+            <div className="kt-room-title">
+              <span className="kt-live-badge">LIVE</span>
+              <span className="kt-room-title-text">{data.room.title}</span>
+              {activeSeats.length > 0 && (
+                <button type="button" className="kt-room-chip" onClick={() => setSheet("seats")}>
+                  <Mic size={12} /> {activeSeats.length}/{capacity}
+                </button>
+              )}
               <button
                 type="button"
-                className={`kt-team-entry ${p.team?.phase === "active" ? "is-live" : ""}`}
-                onClick={() => setSheet("team")}
+                className="kt-room-chip"
+                aria-pressed={sound}
+                title={t(sound ? "Gift sounds on" : "Gift sounds off")}
+                aria-label={t(sound ? "Gift sounds on" : "Gift sounds off")}
+                onClick={toggleSound}
               >
-                <MatchIcon size={22} />
-                <span>
-                  <strong>{t("Team match")}</strong>
-                  <small>
-                    {t(
-                      p.team?.phase === "active"
-                        ? "A team match is running."
-                        : "Split the mic into two teams and play",
-                    )}
-                  </small>
-                </span>
-                <ChevronRight size={16} className="kt-team-entry-go" />
+                {sound ? <Volume2 size={13} /> : <VolumeX size={13} />}
               </button>
-              <HostSeatPanel
+              {p.is_host && (
+                <button
+                  type="button"
+                  className="kt-room-chip"
+                  title={t("LIVE admins")}
+                  aria-label={t("LIVE admins")}
+                  onClick={() => setSheet("admins")}
+                >
+                  <ShieldCheck size={13} /> {p.admins.length}
+                </button>
+              )}
+              {p.can_moderate && (
+                <button
+                  type="button"
+                  className="kt-room-chip"
+                  title={t("Room controls")}
+                  aria-label={t("Room controls")}
+                  onClick={() => setSheet("settings")}
+                >
+                  <Settings size={13} />
+                </button>
+              )}
+            </div>
+
+            {!battle && p.team && (
+              <TeamMatchBar team={p.team} now={now + offset} onProfile={openProfile} />
+            )}
+            {!battle && p.team && <TeamWinCelebration team={p.team} />}
+            <div className="kt-gift-banners" aria-live="polite">
+              {banners
+                .filter((b) => !sameAsVideo(b))
+                .map((b) => {
+                  const heat = giftHeat((priceOf.get(b.art) ?? 0) * b.count);
+                  return (
+                    <div key={b.key} className="kt-gift-banner" data-heat={heat || undefined}>
+                      <button type="button" onClick={() => setProfile(b.senderId)}>
+                        <Avatar src={b.avatar} name={b.sender} size={26} />
+                      </button>
+                      {/* Name and "sent <gift>" shrink together to stay inside the pill. */}
+                      <FitLine
+                        className="kt-gift-banner-text"
+                        watch={`${b.sender}|${b.name}|${b.to ?? ""}`}
+                      >
+                        <strong>
+                          <DisplayName name={b.sender} />
+                        </strong>
+                        <small>
+                          {t("sent")} {b.name}
+                          {b.to && <GiftTo name={b.to} />}
+                        </small>
+                      </FitLine>
+                      <span className="kt-gift-banner-art">
+                        <GiftArt artKey={b.art} rarity="legendary" animate />
+                      </span>
+                      <b key={b.count} className="kt-gift-combo">
+                        <i>x</i>
+                        {b.count}
+                      </b>
+                      {heat > 0 && <i key={heat} className="kt-heat-flash" aria-hidden="true" />}
+                    </div>
+                  );
+                })}
+              {/* A playing video gift names its sender here, where entrances appear. */}
+              {videoScene && <VideoGiftSender key={videoScene.id} gift={videoScene} />}
+              {/* High-level entrances sit right above the chat, like the newest line of it. */}
+              {entrance && <EntranceBanner key={entrance.id} entrance={entrance} />}
+            </div>
+
+            {scene &&
+              (scene.type === "face" ? (
+                <FaceGiftScene
+                  key={scene.id}
+                  gift={scene}
+                  target={scene.target ?? null}
+                  onDone={nextScene}
+                />
+              ) : scene.type === "video" && videoGift(scene.art) ? (
+                <VideoGiftScene key={scene.id} video={videoGift(scene.art)!} onDone={nextScene} />
+              ) : (
+                <GiftScene key={scene.id} gift={scene} />
+              ))}
+            {levelUp && <LevelUpBanner key={levelUp.id} up={levelUp} />}
+
+            <LikeHearts ref={heartsRef} />
+
+            {giftCombo && <GiftComboButton combo={giftCombo} onTap={comboTap} />}
+
+            {dice && (
+              <DiceLayer
+                key={dice.id}
+                round={dice}
+                hostId={hostMember.id}
+                canRoll={canDice}
+                selfId={selfId}
+                busy={diceBusy}
+                onRoll={rollDice}
+                onResult={onDiceResult}
+                onDone={onDiceDone}
+              />
+            )}
+
+            <KonkanCrowns roomId={roomId} hostId={hostMember.id} />
+            <KonkanLayer roomId={roomId} selfId={selfId} canPlay={canDice} onWin={onKonkanWin} />
+
+            <section
+              ref={chatBox}
+              className={`kt-room-chat ${typing ? "is-open" : ""}`}
+              aria-label={t("Comments")}
+              onScroll={onChatScroll}
+              onTouchStart={onChatHand}
+              onTouchMove={onChatHand}
+              onWheel={onChatHand}
+              onPointerDown={onChatHand}
+              onKeyDown={onChatHand}
+              onClick={onChatTap}
+            >
+              {/* A pinned comment sits right above the chat and stays there while it scrolls. */}
+              {pinned && (
+                <div key={pinned.id + pinned.until} className="kt-room-pin" role="status">
+                  <Avatar src={pinned.avatar} name={pinned.name} size={30} />
+                  <div>
+                    <span className="kt-room-pin-head">
+                      <Pin size={12} /> {t("Pinned")} ·{" "}
+                      <LevelBadge level={pinned.level} userId={pinned.userId} />
+                      {pinned.name}
+                    </span>
+                    <p>{pinned.body}</p>
+                  </div>
+                  {p.can_moderate && (
+                    <button
+                      type="button"
+                      aria-label={t("Unpin")}
+                      title={t("Unpin")}
+                      onClick={() => void control("unpin")}
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                  <i
+                    className="kt-room-pin-time"
+                    style={{ animationDuration: `${Math.max(0, pinnedLeft)}ms` }}
+                  />
+                </div>
+              )}
+              <div className="kt-room-chat-welcome">
+                {t("Welcome to Kurd Tik LIVE! Be kind and respect the community guidelines.")}
+              </div>
+              {chatItems.map((item) =>
+                item.type === "msg" ? (
+                  <div
+                    key={item.key}
+                    className={`kt-room-msg ${p.can_moderate ? "is-tappable" : ""} ${
+                      item.m.user_id !== selfId && mentions(item.m.body, myHandle)
+                        ? "is-mention"
+                        : ""
+                    }`}
+                  >
+                    <button type="button" onClick={() => openProfile(item.m.user_id)}>
+                      <Avatar src={item.m.avatar_url ?? null} name={item.m.name} size={32} />
+                    </button>
+                    <div>
+                      <button
+                        type="button"
+                        className="kt-room-msg-name"
+                        data-fit-row
+                        onClick={() => openMessage(item.m)}
+                      >
+                        <LevelBadge level={item.m.level} userId={item.m.user_id} />
+                        {item.m.user_id === data.room.host_id && (
+                          <span className="kt-room-tag">{t("Host")}</span>
+                        )}
+                        <FitName
+                          name={item.m.name}
+                          className={`kt-room-msg-who ${nameTier(hiddenLevels?.has(item.m.user_id) ? null : item.m.level) ?? ""}`}
+                        />
+                        <VerifiedTick id={item.m.user_id} size={13} />
+                        {item.m.user_id !== data.room.host_id && admins.has(item.m.user_id) && (
+                          <ModIcon />
+                        )}
+                        {topRank.get(item.m.user_id) ? (
+                          <span
+                            className={`kt-gifter-rank is-${topRank.get(item.m.user_id)}`}
+                            title={t("Top gifter")}
+                          >
+                            <Crown size={9} strokeWidth={2.8} />
+                            Top {topRank.get(item.m.user_id)}
+                          </span>
+                        ) : (
+                          (giftCounts[item.m.user_id] ?? 0) > 0 && (
+                            <span
+                              className="kt-room-gifts"
+                              title={`${giftCounts[item.m.user_id]} ${t("gifts")}`}
+                            >
+                              <Gift size={10} strokeWidth={2.6} />
+                              {compactNumber(giftCounts[item.m.user_id] ?? 0, locale)}
+                            </span>
+                          )
+                        )}
+                      </button>
+                      <p
+                        onClick={() => {
+                          // A comment still on its way has no server id to reply to or report.
+                          if (!item.m.id.startsWith("local-")) setMenuFor(item.m);
+                        }}
+                      >
+                        <ChatBody
+                          body={(() => {
+                            const tr = translations[item.m.id];
+                            return tr && typeof tr === "object" && !tr.same ? tr.text : item.m.body;
+                          })()}
+                          me={myHandle}
+                        />
+                      </p>
+                      {(() => {
+                        const tr = translations[item.m.id];
+                        if (!tr) return null;
+                        if (tr === "loading")
+                          return (
+                            <small className="kt-room-tr">
+                              <LoaderCircle className="spinner" size={11} /> {t("Translating…")}
+                            </small>
+                          );
+                        if (tr === "error")
+                          return (
+                            <small className="kt-room-tr is-error">
+                              {t("Translation is unavailable right now.")}
+                            </small>
+                          );
+                        return (
+                          <button
+                            type="button"
+                            className="kt-room-tr"
+                            onClick={() => void translateMessage(item.m)}
+                          >
+                            <Languages size={11} strokeWidth={2.4} />
+                            {t(tr.same ? "Already in your language" : "Translated · Show original")}
+                          </button>
+                        );
+                      })()}
+                      {item.m.user_id !== selfId && mentions(item.m.body, myHandle) && (
+                        <small className="kt-room-to-you">
+                          <Reply size={11} strokeWidth={2.6} /> {t("Replied to you")}
+                        </small>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <FeedRow
+                    key={item.key}
+                    line={item.l}
+                    mod={admins.has(item.l.userId)}
+                    onProfile={openProfile}
+                  />
+                ),
+              )}
+            </section>
+            {unread > 0 && (
+              <button type="button" className="kt-room-newmsg" onClick={toLatest}>
+                <ChevronDown size={14} />
+                {t("New comments")}
+              </button>
+            )}
+
+            {mySeat?.status === "invited" && (
+              <SeatInvitePrompt key={mySeat.id} roomId={roomId} seat={mySeat} />
+            )}
+            {p.is_host && !search.searching && incoming[0] && (
+              <PkIncoming
+                key={incoming[0].id}
+                battle={incoming[0]}
+                selfId={selfId}
+                skew={skew}
+                onProfile={setProfile}
+              />
+            )}
+            {battle && matchPending && !incoming[0] && sheet !== "match" && (
+              <PkMatchIncoming
+                key={`${battle.id}-${battle.match_requested_at}`}
+                battle={battle}
+                selfId={selfId}
+                at={(now || Date.now()) + offset}
+                onProfile={setProfile}
+                onChange={openMatchSetup}
+              />
+            )}
+            {joinAsk && !incoming[0] && !matchPending && (
+              <PkJoinIncoming
+                key={joinAsk.id}
+                invite={joinAsk}
+                skew={skew}
+                onProfile={setProfile}
+              />
+            )}
+            {joinInvite &&
+              !incoming[0] &&
+              !(
+                battle && ["connected", "countdown", "active", "victory_lap"].includes(battle.phase)
+              ) && (
+                <PkJoinIncoming
+                  key={joinInvite.id}
+                  invite={joinInvite}
+                  skew={skew}
+                  onProfile={setProfile}
+                />
+              )}
+
+            <footer className={`kt-room-bar ${typing ? "is-typing" : ""}`}>
+              <form onSubmit={send} className="kt-room-input">
+                <input
+                  ref={input}
+                  value={message}
+                  maxLength={500}
+                  disabled={!p.comments_enabled}
+                  aria-label={t("Comment")}
+                  placeholder={t(
+                    p.comments_enabled ? "Type…" : "Comments are off · tap the screen to like",
+                  )}
+                  onFocus={() => setTyping(true)}
+                  onBlur={() => setTyping(false)}
+                  onChange={(e) => {
+                    setMessage(e.target.value);
+                    messageKey.current = null;
+                  }}
+                />
+                {message.trim() && (
+                  <button
+                    type="submit"
+                    disabled={!p.comments_enabled}
+                    title={t("Send")}
+                    aria-label={t("Send")}
+                    onMouseDown={(ev) => ev.preventDefault()}
+                  >
+                    <Send size={16} />
+                  </button>
+                )}
+              </form>
+              {!typing && (
+                <>
+                  <button
+                    type="button"
+                    className={`kt-room-round kt-room-guests ${mySeat?.status === "active" ? "is-on" : ""}`}
+                    title={t("Guests")}
+                    aria-label={t("Guests")}
+                    onClick={() => setSheet("seats")}
+                  >
+                    <GuestsIcon size={24} />
+                    {manager && pendingRequests > 0 && <em>{pendingRequests}</em>}
+                  </button>
+                  {p.is_host && !inbox.isError ? (
+                    <button
+                      type="button"
+                      className={`kt-room-round kt-room-pk ${search.searching ? "is-on" : ""}`}
+                      title={t("PK Battles")}
+                      aria-label={t("PK Battles")}
+                      onClick={() => setSheet(battle?.phase === "connected" ? "pkadd" : "pk")}
+                    >
+                      <MatchIcon size={24} />
+                      {incoming.length > 0 && <em>{incoming.length}</em>}
+                    </button>
+                  ) : (
+                    !p.is_host && (
+                      <button
+                        type="button"
+                        className="kt-room-round kt-room-gift"
+                        title={t("Gift")}
+                        aria-label={t("Gift")}
+                        onClick={() => setSheet("gift")}
+                      >
+                        <GiftBoxIcon size={25} />
+                      </button>
+                    )
+                  )}
+                  {p.is_host && guestMembers.some((m) => m.id !== selfId) && (
+                    <button
+                      type="button"
+                      className="kt-room-round kt-room-gift"
+                      title={t("Gift your guests")}
+                      aria-label={t("Gift your guests")}
+                      onClick={() => setSheet("gift")}
+                    >
+                      <GiftBoxIcon size={25} />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="kt-room-round kt-room-share"
+                    aria-label={`${t("Share")} · ${shares}`}
+                    title={t("Share")}
+                    onClick={() => void share()}
+                  >
+                    <ShareArrowIcon size={22} />
+                    {shares > 0 && <small>{compactNumber(shares, locale)}</small>}
+                  </button>
+                </>
+              )}
+            </footer>
+            {error && (
+              <p role="alert" className="kt-room-error">
+                {error}
+              </p>
+            )}
+          </div>
+        </div>
+        <ProfilePreview
+          id={profile}
+          onClose={() => setProfile(null)}
+          onMention={
+            p.comments_enabled
+              ? (handle) => {
+                  setMessage((cur) =>
+                    `@${handle} ${cur.replace(/^@[a-z0-9_]+\s*/i, "")}`.slice(0, 500),
+                  );
+                  messageKey.current = null;
+                  // Let the card close before the keyboard opens on the chat input.
+                  setTimeout(() => input.current?.focus(), 60);
+                }
+              : undefined
+          }
+          currentRoom={roomId}
+          room={battle?.participants.find((x) => x.user_id === profile)?.room_id ?? null}
+        />
+        <GifterLevelSheet open={sheet === "level"} onClose={() => setSheet("gift")} me={me} />
+        <GifterRulesSheet open={sheet === "rules"} onClose={() => setSheet("gift")} />
+        <Sheet
+          open={sheet === "gift"}
+          onOpenChange={(o) => {
+            setSheet(o ? "gift" : "");
+            if (!o) setGiftTo(null);
+          }}
+          title={t("Send a gift")}
+          className="kt-gift-sheet"
+        >
+          {/* Mounted with the drawer (it unmounts after closing), so the gifts stay in place while
+            the drawer slides away instead of collapsing first. */}
+          {
+            <GiftPanel
+              roomId={roomId}
+              host={data.room.host_id}
+              hostName={p.host_name || p.host_username || ""}
+              hostAvatar={p.host_avatar}
+              hosts={
+                p.is_host
+                  ? guestMembers
+                      .filter((m) => m.id !== selfId)
+                      .map((m) => ({
+                        user_id: m.id,
+                        room_id: roomId,
+                        name: m.name,
+                        avatar: m.avatar,
+                        coins: extras.data?.received[m.id] ?? 0,
+                      }))
+                  : (battle?.participants.map((h) => ({ ...h, avatar: h.avatar_url ?? null })) ??
+                    (guestMembers.length
+                      ? [hostMember, ...guestMembers]
+                          .filter((m) => m.id !== selfId)
+                          .map((m) => ({
+                            user_id: m.id,
+                            room_id: roomId,
+                            name: m.name,
+                            avatar: m.avatar,
+                            coins: extras.data?.received[m.id] ?? 0,
+                          }))
+                      : []))
+              }
+              initialRecipient={giftTo ?? undefined}
+              onSent={() => {
+                pullBattle.current();
+                void query.refetch({ cancelRefetch: false });
+                if (levelRefresh.current) clearTimeout(levelRefresh.current);
+                levelRefresh.current = setTimeout(
+                  () => void cache.invalidateQueries({ queryKey: directoryQuery().queryKey }),
+                  5000,
+                );
+              }}
+              me={me}
+              onLevel={() => setSheet("level")}
+              onRules={() => setSheet("rules")}
+              onTap={giftTapped}
+              onFail={(art, message) => {
+                forgetOwnGift(art);
+                setOwnPoints([]);
+                // The drawer may already be closed (its combo moved to the LIVE): say why here.
+                setGiftCombo((c) => {
+                  if (!c || c.gift.art_key !== art) return c;
+                  if (!comboFailed.current) setError(t(message));
+                  comboFailed.current = true;
+                  return null;
+                });
+              }}
+              onClose={() => {
+                setSheet("");
+                setGiftTo(null);
+              }}
+              onCombo={(c) => {
+                // TikTok style: the drawer closes at once and the round Combo button waits in
+                // the LIVE's corner for more taps.
+                comboFailed.current = false;
+                setGiftCombo(c);
+                setSheet("");
+                setGiftTo(null);
+              }}
+            />
+          }
+        </Sheet>
+        <Sheet
+          open={sheet === "seats"}
+          onOpenChange={(o) => setSheet(o ? "seats" : "")}
+          title={t(managing ? "Guests" : "Request to join as a guest")}
+          className={managing ? "" : "kt-join-sheet"}
+        >
+          {sheet === "seats" && !p.is_host && p.can_moderate && (
+            <div className="kt-seat-switch" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={seatView === "join"}
+                className={seatView === "join" ? "is-active" : ""}
+                onClick={() => setSeatView("join")}
+              >
+                {t("Join the mic")}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={seatView === "manage"}
+                className={seatView === "manage" ? "is-active" : ""}
+                onClick={() => setSeatView("manage")}
+              >
+                {t("Manage guests")}
+                {pendingRequests > 0 && <em>{pendingRequests}</em>}
+              </button>
+            </div>
+          )}
+          {sheet === "seats" &&
+            (managing ? (
+              <>
+                <button
+                  type="button"
+                  className={`kt-team-entry ${p.team?.phase === "active" ? "is-live" : ""}`}
+                  onClick={() => setSheet("team")}
+                >
+                  <MatchIcon size={22} />
+                  <span>
+                    <strong>{t("Team match")}</strong>
+                    <small>
+                      {t(
+                        p.team?.phase === "active"
+                          ? "A team match is running."
+                          : "Split the mic into two teams and play",
+                      )}
+                    </small>
+                  </span>
+                  <ChevronRight size={16} className="kt-team-entry-go" />
+                </button>
+                <HostSeatPanel
+                  roomId={roomId}
+                  seats={seats}
+                  layout={p.stage_layout}
+                  onLayout={p.is_host ? (l) => void setLayout(l) : undefined}
+                  featured={p.featured_user_id}
+                  onFeature={p.is_host ? (id) => void setFeatured(id) : undefined}
+                  onProfile={(id) => {
+                    setSheet("");
+                    setProfile(id);
+                  }}
+                  onDone={() => setSheet("")}
+                />
+              </>
+            ) : (
+              <ViewerSeatPanel
                 roomId={roomId}
-                seats={seats}
-                layout={p.stage_layout}
-                onLayout={p.is_host ? (l) => void setLayout(l) : undefined}
-                featured={p.featured_user_id}
-                onFeature={p.is_host ? (id) => void setFeatured(id) : undefined}
+                mine={mySeat}
+                active={activeSeats}
+                host={{ name: p.host_name || p.host_username || "", avatar: p.host_avatar }}
+                self={{
+                  name: directory.self.display_name || directory.self.username || "",
+                  avatar: directory.self.avatar_url,
+                }}
+                onDone={() => setSheet("")}
+              />
+            ))}
+        </Sheet>
+        {manager && (
+          <Sheet
+            open={sheet === "team"}
+            onOpenChange={(o) => setSheet(o ? "team" : "")}
+            title={t("Team match")}
+          >
+            {sheet === "team" && (
+              <TeamMatchPanel
+                roomId={roomId}
+                host={hostMember}
+                guests={guestMembers}
+                team={p.team ?? null}
+                onDone={() => setSheet("")}
+              />
+            )}
+          </Sheet>
+        )}
+        {p.is_host && (
+          <Sheet
+            open={sheet === "pk"}
+            onOpenChange={(o) => setSheet(o ? "pk" : "")}
+            title={t("PK Battles")}
+          >
+            {sheet === "pk" && (
+              <PkPanel
+                roomId={roomId}
+                selfId={selfId}
+                inbox={inbox.data}
+                search={search}
                 onProfile={(id) => {
                   setSheet("");
                   setProfile(id);
                 }}
-                onDone={() => setSheet("")}
               />
-            </>
-          ) : (
-            <ViewerSeatPanel
-              roomId={roomId}
-              mine={mySeat}
-              active={activeSeats}
-              host={{ name: p.host_name || p.host_username || "", avatar: p.host_avatar }}
-              self={{
-                name: directory.self.display_name || directory.self.username || "",
-                avatar: directory.self.avatar_url,
-              }}
-              onDone={() => setSheet("")}
-            />
-          ))}
-      </Sheet>
-      {manager && (
+            )}
+          </Sheet>
+        )}
+        {p.is_host && battle?.phase === "connected" && (
+          <Sheet
+            open={sheet === "match"}
+            onOpenChange={(o) => setSheet(o ? "match" : "")}
+            title={t("Start a match")}
+          >
+            {sheet === "match" && (
+              <PkMatchSetup
+                battle={battle}
+                selfId={selfId}
+                initial={matchDraft}
+                onSent={() => setSheet("")}
+              />
+            )}
+          </Sheet>
+        )}
+        {p.is_host && battle && (
+          <Sheet
+            open={sheet === "pkadd"}
+            onOpenChange={(o) => setSheet(o ? "pkadd" : "")}
+            title={t("Add host")}
+          >
+            {sheet === "pkadd" && (
+              <PkPanel
+                roomId={roomId}
+                selfId={selfId}
+                inbox={inbox.data}
+                search={search}
+                addTo={battle}
+                onProfile={(id) => {
+                  setSheet("");
+                  setProfile(id);
+                }}
+              />
+            )}
+          </Sheet>
+        )}
         <Sheet
-          open={sheet === "team"}
-          onOpenChange={(o) => setSheet(o ? "team" : "")}
-          title={t("Team match")}
+          open={sheet === "settings"}
+          onOpenChange={(o) => setSheet(o ? "settings" : "")}
+          title={t("Room controls")}
         >
-          {sheet === "team" && (
-            <TeamMatchPanel
+          {sheet === "settings" && (
+            <RoomSettings
               roomId={roomId}
-              host={hostMember}
-              guests={guestMembers}
-              team={p.team ?? null}
-              onDone={() => setSheet("")}
-            />
-          )}
-        </Sheet>
-      )}
-      {p.is_host && (
-        <Sheet
-          open={sheet === "pk"}
-          onOpenChange={(o) => setSheet(o ? "pk" : "")}
-          title={t("PK Battles")}
-        >
-          {sheet === "pk" && (
-            <PkPanel
-              roomId={roomId}
+              isHost={p.is_host}
+              onAir={Boolean(publishing)}
+              opponent={
+                battle
+                  ? (battle.participants.find((x) => x.room_id !== roomId)?.name ?? null)
+                  : null
+              }
+              opponentMuted={p.opponent_muted}
+              keywords={p.keyword_filters}
+              enabled={p.comments_enabled}
               selfId={selfId}
-              inbox={inbox.data}
-              search={search}
-              onProfile={(id) => {
-                setSheet("");
-                setProfile(id);
-              }}
-            />
-          )}
-        </Sheet>
-      )}
-      {p.is_host && battle?.phase === "connected" && (
-        <Sheet
-          open={sheet === "match"}
-          onOpenChange={(o) => setSheet(o ? "match" : "")}
-          title={t("Start a match")}
-        >
-          {sheet === "match" && (
-            <PkMatchSetup
-              battle={battle}
-              selfId={selfId}
-              initial={matchDraft}
-              onSent={() => setSheet("")}
-            />
-          )}
-        </Sheet>
-      )}
-      {p.is_host && battle && (
-        <Sheet
-          open={sheet === "pkadd"}
-          onOpenChange={(o) => setSheet(o ? "pkadd" : "")}
-          title={t("Add host")}
-        >
-          {sheet === "pkadd" && (
-            <PkPanel
-              roomId={roomId}
-              selfId={selfId}
-              inbox={inbox.data}
-              search={search}
-              addTo={battle}
-              onProfile={(id) => {
-                setSheet("");
-                setProfile(id);
-              }}
-            />
-          )}
-        </Sheet>
-      )}
-      <Sheet
-        open={sheet === "settings"}
-        onOpenChange={(o) => setSheet(o ? "settings" : "")}
-        title={t("Room controls")}
-      >
-        {sheet === "settings" && (
-          <RoomSettings
-            roomId={roomId}
-            isHost={p.is_host}
-            onAir={Boolean(publishing)}
-            opponent={
-              battle ? (battle.participants.find((x) => x.room_id !== roomId)?.name ?? null) : null
-            }
-            opponentMuted={p.opponent_muted}
-            keywords={p.keyword_filters}
-            enabled={p.comments_enabled}
-            selfId={selfId}
-            background={p.background_url}
-            onDone={() => void query.refetch()}
-            onViewers={() => setSheet("viewers")}
-            {...(p.is_host
-              ? {
-                  onDice: () => {
-                    setSheet("");
-                    rollDice();
-                  },
-                  onKonkan: () => {
-                    setSheet("");
-                    window.dispatchEvent(new Event(KONKAN_OPEN));
-                  },
-                }
-              : {})}
-            onLeavePk={
-              p.is_host &&
-              battle &&
-              (["connected", "victory_lap"].includes(battle.phase) ||
-                (battle.participants.length > 2 && ["countdown", "active"].includes(battle.phase)))
-                ? async () => {
-                    await authenticatedApi("pk-battles", {
-                      action: "disconnect",
-                      battleId: battle.id,
-                    });
-                    setSheet("");
-                    await Promise.all([
-                      cache.invalidateQueries({ queryKey: ["community-room"] }),
-                      cache.invalidateQueries({ queryKey: ["community-inbox"] }),
-                    ]);
-                  }
-                : undefined
-            }
-          />
-        )}
-      </Sheet>
-      <Sheet
-        open={sheet === "seat"}
-        onOpenChange={(o) => setSheet(o ? "seat" : "")}
-        title={t("My seat")}
-      >
-        {sheet === "seat" && (
-          <RoomSettings
-            roomId={roomId}
-            isHost={false}
-            onAir={Boolean(publishing)}
-            opponent={null}
-            opponentMuted={false}
-            keywords={[]}
-            enabled={p.comments_enabled}
-            selfId={selfId}
-            background={mySeat?.background ?? null}
-            onDone={() => {
-              void query.refetch();
-              void extras.refetch();
-            }}
-            onViewers={() => setSheet("viewers")}
-            onDice={() => {
-              setSheet("");
-              rollDice();
-            }}
-            onKonkan={() => {
-              setSheet("");
-              window.dispatchEvent(new Event(KONKAN_OPEN));
-            }}
-            seatOnly
-            onLeaveSeat={
-              mySeat?.status === "active"
-                ? async () => {
-                    await seatAction(roomId, "leave");
-                    setSheet("");
-                    await cache.invalidateQueries({ queryKey: ["community-room", roomId] });
-                    void extras.refetch();
-                  }
-                : undefined
-            }
-          />
-        )}
-      </Sheet>
-      <Sheet
-        open={sheet === "viewers"}
-        onOpenChange={(o) => setSheet(o ? "viewers" : "")}
-        title={`${t("Viewer ranking")} · ${compactNumber(data.viewerCount, locale)}`}
-      >
-        {sheet === "viewers" && (
-          <ViewerList
-            roomId={roomId}
-            selfId={selfId}
-            onSelect={(id) => {
-              setSheet("");
-              openProfile(id);
-            }}
-          />
-        )}
-      </Sheet>
-      <Sheet
-        open={Boolean(pointsFor)}
-        onOpenChange={(o) => !o && setPointsFor(null)}
-        title={t("Gifts to {name}").replace(
-          "{name}",
-          guestMembers.find((g) => g.id === pointsFor)?.name ?? hostMember.name,
-        )}
-      >
-        {pointsFor && (
-          <GifterList
-            roomId={roomId}
-            userId={pointsFor}
-            selfId={selfId}
-            onSelect={(id) => {
-              setPointsFor(null);
-              openProfile(id);
-            }}
-          />
-        )}
-      </Sheet>
-      <Sheet
-        open={Boolean(teamFor && battle)}
-        onOpenChange={(o) => !o && setTeamFor(null)}
-        title={
-          !battle || !teamFor
-            ? t("Team contributors")
-            : battle.participants.some((x) => x.room_id === roomId && teamFor.includes(x.user_id))
-              ? t("Your team's contributors")
-              : t("Opponent team's contributors")
-        }
-        className="kt-contrib-sheet"
-      >
-        {teamFor && battle && (
-          <TeamContributors
-            key={teamFor.join()}
-            battle={battle}
-            hosts={teamFor}
-            roomId={roomId}
-            ownGuests={guestMembers}
-            selfId={selfId}
-            onSelect={(id) => {
-              setTeamFor(null);
-              openProfile(id);
-            }}
-          />
-        )}
-      </Sheet>
-      <Sheet
-        open={Boolean(menuFor)}
-        onOpenChange={(o) => !o && setMenuFor(null)}
-        title={t("Comment")}
-        className="kt-cmenu-sheet"
-      >
-        {menuFor && (
-          <CommentMenu
-            key={menuFor.id}
-            message={menuFor}
-            roomId={roomId}
-            own={menuFor.user_id === selfId}
-            canReply={p.comments_enabled && menuFor.user_id !== selfId && Boolean(menuFor.username)}
-            canSend={p.comments_enabled}
-            canManage={p.can_moderate}
-            translated={(() => {
-              const tr = translations[menuFor.id];
-              return Boolean(tr && typeof tr === "object");
-            })()}
-            onReply={() => {
-              const m = menuFor;
-              setMenuFor(null);
-              // Let the sheet close before the keyboard opens on the chat input.
-              setTimeout(() => replyTo(m), 60);
-            }}
-            onTranslate={() => {
-              void translateMessage(menuFor);
-              setMenuFor(null);
-            }}
-            onSendCopy={() => sendCopy(menuFor)}
-            onManage={() => {
-              const m = menuFor;
-              setMenuFor(null);
-              openMessage(m);
-            }}
-            onClose={() => setMenuFor(null)}
-          />
-        )}
-      </Sheet>
-      <Sheet
-        open={Boolean(actionsFor)}
-        onOpenChange={(o) => !o && setActionsFor(null)}
-        title={t(actionsFor?.message ? "Comment" : "Manage viewer")}
-      >
-        {actionsFor && (
-          <UserActions
-            roomId={roomId}
-            userId={actionsFor.userId}
-            isHost={p.is_host}
-            isAdmin={admins.has(actionsFor.userId)}
-            seat={seats.find((s) => s.user_id === actionsFor.userId)}
-            featured={p.featured_user_id === actionsFor.userId}
-            message={actionsFor.message}
-            limited={Boolean(actionsFor.limited)}
-            onProfile={() => {
-              setProfile(actionsFor.userId);
-              setActionsFor(null);
-            }}
-            onDone={(note) => {
-              setActionsFor(null);
-              if (note) setError(note);
-              void query.refetch();
-              void cache.invalidateQueries({ queryKey: ["community-room", roomId] });
-            }}
-          />
-        )}
-      </Sheet>
-      {p.is_host && (
-        <Sheet
-          open={sheet === "admins"}
-          onOpenChange={(o) => setSheet(o ? "admins" : "")}
-          title={t("LIVE admins")}
-        >
-          {sheet === "admins" && (
-            <AdminsPanel
-              roomId={roomId}
-              selfId={selfId}
-              onProfile={(id) => {
-                setSheet("");
-                setProfile(id);
-              }}
-            />
-          )}
-        </Sheet>
-      )}
-      {blocked && !dismissOnly.current && (
-        <div
-          className="kt-leave"
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby="kt-leave-title"
-        >
-          <div className="kt-leave-card">
-            <h3 id="kt-leave-title">{t(p.is_host ? "Leave your LIVE?" : "Leave the stage?")}</h3>
-            <p>
-              {t(
-                p.is_host
-                  ? "Your LIVE is still on. If you leave, it ends for everyone watching."
-                  : "You are on the mic. If you leave, you also leave your seat.",
-              )}
-            </p>
-            <button
-              type="button"
-              className="is-stay"
-              autoFocus
-              disabled={leaving}
-              onClick={() => leave.reset()}
-            >
-              {t("Stay in LIVE")}
-            </button>
-            <button
-              type="button"
-              className="is-leave"
-              disabled={leaving}
-              aria-busy={leaving}
-              onClick={() => {
-                if (p.is_host) {
-                  // The host lands on this LIVE's report once the LIVE has ended (at most 4s:
-                  // the server ends it anyway when the host is gone).
-                  setLeaving(true);
-                  const ended = authenticatedApi("live/interactions", {
-                    op: "end_room",
-                    roomId,
-                  }).catch(() => {});
-                  void Promise.race([ended, new Promise((r) => setTimeout(r, 4000))]).finally(
-                    () => {
-                      ending.current = true;
-                      leave.reset();
-                      void navigate({ to: "/live-report/$roomId", params: { roomId } });
+              background={p.background_url}
+              onDone={() => void query.refetch()}
+              onViewers={() => setSheet("viewers")}
+              {...(p.is_host
+                ? {
+                    onDice: () => {
+                      setSheet("");
+                      rollDice();
                     },
-                  );
-                } else {
-                  // A guest leaves at once; the seat is given back in the background.
-                  ending.current = true;
-                  void seatAction(roomId, "leave").catch(() => {});
-                  leave.proceed();
-                }
+                    onKonkan: () => {
+                      setSheet("");
+                      window.dispatchEvent(new Event(KONKAN_OPEN));
+                    },
+                  }
+                : {})}
+              onLeavePk={
+                p.is_host &&
+                battle &&
+                (["connected", "victory_lap"].includes(battle.phase) ||
+                  (battle.participants.length > 2 &&
+                    ["countdown", "active"].includes(battle.phase)))
+                  ? async () => {
+                      await authenticatedApi("pk-battles", {
+                        action: "disconnect",
+                        battleId: battle.id,
+                      });
+                      setSheet("");
+                      await Promise.all([
+                        cache.invalidateQueries({ queryKey: ["community-room"] }),
+                        cache.invalidateQueries({ queryKey: ["community-inbox"] }),
+                      ]);
+                    }
+                  : undefined
+              }
+            />
+          )}
+        </Sheet>
+        <Sheet
+          open={sheet === "seat"}
+          onOpenChange={(o) => setSheet(o ? "seat" : "")}
+          title={t("My seat")}
+        >
+          {sheet === "seat" && (
+            <RoomSettings
+              roomId={roomId}
+              isHost={false}
+              onAir={Boolean(publishing)}
+              opponent={null}
+              opponentMuted={false}
+              keywords={[]}
+              enabled={p.comments_enabled}
+              selfId={selfId}
+              background={mySeat?.background ?? null}
+              onDone={() => {
+                void query.refetch();
+                void extras.refetch();
               }}
-            >
-              {leaving ? (
-                <span className="kt-leave-spin" aria-hidden="true" />
-              ) : (
-                t(p.is_host ? "End LIVE and leave" : "Leave")
-              )}
-            </button>
+              onViewers={() => setSheet("viewers")}
+              onDice={() => {
+                setSheet("");
+                rollDice();
+              }}
+              onKonkan={() => {
+                setSheet("");
+                window.dispatchEvent(new Event(KONKAN_OPEN));
+              }}
+              seatOnly
+              onLeaveSeat={
+                mySeat?.status === "active"
+                  ? async () => {
+                      await seatAction(roomId, "leave");
+                      setSheet("");
+                      await cache.invalidateQueries({ queryKey: ["community-room", roomId] });
+                      void extras.refetch();
+                    }
+                  : undefined
+              }
+            />
+          )}
+        </Sheet>
+        <Sheet
+          open={sheet === "viewers"}
+          onOpenChange={(o) => setSheet(o ? "viewers" : "")}
+          title={`${t("Viewer ranking")} · ${compactNumber(data.viewerCount, locale)}`}
+        >
+          {sheet === "viewers" && (
+            <ViewerList
+              roomId={roomId}
+              selfId={selfId}
+              onSelect={(id) => {
+                setSheet("");
+                openProfile(id);
+              }}
+            />
+          )}
+        </Sheet>
+        <Sheet
+          open={Boolean(pointsFor)}
+          onOpenChange={(o) => !o && setPointsFor(null)}
+          title={t("Gifts to {name}").replace(
+            "{name}",
+            guestMembers.find((g) => g.id === pointsFor)?.name ?? hostMember.name,
+          )}
+        >
+          {pointsFor && (
+            <GifterList
+              roomId={roomId}
+              userId={pointsFor}
+              selfId={selfId}
+              onSelect={(id) => {
+                setPointsFor(null);
+                openProfile(id);
+              }}
+            />
+          )}
+        </Sheet>
+        <Sheet
+          open={Boolean(teamFor && battle)}
+          onOpenChange={(o) => !o && setTeamFor(null)}
+          title={
+            !battle || !teamFor
+              ? t("Team contributors")
+              : battle.participants.some((x) => x.room_id === roomId && teamFor.includes(x.user_id))
+                ? t("Your team's contributors")
+                : t("Opponent team's contributors")
+          }
+          className="kt-contrib-sheet"
+        >
+          {teamFor && battle && (
+            <TeamContributors
+              key={teamFor.join()}
+              battle={battle}
+              hosts={teamFor}
+              roomId={roomId}
+              ownGuests={guestMembers}
+              selfId={selfId}
+              onSelect={(id) => {
+                setTeamFor(null);
+                openProfile(id);
+              }}
+            />
+          )}
+        </Sheet>
+        <Sheet
+          open={Boolean(menuFor)}
+          onOpenChange={(o) => !o && setMenuFor(null)}
+          title={t("Comment")}
+          className="kt-cmenu-sheet"
+        >
+          {menuFor && (
+            <CommentMenu
+              key={menuFor.id}
+              message={menuFor}
+              roomId={roomId}
+              own={menuFor.user_id === selfId}
+              canReply={
+                p.comments_enabled && menuFor.user_id !== selfId && Boolean(menuFor.username)
+              }
+              canSend={p.comments_enabled}
+              canManage={p.can_moderate}
+              translated={(() => {
+                const tr = translations[menuFor.id];
+                return Boolean(tr && typeof tr === "object");
+              })()}
+              onReply={() => {
+                const m = menuFor;
+                setMenuFor(null);
+                // Let the sheet close before the keyboard opens on the chat input.
+                setTimeout(() => replyTo(m), 60);
+              }}
+              onTranslate={() => {
+                void translateMessage(menuFor);
+                setMenuFor(null);
+              }}
+              onSendCopy={() => sendCopy(menuFor)}
+              onManage={() => {
+                const m = menuFor;
+                setMenuFor(null);
+                openMessage(m);
+              }}
+              onClose={() => setMenuFor(null)}
+            />
+          )}
+        </Sheet>
+        <Sheet
+          open={Boolean(actionsFor)}
+          onOpenChange={(o) => !o && setActionsFor(null)}
+          title={t(actionsFor?.message ? "Comment" : "Manage viewer")}
+        >
+          {actionsFor && (
+            <UserActions
+              roomId={roomId}
+              userId={actionsFor.userId}
+              isHost={p.is_host}
+              isAdmin={admins.has(actionsFor.userId)}
+              seat={seats.find((s) => s.user_id === actionsFor.userId)}
+              featured={p.featured_user_id === actionsFor.userId}
+              message={actionsFor.message}
+              limited={Boolean(actionsFor.limited)}
+              onProfile={() => {
+                setProfile(actionsFor.userId);
+                setActionsFor(null);
+              }}
+              onDone={(note) => {
+                setActionsFor(null);
+                if (note) setError(note);
+                void query.refetch();
+                void cache.invalidateQueries({ queryKey: ["community-room", roomId] });
+              }}
+            />
+          )}
+        </Sheet>
+        {p.is_host && (
+          <Sheet
+            open={sheet === "admins"}
+            onOpenChange={(o) => setSheet(o ? "admins" : "")}
+            title={t("LIVE admins")}
+          >
+            {sheet === "admins" && (
+              <AdminsPanel
+                roomId={roomId}
+                selfId={selfId}
+                onProfile={(id) => {
+                  setSheet("");
+                  setProfile(id);
+                }}
+              />
+            )}
+          </Sheet>
+        )}
+        {blocked && !dismissOnly.current && (
+          <div
+            className="kt-leave"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="kt-leave-title"
+          >
+            <div className="kt-leave-card">
+              <h3 id="kt-leave-title">{t(p.is_host ? "Leave your LIVE?" : "Leave the stage?")}</h3>
+              <p>
+                {t(
+                  p.is_host
+                    ? "Your LIVE is still on. If you leave, it ends for everyone watching."
+                    : "You are on the mic. If you leave, you also leave your seat.",
+                )}
+              </p>
+              <button
+                type="button"
+                className="is-stay"
+                autoFocus
+                disabled={leaving}
+                onClick={() => leave.reset()}
+              >
+                {t("Stay in LIVE")}
+              </button>
+              <button
+                type="button"
+                className="is-leave"
+                disabled={leaving}
+                aria-busy={leaving}
+                onClick={() => {
+                  if (p.is_host) {
+                    // The host lands on this LIVE's report once the LIVE has ended (at most 4s:
+                    // the server ends it anyway when the host is gone).
+                    setLeaving(true);
+                    const ended = authenticatedApi("live/interactions", {
+                      op: "end_room",
+                      roomId,
+                    }).catch(() => {});
+                    void Promise.race([ended, new Promise((r) => setTimeout(r, 4000))]).finally(
+                      () => {
+                        ending.current = true;
+                        leave.reset();
+                        void navigate({ to: "/live-report/$roomId", params: { roomId } });
+                      },
+                    );
+                  } else {
+                    // A guest leaves at once; the seat is given back in the background.
+                    ending.current = true;
+                    void seatAction(roomId, "leave").catch(() => {});
+                    leave.proceed();
+                  }
+                }}
+              >
+                {leaving ? (
+                  <span className="kt-leave-spin" aria-hidden="true" />
+                ) : (
+                  t(p.is_host ? "End LIVE and leave" : "Leave")
+                )}
+              </button>
+            </div>
           </div>
-        </div>
-      )}
-    </UserShell>
+        )}
+        <RoomLayer
+          stack={layer}
+          onBack={() => setLayer((cur) => cur.slice(0, -1))}
+          onClose={() => setLayer([])}
+        />
+      </UserShell>
+    </RoomLayerContext.Provider>
   );
 }
 

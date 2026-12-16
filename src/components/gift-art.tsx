@@ -31,6 +31,7 @@ const art: Record<string, Draw> = {
   big_beard: faceIcon("beard_icon", 4, 4, 56, 56),
   jamana: faceIcon("jamana", 4, 8, 56, 44),
   angel_halo: faceIcon("halo_icon", 4, 4, 56, 56),
+  magic_kiss: faceIcon("magic_kiss_icon", 2, 2, 60, 60),
   gift: (id) => (
     <>
       <defs>

@@ -2,14 +2,17 @@ import { useEffect, useId, useRef } from "react";
 import type { FaceLandmarker } from "@mediapipe/tasks-vision";
 import {
   FACE_GIFT_MS,
+  MAGIC_KISS,
   blendFace,
   faceFromLandmarks,
   guessFace,
   headAnchor,
+  magicKissStep,
   mapVideoPoint,
   swingStep,
   type Face,
 } from "@/lib/face-gifts";
+import { useI18n } from "@/lib/i18n";
 import { loadFaceLandmarker, nextStamp } from "@/lib/face-track";
 import { playGiftSound } from "@/lib/gift-sound";
 import { FACE_ART, FACE_ART_BOX } from "./face-gift-art";
@@ -40,6 +43,8 @@ function findTile(root: HTMLElement, target: string | null | undefined): HTMLEle
 const BURST = [0, 50, 100, 150, 200, 250, 300];
 const SPARKS = [0, 1, 2, 3, 4, 5];
 const PETALS = [0, 1, 2, 3, 4, 5, 6, 7];
+const RING = [0, 36, 72, 108, 144, 180, 216, 252, 288, 324];
+const TRAIL = [0, 1, 2, 3, 4];
 
 /** Writes the face as CSS variables (px relative to the scene) for the gift's own CSS to use. */
 function writeFace(el: HTMLElement, f: Face, box: DOMRect, swing: number) {
@@ -82,6 +87,7 @@ function writeFace(el: HTMLElement, f: Face, box: DOMRect, swing: number) {
   num("--jaw", f.jaw);
   num("--smile", f.smile);
   num("--blink", f.blink);
+  num("--pucker", f.pucker);
   el.style.setProperty("--rot", `${((f.roll * 180) / Math.PI).toFixed(1)}deg`);
   el.style.setProperty("--swing", `${swing.toFixed(1)}deg`);
 }
@@ -104,15 +110,18 @@ export function FaceGiftScene({
   target?: string | null;
   onDone: () => void;
 }) {
+  const { t } = useI18n();
   const root = useRef<HTMLDivElement>(null);
   const done = useRef(onDone);
   done.current = onDone;
+  const magic = gift.art === "magic_kiss";
 
   useEffect(() => {
     playGiftSound(gift.art, "epic");
-    const timer = setTimeout(() => done.current(), FACE_GIFT_MS);
+    // Magic Kiss ends itself (sooner after a kiss back); this is only its safety net.
+    const timer = setTimeout(() => done.current(), magic ? MAGIC_KISS.maxMs : FACE_GIFT_MS);
     return () => clearTimeout(timer);
-  }, [gift.id, gift.art]);
+  }, [gift.id, gift.art, magic]);
 
   useEffect(() => {
     const el = root.current;
@@ -129,6 +138,8 @@ export function FaceGiftScene({
     let prevX = 0;
     let swing = { angle: 0, speed: 0 };
     let openSince = 0;
+    const kiss = { puckerSince: 0, backAt: 0 };
+    let ended = false;
     const started = performance.now();
     const tile = findTile(el, target);
     const videoOf = () =>
@@ -185,6 +196,19 @@ export function FaceGiftScene({
       el.toggleAttribute("data-mouth-open", open);
       if (open && now - openSince > 220 && now - started > 1600) el.setAttribute("data-drop", "");
       el.toggleAttribute("data-smile", cur.smile > 0.45);
+      if (magic) {
+        // Kiss back: only a face really seen right now counts, never the picture fallback.
+        const live = !!seen && now - seenAt < 600;
+        const k = magicKissStep(kiss, now - started, live ? (seen?.pucker ?? 0) : 0, live);
+        el.dataset["phase"] = k.phase;
+        el.toggleAttribute("data-live", live);
+        el.toggleAttribute("data-fade", k.fading);
+        if (k.kissedBack) playGiftSound("magic_kiss_back", "legendary");
+        if (k.done && !ended) {
+          ended = true;
+          done.current();
+        }
+      }
       el.dataset["ready"] = "";
       raf = requestAnimationFrame(frame);
     };
@@ -193,7 +217,7 @@ export function FaceGiftScene({
       alive = false;
       cancelAnimationFrame(raf);
     };
-  }, [gift.id, target]);
+  }, [gift.id, target, magic]);
 
   const art = gift.art;
   return (
@@ -201,7 +225,55 @@ export function FaceGiftScene({
       <span className="sr-only">
         {gift.sender} · {gift.name}
       </span>
-      {art === "kiss_heart" ? (
+      {art === "magic_kiss" ? (
+        <>
+          {(["is-l", "is-r"] as const).map((side) => (
+            <div key={side} className={`kt-fx kt-fx-blush ${side}`} aria-hidden="true">
+              <i />
+            </div>
+          ))}
+          <div className="kt-fx kt-fx-mkiss">
+            <Art name="kiss_mark" className="kt-fx-mk-mark" />
+            <span className="kt-fx-mk-glints" aria-hidden="true">
+              {SPARKS.slice(0, 3).map((i) => (
+                <i key={i} style={{ ["--i" as string]: i }} />
+              ))}
+            </span>
+            <span className="kt-fx-mk-burst" aria-hidden="true">
+              {BURST.map((a) => (
+                <i key={a} style={{ ["--a" as string]: `${a}deg` }} />
+              ))}
+            </span>
+            <div className="kt-fx-mk-lips">
+              <span className="kt-fx-mk-trail" aria-hidden="true">
+                {TRAIL.map((i) => (
+                  <i key={i} style={{ ["--i" as string]: i }} />
+                ))}
+              </span>
+              <div className="kt-fx-mk-bob">
+                <Art name="magic_lips" />
+              </div>
+            </div>
+          </div>
+          <div className="kt-fx kt-fx-mk-mouth">
+            <span className="kt-fx-mk-ring" aria-hidden="true">
+              {RING.map((a) => (
+                <i key={a} style={{ ["--a" as string]: `${a}deg` }} />
+              ))}
+            </span>
+            <div className="kt-fx-mk-big">
+              <Art name="magic_heart" />
+            </div>
+          </div>
+          <div className="kt-fx kt-fx-mk-chin">
+            <span className="kt-fx-mk-hint">
+              <Art name="magic_lips" />
+              {t("Kiss back!")}
+            </span>
+            <span className="kt-fx-mk-done">{t("Kissed back!")}</span>
+          </div>
+        </>
+      ) : art === "kiss_heart" ? (
         <div className="kt-fx kt-fx-kiss">
           <Art name="kiss_mark" className="kt-fx-lipmark" />
           <span className="kt-fx-burst" aria-hidden="true">

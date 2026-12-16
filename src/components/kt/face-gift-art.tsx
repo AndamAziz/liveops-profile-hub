@@ -2,11 +2,115 @@ import type { ReactNode } from "react";
 
 /**
  * Original drawings for the face gifts (Kiss Heart, Cool Glasses, Top Hat, Flower Crown,
- * Royal Crown, Heart Eyes, Cat Face, Tango Rose, Big Beard, Jamana, Angel Halo). Each one is drawn in its own viewBox and used twice: small in the gift panel
+ * Royal Crown, Heart Eyes, Cat Face, Tango Rose, Big Beard, Jamana, Angel Halo, Magic Kiss). Each one is drawn in its own viewBox and used twice: small in the gift panel
  * (GiftArt) and large on the LIVE, where FaceGiftScene puts it on the person's face.
  * `id` makes gradient ids unique per copy on the page.
  */
 type Id = (name: string) => string;
+
+/** Magic Kiss: glossy red lips with a gold sparkle. */
+export function magicLipsArt(id: Id): ReactNode {
+  return (
+    <>
+      <defs>
+        <linearGradient id={id("ml-up")} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ff5c8a" />
+          <stop offset="1" stopColor="#d1003a" />
+        </linearGradient>
+        <radialGradient id={id("ml-lo")} cx=".45" cy=".3" r=".8">
+          <stop offset="0" stopColor="#ff7aa3" />
+          <stop offset=".55" stopColor="#e3104c" />
+          <stop offset="1" stopColor="#a8002c" />
+        </radialGradient>
+      </defs>
+      <path
+        d="M8 40C20 30 34 14 48 16c6 1 10 6 12 8 2-2 6-7 12-8 14-2 28 14 40 24-16 2-34 4-52 3-18 1-36-1-52-3Z"
+        fill={`url(#${id("ml-up")})`}
+      />
+      <path
+        d="M8 42c16 4 34 5 52 4 18 1 36 0 52-4-8 18-28 30-52 30S16 60 8 42Z"
+        fill={`url(#${id("ml-lo")})`}
+      />
+      <path
+        d="M10 41c30 5 70 5 100 0"
+        stroke="#6e0019"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        fill="none"
+        opacity=".7"
+      />
+      <ellipse cx="50" cy="58" rx="15" ry="4.2" fill="#fff" opacity=".55" />
+      <ellipse cx="72" cy="61" rx="5" ry="2" fill="#fff" opacity=".4" />
+      <ellipse
+        cx="40"
+        cy="25"
+        rx="8"
+        ry="2.6"
+        fill="#fff"
+        opacity=".45"
+        transform="rotate(-18 40 25)"
+      />
+      <path d="M102 6l2.6 7.4L112 16l-7.4 2.6L102 26l-2.6-7.4L92 16l7.4-2.6Z" fill="#ffe27a" />
+      <path d="M14 58l1.6 4.4L20 64l-4.4 1.6L14 70l-1.6-4.4L8 64l4.4-1.6Z" fill="#fff3b8" />
+    </>
+  );
+}
+
+/** Magic Kiss: the big glossy heart that bursts out when the person kisses back. */
+export function magicHeartArt(id: Id): ReactNode {
+  return (
+    <>
+      <defs>
+        <radialGradient id={id("mh-b")} cx=".35" cy=".28" r=".9">
+          <stop offset="0" stopColor="#ff9dbb" />
+          <stop offset=".45" stopColor="#ff2f66" />
+          <stop offset="1" stopColor="#b3002e" />
+        </radialGradient>
+      </defs>
+      <path
+        d="M62 106C24 82 6 60 8 36 10 16 26 5 42 7c10 1 17 7 20 14 3-7 10-13 20-14 16-2 32 9 34 29 2 24-16 46-54 70Z"
+        fill={`url(#${id("mh-b")})`}
+        stroke="#ffd36b"
+        strokeWidth="3.5"
+      />
+      <ellipse
+        cx="34"
+        cy="28"
+        rx="13"
+        ry="6.5"
+        fill="#fff"
+        opacity=".6"
+        transform="rotate(-32 34 28)"
+      />
+      <circle cx="23" cy="42" r="3" fill="#fff" opacity=".55" />
+      <g transform="translate(32 44) scale(.5)">{magicLipsArt((n) => id(`l${n}`))}</g>
+    </>
+  );
+}
+
+/** The Magic Kiss tile: glossy lips on a pink glow with gold sparkles. */
+export function magicKissIconArt(id: Id): ReactNode {
+  return (
+    <>
+      <defs>
+        <radialGradient id={id("mi-g")} cx=".5" cy=".5" r=".5">
+          <stop offset="0" stopColor="#ff8fc0" stopOpacity=".9" />
+          <stop offset=".6" stopColor="#ff4f8b" stopOpacity=".35" />
+          <stop offset="1" stopColor="#ff4f8b" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <circle cx="50" cy="50" r="48" fill={`url(#${id("mi-g")})`} />
+      <path
+        d="M50 84C26 68 14 54 15 38c1-12 11-19 21-18 6 1 11 4 14 9 3-5 8-8 14-9 10-1 20 6 21 18 1 16-11 30-35 46Z"
+        fill="#ff2f66"
+        opacity=".5"
+      />
+      <g transform="translate(8 27) scale(.7)">{magicLipsArt((n) => id(`l${n}`))}</g>
+      <path d="M84 12l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2Z" fill="#ffe27a" />
+      <path d="M16 74l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5Z" fill="#ffe27a" />
+    </>
+  );
+}
 
 export const FACE_ART_BOX: Record<string, string> = {
   kiss_heart: "0 0 124 112",
@@ -28,6 +132,9 @@ export const FACE_ART_BOX: Record<string, string> = {
   halo: "0 0 140 50",
   wing: "0 0 100 100",
   halo_icon: "0 0 100 100",
+  magic_lips: "0 0 120 80",
+  magic_heart: "0 0 124 112",
+  magic_kiss_icon: "0 0 100 100",
 };
 
 const SUN_RAYS = Array.from({ length: 21 }, (_, i) => (i * 360) / 21);
@@ -871,4 +978,7 @@ export const FACE_ART: Record<string, (id: Id) => ReactNode> = {
   halo: haloArt,
   wing: wingArt,
   halo_icon: haloIconArt,
+  magic_lips: magicLipsArt,
+  magic_heart: magicHeartArt,
+  magic_kiss_icon: magicKissIconArt,
 };

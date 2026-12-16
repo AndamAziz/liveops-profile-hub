@@ -18,6 +18,7 @@ export const FACE_GIFTS = [
   "big_beard",
   "jamana",
   "angel_halo",
+  "magic_kiss",
 ] as const;
 export type FaceGiftKey = (typeof FACE_GIFTS)[number];
 
@@ -67,6 +68,8 @@ export type Face = {
   jaw: number;
   smile: number;
   blink: number;
+  /** Lips pushed forward for a kiss (mouthPucker, or a round "o" mouth), 0 to 1. */
+  pucker: number;
 };
 
 type Rect = { left: number; top: number; width: number; height: number };
@@ -107,6 +110,7 @@ export function faceFromBox(cx: number, cy: number, w: number, h: number): Face 
     jaw: 0,
     smile: 0,
     blink: 0,
+    pucker: 0,
   };
 }
 
@@ -232,6 +236,7 @@ export function faceFromLandmarks(
     jaw: clamp(Math.max(shapes["jawOpen"] ?? 0, (gap / Math.max(1, h) - 0.02) / 0.12), 0, 1),
     smile: clamp(smile, 0, 1),
     blink: clamp(blink, 0, 1),
+    pucker: clamp(Math.max(shapes["mouthPucker"] ?? 0, (shapes["mouthFunnel"] ?? 0) * 0.9), 0, 1),
   };
 }
 
@@ -259,4 +264,54 @@ export function swingStep(angle: number, speed: number, headVx: number, dt: numb
   const accel = (target - angle) * 60 - speed * 7;
   const v = speed + accel * dt;
   return { angle: clamp(angle + v * dt, -30, 30), speed: v };
+}
+
+/**
+ * Magic Kiss timing (ms from the start): glossy lips fly in and kiss the cheek (lands by
+ * `landMs`), then wait for the person to kiss back until `waitMs`. A pucker of at least
+ * `pucker` held `holdMs` (only while the face is really seen) is a kiss back: a big heart
+ * bursts from their mouth and the gift ends `backMs` later. Without one the lips wave goodbye
+ * and fly off (`byeMs`). Everything fades out over the last `fadeMs`.
+ */
+export const MAGIC_KISS = {
+  landMs: 1900,
+  waitMs: 6400,
+  byeMs: 1000,
+  backMs: 2800,
+  fadeMs: 500,
+  maxMs: 9500,
+  pucker: 0.42,
+  holdMs: 150,
+} as const;
+
+export type MagicKissState = { puckerSince: number; backAt: number };
+export type MagicKissPhase = "intro" | "wait" | "back" | "bye";
+
+/** One step of the Magic Kiss: its phase now, whether a kiss back just happened, and when it ends. */
+export function magicKissStep(
+  st: MagicKissState,
+  t: number,
+  pucker: number,
+  live: boolean,
+): { phase: MagicKissPhase; kissedBack: boolean; endAt: number; fading: boolean; done: boolean } {
+  const K = MAGIC_KISS;
+  let kissedBack = false;
+  if (!st.backAt && t >= K.landMs && t < K.waitMs) {
+    if (live && pucker >= K.pucker) {
+      if (!st.puckerSince) st.puckerSince = t;
+      if (t - st.puckerSince >= K.holdMs) {
+        st.backAt = t;
+        kissedBack = true;
+      }
+    } else st.puckerSince = 0;
+  }
+  const endAt = st.backAt ? st.backAt + K.backMs : K.waitMs + K.byeMs;
+  const phase: MagicKissPhase = st.backAt
+    ? "back"
+    : t < K.landMs
+      ? "intro"
+      : t < K.waitMs
+        ? "wait"
+        : "bye";
+  return { phase, kissedBack, endAt, fading: t >= endAt - K.fadeMs, done: t >= endAt };
 }

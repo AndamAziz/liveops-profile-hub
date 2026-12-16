@@ -30,3 +30,40 @@ export async function uploadAvatar(userId: string, file: File): Promise<string> 
 export function avatarErrorKey(e: unknown) {
   return e instanceof BackgroundError ? e.message : "Try again";
 }
+
+const COVER_PREFIX = "cover-";
+/** Cover photos fill the profile's width; 1440 px stays sharp on phones and computers. */
+const COVER_SIDE = 1440;
+
+/** Uploads a cover photo (Facebook style) into the person's own folder and returns its URL. */
+export async function uploadCover(userId: string, file: File): Promise<string> {
+  const blob = await shrinkPhoto(file, COVER_SIDE);
+  if (blob.size > MAX_BYTES) throw new BackgroundError("Picture is too large");
+  const ext = blob.type === "image/webp" ? "webp" : "jpg";
+  const path = `${userId}/${COVER_PREFIX}${Date.now()}.${ext}`;
+  const put = () =>
+    supabase.storage
+      .from(BUCKET)
+      .upload(path, blob, { contentType: blob.type, upsert: true, cacheControl: "31536000" });
+  let r = await put();
+  if (r.error) r = await put();
+  if (r.error) throw new BackgroundError("Upload failed. Check your connection and try again.");
+  return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+/** Removes earlier cover photos so changing it many times never piles up files. */
+export async function cleanupCovers(userId: string, keep: string | null) {
+  try {
+    const keepName = keep?.split(`/${BUCKET}/${userId}/`)[1] ?? null;
+    const list = await supabase.storage
+      .from(BUCKET)
+      .list(userId, { search: COVER_PREFIX, limit: 100 });
+    const old = (list.data ?? [])
+      .map((f) => f.name)
+      .filter((n) => n.startsWith(COVER_PREFIX) && n !== keepName)
+      .map((n) => `${userId}/${n}`);
+    if (old.length) await supabase.storage.from(BUCKET).remove(old);
+  } catch {
+    /* best effort: the next change tries again */
+  }
+}

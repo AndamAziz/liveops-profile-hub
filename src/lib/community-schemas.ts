@@ -91,6 +91,9 @@ export const communityRequestSchema = z.discriminatedUnion("op", [
     })
     .strict(),
   z.object({ op: z.literal("save_links"), links: saveLinksSchema }).strict(),
+  /** Profile cover photo (Facebook style), from the person's own avatar folder; null removes it. */
+  z.object({ op: z.literal("cover"), target: id }).strict(),
+  z.object({ op: z.literal("save_cover"), url: z.string().url().max(500).nullable() }).strict(),
   /** Follow lists: the Friends tab count, and removing someone from your own followers. */
   z.object({ op: z.literal("friends_count"), target: id }).strict(),
   z.object({ op: z.literal("remove_follower"), target: id }).strict(),

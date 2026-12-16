@@ -37,6 +37,15 @@ export const profileLinksQuery = (target: string) =>
     },
     staleTime: 60_000,
   });
+export const profileCoverQuery = (target: string) =>
+  queryOptions({
+    queryKey: ["profile-cover", target],
+    queryFn: async () => {
+      const r = await community({ data: { op: "cover", target } });
+      return "cover" in r && typeof r.cover === "string" ? r.cover : null;
+    },
+    staleTime: 60_000,
+  });
 export const historyQuery = (page = 0) =>
   queryOptions({
     queryKey: ["community-history", page],

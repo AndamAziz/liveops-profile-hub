@@ -61,6 +61,7 @@ import {
 } from "@/lib/community-queries";
 import { cleanLinks, SOCIALS, type ProfileLinks, type Social } from "@/lib/profile-links";
 import { ProfileLinksRow, SOCIAL_NAMES, SocialMark } from "./kt/profile-links";
+import { ProfileCover } from "./kt/profile-cover";
 import { KonkanSocial } from "./kt/konkan-level";
 import { FollowAlertsButton } from "./kt/follow-alerts";
 import { compactNumber, creatorStatsQuery, timeAgo, videoFeedQuery } from "@/lib/video-queries";
@@ -158,6 +159,7 @@ export function ProfilePage({ id }: { id: string }) {
   return (
     <UserShell>
       <div className="kt-page kt-profile">
+        <ProfileCover userId={id} self={self} />
         <header className="kt-profile-head is-split">
           <div className="kt-profile-main">
             <div className="kt-profile-id">

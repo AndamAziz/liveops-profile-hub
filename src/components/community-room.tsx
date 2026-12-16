@@ -2678,7 +2678,12 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                     className={`kt-room-round kt-room-guests ${mySeat?.status === "active" ? "is-on" : ""}`}
                     title={t("Guests")}
                     aria-label={t("Guests")}
-                    onClick={() => setSheet("seats")}
+                    onClick={() => {
+                      // A LIVE admin with mic requests waiting opens straight on them.
+                      if (!p.is_host && p.can_moderate && pendingRequests > 0)
+                        setSeatView("manage");
+                      setSheet("seats");
+                    }}
                   >
                     <GuestsIcon size={24} />
                     {manager && pendingRequests > 0 && <em>{pendingRequests}</em>}

@@ -532,6 +532,7 @@ const words: Record<string, [string, string]> = {
     "ارفعه بأزرار الصوت لتسمع البث المباشر.",
   ],
   "Update the Kurd Tik app": ["ئەپی کورد تیک نوێ بکەرەوە", "حدّث تطبيق كورد تيك"],
+  "Download the update": ["داونلۆدی وەشانی نوێ", "تنزيل التحديث"],
   "The newest version makes sure you hear everyone on the mic.": [
     "نوێترین وەشان دڵنیات دەکاتەوە کە گوێت لە هەموو ئەوانە دەبێت کە لەسەر مایکن.",
     "أحدث إصدار يضمن أن تسمع كل من على الميكروفون.",

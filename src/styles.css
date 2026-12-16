@@ -5361,3 +5361,5 @@ html.kt-land .kt-room.is-land{left:var(--kt-land-l,0px);right:var(--kt-land-r,0p
 .kt-fx-mk-done{font-size:clamp(13px,calc(var(--fw)*.11),20px);font-style:italic;color:#fff3c4;text-shadow:0 0 10px rgb(255 60 120 / .9),0 2px 4px rgb(0 0 0 / .5)}
 .kt-face-fx[data-phase="back"] .kt-fx-mk-done{opacity:1;transform:translate(-50%,16px) scale(1)}
 @media (prefers-reduced-motion:reduce){.kt-fx-mk-bob,.kt-fx-mk-trail i,.kt-fx-mk-glints i,.kt-face-fx[data-phase="wait"][data-live] .kt-fx-mk-hint{animation:none}}
+/* "Download the update" in the old-app notice: a small red pill under the text. */
+.kt-stage-update{justify-self:start;margin-top:6px;padding:6px 12px;border-radius:99px;font-size:12.5px;font-weight:700;color:#fff;background:#fe2c55;text-decoration:none}

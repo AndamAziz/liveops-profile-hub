@@ -5377,3 +5377,5 @@ html.kt-land .kt-room.is-land{left:var(--kt-land-l,0px);right:var(--kt-land-r,0p
    together): the space comes from Plus Jakarta Sans, about .22em wide, even inside Kurdish words
    drawn by Vazirmatn. Inputs set word-spacing themselves, so they get it too. */
 body, input, textarea, button, select { word-spacing: .14em; }
+/* Gift box on a computer fits the window: only the gifts scroll (no window scrollbar), the level line, recipient and the coins/quantity row always show */
+@media (min-width:900px){html:not(.kt-land) body:has(.kt-room) .kt-gift-sheet{max-height:min(88svh,640px)}html:not(.kt-land) .kt-gift-sheet .kt-sheet-body{display:flex;flex-direction:column;overflow:hidden}html:not(.kt-land) .kt-gift-sheet .kt-gift-panel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:10px}html:not(.kt-land) .kt-gift-sheet .kt-gift-panel>*{flex-shrink:0}html:not(.kt-land) .kt-gift-sheet .kt-gift-panel>.kt-gift-grid,html:not(.kt-land) .kt-gift-sheet .kt-gift-panel>.kt-gift-who{flex:0 1 auto;min-height:96px;max-height:none}}

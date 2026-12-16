@@ -16,17 +16,9 @@ import { useI18n } from "@/lib/i18n";
  * TikTok style: inside a LIVE, a profile (and its following lists and videos) opens in this layer
  * over the room instead of a new page. The room stays mounted underneath, so the LIVE keeps
  * playing, its sound keeps going and a mic guest keeps their seat. Back steps back through the
- * layer; the LIVE pill returns to the LIVE at once.
+ * layer, and Back on the first view returns to the LIVE (no extra button).
  */
-export function RoomLayer({
-  stack,
-  onBack,
-  onClose,
-}: {
-  stack: LayerView[];
-  onBack: () => void;
-  onClose: () => void;
-}) {
+export function RoomLayer({ stack, onBack }: { stack: LayerView[]; onBack: () => void }) {
   const top = stack[stack.length - 1];
   if (!top || typeof document === "undefined") return null;
   const key = `${stack.length}:${top.kind}:${top.kind === "video" ? top.video.id : top.id}`;
@@ -34,11 +26,11 @@ export function RoomLayer({
     <div className={`kt-room-layer is-${top.kind}`} role="dialog" aria-label="Profile">
       <Suspense fallback={<Spinner />}>
         {top.kind === "profile" ? (
-          <LayerProfile key={key} id={top.id} onBack={onBack} onClose={onClose} />
+          <LayerProfile key={key} id={top.id} onBack={onBack} />
         ) : top.kind === "follows" ? (
-          <LayerFollows key={key} view={top} onBack={onBack} onClose={onClose} />
+          <LayerFollows key={key} view={top} onBack={onBack} />
         ) : (
-          <LayerVideo key={key} video={top.video} onBack={onBack} onClose={onClose} />
+          <LayerVideo key={key} video={top.video} onBack={onBack} />
         )}
       </Suspense>
     </div>,
@@ -54,17 +46,6 @@ function Spinner() {
   );
 }
 
-/** The red pill that goes straight back to the LIVE (it never stopped). */
-function BackToLive({ onClose }: { onClose: () => void }) {
-  const { t } = useI18n();
-  return (
-    <button type="button" className="kt-room-layer-live" onClick={onClose}>
-      <i aria-hidden="true" />
-      {t("Back to LIVE")}
-    </button>
-  );
-}
-
 function BackButton({ onBack }: { onBack: () => void }) {
   const { t } = useI18n();
   return (
@@ -74,15 +55,7 @@ function BackButton({ onBack }: { onBack: () => void }) {
   );
 }
 
-function LayerProfile({
-  id,
-  onBack,
-  onClose,
-}: {
-  id: string;
-  onBack: () => void;
-  onClose: () => void;
-}) {
+function LayerProfile({ id, onBack }: { id: string; onBack: () => void }) {
   const person = useQuery(profileQuery(id));
   const p = person.data?.profiles.find((v) => v.id === id);
   const body = useRef<HTMLDivElement>(null);
@@ -91,7 +64,7 @@ function LayerProfile({
       <header className="kt-room-layer-head">
         <BackButton onBack={onBack} />
         <strong dir="auto">{p?.username || p?.display_name || ""}</strong>
-        <BackToLive onClose={onClose} />
+        <span className="kt-room-layer-gap" aria-hidden="true" />
       </header>
       <div className="kt-room-layer-body" ref={body}>
         <ProfileBody id={id} />
@@ -103,11 +76,9 @@ function LayerProfile({
 function LayerFollows({
   view,
   onBack,
-  onClose,
 }: {
   view: Extract<LayerView, { kind: "follows" }>;
   onBack: () => void;
-  onClose: () => void;
 }) {
   const layer = useRoomLayer();
   const me = useSuspenseQuery(directoryQuery());
@@ -127,22 +98,14 @@ function LayerFollows({
           following: stats.data?.following ?? 0,
           followers: stats.data?.followers ?? p?.followers_count ?? 0,
         }}
-        headEnd={<BackToLive onClose={onClose} />}
+        headEnd={<span aria-hidden="true" />}
       />
     </div>
   );
 }
 
 /** A short video played over the LIVE (tap to pause), with its author and caption. */
-function LayerVideo({
-  video,
-  onBack,
-  onClose,
-}: {
-  video: VideoItem;
-  onBack: () => void;
-  onClose: () => void;
-}) {
+function LayerVideo({ video, onBack }: { video: VideoItem; onBack: () => void }) {
   const layer = useRoomLayer();
   const ref = useRef<HTMLVideoElement>(null);
   const [paused, setPaused] = useState(false);
@@ -185,7 +148,7 @@ function LayerVideo({
       <header className="kt-room-layer-head is-over">
         <BackButton onBack={onBack} />
         <span />
-        <BackToLive onClose={onClose} />
+        <span className="kt-room-layer-gap" aria-hidden="true" />
       </header>
       <footer className="kt-room-layer-meta">
         <button type="button" onClick={() => layer?.open({ kind: "profile", id: video.author.id })}>

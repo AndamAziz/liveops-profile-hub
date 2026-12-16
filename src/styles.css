@@ -5426,10 +5426,6 @@ body, input, textarea, button, select { word-spacing: .14em; }
 .kt-room-layer-head{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;min-height:54px;padding:6px 12px;border-bottom:1px solid oklch(1 0 0/.06)}
 .kt-room-layer-head strong{text-align:center;font-size:16px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kt-room-layer-back{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:none;border:0;color:inherit}
-.kt-room-layer-live{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 13px;border-radius:999px;border:0;background:var(--kt-crimson,#fe2c55);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;box-shadow:0 4px 14px oklch(0.6 0.24 15/.35)}
-.kt-room-layer-live i{width:7px;height:7px;border-radius:50%;background:#fff;animation:kt-layer-dot 1.2s ease-in-out infinite}
-@keyframes kt-layer-dot{50%{opacity:.35}}
-@media (pointer:coarse){.kt-room-layer-live i{animation:none}}
 .kt-room-layer-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:var(--kt-safe-b,0px)}
 .kt-room-layer-body .kt-follow-head{top:0}
 .kt-room-layer-wait{flex:1;display:grid;place-items:center;color:var(--muted-foreground)}
@@ -5444,3 +5440,4 @@ button.kt-grid-item{border:0;padding:0;width:100%;font:inherit;color:inherit;tex
 .kt-room-layer-meta p{margin:8px 0 0;font-size:14px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 @media (min-width:900px){.kt-room-layer{inset-inline-start:var(--kt-side-w,0px)}}
 .kt-room-layer-body .kt-follow-head{grid-template-columns:44px minmax(0,1fr) auto;padding-inline-end:12px}
+.kt-room-layer-gap{width:40px}

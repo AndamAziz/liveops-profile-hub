@@ -108,9 +108,8 @@ describe("in-LIVE profile layer", () => {
     expect(container.querySelector("a")).not.toBeNull();
   });
 
-  it("goes back one step, or straight back to the LIVE", async () => {
+  it("goes back one step, with no extra button over the profile", async () => {
     const onBack = vi.fn();
-    const onClose = vi.fn();
     vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
     wrap(
       <RoomLayer
@@ -119,16 +118,14 @@ describe("in-LIVE profile layer", () => {
           { kind: "video", video: VIDEO },
         ]}
         onBack={onBack}
-        onClose={onClose}
       />,
-      { roomId: "r1", open: vi.fn(), close: onClose },
+      { roomId: "r1", open: vi.fn(), close: vi.fn() },
     );
     expect(document.querySelector(".kt-room-layer video")?.getAttribute("src")).toBe(
       VIDEO.video_url,
     );
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(onBack).toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: /Back to LIVE/ }));
-    expect(onClose).toHaveBeenCalled();
+    expect(document.querySelectorAll(".kt-room-layer button")).toHaveLength(2);
   });
 });

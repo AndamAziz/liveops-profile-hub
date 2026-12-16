@@ -3306,7 +3306,6 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
         <RoomLayer
           stack={layer}
           onBack={() => setLayer((cur) => cur.slice(0, -1))}
-          onClose={() => setLayer([])}
         />
       </UserShell>
     </RoomLayerContext.Provider>

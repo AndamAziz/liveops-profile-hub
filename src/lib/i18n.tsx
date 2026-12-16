@@ -1520,7 +1520,6 @@ const words: Record<string, [string, string]> = {
   "Exit full screen": ["دەرچوون لە پڕ شاشە", "الخروج من ملء الشاشة"],
   "Show comments": ["پیشاندانی کۆمێنتەکان", "إظهار التعليقات"],
   Back: ["گەڕانەوە", "رجوع"],
-  "Back to LIVE": ["گەڕانەوە بۆ لایڤ", "العودة إلى البث"],
   "Blue team": ["تیمی شین", "الفريق الأزرق"],
   "This browser cannot share the screen. Use a computer browser (Chrome, Edge or Firefox) to stream PC games. Phone games such as PUBG MOBILE need the Kurd Tik app.":
     [

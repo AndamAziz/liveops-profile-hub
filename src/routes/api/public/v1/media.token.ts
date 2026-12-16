@@ -14,6 +14,12 @@ export const Route = createFileRoute("/api/public/v1/media/token")({
           const parsed = mediaTokenSchema.safeParse(await boundedJson(request));
           if (!parsed.success) return apiResponse({ error: "invalid_input" }, 400);
           const roomId = parsed.data.roomId;
+          const { mediaOwners } = await import("@/lib/media-owner");
+          // A page thrown out as a duplicate asks whether another page took its place.
+          if (parsed.data.probe) {
+            if (!parsed.data.tab) return apiResponse({ error: "invalid_input" }, 400);
+            return apiResponse({ owner: mediaOwners.owner(auth.userId, roomId, parsed.data.tab) });
+          }
           // Why this device's previous connect failed: kept in the server log for diagnosis.
           if (parsed.data.lastError)
             console.warn(
@@ -74,8 +80,10 @@ export const Route = createFileRoute("/api/public/v1/media/token")({
               .eq("id", roomId);
             if (r.error) return apiResponse({ error: "provisioning_failed" }, 503);
           }
+          const token = await signMediaToken(config, auth.userId, name, publish, sources);
+          mediaOwners.note(auth.userId, roomId, parsed.data.tab ?? null);
           return apiResponse({
-            token: await signMediaToken(config, auth.userId, name, publish, sources),
+            token,
             url: config.url,
             room: name,
             expiresInSeconds: 300,

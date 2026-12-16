@@ -5441,3 +5441,7 @@ button.kt-grid-item{border:0;padding:0;width:100%;font:inherit;color:inherit;tex
 @media (min-width:900px){.kt-room-layer{inset-inline-start:var(--kt-side-w,0px)}}
 .kt-room-layer-body .kt-follow-head{grid-template-columns:44px minmax(0,1fr) auto;padding-inline-end:12px}
 .kt-room-layer-gap{width:40px}
+.gift-art.is-photo svg { overflow: visible; }
+.gift-art.is-photo image { image-rendering: auto; }
+.kt-gift-sheet .kt-gift-item .gift-art.is-photo { height: 54px; }
+.kt-gift-sheet .kt-gift-item .gift-art.is-photo svg { width: 52px; height: 52px; }

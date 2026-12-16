@@ -32,12 +32,12 @@ export function avatarErrorKey(e: unknown) {
 }
 
 const COVER_PREFIX = "cover-";
-/** Cover photos fill the profile's width; 1440 px stays sharp on phones and computers. */
-const COVER_SIDE = 1440;
 
-/** Uploads a cover photo (Facebook style) into the person's own folder and returns its URL. */
-export async function uploadCover(userId: string, file: File): Promise<string> {
-  const blob = await shrinkPhoto(file, COVER_SIDE);
+/**
+ * Uploads a cover photo (Facebook style) into the person's own folder and returns its URL.
+ * `blob` is the cropper's finished 1500x500 picture (src/lib/cover-crop.ts renderCover).
+ */
+export async function uploadCover(userId: string, blob: Blob): Promise<string> {
   if (blob.size > MAX_BYTES) throw new BackgroundError("Picture is too large");
   const ext = blob.type === "image/webp" ? "webp" : "jpg";
   const path = `${userId}/${COVER_PREFIX}${Date.now()}.${ext}`;

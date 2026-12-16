@@ -6,12 +6,15 @@ import { Sheet } from "./sheet";
 import { community } from "@/lib/community.functions";
 import { profileCoverQuery } from "@/lib/community-queries";
 import { avatarErrorKey, cleanupCovers, uploadCover } from "@/lib/avatar-upload";
+import { loadCoverSource, renderCover, type CoverSource, type CoverView } from "@/lib/cover-crop";
+import { CoverCropper } from "./cover-cropper";
 import { useI18n } from "@/lib/i18n";
 
 /**
  * Facebook-style cover photo across the top of a profile. Everyone who opens the profile sees
  * it (tap to see it whole); on your own profile a camera button offers See / Upload / Remove,
  * and without a cover a slim "Add cover photo" strip. Others without a cover show nothing.
+ * A chosen photo opens the cropper first: every cover is the standard 3:1 shape (1500x500).
  */
 export function ProfileCover({ userId, self }: { userId: string; self: boolean }) {
   const { t } = useI18n();
@@ -22,6 +25,13 @@ export function ProfileCover({ userId, self }: { userId: string; self: boolean }
   const [view, setView] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [crop, setCrop] = useState<CoverSource | null>(null);
+  const [cropError, setCropError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!crop) return;
+    return () => URL.revokeObjectURL(crop.url);
+  }, [crop]);
 
   useEffect(() => {
     if (!view) return;
@@ -37,17 +47,37 @@ export function ProfileCover({ userId, self }: { userId: string; self: boolean }
     void cleanupCovers(userId, saved);
   }
 
+  function failText(e: unknown) {
+    const key = avatarErrorKey(e);
+    return t(key === "Try again" ? "Could not save the cover photo. Try again." : key);
+  }
+
   async function pick(file: File | undefined) {
     if (!file) return;
     setMenu(false);
     setError(null);
+    setCropError(null);
     setBusy(true);
     try {
-      const next = await uploadCover(userId, file);
-      await save(next);
+      setCrop(await loadCoverSource(file));
     } catch (e) {
-      const key = avatarErrorKey(e);
-      setError(t(key === "Try again" ? "Could not save the cover photo. Try again." : key));
+      setError(failText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveCrop(v: CoverView) {
+    if (!crop) return;
+    setCropError(null);
+    setBusy(true);
+    try {
+      const blob = await renderCover(crop, v);
+      const next = await uploadCover(userId, blob);
+      await save(next);
+      setCrop(null);
+    } catch (e) {
+      setCropError(failText(e));
     } finally {
       setBusy(false);
     }
@@ -79,12 +109,28 @@ export function ProfileCover({ userId, self }: { userId: string; self: boolean }
     />
   );
 
+  const cropper =
+    crop && typeof document !== "undefined" ? (
+      <CoverCropper
+        source={crop}
+        busy={busy}
+        error={cropError}
+        onCancel={() => setCrop(null)}
+        onSave={(v) => void saveCrop(v)}
+      />
+    ) : null;
+
   if (!self && !url) return null;
   if (!url)
     return (
       <div className="kt-cover-slot">
+        {cropper}
         <label className={`kt-cover-add${busy ? " is-busy" : ""}`}>
-          {busy ? <Loader2 size={17} className="kt-cover-spin" /> : <ImagePlus size={17} />}
+          {busy && !crop ? (
+            <Loader2 size={17} className="kt-cover-spin" />
+          ) : (
+            <ImagePlus size={17} />
+          )}
           <span>{t("Add cover photo")}</span>
           {!busy && picker}
         </label>
@@ -94,6 +140,7 @@ export function ProfileCover({ userId, self }: { userId: string; self: boolean }
 
   return (
     <>
+      {cropper}
       <div className="kt-cover">
         <button
           type="button"

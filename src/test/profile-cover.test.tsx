@@ -8,7 +8,13 @@ vi.mock("@/lib/avatar-upload", () => ({
   cleanupCovers: vi.fn(async () => undefined),
   avatarErrorKey: () => "Try again",
 }));
+vi.mock("@/lib/cover-crop", async (orig) => ({
+  ...(await orig<typeof import("@/lib/cover-crop")>()),
+  loadCoverSource: vi.fn(async () => ({ url: "blob:pic", width: 2000, height: 1000, canvas: {} })),
+  renderCover: vi.fn(async () => new Blob(["c"], { type: "image/webp" })),
+}));
 import { community } from "@/lib/community.functions";
+import { renderCover } from "@/lib/cover-crop";
 import { ProfileCover } from "@/components/kt/profile-cover";
 
 const USER = "00000000-0000-4000-8000-000000000001";
@@ -45,19 +51,39 @@ describe("profile cover photo", () => {
     expect(document.querySelector(".kt-cover-view img")?.getAttribute("src")).toBe(URL_OLD);
   });
 
-  it("lets the owner add a cover from the empty strip", async () => {
+  it("lets the owner add a cover from the empty strip, cropped to the standard shape", async () => {
     const { container } = show(true, null);
     await screen.findByText("Add cover photo");
     const input = container.querySelector<HTMLInputElement>(".kt-cover-add input[type=file]")!;
     fireEvent.change(input, {
       target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] },
     });
+    const dialog = await screen.findByRole("dialog", { name: "Crop cover photo" });
+    expect(dialog.querySelector(".kt-crop-frame img")?.getAttribute("src")).toBe("blob:pic");
+    expect(mocked).not.toHaveBeenCalledWith({ data: { op: "save_cover", url: URL_NEW } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(vi.mocked(renderCover)).toHaveBeenCalled());
+    // A 2000x1000 photo at zoom 1: the frame shows its full width, centred.
+    expect(vi.mocked(renderCover).mock.calls[0]![1]).toEqual({ cx: 1000, cy: 500, zoom: 1 });
     await waitFor(() =>
       expect(mocked).toHaveBeenCalledWith({ data: { op: "save_cover", url: URL_NEW } }),
     );
     await waitFor(() =>
       expect(container.querySelector(".kt-cover img")?.getAttribute("src")).toBe(URL_NEW),
     );
+  });
+
+  it("closes the cropper without saving on Cancel", async () => {
+    const { container } = show(true, null);
+    await screen.findByText("Add cover photo");
+    const input = container.querySelector<HTMLInputElement>(".kt-cover-add input[type=file]")!;
+    fireEvent.change(input, {
+      target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] },
+    });
+    await screen.findByRole("dialog", { name: "Crop cover photo" });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(mocked.mock.calls.some(([a]) => a.data.op === "save_cover")).toBe(false);
   });
 
   it("lets the owner remove the cover from the camera menu", async () => {

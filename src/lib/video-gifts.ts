@@ -327,6 +327,15 @@ export const VIDEO_GIFTS: Record<string, VideoGift> = {
     impacts: [3500, 7000],
     shipped: true,
   },
+  thunder_train: {
+    key: "thunder_train",
+    src: `${base}/thunder-train.mp4`,
+    poster: `${base}/thunder-train.jpg`,
+    duration: 15.7,
+    alpha: false,
+    impacts: [5500, 7600, 11500],
+    shipped: true,
+  },
 };
 
 /** Art keys whose clips have shipped; until then the gift uses the regular art and scene. */

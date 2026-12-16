@@ -56,6 +56,7 @@ export const artworkKeys = [
   "inferno_lord",
   "gold_lion",
   "red_scorpion",
+  "thunder_train",
   "kiss_heart",
   "cool_glasses",
   "top_hat",

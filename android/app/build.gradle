@@ -41,6 +41,10 @@ android {
                 storePassword signingProps["storePassword"]
                 keyAlias signingProps["keyAlias"]
                 keyPassword signingProps["keyPassword"]
+                // APKPure and some other stores only read the old v1 (JAR) signature.
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
             }
         }
     }

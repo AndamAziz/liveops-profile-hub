@@ -144,7 +144,7 @@ const RULES: { icon: typeof Coins; title: string; text: string }[] = [
   {
     icon: Layers,
     title: "Each level costs more",
-    text: "Every level needs more coins than the one before. After level 50 each level costs from 480 million up to about 2.7 billion coins.",
+    text: "Every level needs more coins than the one before. After level 50 each level costs from 1.44 billion up to about 8 billion coins.",
   },
   {
     icon: Palette,

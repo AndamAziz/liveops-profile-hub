@@ -14,9 +14,13 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AdminLoginRouteImport } from './routes/admin-login'
 import { Route as AppLoginRouteImport } from './routes/app-login'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as ChildSafetyRouteImport } from './routes/child-safety'
 import { Route as CoinsPolicyRouteImport } from './routes/coins-policy'
+import { Route as DeleteAccountRouteImport } from './routes/delete-account'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TestUserRouteImport } from './routes/test-user'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
@@ -90,9 +94,19 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ChildSafetyRoute = ChildSafetyRouteImport.update({
+  id: '/child-safety',
+  path: '/child-safety',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CoinsPolicyRoute = CoinsPolicyRouteImport.update({
   id: '/coins-policy',
   path: '/coins-policy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeleteAccountRoute = DeleteAccountRouteImport.update({
+  id: '/delete-account',
+  path: '/delete-account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -100,9 +114,19 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TestUserRoute = TestUserRouteImport.update({
@@ -371,9 +395,13 @@ export interface FileRoutesByFullPath {
   '/admin-login': typeof AdminLoginRoute
   '/app-login': typeof AppLoginRoute
   '/auth': typeof AuthRoute
+  '/child-safety': typeof ChildSafetyRoute
   '/coins-policy': typeof CoinsPolicyRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/terms': typeof TermsRoute
   '/test-user': typeof TestUserRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/account': typeof AuthenticatedAccountRoute
@@ -428,9 +456,13 @@ export interface FileRoutesByTo {
   '/admin-login': typeof AdminLoginRoute
   '/app-login': typeof AppLoginRoute
   '/auth': typeof AuthRoute
+  '/child-safety': typeof ChildSafetyRoute
   '/coins-policy': typeof CoinsPolicyRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/terms': typeof TermsRoute
   '/test-user': typeof TestUserRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/account': typeof AuthenticatedAccountRoute
@@ -487,9 +519,13 @@ export interface FileRoutesById {
   '/admin-login': typeof AdminLoginRoute
   '/app-login': typeof AppLoginRoute
   '/auth': typeof AuthRoute
+  '/child-safety': typeof ChildSafetyRoute
   '/coins-policy': typeof CoinsPolicyRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/terms': typeof TermsRoute
   '/test-user': typeof TestUserRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/_authenticated/account': typeof AuthenticatedAccountRoute
@@ -546,9 +582,13 @@ export interface FileRouteTypes {
     | '/admin-login'
     | '/app-login'
     | '/auth'
+    | '/child-safety'
     | '/coins-policy'
+    | '/delete-account'
     | '/forgot-password'
+    | '/privacy'
     | '/reset-password'
+    | '/terms'
     | '/test-user'
     | '/admin'
     | '/account'
@@ -603,9 +643,13 @@ export interface FileRouteTypes {
     | '/admin-login'
     | '/app-login'
     | '/auth'
+    | '/child-safety'
     | '/coins-policy'
+    | '/delete-account'
     | '/forgot-password'
+    | '/privacy'
     | '/reset-password'
+    | '/terms'
     | '/test-user'
     | '/admin'
     | '/account'
@@ -661,9 +705,13 @@ export interface FileRouteTypes {
     | '/admin-login'
     | '/app-login'
     | '/auth'
+    | '/child-safety'
     | '/coins-policy'
+    | '/delete-account'
     | '/forgot-password'
+    | '/privacy'
     | '/reset-password'
+    | '/terms'
     | '/test-user'
     | '/_authenticated/admin'
     | '/_authenticated/account'
@@ -720,9 +768,13 @@ export interface RootRouteChildren {
   AdminLoginRoute: typeof AdminLoginRoute
   AppLoginRoute: typeof AppLoginRoute
   AuthRoute: typeof AuthRoute
+  ChildSafetyRoute: typeof ChildSafetyRoute
   CoinsPolicyRoute: typeof CoinsPolicyRoute
+  DeleteAccountRoute: typeof DeleteAccountRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  TermsRoute: typeof TermsRoute
   TestUserRoute: typeof TestUserRoute
   ApiPublicGiftVideoFileRoute: typeof ApiPublicGiftVideoFileRoute
   ApiPublicLivekitWebhookRoute: typeof ApiPublicLivekitWebhookRoute
@@ -775,11 +827,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/child-safety': {
+      id: '/child-safety'
+      path: '/child-safety'
+      fullPath: '/child-safety'
+      preLoaderRoute: typeof ChildSafetyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/coins-policy': {
       id: '/coins-policy'
       path: '/coins-policy'
       fullPath: '/coins-policy'
       preLoaderRoute: typeof CoinsPolicyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/delete-account': {
+      id: '/delete-account'
+      path: '/delete-account'
+      fullPath: '/delete-account'
+      preLoaderRoute: typeof DeleteAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -789,11 +855,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ForgotPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/test-user': {
@@ -1251,9 +1331,13 @@ const rootRouteChildren: RootRouteChildren = {
   AdminLoginRoute: AdminLoginRoute,
   AppLoginRoute: AppLoginRoute,
   AuthRoute: AuthRoute,
+  ChildSafetyRoute: ChildSafetyRoute,
   CoinsPolicyRoute: CoinsPolicyRoute,
+  DeleteAccountRoute: DeleteAccountRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  TermsRoute: TermsRoute,
   TestUserRoute: TestUserRoute,
   ApiPublicGiftVideoFileRoute: ApiPublicGiftVideoFileRoute,
   ApiPublicLivekitWebhookRoute: ApiPublicLivekitWebhookRoute,

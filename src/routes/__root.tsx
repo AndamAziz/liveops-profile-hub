@@ -23,7 +23,7 @@ import { screenshotAllowed, useSecureScreen } from "@/lib/secure-screen";
 import { registerServiceWorker } from "@/lib/push";
 
 const NATIVE_SHELL_CLASS =
-  "(function(){var c=document.documentElement.classList,n=navigator;if(window.KurdTikNative||/KurdTikAndroid\\//.test(n.userAgent))c.add('kt-native');if(/iP(hone|ad|od)/.test(n.userAgent)||(n.platform==='MacIntel'&&n.maxTouchPoints>1))c.add('kt-ios');if(n.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))c.add('kt-standalone')})()";
+  "(function(){var c=document.documentElement.classList,n=navigator;if(window.KurdTikNative||/KurdTikAndroid\\//.test(n.userAgent))c.add('kt-native');if(/KurdTikPlay\\b/.test(n.userAgent))c.add('kt-play');if(/iP(hone|ad|od)/.test(n.userAgent)||(n.platform==='MacIntel'&&n.maxTouchPoints>1))c.add('kt-ios');if(n.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))c.add('kt-standalone')})()";
 
 /** CSS width, height and pixel ratio of each iPhone with a launch picture in public/splash. */
 const IPHONE_SPLASH: [number, number, number][] = [

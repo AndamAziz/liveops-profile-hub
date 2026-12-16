@@ -5456,3 +5456,10 @@ button.kt-grid-item{border:0;padding:0;width:100%;font:inherit;color:inherit;tex
 .kt-reset-note strong em { font-style: normal; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: oklch(0.8 0.14 80 / .2); color: oklch(0.88 0.13 85); }
 .kt-reset-note p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: oklch(1 0 0 / .78); }
 .kt-note-main span.is-wrap { white-space: normal; }
+/* Legal links (sign-in page, Settings, policy pages) */
+.kt-legal-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;margin-top:6px;font-size:inherit}
+.kt-legal-links a{color:inherit;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+.kt-legal-links.is-settings{margin:12px auto 0;max-width:420px;font-size:13px;color:var(--muted-foreground)}
+.kt-legal-links.is-foot{margin-top:28px;font-size:13px;color:var(--muted-foreground)}
+.kt-policy-contact{margin-top:22px;text-align:center;font-weight:600}
+.kt-policy-contact a{color:var(--primary)}

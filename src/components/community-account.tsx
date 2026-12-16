@@ -1,6 +1,6 @@
 import { canShareNatively, copyText, shareLink } from "@/lib/share";
 import { AppBadges } from "./kt/app-badges";
-import { CoinsPolicyLink } from "./coins-policy-page";
+import { CoinsPolicyLink, LegalLinks } from "./coins-policy-page";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   useInfiniteQuery,
@@ -1347,7 +1347,7 @@ export function AccountPage() {
         <section className="kt-card kt-apps-card">
           <AppBadges />
         </section>
-        <CoinsPolicyLink className="is-settings" />
+        <LegalLinks className="is-settings" />
         <AdminEntry />
         {account.data && <FollowPrivacy initial={account.data} userId={me.self.id} />}
         <section className="kt-card">
@@ -1426,7 +1426,12 @@ export function AccountPage() {
           <h2 className="kt-card-title">
             <Trash2 size={18} /> {t("Delete account")}
           </h2>
-          <p className="kt-muted">{t("Financial and moderation history may be retained")}</p>
+          <p className="kt-muted">
+            {t("Financial and moderation history may be retained")}{" "}
+            <Link to="/delete-account" className="kt-policy-link is-inline">
+              {t("What is deleted and kept")}
+            </Link>
+          </p>
           <label className="kt-field">
             <span>{t("Type DELETE to confirm")}</span>
             <input

@@ -516,6 +516,8 @@ export async function communityOperation(
   }
   if (data.op === "close_account") {
     activeActors.delete(actor);
+    // Collect the person's video and story files first: closing deletes their rows.
+    const media = await accountMediaPaths(db, actor);
     const r = await db.rpc("close_community_account", { _actor: actor });
     if (r.error)
       throw new Error("Unable to close account. Administrator accounts cannot be deleted here.");
@@ -526,6 +528,7 @@ export async function communityOperation(
         .update({ auth_deleted_at: new Date().toISOString() })
         .eq("user_id", actor);
     await cleanupAvatarFiles(actor);
+    await removeVideoFiles(db, media);
     return { closed: true, authCleanupPending: Boolean(auth.error) };
   }
   const action =
@@ -546,6 +549,37 @@ export async function communityOperation(
   });
   if (r.error) throw new Error("Action not permitted");
   return { id: r.data };
+}
+
+/** Every stored video, thumbnail and story file of one account (in the "videos" bucket). */
+async function accountMediaPaths(admin: unknown, actor: string): Promise<string[]> {
+  const db = admin as SupabaseClient;
+  const [videos, stories] = await Promise.all([
+    db.from("videos").select("video_path,thumb_path").eq("author_id", actor).limit(5000),
+    db.from("stories").select("media_path").eq("user_id", actor).limit(5000),
+  ]);
+  const paths = new Set<string>();
+  for (const v of (videos.data ?? []) as {
+    video_path: string | null;
+    thumb_path: string | null;
+  }[]) {
+    if (v.video_path) paths.add(v.video_path);
+    if (v.thumb_path) paths.add(v.thumb_path);
+  }
+  for (const st of (stories.data ?? []) as { media_path: string | null }[])
+    if (st.media_path) paths.add(st.media_path);
+  // Uploads that never became a video or story live in the same folders.
+  for (const folder of [actor, `${actor}/stories`]) {
+    const list = await db.storage.from("videos").list(folder, { limit: 1000 });
+    for (const f of list.data ?? []) if (f.id) paths.add(`${folder}/${f.name}`);
+  }
+  return [...paths].filter((p) => p.startsWith(`${actor}/`));
+}
+
+async function removeVideoFiles(admin: unknown, paths: string[]) {
+  const db = admin as SupabaseClient;
+  for (let i = 0; i < paths.length; i += 100)
+    await db.storage.from("videos").remove(paths.slice(i, i + 100));
 }
 
 export async function cleanupAvatarFiles(actor: string) {

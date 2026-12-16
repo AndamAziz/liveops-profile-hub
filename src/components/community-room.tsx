@@ -106,6 +106,7 @@ import {
 } from "./kt/gifter-level";
 import { levelForCoins } from "@/lib/levels";
 import { useI18n } from "@/lib/i18n";
+import { usePlayApp } from "@/lib/store-build";
 import { giftSoundEnabled, playGiftSound, setGiftSoundEnabled } from "@/lib/gift-sound";
 import { badgeForLevel } from "@/lib/phase2-schemas";
 import { UserShell } from "./user-shell";
@@ -4573,6 +4574,7 @@ export function GiftPanel({
   onRules?: () => void;
 }) {
   const { t, locale } = useI18n();
+  const play = usePlayApp();
   const cache = useQueryClient();
   const { data } = useQuery({
     queryKey: ["community-catalog"],
@@ -4812,9 +4814,11 @@ export function GiftPanel({
           <Coins size={16} />
           {unlimited ? "∞" : compactNumber(Math.max(0, balance - spent), locale)}
         </span>
-        <Link to="/wallet" className="kt-gift-recharge">
-          {t("Recharge")} <ChevronRight size={14} />
-        </Link>
+        {!play && (
+          <Link to="/wallet" className="kt-gift-recharge">
+            {t("Recharge")} <ChevronRight size={14} />
+          </Link>
+        )}
         <div className="kt-gift-qty" role="radiogroup" aria-label={t("Quantity")}>
           {QUANTITIES.map((n) => (
             <button
@@ -4833,7 +4837,7 @@ export function GiftPanel({
       {error && (
         <p className="kt-error" role="alert">
           {t(error)}
-          {error === "Not enough coins" && (
+          {error === "Not enough coins" && !play && (
             <>
               {" · "}
               <Link to="/wallet">{t("Recharge")}</Link>

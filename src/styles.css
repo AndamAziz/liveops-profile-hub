@@ -5363,3 +5363,13 @@ html.kt-land .kt-room.is-land{left:var(--kt-land-l,0px);right:var(--kt-land-r,0p
 @media (prefers-reduced-motion:reduce){.kt-fx-mk-bob,.kt-fx-mk-trail i,.kt-fx-mk-glints i,.kt-face-fx[data-phase="wait"][data-live] .kt-fx-mk-hint{animation:none}}
 /* "Download the update" in the old-app notice: a small red pill under the text. */
 .kt-stage-update{justify-self:start;margin-top:6px;padding:6px 12px;border-radius:99px;font-size:12.5px;font-weight:700;color:#fff;background:#fe2c55;text-decoration:none}
+/* Typing a LIVE comment on a phone (owner video/screenshots): the "LIVE · title · 3/10 · settings" row stayed and lay over
+   the PK videos, and in tiled layouts (guests in a grid, chat under the tiles) the typing chat was pinned 34% up from the
+   comment box, right over the second row of guests, so comments, guests and names lay on top of each other. While typing
+   the title row hides like the header, the guest grid moves up and shrinks to the space left above the chat (it fits its
+   own height, a size container) and the chat still starts under the lowest tile (--grid-bottom). */
+.kt-room.is-typing .kt-room-title{display:none!important}
+@media (max-width:1099px){
+  .kt-room.is-typing:not(.has-battle) .kt-room-media.has-guests{top:4px;height:calc(100% - 4px - max(118px,26%) - max(10px,var(--kt-safe-b)) - 58px)}
+  .kt-room.kt-room.is-typing:not(.has-battle):has(.kt-stage.is-tiktok) .kt-room-chat{top:calc(var(--grid-bottom,62%) + 6px)!important;max-height:none!important}
+}

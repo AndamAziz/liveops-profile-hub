@@ -5445,3 +5445,4 @@ button.kt-grid-item{border:0;padding:0;width:100%;font:inherit;color:inherit;tex
 .gift-art.is-photo image { image-rendering: auto; }
 .kt-gift-sheet .kt-gift-item .gift-art.is-photo { height: 54px; }
 .kt-gift-sheet .kt-gift-item .gift-art.is-photo svg { width: 52px; height: 52px; }
+.kt-room-guests.is-on { box-shadow: none; }

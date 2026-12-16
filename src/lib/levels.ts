@@ -1,8 +1,8 @@
 /**
  * Gifter level curve, mirrored from PostgreSQL level_threshold / level_for_coins.
  * Going from level k to k + 1 costs rate(k) · k² coins; the rate doubles every ten levels.
- * Earned levels go up to 69 (51–60 cost 20× the royal rate, 61–69 another 3×: 480 million to
- * 2.7 billion coins per level, 27.2 billion for level 69); 70+ (golden) levels are owner-only grants.
+ * Earned levels go up to 69 (50→51 costs 10 million, each later level a little more, up to about
+ * 55 million for 68→69; 817.7 million for level 69); 70+ (golden) levels are owner-only grants.
  * The curve became three times harder, then twice that again: profiles.level_floor keeps the
  * level people had before each change, so nobody dropped.
  */
@@ -22,13 +22,19 @@ export const LEVEL_BANDS = [
   { group: "gold", from: 21, to: 30, rate: 2400, perk: "Entrance chime for everyone in the room" },
   { group: "diamond", from: 31, to: 40, rate: 4800, perk: "Grand royal entrance with fanfare" },
   { group: "royal", from: 41, to: 50, rate: 9600, perk: "Shining royal badge everywhere" },
-  { group: "mythic", from: 51, to: 60, rate: 192000, perk: "Star badge with its own colour at every level" },
-  { group: "supreme", from: 61, to: 69, rate: 576000, perk: "Level 69: ask for the blue tick" },
+  {
+    group: "mythic",
+    from: 51,
+    to: 60,
+    rate: 4000,
+    perk: "Star badge with its own colour at every level",
+  },
+  { group: "supreme", from: 61, to: 69, rate: 12000, perk: "Level 69: ask for the blue tick" },
 ] as const;
 
-// The steps out of 50 and out of 60 already use the next band's rate (50→51 costs 480 million).
+// The steps out of 50 and out of 60 already use the next band's rate (50→51 costs 10 million).
 const rateFor = (level: number): number =>
-  level >= 60 ? 576000 : level >= 50 ? 192000 : (LEVEL_BANDS.find((b) => level <= b.to)?.rate ?? 9600);
+  level >= 60 ? 12000 : level >= 50 ? 4000 : (LEVEL_BANDS.find((b) => level <= b.to)?.rate ?? 9600);
 
 /**
  * Levels 51–69 each have their own colour: [light, dark, gem, text]. 69 is the rainbow diamond.

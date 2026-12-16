@@ -229,10 +229,10 @@ const words: Record<string, [string, string]> = {
     "لعبة ورق لـ٢–٤ على المسرح",
   ],
   Play: ["یاری", "العب"],
-  "Every level needs more coins than the one before. After level 50 each level costs from 480 million up to about 2.7 billion coins.":
+  "Every level needs more coins than the one before. After level 50 each level costs from 10 million up to about 55 million coins.":
     [
-      "هەر لیڤڵێک کۆینی زیاتری لە لیڤڵی پێشوو دەوێت. دوای لیڤڵی ٥٠ هەر لیڤڵێک لە ٤٨٠ ملیۆنەوە تا نزیکەی ٢.٧ ملیار کۆینی دەوێت.",
-      "كل مستوى يحتاج عملات أكثر من سابقه. بعد المستوى 50 يكلّف كل مستوى من 480 مليونًا حتى نحو 2.7 مليار عملة.",
+      "هەر لیڤڵێک کۆینی زیاتری لە لیڤڵی پێشوو دەوێت. دوای لیڤڵی ٥٠ هەر لیڤڵێک لە ١٠ ملیۆنەوە تا نزیکەی ٥٥ ملیۆن کۆینی دەوێت.",
+      "كل مستوى يحتاج عملات أكثر من سابقه. بعد المستوى 50 يكلّف كل مستوى من 10 ملايين حتى نحو 55 مليون عملة.",
     ],
   "Level 69 is the top": ["لیڤڵی ٦٩ بەرزترینە", "المستوى 69 هو الأعلى"],
   "Levels 51–69 each have their own colour. At level 69 you can ask for the blue tick, and the Kurd Tik owner approves it. Levels above 69 are honorary, owner only.":
@@ -240,10 +240,10 @@ const words: Record<string, [string, string]> = {
       "لیڤڵەکانی ٥١ تا ٦٩ هەریەکەیان ڕەنگی تایبەتی خۆی هەیە. لە لیڤڵی ٦٩ دەتوانیت داوای تیکی شین بکەیت و خاوەنی کورد تیک پەسەندی دەکات. لیڤڵەکانی سەرووی ٦٩ تەنها بۆ خاوەنی ئەپەکەن.",
       "لكل مستوى من 51 إلى 69 لونه الخاص. في المستوى 69 يمكنك طلب العلامة الزرقاء ويوافق عليها مالك كورد تيك. المستويات فوق 69 شرفية للمالك فقط.",
     ],
-  "Send gifts to level up. Every level costs more than the one before. Levels 51–69 need hundreds of millions to billions of coins each and have their own colours; at level 69 you can ask for the blue tick.":
+  "Send gifts to level up. Every level costs more than the one before. Levels 51–69 need 10 to 55 million coins each and have their own colours; at level 69 you can ask for the blue tick.":
     [
-      "دیاری بنێرە بۆ بەرزکردنەوەی لیڤڵ. هەر لیڤڵێک لە پێشووتر گرانترە. لیڤڵەکانی ٥١ تا ٦٩ هەریەکەیان سەدان ملیۆن تا ملیارەها کۆینی دەوێت و ڕەنگی تایبەتی خۆیان هەیە؛ لە لیڤڵی ٦٩ دەتوانیت داوای تیکی شین بکەیت.",
-      "أرسل الهدايا لترفع مستواك. كل مستوى يكلّف أكثر من الذي قبله. المستويات 51–69 تحتاج مئات الملايين إلى مليارات العملات ولكل منها لونه؛ في المستوى 69 يمكنك طلب العلامة الزرقاء.",
+      "دیاری بنێرە بۆ بەرزکردنەوەی لیڤڵ. هەر لیڤڵێک لە پێشووتر گرانترە. لیڤڵەکانی ٥١ تا ٦٩ هەریەکەیان ١٠ تا ٥٥ ملیۆن کۆینی دەوێت و ڕەنگی تایبەتی خۆیان هەیە؛ لە لیڤڵی ٦٩ دەتوانیت داوای تیکی شین بکەیت.",
+      "أرسل الهدايا لترفع مستواك. كل مستوى يكلّف أكثر من الذي قبله. المستويات 51–69 تحتاج من 10 إلى 55 مليون عملة ولكل منها لونه؛ في المستوى 69 يمكنك طلب العلامة الزرقاء.",
     ],
   "Star badge with its own colour at every level": [
     "نیشانەی ئەستێرە بە ڕەنگێکی تایبەت بۆ هەر لیڤڵێک",

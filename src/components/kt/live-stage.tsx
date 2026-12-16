@@ -1498,9 +1498,11 @@ export function LiveStage({
           )}
         </div>
       )}
-      {/* Mic, camera and leave live in Settings (host) or on your own tile (guest); only
-          screen sharing, which needs a computer browser, stays here. */}
-      {onStage && !compact && canShareScreen && (
+      {/* Mic, camera and leave live in Settings (host) or on your own tile (guest). Screen
+          sharing belongs to a gaming LIVE only: its "Share screen" button starts it, and this
+          round button only stops a running share (never shown in a voice or camera LIVE, and
+          never a second start button next to "Share screen"). */}
+      {onStage && !compact && canShareScreen && selfScreen && (
         <div className="kt-stage-tools">
           <button
             type="button"

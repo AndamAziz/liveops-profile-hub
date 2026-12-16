@@ -3,6 +3,7 @@
  * Melodies use a Kurdish-flavoured Hijaz scale; drums imitate a daf "doum / tek" pattern.
  */
 import { micLive } from "./audio-mode";
+import { playKiss } from "./kiss-sound";
 
 const KEY = "kt-gift-sound";
 let ctx: AudioContext | null = null;
@@ -361,25 +362,22 @@ function compose(c: BaseAudioContext, out: AudioNode, t: number, artKey: string,
       chime(c, out, t + 1.6, [4, 7, 9]);
       break;
     case "kiss_heart":
-      // A rising whistle, then the "mwah" (a short lip pop) and a little chime.
+      // A rising whistle, then a real-sounding "mwah" as the heart kisses, and a little chime.
       tone(c, out, t, 520, 0.5, "sine", 0.08);
       tone(c, out, t + 0.3, 780, 0.4, "sine", 0.06);
-      noise(c, out, t + 1.9, 0.09, "bandpass", 1800, 0.35, 0.02);
-      tone(c, out, t + 1.92, 420, 0.25, "sine", 0.12);
-      chime(c, out, t + 2.05, [7, 9]);
+      playKiss(c, out, t + 1.82, "soft", 0.75);
+      chime(c, out, t + 2.1, [7, 9]);
       break;
     case "magic_kiss":
-      // A glittering swirl as the lips fly in, then a soft "mwah" on the cheek.
+      // A glittering swirl as the lips fly in, then two real kisses on the cheek (a quick one,
+      // then a full "mwah" whose smack lands at 1.62s, when the lips touch).
       noise(c, out, t, 1.2, "highpass", 6500, 0.05, 0.5);
       chime(c, out, t + 0.15, [7, 9, 11, 14]);
-      noise(c, out, t + 1.62, 0.08, "bandpass", 1900, 0.4, 0.02);
-      tone(c, out, t + 1.64, 440, 0.22, "sine", 0.13);
-      tone(c, out, t + 1.7, 620, 0.3, "sine", 0.06);
+      playKiss(c, out, t + 1.24, "double", 0.8);
       break;
     case "magic_kiss_back":
-      // The kiss back: a lip pop, a warm rising swell and a sparkling chord.
-      noise(c, out, t, 0.08, "bandpass", 1700, 0.4, 0.02);
-      tone(c, out, t + 0.02, 400, 0.22, "sine", 0.13);
+      // The kiss back: a big real smack, a warm rising swell and a sparkling chord.
+      playKiss(c, out, t, "smack", 0.85);
       tone(c, out, t + 0.15, 523, 1.1, "sine", 0.07);
       tone(c, out, t + 0.15, 659, 1.1, "sine", 0.05);
       tone(c, out, t + 0.15, 784, 1.1, "sine", 0.04);

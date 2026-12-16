@@ -84,7 +84,7 @@ import { Input } from "./ui/input";
 import { Switch } from "./ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
-import { VerifiedTick, setOwnLevelHidden } from "./kt/verified";
+import { FounderBadge, VerifiedTick, setOwnLevelHidden } from "./kt/verified";
 import { DisplayName } from "./kt/display-name";
 import { LiveReportsCard } from "./kt/live-report";
 import { PasswordCard } from "./kt/password-card";
@@ -94,6 +94,8 @@ import { forgetPushDevice } from "@/lib/push";
 import { CopyUsername } from "./kt/copy-username";
 import { ResellerCorner } from "./kt/reseller";
 import { WalletCashCard, cashoutQuery } from "./kt/cashout";
+import { CoinResetNotice } from "./kt/coin-reset-notice";
+import { coinResetDay } from "@/lib/coin-reset";
 import { cashoutAccess } from "@/lib/cashout";
 
 export function ProfilePage({ id }: { id: string }) {
@@ -179,6 +181,7 @@ export function ProfileBody({ id }: { id: string }) {
                 <VerifiedTick id={id} size={20} />
               </h1>
               <CopyUsername username={username} className="kt-profile-user" />
+              <FounderBadge id={id} />
             </div>
             <div className="kt-stats">
               <button type="button" onClick={() => openList("followed")}>
@@ -703,7 +706,9 @@ export function WalletPage() {
                             ? "Cash out request"
                             : r === "cashout_refund"
                               ? "Cash out returned"
-                              : r,
+                              : r === "test_reset"
+                                ? "Test coins ended"
+                                : r,
     );
   return (
     <UserShell>
@@ -714,6 +719,7 @@ export function WalletPage() {
             <p>{t("Coins let you send gifts to creators during LIVE.")}</p>
           </div>
         </header>
+        <CoinResetNotice />
         <WalletCashCard
           balance={data.wallet.balance}
           unlimited={data.wallet.unlimited}
@@ -840,6 +846,8 @@ const NOTIFICATION_ICONS: Record<string, ReactNode> = {
   cashout_request: <Banknote size={18} />,
   cashout_paid: <Banknote size={18} />,
   cashout_rejected: <Banknote size={18} />,
+  coin_reset_soon: <Coins size={18} />,
+  coin_reset_done: <Coins size={18} />,
 };
 /** "26,100 IQD · 300,000 coins" (cashout_paid, written by the server) → dinars and coins. */
 function cashPaid(body: string) {
@@ -959,7 +967,12 @@ export function NotificationsPage() {
                     void cache.invalidateQueries({ queryKey: ["community-history"] });
                     void navigate({ to: "/wallet/cashout" });
                   } else if (n.kind === "cashout_request") void navigate({ to: "/admin/cashouts" });
-                  else if (n.kind === "coins_received" || n.kind === "pk_points") {
+                  else if (
+                    n.kind === "coins_received" ||
+                    n.kind === "pk_points" ||
+                    n.kind === "coin_reset_soon" ||
+                    n.kind === "coin_reset_done"
+                  ) {
                     void cache.invalidateQueries({ queryKey: ["community-history"] });
                     void navigate({ to: "/wallet" });
                   } else if (n.kind === "video_posted" && UUID_RE.test(n.body ?? ""))
@@ -998,6 +1011,26 @@ export function NotificationsPage() {
                     <span>
                       {t(n.title)} · {t("Balance")}:{" "}
                       {topUp(n.body ?? "")!.balance.toLocaleString("en")}
+                    </span>
+                  </span>
+                ) : n.kind === "coin_reset_done" && topUp(n.body ?? "") ? (
+                  <span className="kt-note-main">
+                    <strong className="kt-note-coins">
+                      +{topUp(n.body ?? "")!.amount.toLocaleString("en")} {t("Coins")}
+                    </strong>
+                    <span className="is-wrap">
+                      {t("The test period ended: your gift and the Founder badge are here")}
+                    </span>
+                  </span>
+                ) : n.kind === "coin_reset_soon" ? (
+                  <span className="kt-note-main">
+                    <strong>
+                      {t("Test coins end on {date}").replace("{date}", coinResetDay(locale))}
+                    </strong>
+                    <span className="is-wrap">
+                      {t(
+                        "Every wallet goes back to 10,000 coins. Coins bought from a seller stay, and everyone here now gets the Founder badge.",
+                      )}
                     </span>
                   </span>
                 ) : n.kind === "cashout_paid" && cashPaid(n.body ?? "") ? (

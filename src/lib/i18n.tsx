@@ -1,6 +1,28 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 export type Locale = "ckb" | "en" | "ar";
 const words: Record<string, [string, string]> = {
+  Founder: ["دامەزرێنەر", "مؤسس"],
+  "Founder: here since the test days of Kurd Tik": [
+    "دامەزرێنەر: لە ڕۆژانی تاقیکردنەوەی کورد تیکەوە لێرەیە",
+    "مؤسس: هنا منذ أيام تجربة كورد تيك",
+  ],
+  "Test coins end on {date}": ["کۆینی تاقیکردنەوە {date} کۆتایی دێت", "تنتهي عملات التجربة في {date}"],
+  "{n} days left": ["{n} ڕۆژی ماوە", "باقي {n} أيام"],
+  "On that day every wallet goes back to {n} coins. Coins you bought from a seller stay. Everyone here now gets the Founder badge.":
+    [
+      "لەو ڕۆژەدا جزدانی هەمووان دەگەڕێتەوە بۆ {n} کۆین. ئەو کۆینانەی لە فرۆشیار کڕیوتن دەمێنن. هەموو ئەوانەی ئێستا لێرەن نیشانەی دامەزرێنەر وەردەگرن.",
+      "في ذلك اليوم تعود كل محفظة إلى {n} عملة. العملات التي اشتريتها من بائع تبقى. وكل الموجودين الآن يحصلون على شارة المؤسس.",
+    ],
+  "Every wallet goes back to 10,000 coins. Coins bought from a seller stay, and everyone here now gets the Founder badge.":
+    [
+      "جزدانی هەمووان دەگەڕێتەوە بۆ 10,000 کۆین. کۆینی کڕاو لە فرۆشیار دەمێنێت، و هەموو ئەوانەی ئێستا لێرەن نیشانەی دامەزرێنەر وەردەگرن.",
+      "ستعود كل محفظة إلى 10,000 عملة. العملات المشتراة من بائع تبقى، وكل الموجودين الآن يحصلون على شارة المؤسس.",
+    ],
+  "The test period ended: your gift and the Founder badge are here": [
+    "قۆناغی تاقیکردنەوە کۆتایی هات: دیاریەکەت و نیشانەی دامەزرێنەر گەیشتن",
+    "انتهت فترة التجربة: وصلت هديتك وشارة المؤسس",
+  ],
+  "Test coins ended": ["کۆتایی کۆینی تاقیکردنەوە", "انتهاء عملات التجربة"],
   Beginner: ["تازەکار", "مبتدئ"],
   Player: ["یاریزان", "لاعب"],
   Skilled: ["لێهاتوو", "ماهر"],

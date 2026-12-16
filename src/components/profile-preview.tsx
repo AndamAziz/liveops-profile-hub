@@ -12,7 +12,7 @@ import { Input } from "./ui/input";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader } from "./ui/dialog";
 import { LevelGem } from "./level-badge";
 import { Avatar } from "./kt/avatar";
-import { VerifiedTick, useHiddenLevels } from "./kt/verified";
+import { FounderBadge, VerifiedTick, useHiddenLevels } from "./kt/verified";
 import { levelColors } from "@/lib/levels";
 import { compactNumber, creatorStatsQuery } from "@/lib/video-queries";
 import { useLiveHosts } from "@/lib/live-hosts";
@@ -157,6 +157,7 @@ export function PersonDetails({
               {p.username}
             </p>
           )}
+          <FounderBadge id={p.id} />
         </div>
       </div>
       <div className="kt-person-stats">

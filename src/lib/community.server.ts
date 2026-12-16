@@ -487,14 +487,17 @@ export async function communityOperation(
   if (data.op === "verified") {
     // Ids of verified (blue tick) accounts only — public, like the tick itself.
     // Also the accounts that hide their level badge (additive): both are public presentation.
-    const [r, hidden] = await Promise.all([
+    // Founders (additive): accounts that were here during the free test period, also public.
+    const [r, hidden, founders] = await Promise.all([
       (db as unknown as SupabaseClient).rpc("verified_accounts"),
       (db as unknown as SupabaseClient).rpc("hidden_level_accounts"),
+      (db as unknown as SupabaseClient).rpc("founder_accounts"),
     ]);
     if (r.error) throw new Error("Unable to load verified accounts");
     return {
       verified: z.array(z.string()).parse(r.data ?? []),
       hiddenLevels: hidden.error ? [] : z.array(z.string()).parse(hidden.data ?? []),
+      founders: founders.error ? [] : z.array(z.string()).parse(founders.data ?? []),
     };
   }
   if (data.op === "live_report") {

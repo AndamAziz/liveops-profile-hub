@@ -82,7 +82,10 @@ export const konkanQuery = (roomId: string) =>
   });
 
 type Move =
-  | { action: "create" | "join" | "leave" | "start" | "stop" | "draw" | "take" | "return" }
+  | {
+      action:
+        "create" | "join" | "leave" | "start" | "stop" | "draw" | "take" | "return" | "rejoin";
+    }
   | { action: "lay"; melds: Card[][] }
   | { action: "add"; meld: number; cards: Card[] }
   | { action: "swap"; meld: number; card: Card }
@@ -113,6 +116,7 @@ const REASONS: Record<string, string> = {
   cannot_return: "This card can't go back now",
   discard_empty: "The pile is empty",
   not_allowed: "Action not permitted",
+  cannot_rejoin: "You can come back when the next round starts",
 };
 
 /** The joker tile's mark: our own golden Kurdish sun. */
@@ -139,6 +143,7 @@ export function PlayingCard({
   size = "md",
   joker = -1,
   selected = false,
+  hint = false,
   onClick,
   onPointerDown,
   dragging = false,
@@ -149,6 +154,8 @@ export function PlayingCard({
   /** This round's joker face: its two copies wear the sun, a sun tile shows the face it stands for. */
   joker?: number;
   selected?: boolean;
+  /** Part of a group the player could lay down: a soft green mark. */
+  hint?: boolean;
   onClick?: (() => void) | undefined;
   onPointerDown?: ((e: ReactPointerEvent<HTMLElement>) => void) | undefined;
   dragging?: boolean;
@@ -166,7 +173,7 @@ export function PlayingCard({
         : TILE_COLORS[suitOf(card)];
   const cls = `kt-kk-card is-${size} ${card === null ? "is-back" : ""} ${sun ? "is-joker" : ""} ${
     colour ? `is-c-${colour}` : ""
-  } ${wild ? "is-wild" : ""} ${selected ? "is-sel" : ""} ${dragging ? "is-drag" : ""}`;
+  } ${wild ? "is-wild" : ""} ${selected ? "is-sel" : ""} ${hint ? "is-hint" : ""} ${dragging ? "is-drag" : ""}`;
   const body =
     card === null ? (
       <span className="kt-kk-back" />
@@ -293,7 +300,7 @@ export function KonkanLayer({
   }, [hand]);
 
   const run = async (move: Move) => {
-    if (busy) return;
+    if (busy) return false;
     setBusy(true);
     setError("");
     try {
@@ -301,9 +308,11 @@ export function KonkanLayer({
       cache.setQueryData(konkanQuery(roomId).queryKey, r);
       if (move.action === "lay") setStaged([]);
       if (["lay", "add", "swap", "discard"].includes(move.action)) setSelected([]);
+      return true;
     } catch (e) {
       const m = e instanceof Error ? e.message : "";
       setError(t(m.startsWith("reason:") ? (REASONS[m.slice(7)] ?? "Action not permitted") : m));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -338,10 +347,12 @@ export function KonkanLayer({
         {game.status === "lobby" && canPlay && !game.lobbyPlayers.includes(selfId) && (
           <em>{t("Join")}</em>
         )}
+        {view?.rejoin && canPlay && <em>{t("Come back")}</em>}
       </button>
     );
 
   const canStop = selfId === game.hostId || selfId === game.createdBy;
+  const meOut = Boolean(view?.players.find((p) => p.id === selfId)?.out);
   const panel = (
     <section
       className={`kt-kk ${full ? "is-full" : ""}`}
@@ -406,6 +417,35 @@ export function KonkanLayer({
 
       {rules && <KonkanRules watching={!isPlayer} onClose={() => setRules(false)} />}
 
+      {!rules && meOut && game.status !== "finished" && (
+        <div className="kt-kk-rejoin">
+          <span>
+            <b>{t("You're out of the game")}</b>
+            <small>
+              {!view?.rejoin
+                ? t("You can come back when the next round starts")
+                : canPlay
+                  ? t("The game is still on: come back and play")
+                  : t("Take a seat on the mic to come back")}
+            </small>
+          </span>
+          {view?.rejoin && canPlay && (
+            <button
+              type="button"
+              className="kt-kk-btn is-main"
+              disabled={busy}
+              onClick={() => void run({ action: "rejoin" })}
+            >
+              {busy ? (
+                <LoaderCircle className="animate-spin" size={16} />
+              ) : (
+                t("Come back to the game")
+              )}
+            </button>
+          )}
+        </div>
+      )}
+
       {!rules && game.status === "lobby" && (
         <Lobby game={game} selfId={selfId} canPlay={canPlay} busy={busy} run={run} />
       )}
@@ -469,7 +509,7 @@ function Lobby({
   selfId: string;
   canPlay: boolean;
   busy: boolean;
-  run: (m: Move) => Promise<void>;
+  run: (m: Move) => Promise<boolean>;
 }) {
   const { t } = useI18n();
   const joined = game.lobbyPlayers.includes(selfId);
@@ -633,7 +673,7 @@ function Table({
   sortBy: "suit" | "rank";
   setSortBy: (s: "suit" | "rank") => void;
   setError: (s: string) => void;
-  run: (m: Move) => Promise<void>;
+  run: (m: Move) => Promise<boolean>;
   watch: string | null;
 }) {
   const { t } = useI18n();
@@ -745,6 +785,56 @@ function Table({
     me?.team != null &&
     view.players.find((p) => p.id === view.discardBy)?.team === me.team;
 
+  // The lay-down helper: the best groups in the free tiles, always counted, so the player sees
+  // how close they are, which tiles make them (soft green), and can lay them with one tap.
+  const hand = view.hand;
+  const mustTile = view.took !== null && !opened && !out.has(view.took) ? view.took : null;
+  const best = useMemo(
+    () =>
+      hand
+        ? suggestMelds(
+            hand.filter((c) => !out.has(c)),
+            view.joker,
+            mustTile,
+          )
+        : null,
+    [hand, out, view.joker, mustTile],
+  );
+  const bestValue = stagedValue + (best?.value ?? 0);
+  const bestMelds = [...staged, ...(best?.melds ?? [])];
+  const bestLeft = leftAfter - (best?.melds.flat().length ?? 0);
+  const ready = bestMelds.length > 0 && (opened || bestValue >= view.need || bestLeft <= 1);
+  const hinted = useMemo(() => new Set(best?.melds.flat() ?? []), [best]);
+  // Before the draw: would the pile's tile let this player lay down this turn?
+  const top = view.discardTop;
+  const pileOpens = useMemo(() => {
+    if (!hand || opened || top === null || view.phase !== "draw" || !myTurn || partnerTile)
+      return false;
+    const r = suggestMelds([...hand, top], view.joker, top);
+    return r.melds.length > 0 && r.value >= view.need;
+  }, [hand, opened, top, view.phase, view.joker, view.need, myTurn, partnerTile]);
+  // After opening: free tiles that fit groups already on the table (never a joker).
+  const adds = useMemo(() => {
+    if (!hand || !opened) return [];
+    const melds = view.melds.map((m) => ({ id: m.id, cards: [...m.cards] }));
+    const found: { meld: number; card: Card }[] = [];
+    for (const c of hand) {
+      if (out.has(c) || isWild(c, view.joker)) continue;
+      for (const m of melds) {
+        const info = meldInfo([...m.cards, c], view.joker);
+        if (!info) continue;
+        m.cards = info.order;
+        found.push({ meld: m.id, card: c });
+        break;
+      }
+    }
+    return found;
+  }, [hand, opened, out, view.melds, view.joker]);
+  const layBest = () => void run({ action: "lay", melds: bestMelds });
+  const addAll = async () => {
+    for (const a of adds) if (!(await run({ action: "add", meld: a.meld, cards: [a.card] }))) break;
+  };
+
   // "Find groups": the best groups in the hand (with the taken discard when one must be used).
   const findGroups = () => {
     const free = (view.hand ?? []).filter((c) => !out.has(c));
@@ -799,12 +889,20 @@ function Table({
   const hint = !myTurn
     ? ""
     : view.phase === "draw"
-      ? t("Take a card: tap the deck or the pile")
-      : view.took !== null && !view.acted
+      ? pileOpens
+        ? t("Take the pile's tile: with it you can lay down!")
+        : t("Take a tile: tap the deck")
+      : view.took !== null && !view.acted && !ready
         ? t("Use the card you took, or put it back")
-        : !opened
-          ? t("Make groups worth {n} to open, or throw a tile").replace("{n}", String(view.need))
-          : t("Lay down, add to the table, then discard a card");
+        : ready && best?.melds.length
+          ? t("You can lay down! Tap the green button")
+          : !opened
+            ? t("Your groups are worth {n}, you need {m}. Throw one tile")
+                .replace("{n}", String(bestValue))
+                .replace("{m}", String(view.need))
+            : adds.length
+              ? t("Add your tiles to the table, then throw one tile")
+              : t("Throw one tile to end your turn");
 
   return (
     <div className="kt-kk-table">
@@ -846,7 +944,7 @@ function Table({
           data-drop="discard"
           className={`kt-kk-pile is-discard ${
             canDraw && view.discardTop !== null && !partnerTile ? "is-go" : ""
-          } ${canThrow ? "is-throw" : ""} ${drag?.key.startsWith("c") && canThrow ? "is-target" : ""}`}
+          } ${pileOpens && canDraw ? "is-win" : ""} ${canThrow ? "is-throw" : ""} ${drag?.key.startsWith("c") && canThrow ? "is-target" : ""}`}
           disabled={
             canThrow ? selected.length !== 1 : !canDraw || view.discardTop === null || partnerTile
           }
@@ -887,6 +985,17 @@ function Table({
 
       {view.hand && (
         <div className="kt-kk-mine">
+          {!opened && (
+            <div className={`kt-kk-meter ${bestValue >= view.need ? "is-ok" : ""}`}>
+              <span>{t("Groups in your tiles")}</span>
+              <i>
+                <i style={{ width: `${Math.min(100, (bestValue / view.need) * 100)}%` }} />
+              </i>
+              <b>
+                {bestValue}/{view.need}
+              </b>
+            </div>
+          )}
           {staged.length > 0 && (
             <div className="kt-kk-staged">
               {staged.map((m, i) => (
@@ -918,6 +1027,7 @@ function Table({
                     card={c}
                     joker={view.joker}
                     selected={selected.includes(c)}
+                    hint={hinted.has(c) && !selected.includes(c)}
                     dragging={drag?.key === `c${c}`}
                     {...lift(`c${c}`)}
                     onPointerDown={(e) => dragTile(e, c)}
@@ -971,7 +1081,27 @@ function Table({
                 <WandSparkles size={15} /> {t("Find groups")}
               </button>
             )}
-            {play && staged.length > 0 && (
+            {play && ready && (best?.melds.length ?? 0) > 0 && (
+              <button
+                type="button"
+                className="kt-kk-btn is-main is-lay"
+                disabled={busy}
+                onClick={layBest}
+              >
+                {t("Lay down · {n}").replace("{n}", String(bestValue))}
+              </button>
+            )}
+            {play && adds.length > 0 && (
+              <button
+                type="button"
+                className="kt-kk-btn is-main is-lay"
+                disabled={busy}
+                onClick={() => void addAll()}
+              >
+                {t("Add to table ({n})").replace("{n}", String(adds.length))}
+              </button>
+            )}
+            {play && staged.length > 0 && !(ready && (best?.melds.length ?? 0) > 0) && (
               <button
                 type="button"
                 className="kt-kk-btn is-main"

@@ -5246,3 +5246,130 @@ html.kt-land .kt-sheet-overlay{background:oklch(0 0 0/.25)}
 .kt-avatar-remove{justify-self:start;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted-foreground);padding:4px 0;background:none;border:0}
 .kt-avatar-note{font-size:12.5px;font-weight:600}.kt-avatar-note.is-ok{color:#22c55e}.kt-avatar-note.is-bad{color:var(--destructive,#ef4444)}
 .kt-avatar-add{position:absolute;inset-inline-end:0;bottom:0;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--kt-grad,#fe2c55);color:#fff;border:3px solid var(--background);z-index:2}
+/* Video gifts start a little lower (40% instead of 30%), still full width; less of the clip covers the LIVE.
+   Phones skip the slow zoom and the full-screen blend layers, so the clip plays smoothly without stalling. */
+.kt-vgift{top:40%}
+@media (pointer:coarse){.kt-vgift-stage{animation:none;transform:none}.kt-vgift-shine,.kt-vgift-flash{display:none}}
+/* Full screen stays clear of the notch / Dynamic Island / status bar and the home bar on every phone.
+   --kt-land-l / --kt-land-r are the page's left / right insets: in real landscape the browser's own
+   left / right safe areas; on a turned page (rotate(90deg) on an upright phone) the page's left is the
+   phone's top (status bar, island) and its right is the phone's bottom (home bar). The Android app pads itself. */
+html.kt-land{--kt-land-l:env(safe-area-inset-left,0px);--kt-land-r:env(safe-area-inset-right,0px)}
+@media (orientation:portrait){html.kt-land{--kt-land-l:var(--kt-safe-t,0px);--kt-land-r:var(--kt-safe-b,0px)}html.kt-land body{background:#000}html.kt-land .kt-kk.is-full{padding-top:8px;padding-bottom:10px}}
+html.kt-native.kt-land{--kt-land-l:0px;--kt-land-r:0px}
+.kt-kk.is-full{padding-left:max(16px,calc(var(--kt-land-l,0px) + 8px));padding-right:max(16px,calc(var(--kt-land-r,0px) + 6px))}
+html.kt-land .kt-room.is-land{left:var(--kt-land-l,0px);right:var(--kt-land-r,0px)}
+
+/* Konkan helpers: come back after going out, the "groups in your tiles" meter, green tiles that make a group, one-tap lay down. */
+.kt-kk-rejoin{display:flex;align-items:center;gap:10px;margin:6px 0;padding:10px 12px;border-radius:14px;background:oklch(0.22 0.03 150 / .85);border:1px solid oklch(0.85 0.13 85 / .45)}
+.kt-kk-rejoin>span{display:grid;gap:2px;flex:1;min-width:0}
+.kt-kk-rejoin b{font-size:14px;color:#fff}
+.kt-kk-rejoin small{font-size:12px;color:oklch(0.9 0.02 150 / .8)}
+.kt-kk-rejoin .kt-kk-btn{flex:none}
+.kt-kk-meter{display:flex;align-items:center;gap:8px;padding:2px 4px 6px;font-size:12px;color:oklch(0.95 0.02 90 / .85)}
+.kt-kk-meter>span{white-space:nowrap}
+.kt-kk-meter>i{position:relative;flex:1;height:7px;border-radius:99px;background:oklch(0 0 0 / .35);overflow:hidden}
+.kt-kk-meter>i>i{position:absolute;inset:0 auto 0 0;border-radius:inherit;background:linear-gradient(90deg,#ffd34d,#f4a300);transition:width .3s}
+.kt-kk-meter>b{font-variant-numeric:tabular-nums;color:#ffd34d}
+.kt-kk-meter.is-ok>i>i{background:linear-gradient(90deg,#3ddc84,#16a34a)}
+.kt-kk-meter.is-ok>b{color:#5ef09a}
+.kt-kk .kt-kk-card.is-hint:not(.is-back){box-shadow:inset 0 1px 0 #fff,0 0 0 2px #2ecc71,0 3px 8px oklch(0 0 0 / .35)}
+.kt-kk .kt-kk-btn.is-main.is-lay{color:#fff;background:linear-gradient(180deg,#4be08c,#1fa858 55%,#14803f);box-shadow:inset 0 1px 0 oklch(1 0 0 / .45),0 4px 14px oklch(0.7 0.17 150 / .5)}
+.kt-kk .kt-kk-pile.is-win .kt-kk-card:not(.is-back){box-shadow:inset 0 1px 0 #fff,0 0 0 3px #2ecc71,0 0 20px oklch(0.75 0.18 150 / .8)}
+.kt-kk .kt-kk-card.is-hint.is-wild:not(.is-back):not(.is-slot){box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1.5px #e0a91e,0 0 0 2px #2ecc71,0 3px 8px oklch(0 0 0 / .35)}
+/* On a wide stage (a computer, above all a PK) a full-width clip grew far taller than the LIVE and only a close-up
+   of it showed (fur or clouds over both hosts). The clip is now at most about as wide as on a phone for that height
+   (90% of its band's height, centred with soft side edges); phones, whose stage is narrow, keep the full width. */
+.kt-vgift{container-type:size}
+.kt-vgift-video,.kt-vgift-canvas{left:0;right:0;margin-inline:auto;width:min(100%,90cqh)}
+@container (min-aspect-ratio:9/10){.kt-vgift-video,.kt-vgift-canvas{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 12%,#000 88%,transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 12%,#000 88%,transparent 100%)}}
+/* Magic Kiss (face gift, 999): glossy lips swirl in on a sparkle trail and kiss the cheek (lipstick mark, glints,
+   both cheeks blush, more with a smile); the lips then hover and pucker along with the person, and a "Kiss back!"
+   pill waits under the chin. A real kiss back (pucker held, face seen) pops the lips and a big golden-rimmed heart
+   bursts from their mouth with a ring of hearts and "Kissed back!"; otherwise the lips fly off. Phases come from
+   magicKissStep (data-phase intro/wait/back/bye, data-live, data-fade). */
+.kt-face-fx[data-art="magic_kiss"]{transition:opacity .45s ease}
+.kt-face-fx[data-ready][data-fade]{opacity:0}
+.kt-fx-mkiss{width:0;height:0;transform:translate(var(--kx),var(--ky)) rotate(var(--rot))}
+.kt-fx-mk-lips{position:absolute;left:0;top:0;width:calc(var(--fw)*.46);animation:kt-mk-in 1.9s cubic-bezier(.45,.05,.3,1) both}
+.kt-fx-mk-lips svg{display:block;width:100%;height:auto}
+.kt-fx-mk-bob{animation:kt-mk-bob 1.1s ease-in-out 1.9s 4 alternate;filter:drop-shadow(0 6px 10px rgb(150 0 40 / .45))}
+.kt-fx-mk-bob svg{scale:calc(1 - var(--pucker,0)*.22) calc(1 + var(--pucker,0)*.18);transition:scale .15s}
+@keyframes kt-mk-in{
+  0%{transform:translate(-50%,var(--rise)) rotate(-40deg) scale(.4);opacity:0}
+  8%{opacity:1}
+  35%{transform:translate(40%,-180%) rotate(25deg) scale(1.15)}
+  55%{transform:translate(-120%,-230%) rotate(-20deg) scale(1)}
+  72%{transform:translate(-60%,-110%) rotate(-12deg) scale(1)}
+  84%{transform:translate(-50%,-50%) rotate(-14deg) scale(.78,1.16)}
+  90%{transform:translate(-50%,-50%) rotate(-14deg) scale(.84,1.1)}
+  100%{transform:translate(14%,-135%) rotate(6deg) scale(1);opacity:1}
+}
+@keyframes kt-mk-bob{from{transform:translateY(0) rotate(-3deg)}to{transform:translateY(-12%) rotate(4deg)}}
+.kt-face-fx[data-phase="bye"] .kt-fx-mk-lips{animation:kt-mk-bye 1s ease-in both}
+@keyframes kt-mk-bye{from{transform:translate(14%,-135%) rotate(6deg) scale(1);opacity:1}30%{transform:translate(0,-150%) rotate(-12deg) scale(1.05)}to{transform:translate(60%,-700%) rotate(20deg) scale(.55);opacity:0}}
+.kt-face-fx[data-phase="back"] .kt-fx-mk-lips{animation:kt-mk-pop .55s ease-out both}
+@keyframes kt-mk-pop{from{transform:translate(14%,-135%) rotate(6deg) scale(1);opacity:1}to{transform:translate(14%,-135%) rotate(6deg) scale(1.7);opacity:0}}
+.kt-fx-mk-trail{position:absolute;inset:0;animation:kt-mk-trailoff 1.9s linear both}
+.kt-fx-mk-trail i{position:absolute;left:calc(10% - var(--i)*16%);top:calc(70% + var(--i)*14%);width:calc(14% - var(--i)*1.6%);aspect-ratio:1;background:#ffe27a;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:kt-mk-tw .45s ease-in-out infinite alternate;animation-delay:calc(var(--i)*90ms)}
+.kt-fx-mk-trail i:nth-child(even){background:#ff9ac2}
+@keyframes kt-mk-tw{from{scale:.4;opacity:.4}to{scale:1.1;opacity:1}}
+@keyframes kt-mk-trailoff{0%,78%{opacity:1}100%{opacity:0}}
+.kt-fx-mk-mark{position:absolute;left:0;top:0;width:calc(var(--fw)*.32) !important;transform:translate(-50%,-50%) rotate(-14deg) scale(0);opacity:0;animation:kt-mk-mark 1.9s ease both}
+@keyframes kt-mk-mark{0%,83%{transform:translate(-50%,-50%) rotate(-14deg) scale(0);opacity:0}88%{transform:translate(-50%,-50%) rotate(-14deg) scale(1.3);opacity:1}100%{transform:translate(-50%,-50%) rotate(-14deg) scale(1);opacity:.9}}
+.kt-fx-mk-glints{position:absolute;left:0;top:0}
+.kt-fx-mk-glints i{position:absolute;left:0;top:0;width:calc(var(--fw)*.07);aspect-ratio:1;background:#fff6c8;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);opacity:0;animation:kt-mk-glint .9s ease-in-out 5 both;animation-delay:calc(1.75s + var(--i)*.3s)}
+.kt-fx-mk-glints i:nth-child(1){translate:calc(var(--fw)*-.16) calc(var(--fw)*-.08)}
+.kt-fx-mk-glints i:nth-child(2){translate:calc(var(--fw)*.1) calc(var(--fw)*-.11)}
+.kt-fx-mk-glints i:nth-child(3){translate:calc(var(--fw)*.05) calc(var(--fw)*.07)}
+@keyframes kt-mk-glint{0%,100%{opacity:0;scale:.3}50%{opacity:1;scale:1}}
+.kt-fx-mk-burst{position:absolute;left:0;top:0}
+.kt-fx-mk-burst i{position:absolute;left:0;top:0;width:calc(var(--fw)*.1);aspect-ratio:1;background:#ff3d7f;clip-path:polygon(50% 92%,6% 46%,4% 24%,18% 6%,38% 6%,50% 20%,62% 6%,82% 6%,96% 24%,94% 46%);opacity:0;animation:kt-fx-burst 1.1s ease-out 1.6s both}
+.kt-fx-mk-burst i:nth-child(even){background:#ffd36b;width:calc(var(--fw)*.07)}
+.kt-fx-blush{width:calc(var(--ed)*.9);height:calc(var(--ed)*.45)}
+.kt-fx-blush.is-l{transform:translate(var(--lx),calc(var(--ly) + var(--ed)*.62)) rotate(var(--rot)) translate(-50%,-50%)}
+.kt-fx-blush.is-r{transform:translate(var(--rx),calc(var(--ry) + var(--ed)*.62)) rotate(var(--rot)) translate(-50%,-50%)}
+.kt-fx-blush i{display:block;width:100%;height:100%;border-radius:50%;background:radial-gradient(closest-side,rgb(255 60 110 / .6),rgb(255 60 110 / 0));opacity:calc(.45 + var(--smile,0)*.55);animation:kt-mk-blush .8s ease-out 1.6s both;transition:opacity .3s}
+.kt-face-fx[data-phase="back"] .kt-fx-blush i{opacity:1}
+@keyframes kt-mk-blush{from{scale:0;opacity:0}}
+.kt-fx-mk-mouth{width:0;height:0;transform:translate(var(--mx),var(--my)) rotate(var(--rot))}
+.kt-fx-mk-big{position:absolute;left:0;top:0;width:calc(var(--fw)*.78);opacity:0;transform:translate(-50%,-50%) scale(0);filter:drop-shadow(0 0 14px rgb(255 90 140 / .8))}
+.kt-fx-mk-big svg{display:block;width:100%;height:auto}
+.kt-face-fx[data-phase="back"] .kt-fx-mk-big{animation:kt-mk-big 2.8s cubic-bezier(.2,.9,.3,1) both}
+@keyframes kt-mk-big{
+  0%{transform:translate(-50%,-40%) scale(.1);opacity:0}
+  12%{transform:translate(-50%,-80%) scale(1.25);opacity:1}
+  20%{transform:translate(-50%,-80%) scale(1)}
+  28%{transform:translate(-50%,-82%) scale(1.12)}
+  36%{transform:translate(-50%,-84%) scale(1)}
+  44%{transform:translate(-50%,-86%) scale(1.12)}
+  52%{transform:translate(-50%,-90%) scale(1)}
+  80%{transform:translate(-50%,-230%) scale(1.15);opacity:1}
+  100%{transform:translate(-50%,-300%) scale(1.4);opacity:0}
+}
+.kt-fx-mk-ring{position:absolute;left:0;top:0}
+.kt-fx-mk-ring i{position:absolute;left:0;top:0;width:calc(var(--fw)*.12);aspect-ratio:1;background:#ff2f66;clip-path:polygon(50% 92%,6% 46%,4% 24%,18% 6%,38% 6%,50% 20%,62% 6%,82% 6%,96% 24%,94% 46%);opacity:0}
+.kt-fx-mk-ring i:nth-child(even){background:#ffd36b;width:calc(var(--fw)*.09)}
+.kt-face-fx[data-phase="back"] .kt-fx-mk-ring i{animation:kt-mk-ring 1.5s ease-out .15s both}
+@keyframes kt-mk-ring{0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--a)) translateY(0) scale(.3)}20%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--a)) translateY(calc(var(--fw)*-.95)) scale(1.1)}}
+.kt-fx-mk-chin{transform:translate(var(--chx),var(--chy))}
+.kt-fx-mk-hint,.kt-fx-mk-done{position:absolute;left:0;top:0;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-weight:800;font-size:clamp(11px,calc(var(--fw)*.085),16px);opacity:0;transform:translate(-50%,12px) scale(.6);transition:opacity .25s,transform .3s cubic-bezier(.2,1.6,.4,1)}
+.kt-fx-mk-hint{padding:4px 10px 4px 6px;border-radius:99px;color:#fff;background:linear-gradient(90deg,#ff2f66,#ff5c8a);box-shadow:0 0 0 1.5px #ffd36b,0 4px 14px rgb(255 47 102 / .5)}
+.kt-fx-mk-hint svg{width:1.6em;height:auto}
+.kt-face-fx[data-phase="wait"][data-live] .kt-fx-mk-hint{opacity:1;transform:translate(-50%,12px) scale(1);animation:kt-mk-hintbeat .8s ease-in-out .3s 6 alternate}
+@keyframes kt-mk-hintbeat{to{scale:1.08}}
+.kt-fx-mk-done{font-size:clamp(13px,calc(var(--fw)*.11),20px);font-style:italic;color:#fff3c4;text-shadow:0 0 10px rgb(255 60 120 / .9),0 2px 4px rgb(0 0 0 / .5)}
+.kt-face-fx[data-phase="back"] .kt-fx-mk-done{opacity:1;transform:translate(-50%,16px) scale(1)}
+@media (prefers-reduced-motion:reduce){.kt-fx-mk-bob,.kt-fx-mk-trail i,.kt-fx-mk-glints i,.kt-face-fx[data-phase="wait"][data-live] .kt-fx-mk-hint{animation:none}}
+/* "Download the update" in the old-app notice: a small red pill under the text. */
+.kt-stage-update{justify-self:start;margin-top:6px;padding:6px 12px;border-radius:99px;font-size:12.5px;font-weight:700;color:#fff;background:#fe2c55;text-decoration:none}
+/* Typing a LIVE comment on a phone (owner video/screenshots): the "LIVE · title · 3/10 · settings" row stayed and lay over
+   the PK videos, and in tiled layouts (guests in a grid, chat under the tiles) the typing chat was pinned 34% up from the
+   comment box, right over the second row of guests, so comments, guests and names lay on top of each other. While typing
+   the title row hides like the header, the guest grid moves up and shrinks to the space left above the chat (it fits its
+   own height, a size container) and the chat still starts under the lowest tile (--grid-bottom). */
+.kt-room.is-typing .kt-room-title{display:none!important}
+@media (max-width:1099px){
+  .kt-room.is-typing:not(.has-battle) .kt-room-media.has-guests{top:4px;height:calc(100% - 4px - max(118px,26%) - max(10px,var(--kt-safe-b)) - 58px)}
+  .kt-room.kt-room.is-typing:not(.has-battle):has(.kt-stage.is-tiktok) .kt-room-chat{top:calc(var(--grid-bottom,62%) + 6px)!important;max-height:none!important}
+}

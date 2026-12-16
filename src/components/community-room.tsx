@@ -137,6 +137,13 @@ import {
   usePkSearch,
 } from "./kt/room-pk";
 import { GiftScene, type SceneGift } from "./kt/gift-scene";
+import {
+  enqueueScene,
+  isComboScene,
+  type QueuedScene,
+  sceneDuration,
+  takeScene,
+} from "@/lib/gift-queue";
 import { VideoGiftScene } from "./kt/video-gift";
 import { FaceGiftScene } from "./kt/face-gift";
 import { DiceLayer, Die } from "./kt/dice-game";
@@ -149,6 +156,7 @@ import { mergeFeed, type FeedLine } from "@/lib/chat-feed";
 import { enterLandscape, exitLandscape, onFullscreenLeft, turnedScroll } from "@/lib/landscape";
 import { GiftBoxIcon, GuestsIcon, MatchIcon, ShareArrowIcon, WaveIcon } from "./kt/room-icons";
 import { compactNumber } from "@/lib/video-queries";
+import { pkScore } from "@/lib/pk-score";
 import { battleSnapshotSchema, type LiveSnapshot } from "@/lib/phase3-schemas";
 import { OWN_POINTS_MS, withOwnGifts, type OwnPoints } from "@/lib/pk-own-points";
 import { teamSupporters } from "@/lib/pk-supporters";
@@ -453,9 +461,36 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     () => new Map(giftCatalog?.gifts.map((g) => [g.art_key, g.coin_cost]) ?? []),
     [giftCatalog],
   );
-  const [scene, setScene] = useState<SceneGift | null>(null);
-  const sceneQueue = useRef<SceneGift[]>([]);
-  const nextScene = useCallback(() => setScene(sceneQueue.current.shift() ?? null), []);
+  const priceRef = useRef(priceOf);
+  priceRef.current = priceOf;
+  // One gift scene at a time; big gifts go first and cheap combos never pile up (gift-queue.ts).
+  const [scene, setSceneState] = useState<QueuedScene | null>(null);
+  const sceneRef = useRef<QueuedScene | null>(null);
+  const sceneQueue = useRef<QueuedScene[]>([]);
+  const showScene = useCallback((next: QueuedScene | null) => {
+    sceneRef.current = next;
+    setSceneState(next);
+  }, []);
+  const nextScene = useCallback(
+    () => showScene(takeScene(sceneQueue.current, Date.now())),
+    [showScene],
+  );
+  const queueScene = useCallback(
+    (item: Omit<QueuedScene, "combo" | "queuedAt">) => {
+      const full: QueuedScene = {
+        ...item,
+        combo: isComboScene(item.type, priceRef.current.get(item.art), COMBO_MAX_COINS),
+        queuedAt: Date.now(),
+      };
+      const res = enqueueScene(sceneQueue.current, full, sceneRef.current);
+      if (res.kind === "current") {
+        if (sceneRef.current) showScene({ ...sceneRef.current, quantity: res.quantity });
+      } else if (res.kind === "preempt" || !sceneRef.current) {
+        showScene(takeScene(sceneQueue.current, Date.now()));
+      }
+    },
+    [showScene],
+  );
   /** Own gifts shown the moment they are tapped, by art key; the server's copies are skipped. */
   const ownShown = useRef(new Map<string, number>());
   const selfRef = useRef(selfId);
@@ -497,8 +532,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       });
       const type = isFaceGift(g.art) ? "face" : videoGift(g.art) ? "video" : g.type;
       if (type === "fullscreen" || type === "medium" || type === "video" || type === "face") {
-        sceneQueue.current.push({
+        queueScene({
           id: `own-${now}-${Math.random()}`,
+          senderId: me.id,
           type,
           target: g.recipient ?? null,
           to: g.to,
@@ -509,11 +545,10 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           level: hiddenRef.current?.has(me.id) ? null : me.level,
           quantity: g.quantity,
         });
-        setScene((current) => current ?? sceneQueue.current.shift() ?? null);
       }
       // Small gifts (banner only) are silent; only big gifts' scenes make a sound.
     },
-    [directory.self],
+    [directory.self, queueScene],
   );
   /** A tap that failed: its server copy will never come, so stop waiting to skip it. */
   const forgetOwnGift = useCallback((art: string) => {
@@ -1135,8 +1170,9 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             : str(pl["animationType"], "small");
         // Small gifts only get a banner and stay silent; big gifts play a scene with sound.
         if (type === "fullscreen" || type === "medium" || type === "video" || type === "face")
-          sceneQueue.current.push({
+          queueScene({
             id: str(pl["eventId"], `e${e.id}`),
+            senderId: line.userId,
             type,
             target: str(pl["recipientId"]) || null,
             to: line.gift!.to,
@@ -1263,7 +1299,6 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       }
       return next.slice(-2);
     });
-    setScene((current) => current ?? sceneQueue.current.shift() ?? null);
   }
   useEffect(() => {
     if (eventCursor.current === null) {
@@ -1283,12 +1318,11 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   useEffect(() => {
     // Video gifts end themselves (VideoGiftScene calls nextScene when the clip ends).
     if (!scene || scene.type === "video" || scene.type === "face") return;
-    const timer = setTimeout(
-      () => setScene(sceneQueue.current.shift() ?? null),
-      scene.type === "fullscreen" ? 4600 : 3000,
-    );
+    // Keyed by id: a merged ×N on the playing scene does not keep it on screen longer.
+    const timer = setTimeout(nextScene, sceneDuration(scene.type, sceneQueue.current.length));
     return () => clearTimeout(timer);
-  }, [scene]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene?.id, nextScene]);
   useEffect(() => {
     if (!entrance) return;
     // Entrances are silent (only the picture and banner); LEVEL UP keeps its sound.
@@ -1795,10 +1829,6 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       quantity: c.quantity,
       idempotencyKey: crypto.randomUUID(),
     })
-      .then(() => {
-        pullBattle.current();
-        void query.refetch({ cancelRefetch: false });
-      })
       .catch((e: unknown) => {
         forgetOwnGift(c.gift.art_key);
         setOwnPoints([]);
@@ -1807,13 +1837,15 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
         comboFailed.current = true;
         setGiftCombo(null);
       })
-      .finally(() => {
-        void cache
-          .invalidateQueries({ queryKey: ["community-wallet"] })
-          .finally(() => (comboSpent.current -= price));
-        void cache.invalidateQueries({ queryKey: ["community-history"] });
-        void cache.invalidateQueries({ queryKey: ["community-directory"] });
-      });
+      .finally(() =>
+        afterGifts(cache, {
+          done: () => (comboSpent.current -= price),
+          refresh: () => {
+            pullBattle.current();
+            void query.refetch({ cancelRefetch: false });
+          },
+        }),
+      );
   };
   /** The host and mic guests can play the stage dice game. */
   const canDice = p.is_host || mySeat?.status === "active";
@@ -3907,9 +3939,9 @@ export function BattleView({
       ) : (
         <div className="kt-battle-bar">
           <span className="kt-battle-pink" style={{ width: `${share}%` }}>
-            {leftScore.toLocaleString()}
+            {pkScore(leftScore)}
           </span>
-          <span className="kt-battle-blue">{rightScore.toLocaleString()}</span>
+          <span className="kt-battle-blue">{pkScore(rightScore)}</span>
           {myResult === "win" || myResult === "lose" ? (
             <i className="kt-battle-spark is-emoji" style={{ left: `${share}%` }}>
               <PkEmoji kind={myResult === "win" ? "cool" : "cry"} />
@@ -4383,6 +4415,40 @@ function postGift(body: {
     });
   return send(0);
 }
+/**
+ * After gift answers the wallet, history, profile, room and PK are refreshed once, 600ms after
+ * the last answer (at most every 2.5s during a long combo), never once per tap: a fast combo
+ * used to fire five heavy reads per gift, which slowed the phone and the server the gifts go to.
+ */
+let giftSettle: ReturnType<typeof setTimeout> | undefined;
+let giftSettleFirst = 0;
+const giftSettleDone: Array<() => void> = [];
+let giftSettleRefresh: (() => void) | null = null;
+function afterGifts(
+  cache: { invalidateQueries: (f: { queryKey: QueryKey }) => Promise<void> },
+  opts: { done?: () => void; refresh?: () => void } = {},
+) {
+  if (opts.done) giftSettleDone.push(opts.done);
+  if (opts.refresh) giftSettleRefresh = opts.refresh;
+  const now = Date.now();
+  if (!giftSettle) giftSettleFirst = now;
+  clearTimeout(giftSettle);
+  giftSettle = setTimeout(
+    () => {
+      giftSettle = undefined;
+      const done = giftSettleDone.splice(0);
+      const refresh = giftSettleRefresh;
+      giftSettleRefresh = null;
+      refresh?.();
+      void cache
+        .invalidateQueries({ queryKey: ["community-wallet"] })
+        .finally(() => done.forEach((d) => d()));
+      void cache.invalidateQueries({ queryKey: ["community-history"] });
+      void cache.invalidateQueries({ queryKey: ["community-directory"] });
+    },
+    Math.max(0, Math.min(600, giftSettleFirst + 2500 - now)),
+  );
+}
 /** How long the Combo button waits for the next tap (its ring counts this down). */
 export const COMBO_MS = 3000;
 /** Gifts from this price up (and video gifts) are sent once per Send, with no Combo button. */
@@ -4552,7 +4618,7 @@ export function GiftPanel({
       quantity: sent.quantity,
       idempotencyKey: crypto.randomUUID(),
     })
-      .then(() => onSent())
+      .then(() => afterGifts(cache, { refresh: onSent }))
       .catch((e: unknown) => {
         // Keep the panel open and say why; this tap is taken off the combo.
         const message = e instanceof Error ? e.message : "Try again";
@@ -4562,11 +4628,7 @@ export function GiftPanel({
       })
       .finally(() => {
         inFlight.current -= 1;
-        void cache
-          .invalidateQueries({ queryKey: ["community-wallet"] })
-          .finally(() => setSpent((x) => x - sent.price));
-        void cache.invalidateQueries({ queryKey: ["community-history"] });
-        void cache.invalidateQueries({ queryKey: ["community-directory"] });
+        afterGifts(cache, { done: () => setSpent((x) => x - sent.price) });
       });
     // The drawer gets out of the way; the round Combo button in the LIVE takes over.
     if (handOff)

@@ -1,34 +1,44 @@
 /**
  * Gifter level curve, mirrored from PostgreSQL level_threshold / level_for_coins.
  * Going from level k to k + 1 costs rate(k) · k² coins; the rate doubles every ten levels.
- * Earned levels go up to 69 (51–60 cost 20× the royal rate, 61–69 another 3×: 480 million to
- * 2.7 billion coins per level, 27.2 billion for level 69); 70+ (golden) levels are owner-only grants.
- * The curve became three times harder, then twice that again: profiles.level_floor keeps the
- * level people had before each change, so nobody dropped.
+ * Earned levels go up to 69 (51–60 cost 20× the royal rate, 61–69 another 3×: 1.44 billion to
+ * 8 billion coins per level, 81.7 billion for level 69); 70+ (golden) levels are owner-only grants.
+ * The curve became three times harder, then twice that again, then three times again (Dec 2026):
+ * profiles.level_floor keeps the level people had before each change, so nobody dropped.
  */
 export const MAX_LEVEL = 69;
 /** From this level a person may ask the owner for the blue tick. */
 export const VERIFY_LEVEL = 69;
 
 export const LEVEL_BANDS = [
-  { group: "bronze", from: 1, to: 10, rate: 600, perk: "Level badge in chat and profile" },
+  { group: "bronze", from: 1, to: 10, rate: 1800, perk: "Level badge in chat and profile" },
   {
     group: "silver",
     from: 11,
     to: 20,
-    rate: 1200,
+    rate: 3600,
     perk: "Your entrance is announced in LIVE rooms",
   },
-  { group: "gold", from: 21, to: 30, rate: 2400, perk: "Entrance chime for everyone in the room" },
-  { group: "diamond", from: 31, to: 40, rate: 4800, perk: "Grand royal entrance with fanfare" },
-  { group: "royal", from: 41, to: 50, rate: 9600, perk: "Shining royal badge everywhere" },
-  { group: "mythic", from: 51, to: 60, rate: 192000, perk: "Star badge with its own colour at every level" },
-  { group: "supreme", from: 61, to: 69, rate: 576000, perk: "Level 69: ask for the blue tick" },
+  { group: "gold", from: 21, to: 30, rate: 7200, perk: "Entrance chime for everyone in the room" },
+  { group: "diamond", from: 31, to: 40, rate: 14400, perk: "Grand royal entrance with fanfare" },
+  { group: "royal", from: 41, to: 50, rate: 28800, perk: "Shining royal badge everywhere" },
+  {
+    group: "mythic",
+    from: 51,
+    to: 60,
+    rate: 576000,
+    perk: "Star badge with its own colour at every level",
+  },
+  { group: "supreme", from: 61, to: 69, rate: 1728000, perk: "Level 69: ask for the blue tick" },
 ] as const;
 
-// The steps out of 50 and out of 60 already use the next band's rate (50→51 costs 480 million).
+// The steps out of 50 and out of 60 already use the next band's rate (50→51 costs 1.44 billion).
 const rateFor = (level: number): number =>
-  level >= 60 ? 576000 : level >= 50 ? 192000 : (LEVEL_BANDS.find((b) => level <= b.to)?.rate ?? 9600);
+  level >= 60
+    ? 1728000
+    : level >= 50
+      ? 576000
+      : (LEVEL_BANDS.find((b) => level <= b.to)?.rate ?? 28800);
 
 /**
  * Levels 51–69 each have their own colour: [light, dark, gem, text]. 69 is the rainbow diamond.

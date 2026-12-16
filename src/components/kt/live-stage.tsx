@@ -20,6 +20,7 @@ import {
   Coins,
 } from "lucide-react";
 import { ScreenShareIcon } from "./room-icons";
+import { APK_URL, APP_VERSION } from "./app-badges";
 import { holdScreenShare, isSharingScreen } from "@/lib/screen-share";
 import { z } from "zod";
 import { authenticatedApi } from "@/lib/community-queries";
@@ -710,7 +711,7 @@ export function LiveStage({
   const [oldApp, setOldApp] = useState(false);
   useEffect(() => {
     if (!publishing || typeof navigator === "undefined") return;
-    if (!androidAppBelow(navigator.userAgent, "1.0.12")) return;
+    if (!androidAppBelow(navigator.userAgent, APP_VERSION)) return;
     if (sessionStorage.getItem("kt-old-app-note")) return;
     setOldApp(true);
   }, [publishing]);
@@ -1404,6 +1405,10 @@ export function LiveStage({
           <span>
             <strong>{t("Update the Kurd Tik app")}</strong>
             <small>{t("The newest version makes sure you hear everyone on the mic.")}</small>
+            {/* The app opens the download in the phone's browser; install the file it downloads. */}
+            <a className="kt-stage-update" href={APK_URL}>
+              {t("Download the update")}
+            </a>
           </span>
           <button
             type="button"

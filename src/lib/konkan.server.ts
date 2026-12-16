@@ -13,6 +13,7 @@ import {
   gameWinners,
   newGame,
   play,
+  rejoinPlayer,
   removePlayer,
   roundOver,
   timeoutTurn,
@@ -39,7 +40,7 @@ type Row = {
 /** XP a finished game gave each player, and their Konkan level before and after. */
 export type KonkanAward = { user: string; xp: number; from: number; to: number };
 export type KonkanCommand =
-  { action: "state" | "create" | "join" | "leave" | "start" | "stop" } | Action;
+  { action: "state" | "create" | "join" | "leave" | "start" | "stop" | "rejoin" } | Action;
 
 const OPEN = ["lobby", "playing", "between"];
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -137,6 +138,19 @@ export async function konkanCommand(
             throw new KonkanReject("not_allowed", 403);
           if (row.players.length < 2) throw new KonkanReject("need_two");
           row = begin(row, now);
+          break;
+        }
+        case "rejoin": {
+          // A player who went out comes back while the game is still on (they must be on the mic).
+          if (!seated) throw new KonkanReject("seat_required", 403);
+          if (!row || !row.state || (row.status !== "playing" && row.status !== "between"))
+            throw new KonkanReject("no_game");
+          try {
+            row = after({ ...row, state: rejoinPlayer(row.state, actor) }, now, false);
+          } catch (e) {
+            if (e instanceof KonkanError) throw new KonkanReject(e.code);
+            throw e;
+          }
           break;
         }
         case "leave": {

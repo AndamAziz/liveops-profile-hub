@@ -22,16 +22,16 @@ const key = process.env['SUPABASE_SERVICE_ROLE_KEY'];
 const client = url && key ? createClient<Database>(url, key, { auth: { persistSession: false }, global: { fetch: (input, init) => { const headers = new Headers(init?.headers); headers.set('apikey', key); if (key.startsWith('sb_') && headers.get('Authorization') === `Bearer ${key}`) headers.delete('Authorization'); return fetch(input, { ...init, headers }); } } }) : null;
 describe('Level curve', () => {
   it('mirrors the database thresholds', () => {
-    for (const [level, coins] of [[1,0],[2,600],[3,3000],[5,18000],[10,171000],[11,231000],[21,3213000],[31,19017000],[41,79905000],[50,255441000]] as const) expect(coinsFor(level)).toBe(coins);
+    for (const [level, coins] of [[1,0],[2,1800],[3,9000],[5,54000],[10,513000],[11,693000],[21,9639000],[31,57051000],[41,239715000],[50,766323000]] as const) expect(coinsFor(level)).toBe(coins);
   });
   it('makes every level cost more than the one before', () => {
     for (let level = 2; level < 50; level++) expect(stepCost(level)).toBeGreaterThan(stepCost(level - 1));
   });
 });
 describe.skipIf(!client)('Phase 2 real database rules', () => {
-  it('starts at level 1, reaches level 2 at 600 coins and level 3 at 3000', async () => {
+  it('starts at level 1, reaches level 2 at 1800 coins and level 3 at 9000', async () => {
     if (!client) throw new Error('Test database access required');
-    for (const [coins, level] of [[0,1],[599,1],[600,2],[2999,2],[3000,3]] as const) { const result = await client.rpc('level_for_coins', { coins }); expect(result.error).toBeNull(); expect(result.data).toBe(level); }
+    for (const [coins, level] of [[0,1],[1799,1],[1800,2],[8999,2],[9000,3]] as const) { const result = await client.rpc('level_for_coins', { coins }); expect(result.error).toBeNull(); expect(result.data).toBe(level); }
   });
   it('matches the client level curve for every level and caps at 50', async () => {
     if (!client) throw new Error('Test database access required');

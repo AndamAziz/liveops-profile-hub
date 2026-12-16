@@ -6,6 +6,8 @@ import {
   guessFace,
   headAnchor,
   isFaceGift,
+  MAGIC_KISS,
+  magicKissStep,
   mapVideoPoint,
   swingStep,
 } from "@/lib/face-gifts";
@@ -132,5 +134,45 @@ describe("face gifts", () => {
     expect(Math.abs(s.angle)).toBeLessThan(0.5);
     for (let i = 0; i < 200; i++) s = swingStep(s.angle, s.speed, 100000, 1 / 60);
     expect(s.angle).toBeGreaterThanOrEqual(-30);
+  });
+
+  it("reads a kiss (pucker, or a round o-mouth a little less)", () => {
+    const frame = { width: 100, height: 100 };
+    const id = (p: { x: number; y: number }) => p;
+    expect(faceFromLandmarks(mesh(), { mouthPucker: 0.8 }, frame, id)!.pucker).toBeCloseTo(0.8);
+    expect(faceFromLandmarks(mesh(), { mouthFunnel: 1 }, frame, id)!.pucker).toBeCloseTo(0.9);
+    expect(faceFromLandmarks(mesh(), {}, frame, id)!.pucker).toBe(0);
+    expect(guessFace({ left: 0, top: 0, width: 400, height: 800 }).pucker).toBe(0);
+  });
+
+  it("Magic Kiss: a held kiss back while the face is seen bursts the heart and ends soon after", () => {
+    const K = MAGIC_KISS;
+    const st = { puckerSince: 0, backAt: 0 };
+    // Puckering before the lips landed does not count.
+    expect(magicKissStep(st, 500, 1, true).phase).toBe("intro");
+    expect(magicKissStep(st, K.landMs + 10, 0, true).phase).toBe("wait");
+    // A short pucker is not enough; one held long enough is.
+    expect(magicKissStep(st, 2500, 0.9, true).kissedBack).toBe(false);
+    const back = magicKissStep(st, 2500 + K.holdMs, 0.9, true);
+    expect(back.kissedBack).toBe(true);
+    expect(back.phase).toBe("back");
+    expect(back.endAt).toBe(2500 + K.holdMs + K.backMs);
+    // Only once.
+    expect(magicKissStep(st, 2800, 0.9, true).kissedBack).toBe(false);
+    expect(magicKissStep(st, back.endAt - 100, 0, true).fading).toBe(true);
+    expect(magicKissStep(st, back.endAt, 0, true).done).toBe(true);
+  });
+
+  it("Magic Kiss: no face seen or no kiss back means the lips fly off", () => {
+    const K = MAGIC_KISS;
+    const st = { puckerSince: 0, backAt: 0 };
+    expect(magicKissStep(st, 3000, 1, false).kissedBack).toBe(false);
+    expect(magicKissStep(st, 3000 + K.holdMs, 1, false).kissedBack).toBe(false);
+    const bye = magicKissStep(st, K.waitMs + 10, 1, true);
+    expect(bye.phase).toBe("bye");
+    expect(bye.kissedBack).toBe(false);
+    expect(bye.endAt).toBe(K.waitMs + K.byeMs);
+    expect(magicKissStep(st, K.waitMs + K.byeMs, 0, true).done).toBe(true);
+    expect(K.waitMs + K.byeMs).toBeLessThan(K.maxMs);
   });
 });

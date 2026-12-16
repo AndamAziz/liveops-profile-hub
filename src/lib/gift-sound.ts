@@ -368,6 +368,24 @@ function compose(c: BaseAudioContext, out: AudioNode, t: number, artKey: string,
       tone(c, out, t + 1.92, 420, 0.25, "sine", 0.12);
       chime(c, out, t + 2.05, [7, 9]);
       break;
+    case "magic_kiss":
+      // A glittering swirl as the lips fly in, then a soft "mwah" on the cheek.
+      noise(c, out, t, 1.2, "highpass", 6500, 0.05, 0.5);
+      chime(c, out, t + 0.15, [7, 9, 11, 14]);
+      noise(c, out, t + 1.62, 0.08, "bandpass", 1900, 0.4, 0.02);
+      tone(c, out, t + 1.64, 440, 0.22, "sine", 0.13);
+      tone(c, out, t + 1.7, 620, 0.3, "sine", 0.06);
+      break;
+    case "magic_kiss_back":
+      // The kiss back: a lip pop, a warm rising swell and a sparkling chord.
+      noise(c, out, t, 0.08, "bandpass", 1700, 0.4, 0.02);
+      tone(c, out, t + 0.02, 400, 0.22, "sine", 0.13);
+      tone(c, out, t + 0.15, 523, 1.1, "sine", 0.07);
+      tone(c, out, t + 0.15, 659, 1.1, "sine", 0.05);
+      tone(c, out, t + 0.15, 784, 1.1, "sine", 0.04);
+      chime(c, out, t + 0.3, [4, 7, 9, 11, 14]);
+      noise(c, out, t + 0.25, 1, "highpass", 7000, 0.04, 0.5);
+      break;
     case "cool_glasses":
       noise(c, out, t, 0.6, "highpass", 2500, 0.12, 0.25);
       chime(c, out, t + 0.7, [9]);

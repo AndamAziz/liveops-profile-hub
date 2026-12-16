@@ -87,9 +87,11 @@ function game(
   };
 }
 
-function setup(phase: "draw" | "play", melds?: Meld[]) {
+function setup(phase: "draw" | "play", melds?: Meld[], patch?: (g: KonkanGame) => void) {
+  const g = game(phase, melds);
+  patch?.(g);
   api.mockImplementation((_p: string, body: { action: string }) =>
-    Promise.resolve({ serverTime: new Date().toISOString(), game: game(phase, melds), body }),
+    Promise.resolve({ serverTime: new Date().toISOString(), game: g, body }),
   );
   return render(
     <QueryClientProvider client={new QueryClient()}>
@@ -154,6 +156,58 @@ describe("Konkan table", () => {
     expect(kids.indexOf("kt-kk-actions")).toBeGreaterThan(-1);
     expect(lay).toBeTruthy();
     if (process.env["KK_SHOT3"]) writeFileSync(process.env["KK_SHOT3"], document.body.innerHTML);
+  });
+
+  it("counts the groups in the hand, marks their tiles and lays them down with one tap", async () => {
+    const { container, findByText } = setup("play", undefined, (g) => {
+      g.view = { ...g.view!, need: 61 };
+    });
+    await waitFor(() => expect(container.querySelector(".kt-kk-meter.is-ok")).toBeTruthy());
+    expect(container.querySelector(".kt-kk-meter b")!.textContent).toBe("63/61");
+    expect(container.querySelectorAll(".kt-kk-hand .is-hint").length).toBe(12);
+    if (process.env["KK_SHOT4"]) writeFileSync(process.env["KK_SHOT4"], document.body.innerHTML);
+    fireEvent.click(await findByText("Lay down · 63"));
+    await waitFor(() => {
+      const lay = api.mock.calls.find((c) => c[1].action === "lay");
+      expect(lay?.[1].melds).toHaveLength(4);
+    });
+  });
+
+  it("shows how far the groups are from the first lay down", async () => {
+    const { container, findByText } = setup("play");
+    await waitFor(() => expect(container.querySelector(".kt-kk-meter")).toBeTruthy());
+    expect(container.querySelector(".kt-kk-meter.is-ok")).toBeNull();
+    expect(container.querySelector(".kt-kk-meter b")!.textContent).toBe("63/81");
+    expect(await findByText("Your groups are worth 63, you need 81. Throw one tile")).toBeTruthy();
+  });
+
+  it("after opening, adds fitting tiles to the table with one tap", async () => {
+    const { findByText } = setup("play", [{ id: 7, owner: "b", cards: [6, 7, 8] }], (g) => {
+      g.view = {
+        ...g.view!,
+        players: g.view!.players.map((p) => (p.id === "me" ? { ...p, opened: true } : p)),
+      };
+    });
+    fireEvent.click(await findByText(/Add to table/));
+    await waitFor(() =>
+      expect(api.mock.calls.some((c) => c[1].action === "add" && c[1].meld === 7)).toBe(true),
+    );
+  });
+
+  it("a player who went out can come back while the game is on", async () => {
+    const { findByText } = setup("draw", undefined, (g) => {
+      g.view = {
+        ...g.view!,
+        turn: "b",
+        hand: null,
+        hands: null,
+        rejoin: true,
+        players: g.view!.players.map((p) => (p.id === "me" ? { ...p, out: true } : p)),
+      };
+    });
+    expect(await findByText("You're out of the game")).toBeTruthy();
+    fireEvent.click(await findByText("Come back to the game"));
+    await waitFor(() => expect(sent()).toContain("rejoin"));
   });
 
   it("shows every group on the table with who laid it", async () => {

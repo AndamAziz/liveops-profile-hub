@@ -14,6 +14,8 @@ import {
   meldInfo,
   newGame,
   play,
+  canRejoin,
+  rejoinPlayer,
   removePlayer,
   roundOver,
   timeoutTurn,
@@ -277,6 +279,40 @@ describe("konkan game", () => {
     expect(viewFor(s, "viewer").hands?.["b"]).toEqual([c(4, 0)]);
     expect(viewFor(s, "c").hands).toBeNull();
     expect(viewFor(s, "a").hands).toBeNull();
+  });
+  it("a player who went out comes back with a fresh hand while the game is on", () => {
+    const stock = Array.from({ length: 30 }, (_, i) => i + 52);
+    let s = fixed({ a: [c(3, 0)], b: [c(4, 0)], c: [c(5, 0)] }, { stock, opened: ["a"] });
+    s = { ...s, openValue: { a: 81 } };
+    s = removePlayer(s, "a");
+    expect(canRejoin(s, "a")).toBe(true);
+    expect(viewFor(s, "a").rejoin).toBe(true);
+    expect(viewFor(s, "b").rejoin).toBe(false);
+    s = rejoinPlayer(s, "a");
+    expect(s.out).toEqual([]);
+    expect(s.hands["a"]).toHaveLength(14);
+    expect(s.stock).toHaveLength(16);
+    // The 100 points for leaving stay, and the fresh hand has to open again.
+    expect(s.totals["a"]).toBe(100);
+    expect(s.opened).not.toContain("a");
+    expect(viewFor(s, "a").hand).toHaveLength(14);
+    expect(activePlayers(s)).toEqual(["a", "b", "c"]);
+  });
+  it("coming back waits for the next round when the stock is too small", () => {
+    let s = fixed({ a: [c(3, 0)], b: [c(4, 0)], c: [c(5, 0)] });
+    s = removePlayer(s, "a");
+    expect(canRejoin(s, "a")).toBe(false);
+    expect(() => rejoinPlayer(s, "a")).toThrow("cannot_rejoin");
+    expect(canRejoin(s, "b")).toBe(false);
+  });
+  it("nobody comes back into a game that is over", () => {
+    let s = fixed(
+      { a: [c(3, 0)], b: [c(4, 0)] },
+      { stock: Array.from({ length: 30 }, (_, i) => i) },
+    );
+    s = removePlayer(s, "a");
+    expect(gameOver(s)).toBe(true);
+    expect(canRejoin(s, "a")).toBe(false);
   });
   it("a whole team leaving ends the game for the other team", () => {
     let s = fixed({ a: [c(3, 0)], b: [c(4, 0)], c: [c(5, 0)], d: [c(6, 0)] });

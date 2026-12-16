@@ -229,10 +229,10 @@ const words: Record<string, [string, string]> = {
     "لعبة ورق لـ٢–٤ على المسرح",
   ],
   Play: ["یاری", "العب"],
-  "Every level needs more coins than the one before. After level 50 each level costs from 480 million up to about 2.7 billion coins.":
+  "Every level needs more coins than the one before. After level 50 each level costs from 1.44 billion up to about 8 billion coins.":
     [
-      "هەر لیڤڵێک کۆینی زیاتری لە لیڤڵی پێشوو دەوێت. دوای لیڤڵی ٥٠ هەر لیڤڵێک لە ٤٨٠ ملیۆنەوە تا نزیکەی ٢.٧ ملیار کۆینی دەوێت.",
-      "كل مستوى يحتاج عملات أكثر من سابقه. بعد المستوى 50 يكلّف كل مستوى من 480 مليونًا حتى نحو 2.7 مليار عملة.",
+      "هەر لیڤڵێک کۆینی زیاتری لە لیڤڵی پێشوو دەوێت. دوای لیڤڵی ٥٠ هەر لیڤڵێک لە ١.٤٤ ملیارەوە تا نزیکەی ٨ ملیار کۆینی دەوێت.",
+      "كل مستوى يحتاج عملات أكثر من سابقه. بعد المستوى 50 يكلّف كل مستوى من 1.44 مليار حتى نحو 8 مليارات عملة.",
     ],
   "Level 69 is the top": ["لیڤڵی ٦٩ بەرزترینە", "المستوى 69 هو الأعلى"],
   "Levels 51–69 each have their own colour. At level 69 you can ask for the blue tick, and the Kurd Tik owner approves it. Levels above 69 are honorary, owner only.":
@@ -240,10 +240,10 @@ const words: Record<string, [string, string]> = {
       "لیڤڵەکانی ٥١ تا ٦٩ هەریەکەیان ڕەنگی تایبەتی خۆی هەیە. لە لیڤڵی ٦٩ دەتوانیت داوای تیکی شین بکەیت و خاوەنی کورد تیک پەسەندی دەکات. لیڤڵەکانی سەرووی ٦٩ تەنها بۆ خاوەنی ئەپەکەن.",
       "لكل مستوى من 51 إلى 69 لونه الخاص. في المستوى 69 يمكنك طلب العلامة الزرقاء ويوافق عليها مالك كورد تيك. المستويات فوق 69 شرفية للمالك فقط.",
     ],
-  "Send gifts to level up. Every level costs more than the one before. Levels 51–69 need hundreds of millions to billions of coins each and have their own colours; at level 69 you can ask for the blue tick.":
+  "Send gifts to level up. Every level costs more than the one before. Levels 51–69 need 1.4 to 8 billion coins each and have their own colours; at level 69 you can ask for the blue tick.":
     [
-      "دیاری بنێرە بۆ بەرزکردنەوەی لیڤڵ. هەر لیڤڵێک لە پێشووتر گرانترە. لیڤڵەکانی ٥١ تا ٦٩ هەریەکەیان سەدان ملیۆن تا ملیارەها کۆینی دەوێت و ڕەنگی تایبەتی خۆیان هەیە؛ لە لیڤڵی ٦٩ دەتوانیت داوای تیکی شین بکەیت.",
-      "أرسل الهدايا لترفع مستواك. كل مستوى يكلّف أكثر من الذي قبله. المستويات 51–69 تحتاج مئات الملايين إلى مليارات العملات ولكل منها لونه؛ في المستوى 69 يمكنك طلب العلامة الزرقاء.",
+      "دیاری بنێرە بۆ بەرزکردنەوەی لیڤڵ. هەر لیڤڵێک لە پێشووتر گرانترە. لیڤڵەکانی ٥١ تا ٦٩ هەریەکەیان ١.٤ تا ٨ ملیار کۆینی دەوێت و ڕەنگی تایبەتی خۆیان هەیە؛ لە لیڤڵی ٦٩ دەتوانیت داوای تیکی شین بکەیت.",
+      "أرسل الهدايا لترفع مستواك. كل مستوى يكلّف أكثر من الذي قبله. المستويات 51–69 تحتاج من 1.4 إلى 8 مليارات عملة ولكل منها لونه؛ في المستوى 69 يمكنك طلب العلامة الزرقاء.",
     ],
   "Star badge with its own colour at every level": [
     "نیشانەی ئەستێرە بە ڕەنگێکی تایبەت بۆ هەر لیڤڵێک",
@@ -532,6 +532,7 @@ const words: Record<string, [string, string]> = {
     "ارفعه بأزرار الصوت لتسمع البث المباشر.",
   ],
   "Update the Kurd Tik app": ["ئەپی کورد تیک نوێ بکەرەوە", "حدّث تطبيق كورد تيك"],
+  "Download the update": ["داونلۆدی وەشانی نوێ", "تنزيل التحديث"],
   "The newest version makes sure you hear everyone on the mic.": [
     "نوێترین وەشان دڵنیات دەکاتەوە کە گوێت لە هەموو ئەوانە دەبێت کە لەسەر مایکن.",
     "أحدث إصدار يضمن أن تسمع كل من على الميكروفون.",
@@ -934,6 +935,8 @@ const words: Record<string, [string, string]> = {
   DRAW: ["یەکسان", "تعادل"],
   "Finding an opponent…": ["گەڕان بۆ ڕکابەر…", "جارٍ البحث عن منافس…"],
   "Hosts LIVE now": ["ئێستا لە لایڤن", "مضيفون مباشرون الآن"],
+  "Kiss back!": ["ماچی بکەرەوە!", "رُدّ القبلة!"],
+  "Kissed back!": ["ماچی کردەوە!", "ردّ القبلة!"],
   "Invite to the stage": ["بانگهێشت بۆ سەر مایک", "دعوة إلى المسرح"],
   "Join the LIVE": ["بەشداری لایڤ بکە", "انضم إلى البث"],
   "Join with camera": ["بە کامێراوە بێ", "انضم بالكاميرا"],
@@ -1889,6 +1892,42 @@ const words: Record<string, [string, string]> = {
   "Could not save the photo. Tap Save.": [
     "وێنەکە پاشەکەوت نەکرا. دەست لە پاشەکەوتکردن بدە.",
     "تعذر حفظ الصورة. اضغط حفظ.",
+  ],
+  "Come back": ["گەڕانەوە", "عُد"],
+  "You're out of the game": ["تۆ لە یارییەکە دەرچوویت", "أنت خارج اللعبة"],
+  "You can come back when the next round starts": [
+    "کە گەڕی داهاتوو دەست پێدەکات دەتوانیت بگەڕێیتەوە",
+    "يمكنك العودة عند بدء الجولة التالية",
+  ],
+  "The game is still on: come back and play": [
+    "یارییەکە هێشتا بەردەوامە: بگەڕێوە و یاری بکە",
+    "اللعبة ما زالت مستمرة: عُد والعب",
+  ],
+  "Take a seat on the mic to come back": ["بۆ گەڕانەوە سەر مایک دابنیشە", "اجلس على المايك لتعود"],
+  "Come back to the game": ["گەڕانەوە بۆ یارییەکە", "العودة إلى اللعبة"],
+  "Groups in your tiles": ["کۆمەڵەکانی بەردەکانت", "المجموعات في أحجارك"],
+  "Lay down · {n}": ["دابەزە · {n}", "انزل · {n}"],
+  "Add to table ({n})": ["زیادکردن بۆ سەر مێز ({n})", "أضف إلى الطاولة ({n})"],
+  "Take the pile's tile: with it you can lay down!": [
+    "بەردە فڕێدراوەکە هەڵبگرە: پێی دەتوانیت دابەزیت!",
+    "خذ حجر الكومة: به يمكنك النزول!",
+  ],
+  "Take a tile: tap the deck": ["بەردێک هەڵبگرە: دەست لە کۆ بدە", "خذ حجرًا: اضغط على الكومة"],
+  "You can lay down! Tap the green button": [
+    "دەتوانیت دابەزیت! دەست لە دوگمە سەوزەکە بدە",
+    "يمكنك النزول! اضغط الزر الأخضر",
+  ],
+  "Your groups are worth {n}, you need {m}. Throw one tile": [
+    "کۆمەڵەکانت {n}ن، پێویستت بە {m}ە. بەردێک فڕێ بدە",
+    "مجموعاتك تساوي {n}، تحتاج {m}. ارمِ حجرًا واحدًا",
+  ],
+  "Add your tiles to the table, then throw one tile": [
+    "بەردەکانت بخەرە سەر مێزەکە، پاشان بەردێک فڕێ بدە",
+    "أضف أحجارك إلى الطاولة، ثم ارمِ حجرًا واحدًا",
+  ],
+  "Throw one tile to end your turn": [
+    "بەردێک فڕێ بدە بۆ تەواوکردنی نۆرەکەت",
+    "ارمِ حجرًا واحدًا لإنهاء دورك",
   ],
 };
 const Context = createContext({

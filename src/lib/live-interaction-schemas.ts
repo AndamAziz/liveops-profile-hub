@@ -111,6 +111,7 @@ export const interactionSchema = z.discriminatedUnion("op", [
         "leave",
         "start",
         "stop",
+        "rejoin",
         "draw",
         "take",
         "return",

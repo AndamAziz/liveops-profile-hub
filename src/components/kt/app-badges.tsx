@@ -2,8 +2,14 @@ import { useState } from "react";
 import { Share, SquarePlus, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 
-/** The signed Android app, always the newest build (deploy replaces this file). */
-export const APK_URL = "/app/kurdtik.apk";
+/** The newest Android app version (raise with every APK release, like versionName). */
+export const APP_VERSION = "1.0.12";
+/**
+ * The signed Android app, always the newest build (deploy replaces this file). The version in
+ * the link keeps a phone's browser from handing out an older copy it kept (the file is served
+ * without cache headers, so browsers may reuse a download for hours).
+ */
+export const APK_URL = `/app/kurdtik.apk?v=${APP_VERSION}`;
 
 /** Our own Android mark (a phone with a download arrow): no store or trademark logos. */
 function AndroidMark() {

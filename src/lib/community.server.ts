@@ -217,6 +217,29 @@ export async function communityOperation(
     if (r.error) throw new Error("Unable to load links");
     return { links: profileLinksSchema.parse(r.data ?? {}) };
   }
+  if (data.op === "cover" || data.op === "save_cover") {
+    // Profile cover photo (service-only get/set_profile_cover; blocked people see none).
+    const sb = db as unknown as SupabaseClient;
+    if (data.op === "cover") {
+      const r = await sb.rpc("get_profile_cover", { _actor: actor, _target: data.target });
+      if (r.error) throw new Error("Unable to load");
+      return { cover: typeof r.data === "string" ? r.data : null };
+    }
+    if (data.url) {
+      const pic = new URL(data.url);
+      const base = new URL(import.meta.env["VITE_SUPABASE_URL"]);
+      if (
+        pic.origin !== base.origin ||
+        !pic.pathname.startsWith(`/storage/v1/object/public/profile-avatars/${actor}/`) ||
+        pic.search ||
+        pic.hash
+      )
+        throw new Error("Use your own uploaded picture");
+    }
+    const r = await sb.rpc("set_profile_cover", { _actor: actor, _url: data.url ?? "" });
+    if (r.error) throw new Error("Unable to save the cover photo");
+    return { cover: typeof r.data === "string" ? r.data : null };
+  }
   if (data.op === "friends_count") {
     const r = await (db as unknown as SupabaseClient).rpc("friends_count", {
       _actor: actor,

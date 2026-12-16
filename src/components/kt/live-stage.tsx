@@ -24,6 +24,7 @@ import { APK_URL, APP_VERSION } from "./app-badges";
 import { holdScreenShare, isSharingScreen } from "@/lib/screen-share";
 import { z } from "zod";
 import { authenticatedApi } from "@/lib/community-queries";
+import { mediaTabId } from "@/lib/media-owner";
 import { useI18n } from "@/lib/i18n";
 import { compactNumber } from "@/lib/video-queries";
 import { publishStage, registerStage } from "@/lib/stage-control";
@@ -86,6 +87,8 @@ const parked = new Map<string, { room: Room; sdk: Sdk; timer: ReturnType<typeof 
 const MAX_SILENT_RETRIES = 4;
 /** Why the last connect to a room failed on this device, sent with the next token request. */
 const lastErrors = new Map<string, string>();
+// When this page took its own stage back after a duplicate kick (see checkElsewhere).
+const selfRetakes = new Map<string, number[]>();
 function describeError(e: unknown): string {
   if (e instanceof Error) return `${e.name}: ${e.message}`.slice(0, 280);
   return String(e).slice(0, 280);
@@ -393,8 +396,18 @@ export function LiveStage({
         .on(E.Disconnected, (reason) => {
           if (disposed) return;
           const R = lk.DisconnectReason;
-          if (reason === R.DUPLICATE_IDENTITY) setState("elsewhere");
-          else if (reason === R.ROOM_DELETED) {
+          if (reason === R.DUPLICATE_IDENTITY) {
+            // Thrown out as a duplicate: only another page that got a newer token really took
+            // this stage. If the newest token is still this page's, the duplicate was its own
+            // connection being rebuilt (a network change), so reconnect without a tap.
+            setQuiet(true);
+            setState("connecting");
+            void checkElsewhere().then((own) => {
+              if (disposed) return;
+              if (own) setRetry((x) => x + 1);
+              else setState("elsewhere");
+            });
+          } else if (reason === R.ROOM_DELETED) {
             // The host ended the LIVE: let the room page close itself instead of retrying.
             setState("closed");
             onClosedRef.current?.();
@@ -416,6 +429,25 @@ export function LiveStage({
         E.ActiveSpeakersChanged,
       ])
         r.on(e, bump);
+    }
+    // True when no other page took this stage (asked at most 3 times a minute, so two pages
+    // can never keep taking it from each other).
+    async function checkElsewhere(): Promise<boolean> {
+      const now = Date.now();
+      const recent = (selfRetakes.get(key) ?? []).filter((t) => now - t < 60000);
+      if (recent.length >= 3) return false;
+      try {
+        const raw = await authenticatedApi("media/token", {
+          roomId,
+          tab: mediaTabId(),
+          probe: true,
+        });
+        const own = z.object({ owner: z.string() }).parse(raw).owner === "this";
+        if (own) selfRetakes.set(key, [...recent, now]);
+        return own;
+      } catch {
+        return false;
+      }
     }
     async function connect() {
       // The stage switching between solo and PK views remounts; reuse the parked connection so
@@ -458,7 +490,11 @@ export function LiveStage({
         // The token and the media library load together: joining a LIVE or a PK side is quicker.
         const lastError = lastErrors.get(key);
         const [raw, lk] = await Promise.all([
-          authenticatedApi("media/token", { roomId, ...(lastError ? { lastError } : {}) }),
+          authenticatedApi("media/token", {
+            roomId,
+            tab: mediaTabId(),
+            ...(lastError ? { lastError } : {}),
+          }),
           import("livekit-client"),
         ]);
         const token = z
@@ -1462,9 +1498,11 @@ export function LiveStage({
           )}
         </div>
       )}
-      {/* Mic, camera and leave live in Settings (host) or on your own tile (guest); only
-          screen sharing, which needs a computer browser, stays here. */}
-      {onStage && !compact && canShareScreen && (
+      {/* Mic, camera and leave live in Settings (host) or on your own tile (guest). Screen
+          sharing belongs to a gaming LIVE only: its "Share screen" button starts it, and this
+          round button only stops a running share (never shown in a voice or camera LIVE, and
+          never a second start button next to "Share screen"). */}
+      {onStage && !compact && canShareScreen && selfScreen && (
         <div className="kt-stage-tools">
           <button
             type="button"

@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { videoGift } from "@/lib/video-gifts";
+import { PHOTO_ART, photoArt } from "@/lib/gift-photos";
 import { FACE_ART, FACE_ART_BOX } from "./kt/face-gift-art";
 
 /**
@@ -664,6 +665,17 @@ export function GiftArt({
             stroke={`url(#${uid}-ring)`}
             strokeWidth="3"
           />
+        </svg>
+      </span>
+    );
+  if (PHOTO_ART.has(artKey))
+    return (
+      <span
+        className={`gift-art rarity-${rarity} is-photo ${animate ? "is-animated" : ""}`}
+        data-art={artKey}
+      >
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <image href={photoArt(artKey)} x="-3" y="-4" width="70" height="70" />
         </svg>
       </span>
     );

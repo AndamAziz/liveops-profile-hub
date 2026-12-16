@@ -43,10 +43,15 @@ export function backgroundExists(url: string): Promise<boolean> {
   });
 }
 
-type Drawable = { source: CanvasImageSource; width: number; height: number; close: () => void };
+export type Drawable = {
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+  close: () => void;
+};
 
 /** Decodes a photo; createImageBitmap first, the <img> element where it is missing or fails. */
-async function decode(file: File): Promise<Drawable> {
+export async function decodePhoto(file: Blob): Promise<Drawable> {
   if (typeof createImageBitmap === "function") {
     try {
       const b = await createImageBitmap(file);
@@ -79,7 +84,7 @@ async function decode(file: File): Promise<Drawable> {
  */
 export async function shrinkPhoto(file: File, maxSide = 1280): Promise<Blob> {
   if (file.type && !file.type.startsWith("image/")) throw new BackgroundError("Choose a picture");
-  const pic = await decode(file);
+  const pic = await decodePhoto(file);
   try {
     if (!pic.width || !pic.height) throw new BackgroundError("Choose a picture");
     const scale = Math.min(1, maxSide / Math.max(pic.width, pic.height));

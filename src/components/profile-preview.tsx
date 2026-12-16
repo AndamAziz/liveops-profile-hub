@@ -16,6 +16,7 @@ import { VerifiedTick, useHiddenLevels } from "./kt/verified";
 import { levelColors } from "@/lib/levels";
 import { compactNumber, creatorStatsQuery } from "@/lib/video-queries";
 import { useLiveHosts } from "@/lib/live-hosts";
+import { useRoomLayer } from "@/lib/room-layer";
 export function ProfilePreview({
   id,
   onClose,
@@ -80,6 +81,14 @@ export function PersonDetails({
 }) {
   const query = useQuery(profileQuery(id));
   const stats = useQuery(creatorStatsQuery(id));
+  // Inside a LIVE the profile opens over it (the LIVE keeps playing) instead of a new page.
+  const layer = useRoomLayer();
+  const toProfile = (e: React.MouseEvent) => {
+    onLeave?.();
+    if (!layer) return;
+    e.preventDefault();
+    layer.open({ kind: "profile", id });
+  };
   const liveRoom = useLiveHosts().get(id) ?? room;
   const run = useServerFn(community);
   const cache = useQueryClient();
@@ -131,7 +140,7 @@ export function PersonDetails({
         <Link
           to="/profile/$userId"
           params={{ userId: id }}
-          onClick={onLeave}
+          onClick={toProfile}
           className={`kt-person-face ${liveRoom ? "is-live" : ""}`}
           aria-label={`${t("Profile")} · ${name}`}
         >
@@ -163,7 +172,7 @@ export function PersonDetails({
             </span>
           </>
         )}
-        <Link to="/profile/$userId" params={{ userId: id }} onClick={onLeave}>
+        <Link to="/profile/$userId" params={{ userId: id }} onClick={toProfile}>
           {t("Profile")}
           <ChevronRight />
         </Link>

@@ -148,7 +148,20 @@ export const interactionSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("preferences"), live: z.boolean(), social: z.boolean() }).strict(),
 ]);
 
-/** Media token request. `lastError` (additive) carries why the previous connect failed, for the server log. */
+/**
+ * Media token request. `lastError` (additive) carries why the previous connect failed, for the
+ * server log. `tab` (additive) names the page asking; with `probe` the server only answers
+ * `owner` ("this" | "other" | "unknown"): whether the newest token for this account and room went
+ * to that page, so a page thrown out as a duplicate knows if another page really took its place.
+ */
 export const mediaTokenSchema = z
-  .object({ roomId: id, lastError: z.string().max(300).optional() })
+  .object({
+    roomId: id,
+    lastError: z.string().max(300).optional(),
+    tab: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{6,40}$/)
+      .optional(),
+    probe: z.literal(true).optional(),
+  })
   .strict();

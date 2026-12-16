@@ -18,8 +18,6 @@ import {
 import { authenticatedApi } from "@/lib/community-queries";
 import { seatAction, SEAT_CAPACITY, type Seat, type SeatAction } from "@/lib/live-room";
 import { useI18n } from "@/lib/i18n";
-import { setFacing, useCameraChoice, useFacing } from "@/lib/camera-facing";
-import { CameraSidePick } from "./camera-side";
 import { Avatar } from "./avatar";
 import { LevelBadge } from "../level-badge";
 
@@ -75,7 +73,7 @@ const LAYOUT_ICON_PARTS: Record<StageLayout, number> = {
   roundtable: 5,
 };
 
-/** Viewer side: TikTok-style sheet to request a guest seat (mic only or with camera). */
+/** Viewer side: TikTok-style sheet to request a guest seat (mic; the camera can be turned on once on stage). */
 
 export function ViewerSeatPanel({
   roomId,
@@ -97,9 +95,6 @@ export function ViewerSeatPanel({
   const { run: runSeat, busy, error } = useSeatRunner(roomId);
   const run = (action: SeatAction, extra?: { media?: "audio" | "video" }) =>
     void runSeat(action, extra).then((ok) => ok && onDone?.());
-  const [camera, setCamera] = useState(false);
-  const chooseSide = useCameraChoice();
-  const facing = useFacing();
   const full = active.length >= SEAT_CAPACITY;
   return (
     <div className="kt-join">
@@ -146,31 +141,6 @@ export function ViewerSeatPanel({
               ? t("All seats are taken")
               : `${t("You'll be waitlisted for an available spot.")} ${active.length}/${SEAT_CAPACITY}`}
           </p>
-          <label className="kt-join-toggle">
-            <span className={`kt-seats-icon is-${camera ? "video" : "audio"}`}>
-              {camera ? <Video size={18} /> : <Mic size={18} />}
-            </span>
-            <span>
-              <strong>{t(camera ? "Join with camera" : "Join with mic")}</strong>
-              <small>
-                {t(
-                  camera
-                    ? "Camera and mic, you can turn either off"
-                    : "Voice only — your camera stays off",
-                )}
-              </small>
-            </span>
-            <input
-              type="checkbox"
-              role="switch"
-              checked={camera}
-              onChange={(e) => setCamera(e.target.checked)}
-              aria-label={t("Camera")}
-            />
-          </label>
-          {camera && chooseSide && (
-            <CameraSidePick className="is-join" value={facing} onPick={setFacing} />
-          )}
           <small className="kt-join-note">
             {t("Gifts sent to you while you are a guest are yours.")}
           </small>
@@ -178,7 +148,7 @@ export function ViewerSeatPanel({
             type="button"
             className="kt-join-main"
             disabled={full || Boolean(busy)}
-            onClick={() => run("request", { media: camera ? "video" : "audio" })}
+            onClick={() => run("request", { media: "audio" })}
           >
             {busy ? <LoaderCircle className="spinner" size={18} /> : t("Request")}
           </button>

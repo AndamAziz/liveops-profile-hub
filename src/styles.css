@@ -5373,3 +5373,7 @@ html.kt-land .kt-room.is-land{left:var(--kt-land-l,0px);right:var(--kt-land-r,0p
   .kt-room.is-typing:not(.has-battle) .kt-room-media.has-guests{top:4px;height:calc(100% - 4px - max(118px,26%) - max(10px,var(--kt-safe-b)) - 58px)}
   .kt-room.kt-room.is-typing:not(.has-battle):has(.kt-stage.is-tiktok) .kt-room-chat{top:calc(var(--grid-bottom,62%) + 6px)!important;max-height:none!important}
 }
+/* Readable gaps between words everywhere (owner: Kurdish text in bios, cards and lists looked run
+   together): the space comes from Plus Jakarta Sans, about .22em wide, even inside Kurdish words
+   drawn by Vazirmatn. Inputs set word-spacing themselves, so they get it too. */
+body, input, textarea, button, select { word-spacing: .14em; }

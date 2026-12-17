@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { feedSlides, orderLives, type LiveRank } from "@/lib/live-rank";
+import { feedSlides, orderLives, type LiveRank, nextLive } from "@/lib/live-rank";
 
 const rank = (id: string, extra: Partial<LiveRank[number]> = {}): LiveRank[number] => ({
   id,
@@ -33,5 +33,52 @@ describe("LIVE order in the home feed", () => {
     expect(kinds(feedSlides([1, 2, 3], ["x", "y"], "lead"))).toBe("llvvv");
     expect(kinds(feedSlides([1, 2, 3, 4, 5], ["x", "y", "z"], "interleave"))).toBe("vlvvvlv");
     expect(kinds(feedSlides([], ["x", "y"], "interleave"))).toBe("ll");
+  });
+});
+
+describe("nextLive", () => {
+  const rooms = [
+    { id: "a", host_id: "ha" },
+    { id: "b", host_id: "hb" },
+    { id: "c", host_id: "me" },
+  ];
+  const rank = [
+    {
+      id: "c",
+      host_id: "me",
+      following: false,
+      friend: false,
+      viewers: 9,
+      likes: 0,
+      coins: 0,
+      score: 90,
+    },
+    {
+      id: "a",
+      host_id: "ha",
+      following: false,
+      friend: false,
+      viewers: 5,
+      likes: 0,
+      coins: 0,
+      score: 50,
+    },
+    {
+      id: "b",
+      host_id: "hb",
+      following: false,
+      friend: false,
+      viewers: 1,
+      likes: 0,
+      coins: 0,
+      score: 10,
+    },
+  ];
+  it("moves to the most active other LIVE, never the ended one or your own", () => {
+    expect(nextLive(rooms, rank, "b", "me")?.id).toBe("a");
+    expect(nextLive(rooms, rank, "a", "me")?.id).toBe("b");
+  });
+  it("has nothing when no other LIVE is on", () => {
+    expect(nextLive([{ id: "a", host_id: "ha" }], rank, "a", "me")).toBeNull();
   });
 });

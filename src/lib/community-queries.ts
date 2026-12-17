@@ -142,7 +142,11 @@ export const BUSY_MESSAGE = "The server is busy. Please try again.";
 export const OFFLINE_MESSAGE = "No internet connection";
 /** A 429: the rolling comment limit; the same comment can be sent again a moment later. */
 export const RATE_MESSAGE = "Please wait before sending another message";
-export async function authenticatedApi(path: string, body?: unknown) {
+export async function authenticatedApi(
+  path: string,
+  body?: unknown,
+  init: { signal?: AbortSignal } = {},
+) {
   const { supabase } = await import("@/integrations/supabase/client");
   const session = await supabase.auth.getSession();
   if (!session.data.session) throw new Error("Sign in required");
@@ -157,6 +161,7 @@ export async function authenticatedApi(path: string, body?: unknown) {
         ...(body ? { "Content-Type": "application/json" } : {}),
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
+      ...(init.signal ? { signal: init.signal } : {}),
     });
   } catch (e) {
     // A dropped network is a passing failure: callers and React Query retry it.

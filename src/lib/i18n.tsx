@@ -101,6 +101,14 @@ const words: Record<string, [string, string]> = {
     "جۆکەر لە دەستەی چواریدا دەمێنێتەوە",
     "الجوكر في مجموعة من أربعة يبقى مكانه",
   ],
+  "A group of three can hold only one joker": [
+    "دەستەی سێ بەردی تەنها یەک جۆکەری تێدا جێی دەبێتەوە",
+    "مجموعة من ثلاثة أحجار تتسع لجوكر واحد فقط",
+  ],
+  "Two jokers need a clear place: put them between tiles": [
+    "دوو جۆکەر دەبێ شوێنیان ڕوون بێت: بیانخە نێوان بەردەکانەوە",
+    "يحتاج الجوكران إلى مكان واضح: ضعهما بين الأحجار",
+  ],
   "Open first: lay down your groups": [
     "سەرەتا بیکەرەوە: دەستەکانت دابنێ",
     "افتح أولاً: أنزل مجموعاتك",
@@ -136,10 +144,10 @@ const words: Record<string, [string, string]> = {
       "دەستە: ٣–٤ بەردی هەمان ژمارە بە ڕەنگی جیاواز، یان ٣ ژمارە یان زیاتر بە ڕیز بە یەک ڕەنگ (١-٢-٣ یان ١٢-١٣-١).",
       "المجموعات: ٣–٤ من الرقم نفسه بألوان مختلفة، أو ٣ أرقام متتالية أو أكثر بلون واحد (١-٢-٣ أو ١٢-١٣-١).",
     ],
-  "Joker: one number below the turned-over tile, same colour. It stands for any tile; the sun tile is that tile itself.":
+  "Joker: one number below the turned-over tile, same colour. It stands for any tile; the sun tile is that tile itself. After opening, put the real tile on a group to take its joker (a joker beside three real tiles of one number stays).":
     [
-      "جۆکەر: یەک ژمارە لە بەردە هەڵگێڕدراوەکە کەمترە، هەمان ڕەنگ. جێی هەر بەردێک دەگرێتەوە؛ بەردی خۆر خودی ئەو بەردەیە.",
-      "الجوكر: أقل برقم واحد من الحجر المقلوب وبنفس اللون. يحل محل أي حجر؛ وحجر الشمس هو ذلك الحجر نفسه.",
+      "جۆکەر: یەک ژمارە لە بەردە هەڵگێڕدراوەکە کەمترە، هەمان ڕەنگ. جێی هەر بەردێک دەگرێتەوە؛ بەردی خۆر خودی ئەو بەردەیە. دوای کردنەوە، بەردە ڕاستەکە بخەرە سەر دەستەکە و جۆکەرەکەی وەربگرەوە (جۆکەر لە تەنیشت سێ بەردی ڕاستی هەمان ژمارە دەمێنێتەوە).",
+      "الجوكر: أقل برقم واحد من الحجر المقلوب وبنفس اللون. يحل محل أي حجر؛ وحجر الشمس هو ذلك الحجر نفسه. بعد الفتح، ضع الحجر الحقيقي على المجموعة وخذ جوكرها (الجوكر بجانب ثلاثة أحجار حقيقية من الرقم نفسه يبقى).",
     ],
   "Each turn: take a tile from the deck or the last thrown tile, lay down or add to groups, then throw one tile.":
     [
@@ -1976,9 +1984,13 @@ const words: Record<string, [string, string]> = {
     "بەردەکانت بخەرە سەر مێزەکە، پاشان بەردێک فڕێ بدە",
     "أضف أحجارك إلى الطاولة، ثم ارمِ حجرًا واحدًا",
   ],
-  "Throw one tile to end your turn": [
-    "بەردێک فڕێ بدە بۆ تەواوکردنی نۆرەکەت",
-    "ارمِ حجرًا واحدًا لإنهاء دورك",
+  "You can take a joker: tap your matching tile, then its group": [
+    "دەتوانیت جۆکەرێک وەربگریتەوە: لە بەردە ڕاستەکەت بدە، پاشان لە دەستەکەی سەر مێز",
+    "يمكنك أخذ جوكر: انقر على حجرك المطابق ثم على مجموعته",
+  ],
+  "Double-tap a tile to throw it and end your turn": [
+    "دوو جار لە بەردێک بدە بۆ فڕێدانی و تەواوکردنی نۆرەکەت",
+    "انقر مرتين على حجر لرميه وإنهاء دورك",
   ],
 };
 const Context = createContext({

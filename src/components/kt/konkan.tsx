@@ -1010,7 +1010,11 @@ function Table({
       : view.took !== null && !view.acted && !ready
         ? t("Use the card you took, or put it back")
         : ready && best?.melds.length
-          ? t("You can lay down! Tap the green button")
+          ? t(
+              best.konkan && !opened
+                ? "You have a Konkan! Tap the green button"
+                : "You can lay down! Tap the green button",
+            )
           : !opened
             ? t("Your groups are worth {n}, you need {m}. Throw one tile")
                 .replace("{n}", String(bestValue))
@@ -1300,6 +1304,7 @@ const RULES = [
   "First lay down needs 81 points (61 once your partner has opened). 1 and 10–13 count 10, 2–9 their number.",
   "Four players play two teams of two. You can't take your partner's thrown tile.",
   "Penalties: 100 if you never opened, otherwise the tiles left in your hand (a joker 25).",
+  "Konkan: lay your whole hand in one turn, before you ever opened, with 10 or more in a row of one colour (like 1 to 10). Then those who never opened pay 200, the others 100 + their tiles.",
 ];
 function KonkanRules({ watching, onClose }: { watching: boolean; onClose: () => void }) {
   const { t } = useI18n();
@@ -1347,16 +1352,26 @@ function Results({ game, view }: { game: KonkanGame; view: KonkanView }) {
         </div>
       ) : (
         last && (
-          <p className="kt-kk-round-title">
-            {last.winner && <Crown size={18} className="kt-kk-round-crown" />}
-            {last.winner
-              ? t("{name} won round {n}")
-                  .replace("{name}", game.people[last.winner]?.name ?? "")
-                  .replace("{n}", String(last.round))
-              : last.cancelled
-                ? t("Nobody finished: round {n} is dealt again").replace("{n}", String(last.round))
-                : t("Round {n} ended").replace("{n}", String(last.round))}
-          </p>
+          <>
+            <p className="kt-kk-round-title">
+              {last.winner && <Crown size={18} className="kt-kk-round-crown" />}
+              {last.winner
+                ? t(last.konkan ? "{name} won round {n} with a Konkan!" : "{name} won round {n}")
+                    .replace("{name}", game.people[last.winner]?.name ?? "")
+                    .replace("{n}", String(last.round))
+                : last.cancelled
+                  ? t("Nobody finished: round {n} is dealt again").replace(
+                      "{n}",
+                      String(last.round),
+                    )
+                  : t("Round {n} ended").replace("{n}", String(last.round))}
+            </p>
+            {last.konkan && (
+              <p className="kt-kk-konkan-note">
+                {t("Konkan: 200 if never opened · 100 + tiles if opened")}
+              </p>
+            )}
+          </>
         )
       )}
       {view.teamTotals && (

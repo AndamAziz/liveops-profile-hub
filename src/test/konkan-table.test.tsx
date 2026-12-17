@@ -306,7 +306,7 @@ describe("Konkan table", () => {
     await waitFor(() => expect(container.querySelectorAll(".is-watch .kt-kk-card").length).toBe(3));
     if (process.env["KK_SHOT2"]) writeFileSync(process.env["KK_SHOT2"], document.body.innerHTML);
     fireEvent.click(getByLabelText("How to play"));
-    expect(container.querySelectorAll(".kt-kk-rules li").length).toBe(8);
+    expect(container.querySelectorAll(".kt-kk-rules li").length).toBe(9);
   });
 
   it("a finished game crowns the winner on their stage tile and names who lost in the chat", async () => {
@@ -381,6 +381,46 @@ describe("Konkan table", () => {
     expect(top.querySelector(".kt-kk-score-add")?.textContent).toBe("+0");
     expect(container.querySelector(".kt-kk-score-add.is-pen")?.textContent).toBe("+100");
     if (process.env["KK_SHOT5"]) writeFileSync(process.env["KK_SHOT5"], document.body.innerHTML);
+  });
+
+  it("names a Konkan finish in the round results and says what it costs", async () => {
+    const g = game("draw");
+    g.status = "between";
+    g.nextAt = new Date(Date.now() + 5000).toISOString();
+    g.view = {
+      ...g.view!,
+      round: 2,
+      rounds: [{ round: 2, winner: "b", konkan: true, penalties: { b: 0, me: 200 } }],
+    };
+    api.mockImplementation(() =>
+      Promise.resolve({ serverTime: new Date().toISOString(), game: g }),
+    );
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <KonkanLayer roomId="r1" selfId="me" canPlay onWin={() => {}} />
+      </QueryClientProvider>,
+    );
+    await waitFor(() =>
+      expect(container.querySelector(".kt-kk-round-title")?.textContent).toBe(
+        "Farhad won round 2 with a Konkan!",
+      ),
+    );
+    expect(container.querySelector(".kt-kk-konkan-note")?.textContent).toContain("200");
+    expect(container.querySelector(".kt-kk-score-add.is-pen")?.textContent).toBe("+200");
+    if (process.env["KK_SHOT6"]) writeFileSync(process.env["KK_SHOT6"], document.body.innerHTML);
+  });
+
+  it("tells a player holding a Konkan to lay it down", async () => {
+    // Black 1–10, four 7s and one more tile (the joker this round is blue 5).
+    const konkan = [27, 58, 19, 32, 45, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+    const { container } = setup("play", undefined, (g) => {
+      g.view = { ...g.view!, hand: konkan };
+    });
+    await waitFor(() =>
+      expect(container.querySelector(".kt-kk-turnhint")?.textContent).toBe(
+        "You have a Konkan! Tap the green button",
+      ),
+    );
   });
 });
 

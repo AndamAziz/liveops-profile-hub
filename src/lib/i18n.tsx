@@ -657,6 +657,23 @@ const words: Record<string, [string, string]> = {
   "Gift coins": ["کۆینی دیاری", "عملات الهدايا"],
   "Top receivers (30 days)": ["زۆرترین وەرگرەکان (٣٠ ڕۆژ)", "أكثر المستلمين (30 يومًا)"],
   Today: ["ئەمڕۆ", "اليوم"],
+  "You have a Konkan! Tap the green button": [
+    "کۆنکانت هەیە! دەست لە دوگمە سەوزەکە بدە",
+    "لديك كونكان! اضغط الزر الأخضر",
+  ],
+  "{name} won round {n} with a Konkan!": [
+    "{name} بە کۆنکان گەڕی {n}ـی بردەوە!",
+    "{name} فاز بالجولة {n} بكونكان!",
+  ],
+  "Konkan: 200 if never opened · 100 + tiles if opened": [
+    "کۆنکان: نەیکردبێتەوە ٢٠٠ · کردبێتیەوە ١٠٠ + بەردەکانی",
+    "كونكان: لم يفتح ٢٠٠ · فتح ١٠٠ + أحجاره",
+  ],
+  "Konkan: lay your whole hand in one turn, before you ever opened, with 10 or more in a row of one colour (like 1 to 10). Then those who never opened pay 200, the others 100 + their tiles.":
+    [
+      "کۆنکان: پێش ئەوەی هیچ بکەیتەوە، هەموو دەستەکەت لە یەک نۆرەدا دابەزێنە و ١٠ بەرد یان زیاتر بە ڕیز بە یەک ڕەنگ تێیدا بێت (وەک ١ تا ١٠). ئەوکات ئەوەی نەیکردبێتەوە ٢٠٠ دەدات، ئەوانی تر ١٠٠ + خاڵی بەردەکانیان.",
+      "كونكان: أنزل يدك كلها في دور واحد قبل أن تفتح، وفيها ١٠ أحجار أو أكثر متتالية بلون واحد (مثل ١ إلى ١٠). عندها يدفع من لم يفتح ٢٠٠، والباقون ١٠٠ + قيمة أحجارهم.",
+    ],
   "Android app notifications": ["ئاگادارکردنەوەی ئەپی ئەندرۆید", "إشعارات تطبيق أندرويد"],
   "Notifications are on": ["ئاگادارکردنەوەکان کار دەکەن", "الإشعارات تعمل"],
   "Firebase project": ["پرۆژەی Firebase", "مشروع Firebase"],

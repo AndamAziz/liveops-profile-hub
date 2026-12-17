@@ -18,7 +18,7 @@ describe("level badges in Safari", () => {
     // The gem box is 76% of the pill's height; 1.15em must never be wider than that.
     const rules = [...css.matchAll(/([^{}]*\.level-badge[^{},]*)\{([^}]*)\}/g)];
     const sized = rules
-      .map(([, sel, body]) => ({
+      .map(([, sel = "", body = ""]) => ({
         sel: sel.trim(),
         h: /(?:^|;)\s*height:\s*([\d.]+)px/.exec(body)?.[1],
         f: /font-size:\s*([\d.]+)px/.exec(body)?.[1],

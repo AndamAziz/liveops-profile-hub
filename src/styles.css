@@ -5486,3 +5486,5 @@ button.kt-grid-item{border:0;padding:0;width:100%;font:inherit;color:inherit;tex
 .level-badge.nb .nb-g { min-width: 1.15em; }
 .level-badge.nb .nb-g > .nb-gi { position: absolute; inset: 0; }
 .kt-room-chat { overflow-x: hidden; }
+/* Konkan finish (10 or more in a row, the whole hand in one turn): a gold note under the round title says why the others pay 200 / 100 + tiles */
+.kt-kk-konkan-note { margin: -4px auto 0; max-width: 100%; padding: 4px 12px; border-radius: 99px; font: 800 12.5px/1.4 system-ui, sans-serif; color: #2a1a00; background: linear-gradient(90deg, #ffd34d, #ffb21f); box-shadow: 0 2px 10px oklch(0.8 0.16 85 / .35); text-align: center; }

@@ -3,6 +3,7 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { abortedResponse, isAbort } from "./lib/aborted";
+import { sharePath } from "./lib/public-card";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -65,6 +66,24 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+/** Shared video / profile / LIVE links get their own link-preview tags (src/lib/share-head.ts). */
+async function withShareHead(request: Request, response: Response): Promise<Response> {
+  if (!sharePath(new URL(request.url).pathname)) return response;
+  try {
+    const [{ addShareHead }, { loadPublicCard, storageBase }] = await Promise.all([
+      import("./lib/share-head"),
+      import("./lib/public-card.server"),
+    ]);
+    return await addShareHead(request, response, loadPublicCard, storageBase);
+  } catch {
+    if (!response.bodyUsed) return response;
+    return new Response(renderErrorPage(), {
+      status: 500,
+      headers: { "content-type": "text/html; charset=utf-8" },
+    });
+  }
+}
+
 // Hosting compresses every response at the edge. Never compress a body (gzip, brotli,
 // CompressionStream) or set content-encoding here or in a server route: the body gets encoded
 // twice and renders garbled.
@@ -73,7 +92,7 @@ export default {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      return await withShareHead(request, await normalizeCatastrophicSsrResponse(response));
     } catch (error) {
       if (isAbort(error) || request.signal.aborted) return abortedResponse();
       console.error(error);

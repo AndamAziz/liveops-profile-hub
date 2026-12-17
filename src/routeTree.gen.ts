@@ -33,6 +33,9 @@ import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authen
 import { Route as AuthenticatedResellerRouteImport } from './routes/_authenticated/reseller'
 import { Route as AuthenticatedStudioRouteImport } from './routes/_authenticated/studio'
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
+import { Route as LRoomIdRouteImport } from './routes/l.$roomId'
+import { Route as UUserIdRouteImport } from './routes/u.$userId'
+import { Route as VVideoIdRouteImport } from './routes/v.$videoId'
 import { Route as AuthenticatedAdminAccountCleanupRouteImport } from './routes/_authenticated/admin/account-cleanup'
 import { Route as AuthenticatedAdminAnalyticsRouteImport } from './routes/_authenticated/admin/analytics'
 import { Route as AuthenticatedAdminAuditLogRouteImport } from './routes/_authenticated/admin/audit-log'
@@ -189,6 +192,21 @@ const AuthenticatedWalletRoute = AuthenticatedWalletRouteImport.update({
   id: '/wallet',
   path: '/wallet',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const LRoomIdRoute = LRoomIdRouteImport.update({
+  id: '/l/$roomId',
+  path: '/l/$roomId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UUserIdRoute = UUserIdRouteImport.update({
+  id: '/u/$userId',
+  path: '/u/$userId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VVideoIdRoute = VVideoIdRouteImport.update({
+  id: '/v/$videoId',
+  path: '/v/$videoId',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminAccountCleanupRoute =
   AuthenticatedAdminAccountCleanupRouteImport.update({
@@ -414,6 +432,9 @@ export interface FileRoutesByFullPath {
   '/reseller': typeof AuthenticatedResellerRoute
   '/studio': typeof AuthenticatedStudioRoute
   '/wallet': typeof AuthenticatedWalletRoute
+  '/l/$roomId': typeof LRoomIdRoute
+  '/u/$userId': typeof UUserIdRoute
+  '/v/$videoId': typeof VVideoIdRoute
   '/admin/account-cleanup': typeof AuthenticatedAdminAccountCleanupRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
@@ -475,6 +496,9 @@ export interface FileRoutesByTo {
   '/reseller': typeof AuthenticatedResellerRoute
   '/studio': typeof AuthenticatedStudioRoute
   '/wallet': typeof AuthenticatedWalletRoute
+  '/l/$roomId': typeof LRoomIdRoute
+  '/u/$userId': typeof UUserIdRoute
+  '/v/$videoId': typeof VVideoIdRoute
   '/admin/account-cleanup': typeof AuthenticatedAdminAccountCleanupRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
@@ -538,6 +562,9 @@ export interface FileRoutesById {
   '/_authenticated/reseller': typeof AuthenticatedResellerRoute
   '/_authenticated/studio': typeof AuthenticatedStudioRoute
   '/_authenticated/wallet': typeof AuthenticatedWalletRoute
+  '/l/$roomId': typeof LRoomIdRoute
+  '/u/$userId': typeof UUserIdRoute
+  '/v/$videoId': typeof VVideoIdRoute
   '/_authenticated/admin/account-cleanup': typeof AuthenticatedAdminAccountCleanupRoute
   '/_authenticated/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/_authenticated/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
@@ -601,6 +628,9 @@ export interface FileRouteTypes {
     | '/reseller'
     | '/studio'
     | '/wallet'
+    | '/l/$roomId'
+    | '/u/$userId'
+    | '/v/$videoId'
     | '/admin/account-cleanup'
     | '/admin/analytics'
     | '/admin/audit-log'
@@ -662,6 +692,9 @@ export interface FileRouteTypes {
     | '/reseller'
     | '/studio'
     | '/wallet'
+    | '/l/$roomId'
+    | '/u/$userId'
+    | '/v/$videoId'
     | '/admin/account-cleanup'
     | '/admin/analytics'
     | '/admin/audit-log'
@@ -724,6 +757,9 @@ export interface FileRouteTypes {
     | '/_authenticated/reseller'
     | '/_authenticated/studio'
     | '/_authenticated/wallet'
+    | '/l/$roomId'
+    | '/u/$userId'
+    | '/v/$videoId'
     | '/_authenticated/admin/account-cleanup'
     | '/_authenticated/admin/analytics'
     | '/_authenticated/admin/audit-log'
@@ -776,6 +812,9 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   TermsRoute: typeof TermsRoute
   TestUserRoute: typeof TestUserRoute
+  LRoomIdRoute: typeof LRoomIdRoute
+  UUserIdRoute: typeof UUserIdRoute
+  VVideoIdRoute: typeof VVideoIdRoute
   ApiPublicGiftVideoFileRoute: typeof ApiPublicGiftVideoFileRoute
   ApiPublicLivekitWebhookRoute: typeof ApiPublicLivekitWebhookRoute
   ApiPublicV1ChatRoute: typeof ApiPublicV1ChatRoute
@@ -959,6 +998,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/wallet'
       preLoaderRoute: typeof AuthenticatedWalletRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/l/$roomId': {
+      id: '/l/$roomId'
+      path: '/l/$roomId'
+      fullPath: '/l/$roomId'
+      preLoaderRoute: typeof LRoomIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/u/$userId': {
+      id: '/u/$userId'
+      path: '/u/$userId'
+      fullPath: '/u/$userId'
+      preLoaderRoute: typeof UUserIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v/$videoId': {
+      id: '/v/$videoId'
+      path: '/v/$videoId'
+      fullPath: '/v/$videoId'
+      preLoaderRoute: typeof VVideoIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/account-cleanup': {
       id: '/_authenticated/admin/account-cleanup'
@@ -1339,6 +1399,9 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   TermsRoute: TermsRoute,
   TestUserRoute: TestUserRoute,
+  LRoomIdRoute: LRoomIdRoute,
+  UUserIdRoute: UUserIdRoute,
+  VVideoIdRoute: VVideoIdRoute,
   ApiPublicGiftVideoFileRoute: ApiPublicGiftVideoFileRoute,
   ApiPublicLivekitWebhookRoute: ApiPublicLivekitWebhookRoute,
   ApiPublicV1ChatRoute: ApiPublicV1ChatRoute,

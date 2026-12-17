@@ -1,12 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { AppBadges } from "./kt/app-badges";
 import { LegalLinks } from "./coins-policy-page";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, AtSign, LockKeyhole, Eye, EyeOff, LoaderCircle, Mail } from "lucide-react";
 import { signInWithProvider } from "@/lib/oauth";
 import { appReturnUrl, nativeAuth, takeAppLogin } from "@/lib/app-login";
+import { takeAfterAuth } from "@/lib/public-card";
 import { supabase } from "@/integrations/supabase/client";
 import { forgetPushDevice } from "@/lib/push";
 import { verifyAdmin } from "@/lib/admin.functions";
@@ -26,6 +27,7 @@ export function Login({
   autoEnter?: boolean;
 }) {
   const navigate = useNavigate();
+  const router = useRouter();
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const checkAdmin = useServerFn(verifyAdmin);
@@ -58,7 +60,9 @@ export function Login({
     void supabase.auth.getSession().then(({ data }) => {
       if (!active) return;
       if (autoEnter && data.session) {
-        void navigate({ to: "/home", replace: true });
+        const shared = takeAfterAuth();
+        if (shared) router.history.replace(shared);
+        else void navigate({ to: "/home", replace: true });
         return;
       }
       setEntering(false);
@@ -73,10 +77,13 @@ export function Login({
     return () => {
       active = false;
     };
-  }, [autoEnter, navigate]);
+  }, [autoEnter, navigate, router]);
   async function enter() {
     if (!adminOnly) {
-      await navigate({ to: "/home" });
+      // Signed up from a shared link: open what was shared (once), else the home feed.
+      const shared = takeAfterAuth();
+      if (shared) router.history.push(shared);
+      else await navigate({ to: "/home" });
       return;
     }
     try {

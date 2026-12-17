@@ -55,9 +55,14 @@ export function useHiddenLevels(enabled = true) {
 
 /** The blue tick, shown only when the account is verified. */
 export function VerifiedTick({ id, size = 14 }: { id: string | null | undefined; size?: number }) {
-  const { t } = useI18n();
   const verified = useVerified();
   if (!id || !verified?.has(id)) return null;
+  return <TickMark size={size} />;
+}
+
+/** The blue tick itself, for pages that already know (public shared-link pages). */
+export function TickMark({ size = 14 }: { size?: number }) {
+  const { t } = useI18n();
   return (
     <svg
       className="kt-verified"

@@ -26,6 +26,7 @@ import { LanguagePicker } from "./language-picker";
 import { useLiveUpdates } from "@/hooks/use-live-updates";
 import { BrandMark } from "./brand";
 import { Avatar } from "./kt/avatar";
+import { WelcomeSteps } from "./kt/welcome-steps";
 
 /**
  * Application frame for signed-in members: a TikTok-class layout with a desktop side
@@ -284,6 +285,7 @@ export function UserShell({
           <span>{t("Profile")}</span>
         </Link>
       </nav>
+      <WelcomeSteps key={data.self.id} self={data.self} pathname={path} />
     </div>
   );
 }

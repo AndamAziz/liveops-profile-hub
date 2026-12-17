@@ -25,7 +25,10 @@ export function IosInstallHint({ pathname }: { pathname: string }) {
       return undefined;
     const last = Number(localStorage.getItem(KEY) || 0);
     if (Date.now() - last < QUIET_MS) return undefined;
-    const timer = setTimeout(() => setShow(true), 6000);
+    // Never over the one-time welcome steps of a new account (kt/welcome-steps.tsx).
+    const timer = setTimeout(() => {
+      if (!document.querySelector(".kt-welcome")) setShow(true);
+    }, 6000);
     return () => clearTimeout(timer);
   }, [eligible]);
   if (!show) return null;

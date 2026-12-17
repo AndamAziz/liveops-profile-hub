@@ -107,6 +107,9 @@ export const communityRequestSchema = z.discriminatedUnion("op", [
       lives: alertLevel.optional(),
     })
     .strict(),
+  /** One-time welcome steps for a new account (language, photo, people to follow). */
+  z.object({ op: z.literal("welcome") }).strict(),
+  z.object({ op: z.literal("welcome_done") }).strict(),
   z.object({ op: z.literal("live_report"), room: id }).strict(),
   z.object({ op: z.literal("live_reports") }).strict(),
   ...resellerOps,

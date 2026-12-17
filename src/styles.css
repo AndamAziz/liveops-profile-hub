@@ -5384,3 +5384,38 @@ button.kt-grid-item{border:0;padding:0;width:100%;font:inherit;color:inherit;tex
 .kt-level-gem .nb-ol{stroke:rgba(255,255,255,.85);stroke-width:.7;stroke-linejoin:round}
 .kt-level-gem .nb-ln{stroke-width:.4}
 .kt-lg-wing{fill:#fff;stroke:var(--c);stroke-width:.4;stroke-linejoin:round}
+/* One-time welcome steps for new accounts (kt/welcome-steps.tsx): language, photo, people to follow. */
+.kt-welcome { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; overflow-y: auto; padding: calc(var(--kt-safe-t, 0px) + 16px) 16px calc(var(--kt-safe-b, 0px) + 16px); background: oklch(0.12 0.02 300 / .9); animation: kt-welcome-in .25s ease-out; }
+@keyframes kt-welcome-in { from { opacity: 0; } to { opacity: 1; } }
+.kt-welcome-card { width: min(100%, 420px); display: grid; gap: 18px; padding: 16px 18px 20px; border-radius: 24px; background: #161823; color: #fff; box-shadow: 0 24px 60px oklch(0 0 0 / .5); }
+.kt-welcome-top { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+.kt-welcome-dots { display: flex; gap: 6px; }
+.kt-welcome-dots span { width: 24px; height: 4px; border-radius: 4px; background: oklch(1 0 0 / .18); transition: background .2s; }
+.kt-welcome-dots span.is-on { background: var(--primary); }
+.kt-welcome-skip { padding: 6px 4px; color: oklch(1 0 0 / .62); font-size: 14px; font-weight: 600; }
+.kt-welcome-step { display: grid; justify-items: center; gap: 10px; text-align: center; }
+.kt-welcome-step h2 { margin: 4px 0 0; font-size: 22px; font-weight: 800; line-height: 1.25; }
+.kt-welcome-step p { margin: 0; color: oklch(1 0 0 / .7); font-size: 14.5px; }
+.kt-welcome-step small { color: oklch(1 0 0 / .55); font-size: 13px; }
+.kt-welcome-langs { width: 100%; display: grid; gap: 10px; margin-top: 8px; }
+.kt-welcome-langs button { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 18px; border: 1.5px solid transparent; border-radius: 14px; background: oklch(1 0 0 / .07); color: #fff; font-size: 17px; font-weight: 700; }
+.kt-welcome-langs button.is-on { border-color: var(--primary); background: color-mix(in oklab, var(--primary) 16%, transparent); }
+.kt-welcome-langs svg { color: var(--primary); }
+.kt-welcome-photo { position: relative; display: block; margin-top: 10px; border-radius: 50%; cursor: pointer; }
+.kt-welcome-photo.is-busy { opacity: .7; }
+.kt-welcome-cam { position: absolute; inset-inline-end: 2px; bottom: 2px; display: grid; place-items: center; width: 40px; height: 40px; border: 3px solid #161823; border-radius: 50%; background: var(--primary); color: #fff; }
+.kt-welcome-note { font-size: 13.5px; font-weight: 700; }
+.kt-welcome-note.is-ok { color: #3ddc97; }
+.kt-welcome-note.is-bad { color: #ff6b81; }
+.kt-welcome-people { width: 100%; max-height: min(50svh, 420px); overflow-y: auto; display: grid; gap: 2px; margin: 6px 0 0; padding: 0; list-style: none; text-align: start; }
+.kt-welcome-people li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 2px; }
+.kt-welcome-who { display: grid; gap: 2px; min-width: 0; }
+.kt-welcome-who b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; font-size: 15px; line-height: 1.25; }
+.kt-welcome-who b span { overflow-wrap: anywhere; }
+.kt-welcome-who small { overflow: hidden; color: oklch(1 0 0 / .55); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.kt-welcome-live { padding: 1px 5px; border-radius: 4px; background: var(--primary); color: #fff; font-size: 10px; font-style: normal; font-weight: 800; letter-spacing: .02em; }
+.kt-welcome-people li > button { min-width: 96px; height: 36px; padding: 0 14px; border-radius: 8px; background: var(--primary); color: #fff; font-size: 14px; font-weight: 700; }
+.kt-welcome-people li > button.is-on { background: oklch(1 0 0 / .12); }
+.kt-welcome-people li > button:disabled { opacity: .7; }
+.kt-welcome-next { height: 50px; border-radius: 12px; background: var(--primary); color: #fff; font-size: 16px; font-weight: 800; }
+.kt-welcome-next:disabled { opacity: .6; }

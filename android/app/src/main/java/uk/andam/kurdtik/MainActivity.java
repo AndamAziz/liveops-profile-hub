@@ -22,6 +22,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.ext.SdkExtensions;
+import android.provider.MediaStore;
 import android.util.Base64;
 import android.util.Rational;
 import android.view.KeyEvent;
@@ -620,17 +622,80 @@ public class MainActivity extends Activity {
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
             if (pendingFiles != null) pendingFiles.onReceiveValue(null);
             pendingFiles = callback;
+            boolean multiple = params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE;
+            // Pictures and videos open the phone's Gallery (like TikTok), never the Files app.
+            Intent gallery = galleryFor(acceptTypes(params), multiple);
+            if (gallery != null) {
+                try {
+                    startActivityForResult(gallery, REQ_FILES);
+                    return true;
+                } catch (ActivityNotFoundException | SecurityException e) {
+                    // No gallery on this phone: the usual picker below.
+                }
+            }
             try {
                 Intent picker = pickerFor(params);
-                if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) {
-                    picker.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                }
+                if (multiple) picker.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 startActivityForResult(Intent.createChooser(picker, null), REQ_FILES);
                 return true;
             } catch (ActivityNotFoundException e) {
                 pendingFiles = null;
                 return false;
             }
+        }
+
+        private List<String> acceptTypes(FileChooserParams params) {
+            List<String> types = new ArrayList<>();
+            String[] accept = params.getAcceptTypes();
+            if (accept != null) {
+                for (String group : accept) {
+                    if (group == null) continue;
+                    for (String type : group.split(",")) {
+                        String t = type.trim().toLowerCase(java.util.Locale.ROOT);
+                        if (t.contains("/") && !types.contains(t)) types.add(t);
+                    }
+                }
+            }
+            return types;
+        }
+
+        /**
+         * The Gallery for pages that only take pictures and/or videos (1.0.14+): Android's photo
+         * picker where the phone has it (Android 13+, or 11-12 updated through Google Play),
+         * otherwise the gallery app through ACTION_PICK. Null for anything else (documents),
+         * or when no gallery can answer, so the usual picker opens instead.
+         */
+        private Intent galleryFor(List<String> types, boolean multiple) {
+            if (types.isEmpty()) return null;
+            boolean images = false;
+            boolean videos = false;
+            for (String t : types) {
+                if (t.startsWith("image/")) images = true;
+                else if (t.startsWith("video/")) videos = true;
+                else return null;
+            }
+            String type = images && videos ? null : (images ? "image/*" : "video/*");
+            if (photoPicker()) {
+                Intent picker = new Intent(MediaStore.ACTION_PICK_IMAGES);
+                if (type != null) picker.setType(type);
+                if (multiple) {
+                    picker.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, MediaStore.getPickImagesMaxLimit());
+                }
+                return picker;
+            }
+            if (type == null) return null;
+            Intent pick = new Intent(Intent.ACTION_PICK);
+            pick.setDataAndType(images
+                    ? MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                    : MediaStore.Video.Media.EXTERNAL_CONTENT_URI, type);
+            if (multiple) pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            return pick.resolveActivity(getPackageManager()) != null ? pick : null;
+        }
+
+        private boolean photoPicker() {
+            if (Build.VERSION.SDK_INT >= 33) return true;
+            return Build.VERSION.SDK_INT >= 30
+                    && SdkExtensions.getExtensionVersion(Build.VERSION_CODES.R) >= 2;
         }
 
         /**

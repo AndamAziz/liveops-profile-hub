@@ -46,7 +46,8 @@ export function CommentMenu({
   translated: boolean;
   onReply: () => void;
   onTranslate: () => void;
-  onSendCopy: () => Promise<void>;
+  /** "+1 Copy to send": put the same words in the comment box (never sent by itself). */
+  onSendCopy: () => void;
   onManage: () => void;
   onClose: () => void;
 }) {
@@ -112,26 +113,9 @@ export function CommentMenu({
         <span>{t(translated ? "Show original" : "Translate")}</span>
       </button>
       {canSend && (
-        <button
-          type="button"
-          disabled={busy === "copy"}
-          onClick={async () => {
-            setBusy("copy");
-            try {
-              await onSendCopy();
-              onClose();
-            } catch (e) {
-              setNote(e instanceof Error ? t(e.message) : t("Try again"));
-            } finally {
-              setBusy("");
-            }
-          }}
-        >
-          {busy === "copy" ? (
-            <LoaderCircle className="spinner" size={22} />
-          ) : (
-            <b className="kt-cmenu-plus">+1</b>
-          )}
+        // The words go into the comment box: the person sends them (Enter) or not.
+        <button type="button" onClick={onSendCopy}>
+          <b className="kt-cmenu-plus">+1</b>
           <span>{t("Copy to send")}</span>
         </button>
       )}

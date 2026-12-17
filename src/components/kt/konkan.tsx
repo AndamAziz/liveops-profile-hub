@@ -40,6 +40,7 @@ import {
   rankOf,
   suitOf,
   suggestMelds,
+  tableSides,
   type Card,
   type KonkanView,
 } from "@/lib/konkan";
@@ -97,6 +98,8 @@ export async function konkanMove(roomId: string, move: Move) {
 
 /** Opens (or creates) the room's game from Room controls / My seat. */
 export const KONKAN_OPEN = "kt-konkan-open";
+/** Two taps on the same rack tile within this time throw it. */
+export const DOUBLE_TAP_MS = 380;
 
 const REASONS: Record<string, string> = {
   open_min: "Your first lay down needs more points",
@@ -299,6 +302,13 @@ export function KonkanLayer({
     setStaged((g) => g.filter((m) => m.every((c) => hand.includes(c))));
   }, [hand]);
 
+  // A message goes away by itself, so in full screen it never stays over the table.
+  useEffect(() => {
+    if (!error) return;
+    const id = setTimeout(() => setError(""), 5000);
+    return () => clearTimeout(id);
+  }, [error]);
+
   const run = async (move: Move) => {
     if (busy) return false;
     setBusy(true);
@@ -450,36 +460,38 @@ export function KonkanLayer({
         <Lobby game={game} selfId={selfId} canPlay={canPlay} busy={busy} run={run} />
       )}
 
-      {!rules && view && game.status !== "lobby" && (
-        <>
+      {/* The table: each team (or, playing alone, every other seat) on its own side of a map
+          table, the deck and pile in its middle, the player's rack along the bottom. */}
+      {!rules && view && game.status === "playing" && (
+        <div className={`kt-kk-arena ${view.hand ? "is-mine" : "is-watching"}`}>
           <Players
             game={game}
             view={view}
+            selfId={selfId}
             now={now}
             picked={view.hands ? watch : null}
             onPick={view.hands ? (id) => setWatch(id === watch ? null : id) : undefined}
           />
-          {game.status === "playing" ? (
-            <Table
-              game={game}
-              view={view}
-              selfId={selfId}
-              myTurn={myTurn}
-              busy={busy}
-              selected={selected}
-              setSelected={setSelected}
-              staged={staged}
-              setStaged={setStaged}
-              sortBy={sortBy}
-              setSortBy={setSortBy}
-              setError={setError}
-              run={run}
-              watch={watch}
-            />
-          ) : (
-            <Results game={game} view={view} />
-          )}
-        </>
+          <Table
+            game={game}
+            view={view}
+            selfId={selfId}
+            myTurn={myTurn}
+            busy={busy}
+            selected={selected}
+            setSelected={setSelected}
+            staged={staged}
+            setStaged={setStaged}
+            sortBy={sortBy}
+            setSortBy={setSortBy}
+            setError={setError}
+            run={run}
+            watch={watch}
+          />
+        </div>
+      )}
+      {!rules && view && (game.status === "between" || game.status === "finished") && (
+        <Results game={game} view={view} />
       )}
       {error && (
         <p className="kt-kk-error" role="alert">
@@ -581,12 +593,14 @@ function Lobby({
 function Players({
   game,
   view,
+  selfId,
   now,
   picked = null,
   onPick,
 }: {
   game: KonkanGame;
   view: KonkanView;
+  selfId: string;
   now: number;
   /** Watchers: the player whose rack is shown, and a tap to pick one. */
   picked?: string | null;
@@ -596,52 +610,65 @@ function Players({
   const ends = game.turnEndsAt ? Date.parse(game.turnEndsAt) : 0;
   const frac =
     game.status === "playing" && ends ? Math.max(0, Math.min(1, (ends - now) / 30000)) : 0;
+  const teams = view.players.some((p) => p.team !== null);
   return (
-    <div className="kt-kk-players">
-      {view.players.map((p) => {
-        const turn = game.status === "playing" && view.turn === p.id;
-        return (
-          <div
-            key={p.id}
-            className={`kt-kk-player ${turn ? "is-turn" : ""} ${p.out ? "is-out" : ""} ${
-              p.team !== null ? `is-team-${p.team}` : ""
-            } ${onPick ? "is-pick" : ""} ${picked === p.id ? "is-picked" : ""}`}
-            {...(onPick && !p.out
-              ? {
-                  role: "button",
-                  tabIndex: 0,
-                  onClick: () => onPick(p.id),
-                  onKeyDown: (e: React.KeyboardEvent) => {
-                    if (e.key === "Enter" || e.key === " ") onPick(p.id);
-                  },
-                }
-              : {})}
-            style={turn ? ({ "--kk-left": frac } as React.CSSProperties) : undefined}
-          >
-            <span className="kt-kk-ring">
-              <Avatar src={game.people[p.id]?.avatar} size={34} />
-            </span>
-            <span className="kt-kk-pname">
-              <KonkanBadge level={game.people[p.id]?.konkanLevel ?? 1} />
-              {game.people[p.id]?.name}
-            </span>
-            <span className="kt-kk-pmeta">
-              {p.out ? (
-                t("Out")
-              ) : (
-                <>
-                  <em title={t("Cards")}>🂠 {p.cards}</em>
-                  {p.opened && <em className="is-open">{p.openValue ?? ""} ✓</em>}
-                </>
-              )}
-              <em className="is-pts" title={t("Penalty points")}>
-                {p.total}
-              </em>
-            </span>
-          </div>
-        );
-      })}
-    </div>
+    <>
+      {tableSides(view.players).map((ids, side) => (
+        <div
+          key={side}
+          className={`kt-kk-side is-${side ? "b" : "a"} ${teams ? `is-team-${side}` : ""}`}
+        >
+          {teams && <span className="kt-kk-side-tag">{t(side ? "Team 2" : "Team 1")}</span>}
+          {ids.map((id) => {
+            const p = view.players.find((x) => x.id === id)!;
+            const turn = game.status === "playing" && view.turn === p.id;
+            return (
+              <div
+                key={p.id}
+                className={`kt-kk-player ${turn ? "is-turn" : ""} ${p.out ? "is-out" : ""} ${
+                  p.team !== null ? `is-team-${p.team}` : ""
+                } ${onPick ? "is-pick" : ""} ${picked === p.id ? "is-picked" : ""} ${
+                  p.id === selfId ? "is-me" : ""
+                }`}
+                {...(onPick && !p.out
+                  ? {
+                      role: "button",
+                      tabIndex: 0,
+                      onClick: () => onPick(p.id),
+                      onKeyDown: (e: React.KeyboardEvent) => {
+                        if (e.key === "Enter" || e.key === " ") onPick(p.id);
+                      },
+                    }
+                  : {})}
+                style={turn ? ({ "--kk-left": frac } as React.CSSProperties) : undefined}
+              >
+                <span className="kt-kk-ring">
+                  <Avatar src={game.people[p.id]?.avatar} size={40} />
+                  <KonkanBadge level={game.people[p.id]?.konkanLevel ?? 1} />
+                </span>
+                <span className="kt-kk-pname">{game.people[p.id]?.name}</span>
+                <span className="kt-kk-pmeta">
+                  {p.out ? (
+                    <em className="is-outtag">{t("Out")}</em>
+                  ) : (
+                    <>
+                      <em className="is-tiles">
+                        <i aria-hidden="true" />
+                        {p.cards}
+                      </em>
+                      {p.opened && <em className="is-open">{p.openValue ?? ""} ✓</em>}
+                    </>
+                  )}
+                  <em className="is-pts" title={t("Penalty points")}>
+                    {p.total}
+                  </em>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -709,6 +736,24 @@ function Table({
   const dragged = useRef(false);
   const canDraw = myTurn && view.phase === "draw" && !busy;
   const canThrow = myTurn && view.phase === "play" && !busy;
+  /**
+   * A tap chooses a tile (or lets it go); a second tap on the same tile right after it throws that
+   * tile when it is time to throw, so a tile goes out with a double tap.
+   */
+  const lastTap = useRef<{ card: Card; at: number } | null>(null);
+  const tapTile = (c: Card) => {
+    if (dragged.current) return;
+    const at = Date.now();
+    const prev = lastTap.current;
+    if (canThrow && prev?.card === c && at - prev.at < DOUBLE_TAP_MS) {
+      lastTap.current = null;
+      setSelected(() => [c]);
+      void run({ action: "discard", card: c });
+      return;
+    }
+    lastTap.current = { card: c, at };
+    setSelected((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]));
+  };
   /**
    * Drags a tile, the deck or the pile (a short tap still works as a tap). Tiles move between
    * the rack's places or onto the pile to throw them; the deck or pile dropped on the rack takes
@@ -902,82 +947,98 @@ function Table({
                 .replace("{m}", String(view.need))
             : adds.length
               ? t("Add your tiles to the table, then throw one tile")
-              : t("Throw one tile to end your turn");
+              : t("Double-tap a tile to throw it and end your turn");
+
+  // Each side's groups lie on its own half of the table, around the deck and pile in the middle.
+  const [sideA] = tableSides(view.players);
+  const meld = (m: KonkanView["melds"][number]) => (
+    <button
+      type="button"
+      key={m.id}
+      className={`kt-kk-meld ${play && selected.length ? "is-target" : ""} ${
+        teamOf(m.owner) !== null ? `is-team-${teamOf(m.owner)}` : ""
+      }`}
+      onClick={() => tapMeld(m.id, m.cards)}
+      aria-label={game.people[m.owner]?.name}
+    >
+      <span className="kt-kk-meld-who" aria-hidden="true">
+        <Avatar src={game.people[m.owner]?.avatar} size={16} />
+      </span>
+      {m.cards.map((c) => (
+        <PlayingCard key={c} card={c} size="sm" joker={view.joker} />
+      ))}
+    </button>
+  );
 
   return (
-    <div className="kt-kk-table">
-      <div className={`kt-kk-melds ${meldsMore ? "is-more" : ""}`} ref={meldsRef}>
-        {view.melds.length === 0 && <p className="kt-kk-empty">{t("Nothing on the table yet")}</p>}
-        {view.melds.map((m) => (
+    <>
+      <div className="kt-kk-board">
+        <div className={`kt-kk-melds ${meldsMore ? "is-more" : ""}`} ref={meldsRef}>
+          <div className="kt-kk-half is-a">
+            {view.melds.filter((m) => sideA.includes(m.owner)).map(meld)}
+          </div>
+          <div className="kt-kk-half is-b">
+            {view.melds.filter((m) => !sideA.includes(m.owner)).map(meld)}
+          </div>
+          {view.melds.length === 0 && (
+            <p className="kt-kk-empty">{t("Nothing on the table yet")}</p>
+          )}
+        </div>
+
+        <div className="kt-kk-piles">
           <button
             type="button"
-            key={m.id}
-            className={`kt-kk-meld ${play && selected.length ? "is-target" : ""} ${
-              teamOf(m.owner) !== null ? `is-team-${teamOf(m.owner)}` : ""
-            }`}
-            onClick={() => tapMeld(m.id, m.cards)}
-            aria-label={game.people[m.owner]?.name}
+            className={`kt-kk-pile is-deck ${canDraw ? "is-go" : ""}`}
+            disabled={!canDraw}
+            onPointerDown={(e) => dragPile(e, "draw")}
+            onClick={() => !dragged.current && void run({ action: "draw" })}
           >
-            <span className="kt-kk-meld-who" aria-hidden="true">
-              <Avatar src={game.people[m.owner]?.avatar} size={16} />
-            </span>
-            {m.cards.map((c) => (
-              <PlayingCard key={c} card={c} size="sm" joker={view.joker} />
-            ))}
+            <PlayingCard card={null} size="lg" dragging={drag?.key === "draw"} {...lift("draw")} />
+            <small>{view.stock}</small>
           </button>
-        ))}
-      </div>
-
-      <div className="kt-kk-piles">
-        <button
-          type="button"
-          className={`kt-kk-pile ${canDraw ? "is-go" : ""}`}
-          disabled={!canDraw}
-          onPointerDown={(e) => dragPile(e, "draw")}
-          onClick={() => !dragged.current && void run({ action: "draw" })}
-        >
-          <PlayingCard card={null} size="lg" dragging={drag?.key === "draw"} {...lift("draw")} />
-          <small>{view.stock}</small>
-        </button>
-        <button
-          type="button"
-          data-drop="discard"
-          className={`kt-kk-pile is-discard ${
-            canDraw && view.discardTop !== null && !partnerTile ? "is-go" : ""
-          } ${pileOpens && canDraw ? "is-win" : ""} ${canThrow ? "is-throw" : ""} ${drag?.key.startsWith("c") && canThrow ? "is-target" : ""}`}
-          disabled={
-            canThrow ? selected.length !== 1 : !canDraw || view.discardTop === null || partnerTile
-          }
-          onPointerDown={(e) => view.discardTop !== null && !partnerTile && dragPile(e, "take")}
-          onClick={() => {
-            if (dragged.current) return;
-            if (canThrow && selected.length === 1)
-              return void run({ action: "discard", card: selected[0]! });
-            void run({ action: "take" });
-          }}
-        >
-          {view.discardTop === null ? (
-            <span className="kt-kk-card is-lg is-slot" />
-          ) : (
-            <PlayingCard
-              card={view.discardTop}
-              size="lg"
-              joker={view.joker}
-              dragging={drag?.key === "take"}
-              {...lift("take")}
-            />
-          )}
-          <small>
-            {canThrow ? t("Throw here") : partnerTile ? t("Partner's tile") : t("Pile")}
-          </small>
-        </button>
-        <span className="kt-kk-jokerbox" title={t("Joker")}>
-          <span className="kt-kk-cap">
-            <PlayingCard card={view.cap} size="sm" />
+          <button
+            type="button"
+            data-drop="discard"
+            className={`kt-kk-pile is-discard ${
+              canDraw && view.discardTop !== null && !partnerTile ? "is-go" : ""
+            } ${pileOpens && canDraw ? "is-win" : ""} ${canThrow ? "is-throw" : ""} ${drag?.key.startsWith("c") && canThrow ? "is-target" : ""}`}
+            disabled={
+              canThrow ? selected.length !== 1 : !canDraw || view.discardTop === null || partnerTile
+            }
+            onPointerDown={(e) => view.discardTop !== null && !partnerTile && dragPile(e, "take")}
+            onClick={() => {
+              if (dragged.current) return;
+              if (canThrow && selected.length === 1)
+                return void run({ action: "discard", card: selected[0]! });
+              void run({ action: "take" });
+            }}
+          >
+            {/* Thrown tiles lie in a loose heap under the top one. */}
+            <span className="kt-kk-stack" data-n={Math.max(0, Math.min(2, view.discardCount - 1))}>
+              {view.discardTop === null ? (
+                <span className="kt-kk-card is-lg is-slot" />
+              ) : (
+                <PlayingCard
+                  card={view.discardTop}
+                  size="lg"
+                  joker={view.joker}
+                  dragging={drag?.key === "take"}
+                  {...lift("take")}
+                />
+              )}
+            </span>
+            <small>
+              {canThrow ? t("Throw here") : partnerTile ? t("Partner's tile") : t("Pile")}
+            </small>
+          </button>
+          <span className="kt-kk-jokerbox" title={t("Joker")}>
+            <span className="kt-kk-cap">
+              <PlayingCard card={view.cap} size="sm" />
+            </span>
+            <PlayingCard card={view.joker} size="sm" joker={view.joker} />
+            <small>{t("Joker")}</small>
           </span>
-          <PlayingCard card={view.joker} size="sm" joker={view.joker} />
-          <small>{t("Joker")}</small>
-        </span>
+        </div>
       </div>
       {hint && <p className={`kt-kk-turnhint ${busy ? "is-busy" : ""}`}>{hint}</p>}
 
@@ -985,17 +1046,6 @@ function Table({
 
       {view.hand && (
         <div className="kt-kk-mine">
-          {!opened && (
-            <div className={`kt-kk-meter ${bestValue >= view.need ? "is-ok" : ""}`}>
-              <span>{t("Groups in your tiles")}</span>
-              <i>
-                <i style={{ width: `${Math.min(100, (bestValue / view.need) * 100)}%` }} />
-              </i>
-              <b>
-                {bestValue}/{view.need}
-              </b>
-            </div>
-          )}
           {staged.length > 0 && (
             <div className="kt-kk-staged">
               {staged.map((m, i) => (
@@ -1019,6 +1069,107 @@ function Table({
               )}
             </div>
           )}
+          {/* The player's buttons: choosing and arranging on one end of the rack, laying down and
+              throwing on the other (one row above the rack on a phone held upright). */}
+          <div className="kt-kk-actions">
+            <div className="kt-kk-act is-l">
+              {!opened && (
+                <div className={`kt-kk-meter ${bestValue >= view.need ? "is-ok" : ""}`}>
+                  <span>{t("Groups in your tiles")}</span>
+                  <i>
+                    <i style={{ width: `${Math.min(100, (bestValue / view.need) * 100)}%` }} />
+                  </i>
+                  <b>
+                    {bestValue}/{view.need}
+                  </b>
+                </div>
+              )}
+              <button
+                type="button"
+                className="kt-kk-btn is-icon"
+                aria-label={t("Sort")}
+                onClick={() => {
+                  const next = sortBy === "suit" ? "rank" : "suit";
+                  setSortBy(next);
+                  setRack(sortedRack(view.hand ?? [], next, view.joker));
+                }}
+              >
+                <ArrowDownUp size={16} />
+              </button>
+              {play && view.took !== null && !view.acted && (
+                <button
+                  type="button"
+                  className="kt-kk-btn"
+                  disabled={busy}
+                  onClick={() => void run({ action: "return" })}
+                >
+                  <Undo2 size={15} /> {t("Put back")}
+                </button>
+              )}
+              {play && selected.length >= 3 && (
+                <button
+                  type="button"
+                  className="kt-kk-btn"
+                  disabled={!sel}
+                  onClick={() => {
+                    setStaged((g) => [...g, sel!.order]);
+                    setSelected(() => []);
+                  }}
+                >
+                  {sel ? t("Group · {n}").replace("{n}", String(sel.value)) : t("Not a group")}
+                </button>
+              )}
+              {play && selected.length < 3 && (
+                <button type="button" className="kt-kk-btn" disabled={busy} onClick={findGroups}>
+                  <WandSparkles size={15} /> {t("Find groups")}
+                </button>
+              )}
+            </div>
+            <div className="kt-kk-act is-r">
+              {play && ready && (best?.melds.length ?? 0) > 0 && (
+                <button
+                  type="button"
+                  className="kt-kk-btn is-main is-lay"
+                  disabled={busy}
+                  onClick={layBest}
+                >
+                  {t("Lay down · {n}").replace("{n}", String(bestValue))}
+                </button>
+              )}
+              {play && adds.length > 0 && (
+                <button
+                  type="button"
+                  className="kt-kk-btn is-main is-lay"
+                  disabled={busy}
+                  onClick={() => void addAll()}
+                >
+                  {t("Add to table ({n})").replace("{n}", String(adds.length))}
+                </button>
+              )}
+              {play && staged.length > 0 && !(ready && (best?.melds.length ?? 0) > 0) && (
+                <button
+                  type="button"
+                  className="kt-kk-btn is-main"
+                  disabled={busy || !canLay}
+                  onClick={() => void run({ action: "lay", melds: staged })}
+                >
+                  {t("Lay down")}
+                  {!opened && !canLay ? ` ${stagedValue}/${view.need}` : ""}
+                </button>
+              )}
+              {play && selected.length === 1 && (
+                <button
+                  type="button"
+                  className="kt-kk-btn is-main"
+                  disabled={busy}
+                  onClick={() => void run({ action: "discard", card: selected[0]! })}
+                >
+                  {t("Throw card")}
+                </button>
+              )}
+              {busy && <LoaderCircle className="animate-spin kt-kk-busy" size={16} />}
+            </div>
+          </div>
           <div className="kt-kk-hand" style={{ ["--cols" as string]: RACK_COLS }}>
             {rack.map((c, i) => (
               <span key={i} className="kt-kk-slot" data-slot={i}>
@@ -1031,102 +1182,15 @@ function Table({
                     dragging={drag?.key === `c${c}`}
                     {...lift(`c${c}`)}
                     onPointerDown={(e) => dragTile(e, c)}
-                    onClick={() => {
-                      if (dragged.current) return;
-                      setSelected((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]));
-                    }}
+                    onClick={() => tapTile(c)}
                   />
                 )}
               </span>
             ))}
           </div>
-          <div className="kt-kk-actions">
-            <button
-              type="button"
-              className="kt-kk-btn is-icon"
-              aria-label={t("Sort")}
-              onClick={() => {
-                const next = sortBy === "suit" ? "rank" : "suit";
-                setSortBy(next);
-                setRack(sortedRack(view.hand ?? [], next, view.joker));
-              }}
-            >
-              <ArrowDownUp size={16} />
-            </button>
-            {play && view.took !== null && !view.acted && (
-              <button
-                type="button"
-                className="kt-kk-btn"
-                disabled={busy}
-                onClick={() => void run({ action: "return" })}
-              >
-                <Undo2 size={15} /> {t("Put back")}
-              </button>
-            )}
-            {play && selected.length >= 3 && (
-              <button
-                type="button"
-                className="kt-kk-btn"
-                disabled={!sel}
-                onClick={() => {
-                  setStaged((g) => [...g, sel!.order]);
-                  setSelected(() => []);
-                }}
-              >
-                {sel ? t("Group · {n}").replace("{n}", String(sel.value)) : t("Not a group")}
-              </button>
-            )}
-            {play && selected.length < 3 && (
-              <button type="button" className="kt-kk-btn" disabled={busy} onClick={findGroups}>
-                <WandSparkles size={15} /> {t("Find groups")}
-              </button>
-            )}
-            {play && ready && (best?.melds.length ?? 0) > 0 && (
-              <button
-                type="button"
-                className="kt-kk-btn is-main is-lay"
-                disabled={busy}
-                onClick={layBest}
-              >
-                {t("Lay down · {n}").replace("{n}", String(bestValue))}
-              </button>
-            )}
-            {play && adds.length > 0 && (
-              <button
-                type="button"
-                className="kt-kk-btn is-main is-lay"
-                disabled={busy}
-                onClick={() => void addAll()}
-              >
-                {t("Add to table ({n})").replace("{n}", String(adds.length))}
-              </button>
-            )}
-            {play && staged.length > 0 && !(ready && (best?.melds.length ?? 0) > 0) && (
-              <button
-                type="button"
-                className="kt-kk-btn is-main"
-                disabled={busy || !canLay}
-                onClick={() => void run({ action: "lay", melds: staged })}
-              >
-                {t("Lay down")}
-                {!opened && !canLay ? ` ${stagedValue}/${view.need}` : ""}
-              </button>
-            )}
-            {play && selected.length === 1 && (
-              <button
-                type="button"
-                className="kt-kk-btn is-main"
-                disabled={busy}
-                onClick={() => void run({ action: "discard", card: selected[0]! })}
-              >
-                {t("Throw card")}
-              </button>
-            )}
-            {busy && <LoaderCircle className="animate-spin" size={16} />}
-          </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
 

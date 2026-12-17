@@ -144,6 +144,86 @@ describe("Konkan table", () => {
     );
   });
 
+  it("throws a tile with a double tap when it is time to throw", async () => {
+    const { container } = setup("play");
+    const tile = () => container.querySelector(".kt-kk-hand [data-card='5']")!;
+    await waitFor(() => expect(tile()).toBeTruthy());
+    fireEvent.click(tile());
+    expect(sent()).not.toContain("discard");
+    fireEvent.click(tile());
+    await waitFor(() =>
+      expect(api.mock.calls.some((c) => c[1].action === "discard" && c[1].card === 5)).toBe(true),
+    );
+  });
+
+  it("a double tap before drawing only chooses and lets go, it never throws", async () => {
+    const { container } = setup("draw");
+    const tile = () => container.querySelector(".kt-kk-hand [data-card='5']")!;
+    await waitFor(() => expect(tile()).toBeTruthy());
+    fireEvent.click(tile());
+    fireEvent.click(tile());
+    await new Promise((r) => setTimeout(r, 30));
+    expect(sent()).not.toContain("discard");
+    expect(tile().classList.contains("is-sel")).toBe(false);
+  });
+
+  it("each team sits together on its own side of the table, with its groups on its half", async () => {
+    const teamMelds: Meld[] = [
+      { id: 1, owner: "me", cards: [0, 1, 2] },
+      { id: 2, owner: "b", cards: [17, 18, 19] },
+      { id: 3, owner: "c", cards: [30, 31, 32] },
+    ];
+    const { container, findByText } = setup("play", teamMelds, (g) => {
+      g.people = {
+        me: { name: "Saman", avatar: null },
+        b: { name: "Farhad", avatar: null },
+        c: { name: "Dilan", avatar: null },
+        d: { name: "Rezan", avatar: null },
+      };
+      const base = g.view!.players[0]!;
+      g.view = {
+        ...g.view!,
+        teamTotals: [0, 0],
+        players: ["me", "b", "c", "d"].map((id, i) => ({
+          ...base,
+          id,
+          cards: 14,
+          opened: id !== "me",
+          team: i % 2,
+        })),
+      };
+    });
+    await findByText("Rezan");
+    const names = (side: string) =>
+      [...container.querySelectorAll(`.kt-kk-side.${side} .kt-kk-pname`)].map((e) => e.textContent);
+    expect(names("is-a")).toEqual(["Saman", "Dilan"]);
+    expect(names("is-b")).toEqual(["Farhad", "Rezan"]);
+    expect(container.querySelector(".kt-kk-side.is-a .kt-kk-side-tag")?.textContent).toBe("Team 1");
+    expect(container.querySelector(".kt-kk-side.is-b .kt-kk-side-tag")?.textContent).toBe("Team 2");
+    expect(container.querySelectorAll(".kt-kk-half.is-a .kt-kk-meld").length).toBe(2);
+    expect(container.querySelectorAll(".kt-kk-half.is-b .kt-kk-meld").length).toBe(1);
+    if (process.env["KK_SHOT6"]) writeFileSync(process.env["KK_SHOT6"], document.body.innerHTML);
+  });
+
+  it("playing alone, the seats take turns between the two sides", async () => {
+    const { container, findByText } = setup("draw", undefined, (g) => {
+      g.people = {
+        me: { name: "Saman", avatar: null },
+        b: { name: "Farhad", avatar: null },
+        c: { name: "Dilan", avatar: null },
+      };
+      const base = g.view!.players[0]!;
+      g.view = {
+        ...g.view!,
+        players: ["me", "b", "c"].map((id) => ({ ...base, id })),
+      };
+    });
+    await findByText("Dilan");
+    expect(container.querySelectorAll(".kt-kk-side.is-a .kt-kk-player").length).toBe(2);
+    expect(container.querySelectorAll(".kt-kk-side.is-b .kt-kk-player").length).toBe(1);
+    expect(container.querySelector(".kt-kk-side-tag")).toBeNull();
+  });
+
   it("finds the groups in the hand and shows Lay down above the rack", async () => {
     const { container, findByText } = setup("play");
     fireEvent.click(await findByText("Find groups"));

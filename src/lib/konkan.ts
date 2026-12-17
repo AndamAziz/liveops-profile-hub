@@ -778,6 +778,19 @@ export type KonkanView = {
   /** This person went out and may come back into the game now (additive). */
   rejoin?: boolean;
 };
+
+/**
+ * The two sides of the table: with four players each team sits together on its own side (team 1,
+ * seats 1 and 3, on the start side; team 2 on the other), so partners are never mixed with their
+ * opponents; playing alone, the seats alternate between the sides. Turns go seat by seat, so they
+ * pass from one side to the other.
+ */
+export function tableSides(players: KonkanView["players"]): [string[], string[]] {
+  const sides: [string[], string[]] = [[], []];
+  players.forEach((p, i) => sides[(p.team ?? i % 2) === 0 ? 0 : 1].push(p.id));
+  return sides;
+}
+
 export function viewFor(s: KonkanState, me: string): KonkanView {
   const isPlayer = s.players.includes(me) && !s.out.includes(me);
   return {

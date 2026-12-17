@@ -1993,10 +1993,17 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       setTranslations((all) => ({ ...all, [m.id]: "error" }));
     }
   }
-  /** "+1 Copy to send": post the same words as your own comment. */
-  async function sendCopy(m: RoomMessage) {
-    postComment(m.body);
-  }
+  /** "+1 Copy to send": the same words go into the comment box; Send (or Enter) posts them. */
+  const copyToBox = (m: RoomMessage) => {
+    if (!p.comments_enabled) return;
+    setMessage(m.body.slice(0, 500));
+    messageKey.current = null;
+    const el = input.current;
+    if (!el) return;
+    el.focus();
+    // The cursor at the end, so Enter sends it as it is (or the person changes it first).
+    requestAnimationFrame(() => el.setSelectionRange(el.value.length, el.value.length));
+  };
   const openMessage = (m: RoomMessage) => {
     if (!p.can_moderate) return setProfile(m.user_id);
     setActionsFor({
@@ -3226,7 +3233,12 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 void translateMessage(menuFor);
                 setMenuFor(null);
               }}
-              onSendCopy={() => sendCopy(menuFor)}
+              onSendCopy={() => {
+                const m = menuFor;
+                setMenuFor(null);
+                // Let the sheet close before the keyboard opens on the chat input.
+                setTimeout(() => copyToBox(m), 60);
+              }}
               onManage={() => {
                 const m = menuFor;
                 setMenuFor(null);

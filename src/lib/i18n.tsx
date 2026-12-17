@@ -1976,9 +1976,9 @@ const words: Record<string, [string, string]> = {
     "بەردەکانت بخەرە سەر مێزەکە، پاشان بەردێک فڕێ بدە",
     "أضف أحجارك إلى الطاولة، ثم ارمِ حجرًا واحدًا",
   ],
-  "Throw one tile to end your turn": [
-    "بەردێک فڕێ بدە بۆ تەواوکردنی نۆرەکەت",
-    "ارمِ حجرًا واحدًا لإنهاء دورك",
+  "Double-tap a tile to throw it and end your turn": [
+    "دوو جار لە بەردێک بدە بۆ فڕێدانی و تەواوکردنی نۆرەکەت",
+    "انقر مرتين على حجر لرميه وإنهاء دورك",
   ],
 };
 const Context = createContext({

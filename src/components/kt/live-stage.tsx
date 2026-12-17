@@ -935,13 +935,14 @@ export function LiveStage({
     };
   }, [publishing]);
 
-  // A computer's LIVE tab hidden behind a game or another window: Chrome throttles a hidden
-  // page, and the noise filter's audio processing there once left a host sending silence for
-  // everyone while they talked. While hidden the plain microphone goes out (the browser's own
-  // noise suppression stays on); the filter comes back when the tab is shown again. This runs
-  // on the visibility event itself, since timers barely run in a hidden tab.
+  // A LIVE page hidden (a computer's tab behind a game or another window, a phone's app in the
+  // background): the browser throttles it, and the noise filter's audio processing there once
+  // left a host sending silence for everyone while they talked. While hidden the plain
+  // microphone goes out (the browser's own noise suppression stays on); the filter comes back
+  // when the page is shown again. This runs on the visibility event itself, since timers
+  // barely run in a hidden page.
   useEffect(() => {
-    if (state !== "connected" || !publishing || isPhone()) return undefined;
+    if (state !== "connected" || !publishing) return undefined;
     const onVisibility = () => {
       const r = room.current;
       const lk = sdk.current;
@@ -1021,6 +1022,19 @@ export function LiveStage({
       );
       if (action === "none") {
         if (track && !pub?.isMuted && ms?.readyState === "live") fails = 0;
+        // A noise filter that took itself off (stopped, stalled or silent) is tried again a
+        // while later, while the mic is on and the page is shown.
+        if (
+          track &&
+          nf &&
+          micWanted.current &&
+          !pub?.isMuted &&
+          !track.getProcessor() &&
+          document.visibilityState === "visible" &&
+          nf.noiseFilterRetryDue()
+        ) {
+          void nf.applyNoiseFilter(track as LocalAudioTrack).catch(() => {});
+        }
         return;
       }
       if (fails >= 3 || Date.now() - lastTry < 5000) return;

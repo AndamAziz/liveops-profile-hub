@@ -9,7 +9,12 @@ type ServerEntry = {
 };
 
 // Push notifications: the node server sends queued pushes in the background (needs the VAPID keys).
-if (typeof process !== "undefined" && process.env?.["VAPID_PRIVATE_KEY"]) {
+// The copy deploy.sh starts to check a new build (KT_SMOKE=1) never runs background work.
+if (
+  typeof process !== "undefined" &&
+  process.env?.["VAPID_PRIVATE_KEY"] &&
+  process.env?.["KT_SMOKE"] !== "1"
+) {
   void import("./lib/push.server").then((m) => m.startPushSender()).catch(() => {});
 }
 

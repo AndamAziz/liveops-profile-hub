@@ -6,8 +6,9 @@ import { useI18n } from "@/lib/i18n";
 const presentationSchema = z.object({
   verified: z.array(z.string()),
   hiddenLevels: z.array(z.string()).default([]),
+  founders: z.array(z.string()).default([]),
 });
-type Presentation = { verified: Set<string>; hiddenLevels: Set<string> };
+type Presentation = { verified: Set<string>; hiddenLevels: Set<string>; founders: Set<string> };
 /**
  * Verified (blue tick) ids and ids that hide their level badge: short public lists. Read again
  * every 20s while the page is open, so someone turning "Show my level" off or on (or a new
@@ -18,7 +19,11 @@ function usePresentation(enabled = true) {
     queryKey: ["verified-accounts"],
     queryFn: async (): Promise<Presentation> => {
       const r = presentationSchema.parse(await authenticatedApi("community", { op: "verified" }));
-      return { verified: new Set(r.verified), hiddenLevels: new Set(r.hiddenLevels) };
+      return {
+        verified: new Set(r.verified),
+        hiddenLevels: new Set(r.hiddenLevels),
+        founders: new Set(r.founders),
+      };
     },
     staleTime: 10_000,
     refetchInterval: 20_000,
@@ -34,7 +39,7 @@ export function setOwnLevelHidden(cache: QueryClient, userId: string, hidden: bo
     const next = new Set(old.hiddenLevels);
     if (hidden) next.add(userId);
     else next.delete(userId);
-    return { verified: old.verified, hiddenLevels: next };
+    return { ...old, hiddenLevels: next };
   });
 }
 
@@ -76,5 +81,26 @@ export function VerifiedTick({ id, size = 14 }: { id: string | null | undefined;
         strokeLinejoin="round"
       />
     </svg>
+  );
+}
+
+/**
+ * The Founder badge: people who had an account during the free test period (it ended with the
+ * coin reset on 23 Dec 2026). Set once by the server, never earned or bought later.
+ */
+export function FounderBadge({ id }: { id: string | null | undefined }) {
+  const { t } = useI18n();
+  const founders = usePresentation()?.founders;
+  if (!id || !founders?.has(id)) return null;
+  return (
+    <span className="kt-founder" title={t("Founder: here since the test days of Kurd Tik")}>
+      <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+        <path
+          fill="currentColor"
+          d="M12 2.5l2.6 5.6 6.1.7-4.5 4.2 1.2 6.1L12 16.1 6.6 19.1l1.2-6.1L3.3 8.8l6.1-.7z"
+        />
+      </svg>
+      {t("Founder")}
+    </span>
   );
 }

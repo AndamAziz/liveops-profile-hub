@@ -27,6 +27,7 @@ vi.mock("@/lib/live-hosts", () => ({ useLiveHosts: () => new Map<string, string>
 vi.mock("@/lib/community.functions", () => ({ community: vi.fn() }));
 vi.mock("@/components/kt/verified", () => ({
   VerifiedTick: () => null,
+  FounderBadge: () => null,
   useHiddenLevels: () => undefined,
 }));
 vi.mock("@/components/community-account", () => ({ ProfileBody: () => <p>profile body</p> }));

@@ -28,9 +28,7 @@ export function orderLives<R extends { id: string }>(
   feed: Feed,
 ): R[] {
   const byId = new Map((rank ?? []).map((r, i) => [r.id, { ...r, i }]));
-  const sorted = [...rooms].sort(
-    (a, b) => (byId.get(a.id)?.i ?? 1e6) - (byId.get(b.id)?.i ?? 1e6),
-  );
+  const sorted = [...rooms].sort((a, b) => (byId.get(a.id)?.i ?? 1e6) - (byId.get(b.id)?.i ?? 1e6));
   if (feed === "following") return sorted.filter((r) => byId.get(r.id)?.following);
   if (feed === "friends") return sorted.filter((r) => byId.get(r.id)?.friend);
   return sorted;
@@ -59,4 +57,20 @@ export function feedSlides<V, R>(
   });
   if (!videos.length) lives.forEach((room, i) => out.push({ kind: "live", room, i }));
   return out;
+}
+
+/**
+ * The LIVE to move to when the one being watched ends: the most active other listed LIVE,
+ * never the ended room itself and never the viewer's own LIVE.
+ */
+export function nextLive<R extends { id: string; host_id: string }>(
+  rooms: R[],
+  rank: LiveRank | undefined,
+  endedRoomId: string,
+  selfId: string,
+): R | null {
+  return (
+    orderLives(rooms, rank, "for_you").find((r) => r.id !== endedRoomId && r.host_id !== selfId) ??
+    null
+  );
 }

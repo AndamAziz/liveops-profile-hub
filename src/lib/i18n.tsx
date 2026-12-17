@@ -1,6 +1,28 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 export type Locale = "ckb" | "en" | "ar";
 const words: Record<string, [string, string]> = {
+  Founder: ["دامەزرێنەر", "مؤسس"],
+  "Founder: here since the test days of Kurd Tik": [
+    "دامەزرێنەر: لە ڕۆژانی تاقیکردنەوەی کورد تیکەوە لێرەیە",
+    "مؤسس: هنا منذ أيام تجربة كورد تيك",
+  ],
+  "Test coins end on {date}": ["کۆینی تاقیکردنەوە {date} کۆتایی دێت", "تنتهي عملات التجربة في {date}"],
+  "{n} days left": ["{n} ڕۆژی ماوە", "باقي {n} أيام"],
+  "On that day every wallet goes back to {n} coins. Everyone here now gets the Founder badge.":
+    [
+      "لەو ڕۆژەدا جزدانی هەمووان دەگەڕێتەوە بۆ {n} کۆین. هەموو ئەوانەی ئێستا لێرەن نیشانەی دامەزرێنەر وەردەگرن.",
+      "في ذلك اليوم تعود كل محفظة إلى {n} عملة. وكل الموجودين الآن يحصلون على شارة المؤسس.",
+    ],
+  "Every wallet goes back to 10,000 coins, and everyone here now gets the Founder badge.":
+    [
+      "جزدانی هەمووان دەگەڕێتەوە بۆ 10,000 کۆین، و هەموو ئەوانەی ئێستا لێرەن نیشانەی دامەزرێنەر وەردەگرن.",
+      "ستعود كل محفظة إلى 10,000 عملة، وكل الموجودين الآن يحصلون على شارة المؤسس.",
+    ],
+  "The test period ended: your gift and the Founder badge are here": [
+    "قۆناغی تاقیکردنەوە کۆتایی هات: دیاریەکەت و نیشانەی دامەزرێنەر گەیشتن",
+    "انتهت فترة التجربة: وصلت هديتك وشارة المؤسس",
+  ],
+  "Test coins ended": ["کۆتایی کۆینی تاقیکردنەوە", "انتهاء عملات التجربة"],
   Beginner: ["تازەکار", "مبتدئ"],
   Player: ["یاریزان", "لاعب"],
   Skilled: ["لێهاتوو", "ماهر"],
@@ -1746,6 +1768,9 @@ const words: Record<string, [string, string]> = {
   "Top gifter": ["زۆرترین دیاری‌نێر", "أكبر مُهدٍ"],
   "This LIVE has ended": ["ئەم لایڤە کۆتایی هات", "انتهى هذا البث المباشر"],
   "Leaving in {n}s…": ["دەرچوون لە {n} چرکەدا…", "المغادرة خلال {n} ث…"],
+  "Next LIVE in {n}s…": ["لایڤی داهاتوو لە {n} چرکەدا…", "البث التالي خلال {n} ث…"],
+  "Next LIVE": ["لایڤی داهاتوو", "البث التالي"],
+  "Finding another LIVE…": ["گەڕان بۆ لایڤێکی تر…", "جارٍ البحث عن بث آخر…"],
   "More LIVEs": ["لایڤی تر", "بثوث أخرى"],
   "Camera · Voice · Gaming": ["کامێرا · دەنگ · یاری", "كاميرا · صوت · ألعاب"],
   "{n} on mic": ["{n} لەسەر مایک", "{n} على المايك"],
@@ -1880,6 +1905,14 @@ const words: Record<string, [string, string]> = {
     "شراء العملات وسحب الأموال قريبًا.",
   ],
   "Back to wallet": ["گەڕانەوە بۆ جزدان", "العودة إلى المحفظة"],
+  "Legal": ["یاسایی", "قانوني"],
+  "Terms of Use": ["مەرجەکانی بەکارهێنان", "شروط الاستخدام"],
+  "Privacy Policy": ["سیاسەتی تایبەتمەندی", "سياسة الخصوصية"],
+  "Child Safety": ["سەلامەتی منداڵان", "سلامة الأطفال"],
+  "By continuing you confirm you are 18 or older and agree to these:": ["بە بەردەوامبوون دەڵێیت تەمەنت 18 ساڵ یان زیاترە و ئەمانە قبووڵ دەکەیت:", "بالمتابعة تؤكد أن عمرك 18 عامًا أو أكثر وتوافق على ما يلي:"],
+  "What is deleted and kept": ["چی دەسڕدرێتەوە و چی دەمێنێت", "ما الذي يُحذف وما يبقى"],
+  "Not available in this app": ["لەم ئەپەدا بەردەست نییە", "غير متاح في هذا التطبيق"],
+  "This part of the wallet is not part of this version of the app.": ["ئەم بەشەی جزدان لەم وەشانەی ئەپەکەدا نییە.", "هذا الجزء من المحفظة ليس ضمن هذا الإصدار من التطبيق."],
   "Change photo": ["گۆڕینی وێنە", "تغيير الصورة"],
   "Add a profile photo": ["وێنەی پرۆفایل دابنێ", "أضف صورة الملف الشخصي"],
   "Tap the picture to choose a photo": [

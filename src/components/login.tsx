@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { AppBadges } from "./kt/app-badges";
-import { CoinsPolicyLink } from "./coins-policy-page";
+import { LegalLinks } from "./coins-policy-page";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
@@ -380,7 +380,8 @@ export function Login({
         </section>
         {!adminOnly && (
           <p className="kt-auth-legal">
-            {t("By continuing you agree to the Kurd Tik community guidelines.")} <CoinsPolicyLink />
+            {t("By continuing you confirm you are 18 or older and agree to these:")}
+            <LegalLinks />
           </p>
         )}
         {!adminOnly && (

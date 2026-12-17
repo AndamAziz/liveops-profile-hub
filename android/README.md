@@ -7,7 +7,7 @@ Other sites open in the phone's browser.
 
 ## Build a signed APK
 
-Needs JDK 17+ and the Android SDK (platform 35, build-tools 35).
+Needs JDK 17+ and the Android SDK (platform 36, build-tools 36).
 
 1. `echo "sdk.dir=/path/to/android-sdk" > local.properties`
 2. Put the release key at `keystore/kurdtik-release.jks` and its passwords in
@@ -19,7 +19,15 @@ Needs JDK 17+ and the Android SDK (platform 35, build-tools 35).
    keyAlias=kurdtik
    keyPassword=...
    ```
-3. `./gradlew assembleRelease`
-4. The APK is `app/build/outputs/apk/release/app-release.apk`.
+3. `./gradlew assembleDirectRelease bundlePlayRelease`
+4. Two builds, same key and version:
+   - `app/build/outputs/apk/direct/release/app-direct-release.apk`: the APK for our site
+     (`public/app/kurdtik.apk`) and APKPure, with everything.
+   - `app/build/outputs/bundle/playRelease/app-play-release.aab`: the Google Play upload. Its
+     user agent carries `KurdTikPlay`, so the web app hides buying coins, resellers and cash out
+     (Google Play allows only its own billing for digital items).
+
+In Play Console choose to use your own app signing key (upload this same key), so the Play app
+and the APK from our site can update each other.
 
 For each new release raise `versionCode` (and `versionName`) in `app/build.gradle`.

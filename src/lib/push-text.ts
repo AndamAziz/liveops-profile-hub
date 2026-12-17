@@ -89,6 +89,23 @@ const T = {
     ckb: () => "داواکاریی پارەکەت ڕەت کرایەوە و کۆینەکان گەڕانەوە",
     ar: () => "تم رفض طلب السحب وأعيدت العملات",
   },
+  resetSoonTitle: {
+    en: () => "Test coins end on 23 December",
+    ckb: () => "کۆینی تاقیکردنەوە 23ی کانوونی یەکەم کۆتایی دێت",
+    ar: () => "تنتهي عملات التجربة في 23 ديسمبر",
+  },
+  resetSoon: {
+    en: () =>
+      "Every wallet goes back to 10,000 coins, and everyone here now gets the Founder badge.",
+    ckb: () =>
+      "جزدانی هەمووان دەگەڕێتەوە بۆ 10,000 کۆین، و هەموو ئەوانەی ئێستا لێرەن نیشانەی دامەزرێنەر وەردەگرن.",
+    ar: () => "ستعود كل محفظة إلى 10,000 عملة، وكل الموجودين الآن يحصلون على شارة المؤسس.",
+  },
+  resetDone: {
+    en: () => "The test period ended: your gift and the Founder badge are here",
+    ckb: () => "قۆناغی تاقیکردنەوە کۆتایی هات: دیاریەکەت و نیشانەی دامەزرێنەر گەیشتن",
+    ar: () => "انتهت فترة التجربة: وصلت هديتك وشارة المؤسس",
+  },
 } satisfies Record<string, Record<PushLang, (name: string) => string>>;
 
 export function pushMessage(row: PushRow, lang: PushLang): PushMessage | null {
@@ -141,6 +158,15 @@ export function pushMessage(row: PushRow, lang: PushLang): PushMessage | null {
         url: "/admin/cashouts",
         tag: `n:${row.id}`,
       };
+    case "coin_reset_soon":
+      return {
+        title: T.resetSoonTitle[lang](),
+        body: T.resetSoon[lang](),
+        url: "/wallet",
+        tag: "coin_reset",
+      };
+    case "coin_reset_done":
+      return { title: T.resetDone[lang](), body: row.body, url: "/wallet", tag: "coin_reset" };
     case "cashout_paid":
       return {
         title: T.cashPaid[lang](),

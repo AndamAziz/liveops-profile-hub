@@ -35,6 +35,7 @@ import { CoinsPolicyLink } from "../coins-policy-page";
 import { UserShell } from "../user-shell";
 import { ResellerCorner } from "./reseller";
 import { CopyUsername } from "./copy-username";
+import { usePlayApp } from "@/lib/store-build";
 
 export const cashoutQuery = () =>
   queryOptions({
@@ -108,6 +109,7 @@ export function WalletCashCard({
   const s = cash.data?.settings;
   const access = cashoutAccess(cash.data);
   const soon = access === "soon" || access === "loading";
+  const play = usePlayApp();
   return (
     <section className="kt-wallet-card kt-co-card">
       <span className="kt-wallet-label">
@@ -116,7 +118,7 @@ export function WalletCashCard({
       <strong dir="ltr">
         {unlimited ? "∞" : balance.toLocaleString(locale === "ckb" ? "en" : locale)}
       </strong>
-      {!unlimited && !soon && (
+      {!unlimited && !soon && !play && (
         <div className="kt-co-split">
           <div>
             <small>{t("Ready for cash")}</small>
@@ -136,7 +138,7 @@ export function WalletCashCard({
           </div>
         </div>
       )}
-      {soon ? (
+      {play ? null : soon ? (
         <div className="kt-co-acts">
           <span className="kt-co-btn is-white is-soon" aria-disabled>
             <ShoppingBag size={17} /> {t("Buy coins")}
@@ -157,7 +159,7 @@ export function WalletCashCard({
           </Link>
         </div>
       )}
-      {access === "preview" && (
+      {access === "preview" && !play && (
         <small className="kt-co-preview">{t("Only you see this. Users see Coming soon.")}</small>
       )}
     </section>
@@ -186,6 +188,23 @@ export function CashoutSoon() {
       </span>
       <h2>{t("Coming soon")}</h2>
       <p>{t("Buying coins and turning gift coins into money will open soon.")}</p>
+      <Link to="/wallet" className="kt-co-cta">
+        {t("Back to wallet")}
+      </Link>
+    </div>
+  );
+}
+
+/** The Google Play app has no buying, resellers or cash out (Play allows only its own billing). */
+export function NotInThisApp() {
+  const { t } = useI18n();
+  return (
+    <div className="kt-co-soon">
+      <span className="kt-co-soon-icon">
+        <Hourglass size={30} />
+      </span>
+      <h2>{t("Not available in this app")}</h2>
+      <p>{t("This part of the wallet is not part of this version of the app.")}</p>
       <Link to="/wallet" className="kt-co-cta">
         {t("Back to wallet")}
       </Link>
@@ -236,13 +255,16 @@ export function BuyCoinsPage() {
   const list = packs.data ?? [];
   const [pick, setPick] = useState<string | null>(null);
   const [showSellers, setShowSellers] = useState(false);
+  const play = usePlayApp();
   const chosen =
     list.find((p) => p.id === pick) ?? list.find((p) => p.coins === 1_000_000) ?? list[0];
   return (
     <UserShell>
       <div className="kt-page kt-narrow kt-co-page">
         <PageHead title={t("Buy coins")} />
-        {access === "soon" ? (
+        {play ? (
+          <NotInThisApp />
+        ) : access === "soon" ? (
           <CashoutSoon />
         ) : access === "loading" ? (
           <div className="kt-co-loading">
@@ -383,11 +405,14 @@ export function CashoutPage() {
   const { t } = useI18n();
   const cache = useQueryClient();
   const q = useQuery(cashoutQuery());
+  const play = usePlayApp();
   return (
     <UserShell>
       <div className="kt-page kt-narrow kt-co-page">
         <PageHead title={t("Cash out")} />
-        {cashoutAccess(q.data) === "soon" ? (
+        {play ? (
+          <NotInThisApp />
+        ) : cashoutAccess(q.data) === "soon" ? (
           <CashoutSoon />
         ) : q.data ? (
           <CashoutForm

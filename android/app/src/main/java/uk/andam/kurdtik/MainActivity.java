@@ -108,6 +108,7 @@ public class MainActivity extends Activity {
         root.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
+        registerBack();
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -121,7 +122,8 @@ public class MainActivity extends Activity {
         s.setUseWideViewPort(true);
         // Lay out like the web app, not scaled by the phone's font size setting.
         s.setTextZoom(100);
-        s.setUserAgentString(s.getUserAgentString() + " KurdTikAndroid/" + BuildConfig.VERSION_NAME);
+        s.setUserAgentString(s.getUserAgentString() + " KurdTikAndroid/" + BuildConfig.VERSION_NAME
+                + ("play".equals(BuildConfig.STORE) ? " KurdTikPlay" : ""));
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
@@ -738,15 +740,29 @@ public class MainActivity extends Activity {
         pendingFiles = null;
     }
 
-    @SuppressWarnings("deprecation")
-    @Override
-    public void onBackPressed() {
+    // Android 13+ (and always when targeting Android 16) sends Back through OnBackInvokedCallback
+    // instead of onBackPressed; both run the same steps.
+    private void registerBack() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        }
+    }
+
+    private void handleBack() {
         if (fullscreenView != null) {
             if (fullscreenCallback != null) fullscreenCallback.onCustomViewHidden();
             return;
         }
-        if (web.canGoBack()) { web.goBack(); return; }
-        super.onBackPressed();
+        if (web != null && web.canGoBack()) { web.goBack(); return; }
+        // Like Android's own Back on the first screen: leave the app, keep it in Recents.
+        moveTaskToBack(true);
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    public void onBackPressed() {
+        handleBack();
     }
 
     @Override

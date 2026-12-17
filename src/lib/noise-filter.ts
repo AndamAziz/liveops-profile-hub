@@ -12,9 +12,9 @@ import simdUrl from "@sapphi-red/web-noise-suppressor/rnnoise_simd.wasm?url";
  * listener (the LIVE, mic guests and the other PK rooms) hears the clean sound.
  *
  * It never costs the voice: anything that does not work (no AudioWorklet, a sample rate other
- * than 48 kHz, an audio context that will not run, the model not loading within 4s) sends the
- * microphone as it is, and the reason is kept for the sound report. iPhone is left to its own
- * voice processing, since a Web Audio graph there can go silent after audio interruptions.
+ * than 48 kHz, an audio context that will not run, the model not loading within 4s, or a running
+ * filter that stops, stalls or goes silent) sends the microphone as it is, and the reason is
+ * kept for the sound report.
  */
 export type NoiseState = "on" | `off:${string}`;
 
@@ -45,18 +45,87 @@ export function noiseFilterState() {
 }
 
 /**
- * Whether this device should run the filter: computers only. iPhone/iPad keep Apple's own voice
- * processing, and Android its built-in noise suppression: the sound reports showed Android
- * mics with the filter sending silence 6.2% of the time (0.8% without it), mostly while the
- * phone was busy (games on the stage), since its audio worklet starves on a busy phone.
+ * Whether this device can run the filter: every device with AudioWorklet, phones included (the
+ * owner asked for clean sound on phones too). Phones once had it switched off because a busy
+ * Android phone starved the audio worklet and sent silence; now every running filter is
+ * watched (FilterWatch) and handed back to the plain microphone within about 1.5s when its
+ * audio stops, stalls or goes silent, and a device that fails three times keeps the plain
+ * microphone for ten minutes.
  */
 export function noiseFilterSupported(
-  ua = typeof navigator === "undefined" ? "" : navigator.userAgent,
+  _ua = typeof navigator === "undefined" ? "" : navigator.userAgent,
 ) {
-  if (/iPhone|iPad|iPod|Android/.test(ua)) return false;
-  if (/Macintosh/.test(ua) && typeof navigator !== "undefined" && navigator.maxTouchPoints > 1)
-    return false;
   return typeof AudioWorkletNode !== "undefined";
+}
+
+/** How long a filter may be stopped, stalled or silent before the plain mic goes out again. */
+export const FILTER_STALL_MS = 1500;
+export const FILTER_DEAD_MS = 2000;
+/** After a failure the filter is tried again this much later (if the mic is still on). */
+export const FILTER_RETRY_MS = 30000;
+const GIVE_UP_AFTER = 3;
+const GIVE_UP_MS = 10 * 60000;
+
+/**
+ * Watches one running filter (pure, so it is tested): its audio clock must keep up with real
+ * time, its context must run, and while the microphone itself carries sound its output must
+ * not be digital silence. Returns why it failed, or null while it is fine.
+ */
+export class FilterWatch {
+  private wall = 0;
+  private clock = 0;
+  private stoppedAt = 0;
+  private deadAt = 0;
+  step(now: number, ctxTime: number, running: boolean, rawPeak: number, outPeak: number) {
+    if (!running) {
+      this.wall = 0;
+      this.deadAt = 0;
+      this.stoppedAt ||= now;
+      return now - this.stoppedAt >= FILTER_STALL_MS ? "context-stopped" : null;
+    }
+    this.stoppedAt = 0;
+    if (!this.wall) {
+      this.wall = now;
+      this.clock = ctxTime;
+    } else if (now - this.wall >= FILTER_STALL_MS) {
+      const ratio = (ctxTime - this.clock) / ((now - this.wall) / 1000);
+      this.wall = now;
+      this.clock = ctxTime;
+      if (ratio < 0.6) return "stalled";
+    }
+    if (rawPeak >= 0.02 && outPeak === 0) {
+      this.deadAt ||= now;
+      if (now - this.deadAt >= FILTER_DEAD_MS) return "silent-output";
+    } else this.deadAt = 0;
+    return null;
+  }
+}
+
+let failures: number[] = [];
+let lastFailAt = 0;
+
+function noteFailure(now = Date.now()) {
+  lastFailAt = now;
+  failures = [...failures.filter((t) => now - t < GIVE_UP_MS), now];
+}
+
+function givenUp(now = Date.now()) {
+  return failures.filter((t) => now - t < GIVE_UP_MS).length >= GIVE_UP_AFTER;
+}
+
+/** Whether a microphone without the filter should get it (again) now. */
+export function noiseFilterRetryDue(now = Date.now()) {
+  return noiseFilterSupported() && !givenUp(now) && now - lastFailAt >= FILTER_RETRY_MS;
+}
+
+function peak(a: AnalyserNode, buf: Float32Array<ArrayBuffer>) {
+  a.getFloatTimeDomainData(buf);
+  let m = 0;
+  for (let i = 0; i < buf.length; i++) {
+    const v = Math.abs(buf[i] ?? 0);
+    if (v > m) m = v;
+  }
+  return m;
 }
 
 /** Starts loading the model early (on joining a stage), so the mic is filtered from its start. */
@@ -82,6 +151,9 @@ class NoiseFilter implements TrackProcessor<Track.Kind.Audio, AudioProcessorOpti
   private nodes: AudioNode[] = [];
   private rnnoise: RnnoiseWorkletNode | null = null;
   private ctx: AudioContext | null = null;
+  private timer: ReturnType<typeof setInterval> | null = null;
+  /** Called once when the running filter stops working (the caller removes it). */
+  onFail?: (reason: string) => void;
   // The phone may suspend the context (another app's sound, a call, the page in the
   // background): wake it at once, since a suspended context sends silence to every listener.
   private wake = () => {
@@ -138,9 +210,15 @@ class NoiseFilter implements TrackProcessor<Track.Kind.Audio, AudioProcessorOpti
       const out = ctx.createMediaStreamDestination();
       out.channelCount = 1;
       source.connect(highpass).connect(rnnoise).connect(out);
+      // Two listeners for the watch: the microphone itself and the filter's output.
+      const rawTap = ctx.createAnalyser();
+      const outTap = ctx.createAnalyser();
+      rawTap.fftSize = outTap.fftSize = 2048;
+      source.connect(rawTap);
+      rnnoise.connect(outTap);
       const processed = out.stream.getAudioTracks()[0];
       if (!processed) throw new Error("no-output");
-      this.nodes = [source, highpass, rnnoise, out];
+      this.nodes = [source, highpass, rnnoise, out, rawTap, outTap];
       this.rnnoise = rnnoise;
       this.processedTrack = processed;
       this.ctx = ctx;
@@ -148,6 +226,25 @@ class NoiseFilter implements TrackProcessor<Track.Kind.Audio, AudioProcessorOpti
       ctx.addEventListener("statechange", this.wake);
       document.addEventListener("visibilitychange", this.wake);
       lastState = "on";
+      const watch = new FilterWatch();
+      const buf = new Float32Array(2048);
+      this.timer = setInterval(() => {
+        if (this.ctx !== ctx) return;
+        if (ctx.state !== "running") this.wake();
+        const running = ctx.state === "running";
+        const reason = watch.step(
+          Date.now(),
+          ctx.currentTime,
+          running,
+          running ? peak(rawTap, buf) : 0,
+          running ? peak(outTap, buf) : 0,
+        );
+        if (!reason) return;
+        this.stopWatch();
+        noteFailure();
+        lastState = `off:${reason}`;
+        this.onFail?.(reason);
+      }, 500);
     } catch (e) {
       this.teardown();
       this.processedTrack = track;
@@ -155,7 +252,13 @@ class NoiseFilter implements TrackProcessor<Track.Kind.Audio, AudioProcessorOpti
     }
   }
 
+  private stopWatch() {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+
   private teardown() {
+    this.stopWatch();
     this.ctx?.removeEventListener("statechange", this.wake);
     document.removeEventListener("visibilitychange", this.wake);
     this.ctx = null;
@@ -167,16 +270,38 @@ class NoiseFilter implements TrackProcessor<Track.Kind.Audio, AudioProcessorOpti
   }
 }
 
+const applying = new WeakSet<LocalAudioTrack>();
+
 /**
  * Puts the noise filter on this microphone track once (in the background; the mic keeps
- * sending meanwhile). Safe to call after every "mic on".
+ * sending meanwhile). Safe to call after every "mic on" and from the mic guard: a filter that
+ * stops working takes itself off and the plain microphone goes out again at once.
  */
 export async function applyNoiseFilter(track: LocalAudioTrack | undefined) {
-  if (!track || track.getProcessor() || !noiseFilterSupported()) {
-    if (!noiseFilterSupported()) lastState = "off:device";
+  if (!noiseFilterSupported()) {
+    lastState = "off:device";
     return;
   }
-  await track.setProcessor(new NoiseFilter()).catch((e: unknown) => {
-    lastState = `off:${e instanceof Error ? e.message.slice(0, 40) : "error"}`;
-  });
+  if (!track || track.getProcessor() || applying.has(track)) return;
+  if (givenUp()) {
+    lastState = "off:gave-up";
+    return;
+  }
+  applying.add(track);
+  const filter = new NoiseFilter();
+  filter.onFail = (reason) => {
+    if (track.getProcessor() !== filter) return;
+    void track.stopProcessor().then(
+      () => {
+        lastState = `off:${reason}`;
+      },
+      () => {},
+    );
+  };
+  await track
+    .setProcessor(filter)
+    .catch((e: unknown) => {
+      lastState = `off:${e instanceof Error ? e.message.slice(0, 40) : "error"}`;
+    })
+    .finally(() => applying.delete(track));
 }

@@ -29,6 +29,7 @@ import { VerifiedTick } from "./verified";
 import { CopyUsername } from "./copy-username";
 import { LevelBadge } from "../level-badge";
 import { UserShell } from "../user-shell";
+import { usePlayApp } from "@/lib/store-build";
 
 export const resellerListQuery = () =>
   queryOptions({
@@ -75,7 +76,8 @@ function PersonLine({ p, size = 40 }: { p: ResellerPerson; size?: number }) {
 export function ResellerCorner({ username }: { username: string | null }) {
   const { t } = useI18n();
   const list = useQuery(resellerListQuery());
-  if (!list.data) return null;
+  const play = usePlayApp();
+  if (!list.data || play) return null;
   const { me, resellers } = list.data;
   const others = resellers.filter((r) => r.username !== username);
   if (!me && others.length === 0) return null;
@@ -133,6 +135,7 @@ export function ResellerPage() {
   const { t, locale } = useI18n();
   const cache = useQueryClient();
   const dash = useQuery(resellerDashboardQuery());
+  const play = usePlayApp();
   const [raw, setRaw] = useState("");
   const [lookup, setLookup] = useState<Lookup>({ state: "idle" });
   const [amount, setAmount] = useState<number | null>(null);
@@ -237,7 +240,7 @@ export function ResellerPage() {
     }
   }
 
-  if (dash.isError)
+  if (dash.isError || play)
     return (
       <UserShell>
         <div className="kt-page kt-narrow kt-empty">

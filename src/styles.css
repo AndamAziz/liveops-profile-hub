@@ -5474,3 +5474,14 @@ button.kt-grid-item{border:0;padding:0;width:100%;font:inherit;color:inherit;tex
 .kt-room-next-name small { font-size: 12px; font-weight: 500; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kt-room-next-skip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 0; background: none; color: oklch(1 0 0 / .72); font-size: 14px; font-weight: 600; cursor: pointer; }
 .kt-room-ended-card .kt-room-next .kt-avatar { filter: none; }
+/* LIVE paused: a publisher's app in the background (participant attribute kt_away), TikTok style. */
+.kt-tile-paused{position:absolute;inset:0;z-index:2;display:grid;place-content:center;justify-items:center;gap:4px;padding:8px;text-align:center;color:#fff;pointer-events:none;background:radial-gradient(120% 70% at 50% 42%,oklch(0.46 0.005 270),oklch(0.33 0.005 270) 70%)}
+.kt-tile-paused-cup{width:24px;height:24px;color:oklch(0.82 0 0);margin-bottom:2px}
+.kt-tile-paused small{font-size:11px;font-weight:600;color:oklch(0.8 0 0)}
+.kt-tile-paused.is-full{gap:8px}
+.kt-tile-paused.is-full::before{content:"";position:absolute;left:50%;top:50%;width:min(68%,240px);aspect-ratio:2/1;translate:-50% -95%;border-radius:999px;background:radial-gradient(circle at 30% 60%,oklch(1 0 0/.07) 0 30%,transparent 31%),radial-gradient(circle at 62% 45%,oklch(1 0 0/.06) 0 34%,transparent 35%),radial-gradient(circle at 85% 70%,oklch(1 0 0/.05) 0 18%,transparent 19%)}
+.kt-tile-paused.is-full .kt-tile-paused-cup{position:relative;width:clamp(48px,22cqw,84px);height:clamp(48px,22cqw,84px);color:oklch(0.85 0 0);margin-bottom:6px}
+.kt-tile-paused.is-full strong{position:relative;font-size:clamp(17px,7cqw,24px);font-weight:700}
+.kt-tile-paused.is-full small{position:relative;font-size:clamp(13px,5cqw,17px);font-weight:500;color:oklch(0.78 0 0);max-width:24ch}
+.kt-tile.is-paused .kt-tile-label{z-index:3}
+.kt-stage-mini .kt-tile-paused small,.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-paused small{display:none}

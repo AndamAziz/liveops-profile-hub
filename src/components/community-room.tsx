@@ -71,9 +71,11 @@ import {
   BUSY_MESSAGE,
   OFFLINE_MESSAGE,
   directoryQuery,
+  liveRankQuery,
   presentationSchema,
   roomQuery,
 } from "@/lib/community-queries";
+import { swipeLive } from "@/lib/live-rank";
 import { community } from "@/lib/community.functions";
 import { isFinalError } from "@/lib/query-retry";
 import { translate } from "@/lib/translate.functions";
@@ -445,6 +447,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const hostCamera = liveMode === "camera";
   const [clean, setClean] = useState(false);
   const swipe = useRef<{ x: number; y: number; at: number } | null>(null);
+  const swiping = useRef(false);
   const [sound, setSound] = useState(true);
   const messageKey = useRef<string | null>(null);
   /** The comment whose TikTok-style menu is open (reply, translate, +1, report). */
@@ -2030,9 +2033,42 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     if (!start || !touch || typing) return;
     const dx = touch.clientX - start.x;
     const dy = touch.clientY - start.y;
-    if (Date.now() - start.at > 800 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6)
+    if (Date.now() - start.at > 800) return;
+    if (Math.abs(dy) >= 90 && Math.abs(dy) > Math.abs(dx) * 1.6) {
+      if (canSwipeLive(e.target)) void swipeToLive(dy < 0 ? 1 : -1);
       return;
+    }
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
     setClean(dx > 0);
+  }
+  /**
+   * Viewers swipe up / down to the next / previous LIVE, TikTok style (the For you order);
+   * with no other LIVE on, the swipe opens the video feed. Never for the host or a mic guest
+   * (that would leave the stage), nor from the chat, a sheet, a card or a game.
+   */
+  function canSwipeLive(target: EventTarget | null) {
+    const el = target instanceof Element ? target : null;
+    if (onAir || overlayOpen || layer.length || !el || !roomEl.current?.contains(el)) return false;
+    return !el.closest(
+      ".kt-room-chat, .kt-kk, .kt-sheet, [role='dialog'], [data-no-swipe], input, textarea",
+    );
+  }
+  async function swipeToLive(dir: 1 | -1) {
+    if (swiping.current) return;
+    swiping.current = true;
+    try {
+      const [dir0, rank] = await Promise.all([
+        cache.fetchQuery(directoryQuery()),
+        cache.fetchQuery(liveRankQuery()).catch(() => undefined),
+      ]);
+      const next = swipeLive(dir0.rooms, rank, roomId, dir0.self.id, dir);
+      if (next) await navigate({ to: "/room/$roomId", params: { roomId: next.id }, replace: true });
+      else await navigate({ to: "/home", replace: true });
+    } catch {
+      await navigate({ to: "/home", replace: true }).catch(() => {});
+    } finally {
+      swiping.current = false;
+    }
   }
   // While a video gift plays, its sender pill stands in for that person's banner of the gift.
   const videoScene = scene?.type === "video" && videoGift(scene.art) ? scene : null;
@@ -3309,10 +3345,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             </div>
           </div>
         )}
-        <RoomLayer
-          stack={layer}
-          onBack={() => setLayer((cur) => cur.slice(0, -1))}
-        />
+        <RoomLayer stack={layer} onBack={() => setLayer((cur) => cur.slice(0, -1))} />
       </UserShell>
     </RoomLayerContext.Provider>
   );

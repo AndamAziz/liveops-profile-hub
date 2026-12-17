@@ -1126,6 +1126,9 @@ const words: Record<string, [string, string]> = {
   "Not following anyone yet": ["هێشتا فۆڵۆی کەس نەکردووە", "لا يتابع أحدًا بعد"],
   "No followers yet": ["هێشتا فۆڵۆوەری نییە", "لا يوجد متابعون بعد"],
   "Your microphone is off": ["مایکەکەت کوژاوەیە", "الميكروفون مطفأ"],
+  "LIVE paused": ["لایڤەکە وەستاوە", "البث متوقف مؤقتًا"],
+  "The creator will be back soon.": ["خاوەنی لایڤەکە زوو دەگەڕێتەوە.", "سيعود صاحب البث قريبًا."],
+  "Paused": ["وەستاوە", "متوقف"],
   "Your LIVE is on, but viewers cannot hear you.": [
     "لایڤەکەت کراوەیە، بەڵام بینەران دەنگت نابیستن.",
     "بثك يعمل، لكن المشاهدين لا يسمعونك.",

@@ -9,7 +9,7 @@ vi.mock("@sapphi-red/web-noise-suppressor/rnnoise.wasm?url", () => ({ default: "
 vi.mock("@sapphi-red/web-noise-suppressor/rnnoise_simd.wasm?url", () => ({ default: "/s.wasm" }));
 
 describe("LIVE noise filter", () => {
-  it("runs on computers and phones alike", async () => {
+  it("runs on computers and Android, never on iPhone (its echo cancellation)", async () => {
     (globalThis as { AudioWorkletNode?: unknown }).AudioWorkletNode ??= class {};
     const { noiseFilterSupported } = await import("@/lib/noise-filter");
     expect(noiseFilterSupported("Mozilla/5.0 (Linux; Android 14) KurdTikAndroid/1.0.11")).toBe(
@@ -17,7 +17,7 @@ describe("LIVE noise filter", () => {
     );
     expect(noiseFilterSupported("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131")).toBe(true);
     expect(noiseFilterSupported("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)")).toBe(
-      true,
+      false,
     );
   });
   it("hands a stopped filter back to the plain mic within 1.5s", async () => {
@@ -34,6 +34,39 @@ describe("LIVE noise filter", () => {
     expect(w.step(0, 10, true, 0.1, 0.05)).toBeNull();
     expect(w.step(1500, 11.4, true, 0.1, 0.05)).toBeNull();
     expect(w.step(3000, 11.8, true, 0.1, 0.05)).toBe("stalled");
+  });
+  it("notices a clock that keeps running slow (crackle), not a healthy one in bursts", async () => {
+    const { FilterWatch } = await import("@/lib/noise-filter");
+    // 92% of real time: a twelfth of the voice is dropped.
+    const slow = new FilterWatch();
+    let reason: string | null = null;
+    for (let t = 0; t <= 5000 && !reason; t += 500)
+      reason = slow.step(t, t * 0.00092, true, 0.1, 0.05);
+    expect(reason).toBe("slow");
+    // A healthy "playback" context whose clock moves in 170ms bursts never trips it.
+    const bursty = new FilterWatch();
+    for (let t = 0; t <= 20000; t += 500) {
+      const clock = Math.floor(t / 170) * 0.17;
+      expect(bursty.step(t, clock, true, 0.1, 0.05)).toBeNull();
+    }
+    // 97% (a clock that drifts a little) is left alone too.
+    const drift = new FilterWatch();
+    for (let t = 0; t <= 20000; t += 500)
+      expect(drift.step(t, t * 0.00097, true, 0.1, 0.05)).toBeNull();
+  });
+  it("waits for a new context's clock to start, but not forever", async () => {
+    const { FilterWatch } = await import("@/lib/noise-filter");
+    // The clock starts 900ms after "running" (the phone opening its sound output): no alarm.
+    const late = new FilterWatch();
+    for (let t = 0; t <= 12000; t += 500) {
+      const clock = Math.max(0, (t - 900) / 1000);
+      expect(late.step(t, clock, true, 0.1, 0.05)).toBeNull();
+    }
+    // A clock that never moves sends nothing: plain mic after 3s.
+    const dead = new FilterWatch();
+    expect(dead.step(0, 0, true, 0, 0)).toBeNull();
+    expect(dead.step(2500, 0, true, 0, 0)).toBeNull();
+    expect(dead.step(3000, 0, true, 0, 0)).toBe("stalled");
   });
   it("notices digital silence while the mic carries sound, but not a quiet room", async () => {
     const { FilterWatch } = await import("@/lib/noise-filter");

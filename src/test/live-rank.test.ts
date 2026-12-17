@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { feedSlides, orderLives, type LiveRank, nextLive } from "@/lib/live-rank";
+import { feedSlides, orderLives, type LiveRank, nextLive, swipeLive } from "@/lib/live-rank";
 
 const rank = (id: string, extra: Partial<LiveRank[number]> = {}): LiveRank[number] => ({
   id,
@@ -80,5 +80,19 @@ describe("nextLive", () => {
   });
   it("has nothing when no other LIVE is on", () => {
     expect(nextLive([{ id: "a", host_id: "ha" }], rank, "a", "me")).toBeNull();
+  });
+});
+
+describe("swipeLive", () => {
+  const rooms = ["a", "b", "c"].map((id) => ({ id, host_id: `h-${id}` }));
+  const order = [rank("b"), rank("a"), rank("c")];
+  it("moves up to the next LIVE and down to the one before, going round", () => {
+    expect(swipeLive(rooms, order, "a", "me", 1)?.id).toBe("c");
+    expect(swipeLive(rooms, order, "a", "me", -1)?.id).toBe("b");
+    expect(swipeLive(rooms, order, "c", "me", 1)?.id).toBe("b");
+  });
+  it("never offers your own LIVE, and gives null when no other LIVE is on", () => {
+    expect(swipeLive(rooms, order, "a", "h-c", 1)?.id).toBe("b");
+    expect(swipeLive([rooms[0]!], order, "a", "me", 1)).toBeNull();
   });
 });

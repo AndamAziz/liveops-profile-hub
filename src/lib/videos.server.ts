@@ -586,13 +586,15 @@ async function run(db: Db, actor: string, data: VideoRequest) {
       if (!v["allow_comments"]) throw new Error("Comments disabled");
       const blocked = await blockedIds(db, actor);
       if (blocked.has(String(v["author_id"]))) throw new Error("Action not permitted");
-      // Simple flood guard: at most ten comments per minute per account.
+      // Only a bot could hit this: people comment as much as they like (owner's choice); a
+      // script posting 60 comments in one minute is stopped. Deleted comments do not count.
       const flood = await db
         .from("video_comments")
         .select("id", { count: "exact", head: true })
         .eq("author_id", actor)
+        .is("deleted_at", null)
         .gte("created_at", new Date(Date.now() - 60_000).toISOString());
-      if ((flood.count ?? 0) >= 10) throw new Error("Please wait before sending another message");
+      if ((flood.count ?? 0) >= 60) throw new Error("Please wait before sending another message");
       const row = check(
         await db
           .from("video_comments")

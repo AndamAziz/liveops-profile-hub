@@ -74,3 +74,23 @@ export function nextLive<R extends { id: string; host_id: string }>(
     null
   );
 }
+
+/**
+ * A viewer's swipe in a LIVE, TikTok style: up (dir 1) moves to the next LIVE in the For you
+ * order, down (-1) to the one before, going round; null when no other LIVE is on (the room
+ * then opens the video feed). The viewer's own LIVE is never offered.
+ */
+export function swipeLive<R extends { id: string; host_id: string }>(
+  rooms: R[],
+  rank: LiveRank | undefined,
+  currentId: string,
+  selfId: string,
+  dir: 1 | -1,
+): R | null {
+  const list = orderLives(rooms, rank, "for_you").filter((r) => r.host_id !== selfId);
+  const others = list.filter((r) => r.id !== currentId);
+  if (!others.length) return null;
+  const i = list.findIndex((r) => r.id === currentId);
+  if (i < 0) return (dir === 1 ? others[0] : others[others.length - 1]) ?? null;
+  return list[(i + dir + list.length) % list.length] ?? null;
+}

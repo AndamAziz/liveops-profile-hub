@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, Compass, Radio } from "lucide-react";
+import { BarChart3, House, Radio } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { directoryQuery, liveRankQuery } from "@/lib/community-queries";
 import { nextLive } from "@/lib/live-rank";
@@ -9,14 +9,14 @@ import { Avatar } from "./avatar";
 import { DisplayName } from "./display-name";
 
 const LEAVE_AFTER = 3;
-/** How long viewers wait for the list of other LIVEs before going to Discover instead. */
+/** How long viewers wait for the list of other LIVEs before going to the video feed instead. */
 const WAIT_FOR_LIST = 6000;
 
 /**
  * Shown instead of the room once its LIVE has ended (or the viewer lost access): the stage,
  * chat, like button and every open sheet are gone. Viewers and mic guests move on to the
- * most active other LIVE after a short countdown, TikTok style (Discover when no other LIVE
- * is on); the host goes to their LIVE report.
+ * most active other LIVE after a short countdown, TikTok style (the For you video feed
+ * when no other LIVE is on); the host goes to their LIVE report.
  */
 export function RoomEnded({
   roomId,
@@ -40,7 +40,7 @@ export function RoomEnded({
     () => (dir.data ? nextLive(dir.data.rooms, rank.data, roomId, dir.data.self.id) : null),
     [dir.data, rank.data, roomId],
   );
-  // The list is still loading: give it a moment, then Discover.
+  // The list is still loading: give it a moment, then the video feed.
   const loading = !isHost && (dir.isPending || (rank.isPending && !rank.isError)) && !waited;
 
   useEffect(() => {
@@ -59,7 +59,7 @@ export function RoomEnded({
     } else if (next) {
       void navigate({ to: "/room/$roomId", params: { roomId: next.id }, replace: true });
     } else if (!loading) {
-      void navigate({ to: "/discover", replace: true });
+      void navigate({ to: "/home", replace: true });
     }
   }, [left, stay, isHost, next, loading, navigate, roomId]);
 
@@ -116,8 +116,8 @@ export function RoomEnded({
               </button>
             )}
             {stay && (
-              <Link to="/discover" replace className="kt-room-next-skip">
-                <Compass size={16} /> {t("Discover")}
+              <Link to="/home" replace className="kt-room-next-skip">
+                <House size={16} /> {t("For you")}
               </Link>
             )}
           </div>
@@ -128,8 +128,8 @@ export function RoomEnded({
                 ? t("Finding another LIVE…")
                 : t("Leaving in {n}s…").replace("{n}", String(left))}
             </p>
-            <Link to="/discover" replace className="kt-btn kt-btn-grad">
-              <Compass size={18} /> {t("Discover")}
+            <Link to="/home" replace className="kt-btn kt-btn-grad">
+              <House size={18} /> {t("For you")}
             </Link>
           </>
         )}

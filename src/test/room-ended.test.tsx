@@ -75,9 +75,9 @@ describe("RoomEnded", () => {
       { timeout: 5000 },
     );
   });
-  it("goes to Discover when no other LIVE is on", async () => {
+  it("goes to the For you video feed when no other LIVE is on", async () => {
     setup([ENDED, MINE]);
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/discover", replace: true }), {
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/home", replace: true }), {
       timeout: 5000,
     });
   });

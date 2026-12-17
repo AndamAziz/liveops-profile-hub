@@ -161,6 +161,7 @@ import { enterLandscape, exitLandscape, onFullscreenLeft, turnedScroll } from "@
 import { GiftBoxIcon, GuestsIcon, MatchIcon, ShareArrowIcon, WaveIcon } from "./kt/room-icons";
 import { compactNumber } from "@/lib/video-queries";
 import { pkScore } from "@/lib/pk-score";
+import { pkSound } from "@/lib/pk-sound";
 import { battleSnapshotSchema, type LiveSnapshot } from "@/lib/phase3-schemas";
 import { OWN_POINTS_MS, withOwnGifts, type OwnPoints } from "@/lib/pk-own-points";
 import { teamSupporters } from "@/lib/pk-supporters";
@@ -3736,7 +3737,7 @@ export function BattleView({
   opponentMuted: boolean;
   /** Another host flipped their switch: the rooms do not hear each other either way. */
   mutedByOpponent: boolean;
-  /** Hosts this room silenced one by one (their sound stays out of this LIVE). */
+  /** Hosts this room silenced one by one (no sound between their LIVE and this one). */
   mutedRooms: string[];
   /** Hosts that silenced this room, so they are not heard here either. */
   mutedMe: string[];
@@ -3870,20 +3871,15 @@ export function BattleView({
     (battle.phase === "active" &&
       Boolean(battle.starts_at) &&
       clock - Date.parse(battle.starts_at ?? "") < 2200);
-  // Each other host can be silenced on their own, in this LIVE only (this room's switch for
-  // them, or the old all-hosts switch). Muting is one-way, like TikTok: another host's switch
-  // never silences this LIVE, so everyone in a PK keeps hearing everyone unless this room chose
-  // otherwise. (mutedMe / mutedByOpponent stay in the API for older clients.)
-  void mutedMe;
+  // The small mic by another host's name closes the sound between this LIVE and theirs, both ways
+  // (src/lib/pk-sound.ts); switches reset with every new connection. (mutedByOpponent stays in the
+  // API for older clients; muted_me already counts it.)
   void mutedByOpponent;
-  // This room's host (or LIVE admin) can mute another host's side here, TikTok style: a small
-  // speaker by that host's name (room_control opponent_mute with that room). One-way: it only
-  // silences that side in this LIVE; the switch resets with every new PK connection.
-  // (opponentMuted, the old all-hosts switch, still counts for older clients.)
-  const silent = (room: string) =>
-    room !== roomId && (soundWish[room] ?? (opponentMuted || mutedRooms.includes(room)));
+  const sound = (room: string) =>
+    pkSound({ roomId, wish: soundWish, opponentMuted, mutedRooms, mutedMe }, room);
+  const silent = (room: string) => sound(room).silent;
   async function toggleSound(room: string) {
-    const mute = !silent(room);
+    const mute = !sound(room).here;
     setSoundWish((w) => ({ ...w, [room]: mute }));
     try {
       await authenticatedApi("live/interactions", {
@@ -4115,7 +4111,10 @@ export function BattleView({
                     ? undefined
                     : {
                         muted: silent(side.room_id),
-                        onToggle: canManage ? () => void toggleSound(side.room_id) : undefined,
+                        onToggle:
+                          canManage && sound(side.room_id).canToggle
+                            ? () => void toggleSound(side.room_id)
+                            : undefined,
                       }
                 }
                 onSelect={mine ? onSelectOwn : onProfile}

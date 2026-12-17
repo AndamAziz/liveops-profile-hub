@@ -1844,12 +1844,16 @@ function StageTile({
                   sound.onToggle?.();
                 }}
               >
-                {sound.muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
+                {sound.muted ? (
+                  <MicOff size={13} strokeWidth={2.4} />
+                ) : (
+                  <Mic size={13} strokeWidth={2.4} />
+                )}
               </button>
             ) : (
               sound.muted && (
                 <span className="kt-tile-sound is-off" title={t("Muted")}>
-                  <VolumeX size={13} />
+                  <MicOff size={13} strokeWidth={2.4} />
                 </span>
               )
             ))}

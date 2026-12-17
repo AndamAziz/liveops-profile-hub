@@ -1568,13 +1568,14 @@ body { -webkit-font-smoothing: antialiased; }
 .kt-team-entry strong { font-size: 14.5px; }
 .kt-team-entry small { font-size: 12.5px; color: oklch(1 0 0 / .6); }
 .kt-team-entry.is-live small { color: #25d7e6; }
-.kt-team-panel { display: grid; gap: 12px; }
+.kt-team-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .kt-team-panel .kt-join-main { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .kt-team-empty { padding: 18px; border-radius: 14px; text-align: center; font-size: 13.5px; color: oklch(1 0 0 / .65); background: oklch(1 0 0 / .05); }
-.kt-team-list { display: grid; gap: 6px; }
-.kt-team-list li { display: flex; align-items: center; gap: 10px; padding: 6px 4px; }
-.kt-team-list strong { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kt-team-pick { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: oklch(1 0 0 / .06); }
+.kt-team-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.kt-team-list li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 6px 4px; }
+.kt-team-list strong { flex: 1; min-width: 0; display: flex; font-size: 14px; overflow: hidden; }
+.kt-team-list strong .kt-name { flex: 0 1 auto; }
+.kt-team-pick { flex-shrink: 0; display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: oklch(1 0 0 / .06); }
 .kt-team-pick button { height: 28px; padding: 0 11px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: oklch(1 0 0 / .65); transition: background .15s, color .15s; }
 .kt-team-pick button.is-red.is-active { color: #fff; background: #ff3b6b; }
 .kt-team-pick button.is-blue.is-active { color: #fff; background: #2a9df4; }

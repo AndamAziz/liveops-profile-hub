@@ -5,6 +5,7 @@ import type { z } from "zod";
 import { authenticatedApi, type presentationSchema } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
 import { Avatar } from "./avatar";
+import { DisplayName } from "./display-name";
 
 type Team = NonNullable<z.infer<typeof presentationSchema>["team"]>;
 type Person = { id: string; name: string; avatar: string | null };
@@ -245,7 +246,9 @@ export function TeamMatchPanel({
             return (
               <li key={p.id}>
                 <Avatar src={p.avatar} name={p.name} size={36} />
-                <strong>{p.name}</strong>
+                <strong>
+                  <DisplayName name={p.name} />
+                </strong>
                 <div className="kt-team-pick" role="radiogroup" aria-label={p.name}>
                   {(
                     [

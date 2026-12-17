@@ -26,6 +26,7 @@ import { holdScreenShare, isSharingScreen } from "@/lib/screen-share";
 import { z } from "zod";
 import { authenticatedApi } from "@/lib/community-queries";
 import { mediaTabId } from "@/lib/media-owner";
+import { appUpdateUrl, usePlayApp } from "@/lib/store-build";
 import { useI18n } from "@/lib/i18n";
 import { compactNumber } from "@/lib/video-queries";
 import { publishStage, registerStage } from "@/lib/stage-control";
@@ -789,6 +790,8 @@ export function LiveStage({
   const [mediaOff, setMediaOff] = useState(false);
   // Android app older than the sound fixes: on the mic it may hear nobody (volume keys, earpiece).
   const [oldApp, setOldApp] = useState(false);
+  // The Google Play build sends that update to its Play Store page, never to our site's APK.
+  const playApp = usePlayApp();
   useEffect(() => {
     if (!publishing || typeof navigator === "undefined") return;
     if (!androidAppBelow(navigator.userAgent, APP_VERSION)) return;
@@ -1568,8 +1571,9 @@ export function LiveStage({
           <span>
             <strong>{t("Update the Kurd Tik app")}</strong>
             <small>{t("The newest version makes sure you hear everyone on the mic.")}</small>
-            {/* The app opens the download in the phone's browser; install the file it downloads. */}
-            <a className="kt-stage-update" href={APK_URL}>
+            {/* Our site's app opens the download in the phone's browser; the Google Play build
+                opens its Play Store page instead, so Play installs only ever update from Play. */}
+            <a className="kt-stage-update" href={appUpdateUrl(playApp, APK_URL)}>
               {t("Download the update")}
             </a>
           </span>

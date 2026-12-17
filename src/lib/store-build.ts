@@ -20,3 +20,15 @@ const noop = () => () => {};
 export function usePlayApp(): boolean {
   return useSyncExternalStore(noop, isPlayApp, () => false);
 }
+
+/** The app's Google Play page (the Play Store opens it, outside the app). */
+export const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=uk.andam.kurdtik";
+
+/**
+ * Where an app update comes from. The Google Play build updates only through Google Play: Play
+ * forbids an app from Play updating itself from elsewhere, and our site's copy mixed into a Play
+ * install is how a phone ends up refusing the next Play update ("Can't install").
+ */
+export function appUpdateUrl(playApp: boolean, siteApk: string): string {
+  return playApp ? PLAY_STORE_URL : siteApk;
+}

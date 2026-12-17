@@ -7,8 +7,8 @@
 insert into public.gift_fee_rates (commission_rate, host_guest_share_rate, effective_at, note)
 values (25, 15, clock_timestamp(), 'Rollback to 25%');
 
--- B. FULL CODE ROLLBACK (only if the configurable rate itself must go): restores the exact
---    25% functions. Run A's effect is included (fixed 25%). The gift_fee_rates table and the
+-- B. FULL CODE ROLLBACK (only if the configurable rate itself must go): turns the current
+--    functions back to a fixed 25% (and a fixed 15% host share). Run A's effect is included (fixed 25%). The gift_fee_rates table and the
 --    app_fee_rate column are kept, because gifts sent at 30% must keep their recorded rate.
 do $m$
 declare src text; dst text;
@@ -17,6 +17,8 @@ begin
   dst := replace(src, 'points bigint; fee bigint; rate smallint;', 'points bigint; fee bigint;');
   dst := replace(dst, 'rate:=coalesce((public.gift_fee_at(clock_timestamp())).commission_rate,0); fee:=(total*rate)/100;',
     'fee:=(total*25)/100;');
+  -- Since host_share_at_gift (17 Dec 2026) process_gift also reads the host's share rate.
+  dst := replace(dst, 'share_rate:=coalesce((public.gift_fee_at(clock_timestamp())).host_guest_share_rate,15);', 'share_rate:=15;');
   dst := replace(dst, 'idempotency_key,app_fee,app_fee_rate) VALUES', 'idempotency_key,app_fee) VALUES');
   dst := replace(dst, '_idempotency_key,fee,rate) RETURNING', '_idempotency_key,fee) RETURNING');
   dst := replace(dst, '''app_fee'',fee,''app_fee_rate'',rate))', '''app_fee'',fee))');

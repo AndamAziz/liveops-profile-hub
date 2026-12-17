@@ -5583,3 +5583,23 @@ html.kt-pip .kt-react{display:none}
 .kt-tools-panel>div>*{flex:1}
 .kt-settings-list.is-simple .kt-tool{align-content:start}
 .kt-stage .kt-tile .kt-tile-label>.kt-react{overflow:visible;white-space:normal;min-width:0}
+/* Profile header v2 (owner, Dec 2026: from the name down to the social icons felt too tall, worst with a long bio): the name and blue tick stay on one line beside the picture (FitName shrinks the name a little first), the numbers, bio and links use the whole width under the picture, a long bio folds to three lines with "more", and the website and the social icons share one row of slightly smaller icons */
+.kt-profile-head.is-split{grid-template-areas:"main photo" "about about" "actions actions";row-gap:10px}
+.kt-profile-head.is-split .kt-profile-about{grid-area:about;min-width:0;display:grid;gap:8px}
+.kt-profile-head.is-split .kt-profile-id h1{flex-wrap:nowrap;max-width:100%;overflow-x:clip}
+.kt-profile-head.is-split .kt-profile-id h1 .kt-fit:not(.is-wrap) .kt-name{white-space:nowrap;overflow-wrap:normal}
+.kt-profile-head.is-split .kt-profile-bio{-webkit-line-clamp:3}
+.kt-profile-bio-box{position:relative;min-width:0}
+.kt-profile-bio-box.is-long .kt-profile-bio{cursor:pointer}
+.kt-profile-head.is-split .kt-profile-bio-box.is-open .kt-profile-bio{display:block;-webkit-line-clamp:none;overflow:visible}
+.kt-profile-bio-more{position:absolute;inset-inline-end:0;bottom:0;padding:0;padding-inline-start:2.6em;border:0;font:inherit;font-size:13.5px;line-height:1.45;font-weight:700;color:oklch(0.8 0.01 285);background:linear-gradient(90deg,transparent,var(--background) 2.2em);cursor:pointer}
+.kt-profile-bio-box[dir=rtl] .kt-profile-bio-more{background:linear-gradient(270deg,transparent,var(--background) 2.2em)}
+.kt-profile-bio-more.is-inline{inset-inline-start:var(--fold-at,0px);inset-inline-end:auto;padding-inline-start:0;background:var(--background)}
+.kt-profile-bio-more>span{font-weight:400;color:oklch(0.9 0.01 285)}
+.kt-profile-head.is-split .kt-profile-links{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.kt-profile-head.is-split .kt-profile-socials{gap:7px}
+.kt-profile-head.is-split .kt-profile-links .kt-social{width:32px;height:32px}
+.kt-profile-head.is-split .kt-profile-links .kt-social svg{width:16px;height:16px}
+.kt-profile-head.is-split .kt-profile-links .kt-social.is-konkan svg{width:23px;height:23px}
+.kt-profile-head.is-split .kt-profile-id h1 .kt-verified{position:relative;top:2px}
+.kt-social.is-website{background:#f4f4f6;color:#16161d;border-color:transparent}

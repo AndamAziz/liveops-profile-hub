@@ -29,7 +29,16 @@ import { mediaTabId } from "@/lib/media-owner";
 import { useI18n } from "@/lib/i18n";
 import { compactNumber } from "@/lib/video-queries";
 import { publishStage, registerStage } from "@/lib/stage-control";
-import { armMic, setMicLive } from "@/lib/audio-mode";
+import { armMic, micLive, setMicLive } from "@/lib/audio-mode";
+import {
+  audioIn,
+  audioQuality,
+  listenBufferMs,
+  setListenBuffer,
+  uplinkQuality,
+  type AudioIn,
+  type Stat,
+} from "@/lib/audio-quality";
 import {
   androidAppBelow,
   createSoundWatch,
@@ -360,6 +369,8 @@ export function LiveStage({
       const E = lk.RoomEvent;
       r.on(E.TrackSubscribed, (track) => {
         if (track.kind === "audio" && sink) {
+          // A small sound buffer first, so uneven phone networks never make the voice choppy.
+          setListenBuffer(track.receiver, listenBufferMs(micLive()));
           const el = track.attach();
           el.muted = silentRef.current;
           sink.appendChild(el);
@@ -466,6 +477,7 @@ export function LiveStage({
         for (const p of current.remoteParticipants.values())
           for (const pub of p.audioTrackPublications.values())
             if (pub.track && sink) {
+              setListenBuffer(pub.track.receiver, listenBufferMs(micLive()));
               const el = pub.track.attach();
               el.muted = silentRef.current;
               sink.appendChild(el);
@@ -509,6 +521,10 @@ export function LiveStage({
         current = new lk.Room({
           adaptiveStream: { pixelDensity: videoPixelDensity() },
           dynacast: true,
+          // Speaking: every mic sends without gaps (no DTX, which cut quiet word starts and
+          // ends, soft voices and singing between notes) and with redundant packets (RED), so
+          // a packet lost on a phone network is not heard. Applies to screen-share sound too.
+          publishDefaults: { dtx: false, red: true },
         });
         room.current = current;
         wire(current, lk);
@@ -792,6 +808,8 @@ export function LiveStage({
     // so a guest who joins later is in the log too (and a long LIVE reports every 90s).
     let micSet = "";
     let settled = 0;
+    // Each voice's counters at the last report: the report says how it sounded since then.
+    const lastIn = new Map<string, AudioIn>();
     const timer = setInterval(async () => {
       const r = room.current;
       const lk = sdk.current;
@@ -805,7 +823,10 @@ export function LiveStage({
           bytes: number;
           level: number;
           el: string;
+          stats: AudioIn | null;
         }[] = [];
+        // The buffer floor follows this device: smaller while it is on a mic (a conversation).
+        const buffer = listenBufferMs(micLive());
         for (const p of r.remoteParticipants.values()) {
           const pub = p.getTrackPublication(lk.Track.Source.Microphone) as
             RemoteTrackPublication | undefined;
@@ -813,13 +834,16 @@ export function LiveStage({
           // A mic not subscribed (or without its track yet) still counts, as silent.
           if (!pub.isSubscribed) pub.setSubscribed(true);
           const track = pub.isSubscribed ? (pub.track as RemoteAudioTrack | undefined) : undefined;
+          setListenBuffer(track?.receiver, buffer);
           let bytes = 0;
           let level = 0;
+          let quality: AudioIn | null = null;
           const stats = await track?.receiver?.getStats().catch(() => undefined);
           stats?.forEach((st) => {
             if (st.type === "inbound-rtp") {
               bytes = Number(st.bytesReceived ?? 0);
               level = Number(st.audioLevel ?? 0);
+              quality = audioIn(st as Stat);
             }
           });
           const el = track?.attachedElements[0] as HTMLMediaElement | undefined;
@@ -831,6 +855,7 @@ export function LiveStage({
             bytes,
             level: Math.round(level * 1000) / 1000,
             el: !el ? "none" : el.muted ? "muted" : el.paused ? "paused" : "playing",
+            stats: quality,
           });
         }
         const bridge = (window as unknown as { KurdTikNative?: { audioState?: () => string } })
@@ -878,30 +903,54 @@ export function LiveStage({
           lastReport.current = Date.now();
           const actions = pendingActions.current.splice(0);
           const local = r.localParticipant.getTrackPublication(lk.Track.Source.Microphone);
+          // How each voice sounded here since the last report (loss, guessed sound, buffer).
+          const heard = mics.map(({ id, bytes, level, el, key, stats }) => {
+            if (!stats) return { id, bytes, level, el };
+            const q = audioQuality(lastIn.get(key), stats);
+            lastIn.set(key, stats);
+            return { id, bytes, level, el, q };
+          });
+          for (const key of lastIn.keys()) if (!mics.some((m) => m.key === key)) lastIn.delete(key);
+          // This device's own mic as the media server gets it.
+          let up: ReturnType<typeof uplinkQuality> = null;
+          if (local?.track && !local.isMuted) {
+            const sent = await local.track.sender?.getStats().catch(() => undefined);
+            if (sent) {
+              const all: Stat[] = [];
+              sent.forEach((st) => all.push(st as Stat));
+              up = uplinkQuality(all);
+            }
+          }
+          const report = {
+            device: deviceKind(navigator.userAgent),
+            role: publishing ? (host.id === selfId ? "host" : "guest") : "viewer",
+            canPlay: r.canPlaybackAudio,
+            blocked,
+            myMic: !local?.track ? "none" : local.isMuted ? "muted" : "on",
+            // Why an "on" mic may still send nothing (the mic guard's view of it).
+            micRaw: !local?.track
+              ? undefined
+              : {
+                  wanted: micWanted.current,
+                  state: sourceTrack(local.track)?.readyState,
+                  osMuted: sourceTrack(local.track)?.muted,
+                  noise: noiseState.current,
+                  paused: local.track.isUpstreamPaused,
+                },
+            mics: heard,
+            up: up ?? undefined,
+            buffer,
+            speakers: r.remoteParticipants.size,
+            actions,
+            phone,
+          };
+          // The server keeps reports up to 6000 characters: the details go first if needed.
+          if (JSON.stringify(report).length > 4800)
+            report.mics = heard.map(({ id, bytes, level, el }) => ({ id, bytes, level, el }));
           void authenticatedApi("live/interactions", {
             op: "media_report",
             roomId,
-            report: {
-              device: deviceKind(navigator.userAgent),
-              role: publishing ? (host.id === selfId ? "host" : "guest") : "viewer",
-              canPlay: r.canPlaybackAudio,
-              blocked,
-              myMic: !local?.track ? "none" : local.isMuted ? "muted" : "on",
-              // Why an "on" mic may still send nothing (the mic guard's view of it).
-              micRaw: !local?.track
-                ? undefined
-                : {
-                    wanted: micWanted.current,
-                    state: sourceTrack(local.track)?.readyState,
-                    osMuted: sourceTrack(local.track)?.muted,
-                    noise: noiseState.current,
-                    paused: local.track.isUpstreamPaused,
-                  },
-              mics: mics.map(({ id, bytes, level, el }) => ({ id, bytes, level, el })),
-              speakers: r.remoteParticipants.size,
-              actions,
-              phone,
-            },
+            report,
           }).catch(() => {});
         }
         if (done.includes("reconnect")) {
@@ -971,12 +1020,21 @@ export function LiveStage({
   // barely run in a hidden page.
   useEffect(() => {
     if (state !== "connected" || !publishing) return undefined;
-    const onVisibility = () => {
+    // A phone coming back from the background first settles its sound (the Android app puts
+    // the call audio back, iPhone its session): the filter returns a moment later, on a fresh
+    // audio context, while the plain mic already sends.
+    let back: ReturnType<typeof setTimeout> | null = null;
+    const micTrack = () => {
       const r = room.current;
       const lk = sdk.current;
-      if (!r || !lk) return;
-      const track = r.localParticipant.getTrackPublication(lk.Track.Source.Microphone)?.track as
+      if (!r || !lk) return undefined;
+      return r.localParticipant.getTrackPublication(lk.Track.Source.Microphone)?.track as
         LocalAudioTrack | undefined;
+    };
+    const onVisibility = () => {
+      if (back) clearTimeout(back);
+      back = null;
+      const track = micTrack();
       if (!track) return;
       if (document.visibilityState === "hidden") {
         if (track.getProcessor()) {
@@ -988,13 +1046,25 @@ export function LiveStage({
             })
             .catch(() => {});
         }
-      } else if (!track.getProcessor() && micWanted.current) {
-        void import("@/lib/noise-filter").then((nf) => nf.applyNoiseFilter(track)).catch(() => {});
+        return;
       }
+      const apply = () => {
+        back = null;
+        const now = micTrack();
+        if (!now || now.getProcessor() || !micWanted.current) return;
+        if (document.visibilityState !== "visible") return;
+        void import("@/lib/noise-filter").then((nf) => nf.applyNoiseFilter(now)).catch(() => {});
+      };
+      if (track.getProcessor() || !micWanted.current) return;
+      if (isPhone()) back = setTimeout(apply, 1500);
+      else apply();
     };
     document.addEventListener("visibilitychange", onVisibility);
     onVisibility();
-    return () => document.removeEventListener("visibilitychange", onVisibility);
+    return () => {
+      if (back) clearTimeout(back);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [state, publishing]);
 
   // Mic guard: a phone can stop or mute the microphone by itself (a call, another app taking

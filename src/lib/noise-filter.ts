@@ -13,8 +13,14 @@ import simdUrl from "@sapphi-red/web-noise-suppressor/rnnoise_simd.wasm?url";
  *
  * It never costs the voice: anything that does not work (no AudioWorklet, a sample rate other
  * than 48 kHz, an audio context that will not run, the model not loading within 4s, or a running
- * filter that stops, stalls or goes silent) sends the microphone as it is, and the reason is
- * kept for the sound report.
+ * filter that stops, stalls, runs slow or goes silent) sends the microphone as it is, and the
+ * reason is kept for the sound report.
+ *
+ * The filter runs in its own audio context (filterContext): 48 kHz, RNNoise's own rate, also on
+ * devices whose speaker runs at 44.1 kHz, and the "playback" latency, whose bigger buffers keep
+ * a busy phone from dropping bits of the voice (each dropped bit is a crackle for everyone);
+ * LiveKit's shared context asks for the smallest buffers ("interactive"). A filter applied
+ * again after the page spent a while in the background starts on a fresh context.
  */
 export type NoiseState = "on" | `off:${string}`;
 
@@ -66,6 +72,13 @@ export function noiseFilterSupported(
 /** How long a filter may be stopped, stalled or silent before the plain mic goes out again. */
 export const FILTER_STALL_MS = 1500;
 export const FILTER_DEAD_MS = 2000;
+/**
+ * A filter whose audio clock keeps under 95% of real time over 4.5s drops a twentieth of the
+ * voice or more (heard as crackle by everyone): the plain mic is better. The long window keeps
+ * a healthy clock that advances in bursts (big "playback" buffers) well above the line.
+ */
+export const FILTER_SLOW_WINDOW_MS = 4500;
+export const FILTER_SLOW_RATIO = 0.95;
 /** After a failure the filter is tried again this much later (if the mic is still on). */
 export const FILTER_RETRY_MS = 30000;
 const GIVE_UP_AFTER = 3;
@@ -77,19 +90,41 @@ const GIVE_UP_MS = 10 * 60000;
  * not be digital silence. Returns why it failed, or null while it is fine.
  */
 export class FilterWatch {
-  private wall = 0;
+  // Start of the short and long clock windows (null: not started).
+  private wall: number | null = null;
   private clock = 0;
-  private stoppedAt = 0;
-  private deadAt = 0;
+  private longWall: number | null = null;
+  private longClock = 0;
+  private stoppedAt: number | null = null;
+  private deadAt: number | null = null;
+  // A new (or resumed) context's clock starts a moment after it says "running", once the
+  // device's sound output opens: the clock checks start when it first moves.
+  private moving = false;
+  private firstAt: number | null = null;
+  private firstClock = 0;
   step(now: number, ctxTime: number, running: boolean, rawPeak: number, outPeak: number) {
     if (!running) {
-      this.wall = 0;
-      this.deadAt = 0;
-      this.stoppedAt ||= now;
+      this.wall = null;
+      this.longWall = null;
+      this.deadAt = null;
+      this.moving = false;
+      this.firstAt = null;
+      this.stoppedAt ??= now;
       return now - this.stoppedAt >= FILTER_STALL_MS ? "context-stopped" : null;
     }
-    this.stoppedAt = 0;
-    if (!this.wall) {
+    this.stoppedAt = null;
+    if (!this.moving) {
+      if (this.firstAt === null) {
+        this.firstAt = now;
+        this.firstClock = ctxTime;
+        return null;
+      }
+      // A clock that never starts sends nothing at all.
+      if (ctxTime <= this.firstClock)
+        return now - this.firstAt >= 2 * FILTER_STALL_MS ? "stalled" : null;
+      this.moving = true;
+    }
+    if (this.wall === null) {
       this.wall = now;
       this.clock = ctxTime;
     } else if (now - this.wall >= FILTER_STALL_MS) {
@@ -98,10 +133,19 @@ export class FilterWatch {
       this.clock = ctxTime;
       if (ratio < 0.6) return "stalled";
     }
+    if (this.longWall === null) {
+      this.longWall = now;
+      this.longClock = ctxTime;
+    } else if (now - this.longWall >= FILTER_SLOW_WINDOW_MS) {
+      const ratio = (ctxTime - this.longClock) / ((now - this.longWall) / 1000);
+      this.longWall = now;
+      this.longClock = ctxTime;
+      if (ratio < FILTER_SLOW_RATIO) return "slow";
+    }
     if (rawPeak >= 0.02 && outPeak === 0) {
-      this.deadAt ||= now;
+      this.deadAt ??= now;
       if (now - this.deadAt >= FILTER_DEAD_MS) return "silent-output";
-    } else this.deadAt = 0;
+    } else this.deadAt = null;
     return null;
   }
 }
@@ -143,6 +187,48 @@ export function preloadNoiseFilter() {
   wasm.catch(() => {});
 }
 
+// The filter's own audio context (see the top of this file), shared by the filters of this
+// page and closed a little after the last one ends (a restart reuses it).
+let own: AudioContext | null = null;
+let ownUsers = 0;
+let closeTimer: ReturnType<typeof setTimeout> | null = null;
+
+function filterContext(shared: AudioContext | undefined) {
+  if (closeTimer) clearTimeout(closeTimer);
+  closeTimer = null;
+  if (own && own.state !== "closed") return own;
+  own = null;
+  if (typeof AudioContext === "undefined") return shared;
+  try {
+    // 48 kHz is asked for only where the device runs another rate: Firefox refuses a
+    // microphone whose rate differs from its context's.
+    const opts: AudioContextOptions = { latencyHint: "playback" };
+    if (shared?.sampleRate !== 48000) opts.sampleRate = 48000;
+    const ctx = new AudioContext(opts);
+    if (ctx.sampleRate !== 48000) {
+      void ctx.close().catch(() => {});
+      return shared;
+    }
+    own = ctx;
+    return own;
+  } catch {
+    // A browser that refuses the rate or another context: LiveKit's shared one.
+    return shared;
+  }
+}
+
+function releaseContext() {
+  ownUsers = Math.max(0, ownUsers - 1);
+  if (ownUsers > 0 || !own || closeTimer) return;
+  closeTimer = setTimeout(() => {
+    closeTimer = null;
+    if (ownUsers > 0 || !own) return;
+    const ctx = own;
+    own = null;
+    void ctx.close().catch(() => {});
+  }, 3000);
+}
+
 function within<T>(p: Promise<T>, ms: number) {
   return Promise.race([
     p,
@@ -156,6 +242,8 @@ class NoiseFilter implements TrackProcessor<Track.Kind.Audio, AudioProcessorOpti
   private nodes: AudioNode[] = [];
   private rnnoise: RnnoiseWorkletNode | null = null;
   private ctx: AudioContext | null = null;
+  // Whether this filter holds the shared filter context (released on teardown).
+  private holds = false;
   private timer: ReturnType<typeof setInterval> | null = null;
   /** Called once when the running filter stops working (the caller removes it). */
   onFail?: (reason: string) => void;
@@ -190,9 +278,14 @@ class NoiseFilter implements TrackProcessor<Track.Kind.Audio, AudioProcessorOpti
     this.teardown();
   }
 
-  private async build({ track, audioContext: ctx }: AudioProcessorOptions) {
+  private async build({ track, audioContext: shared }: AudioProcessorOptions) {
     // Until (unless) the filter is ready, the microphone goes out as it is.
     this.processedTrack = track;
+    const ctx = filterContext(shared);
+    if (ctx && ctx === own) {
+      ownUsers += 1;
+      this.holds = true;
+    }
     try {
       if (!ctx) throw new Error("no-context");
       if (ctx.sampleRate !== 48000) throw new Error(`rate-${ctx.sampleRate}`);
@@ -253,7 +346,7 @@ class NoiseFilter implements TrackProcessor<Track.Kind.Audio, AudioProcessorOpti
     } catch (e) {
       this.teardown();
       this.processedTrack = track;
-      lastState = `off:${e instanceof Error ? e.message : "error"}`;
+      lastState = `off:${e instanceof Error ? e.message.slice(0, 40) : "error"}`;
     }
   }
 
@@ -272,6 +365,10 @@ class NoiseFilter implements TrackProcessor<Track.Kind.Audio, AudioProcessorOpti
     this.rnnoise?.destroy();
     this.rnnoise = null;
     this.nodes = [];
+    if (this.holds) {
+      this.holds = false;
+      releaseContext();
+    }
   }
 }
 

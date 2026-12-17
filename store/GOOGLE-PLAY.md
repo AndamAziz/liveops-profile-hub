@@ -133,6 +133,13 @@ Full description:
 • New privacy and safety pages.
 ```
 
+**Release notes – 1.0.15:**
+```
+• Notifications: know when people you follow go LIVE or post, and when someone follows you, likes or comments.
+• Shared videos, profiles and LIVEs open straight in the app.
+• A light touch when you like, send a gift or win a PK.
+```
+
 ## ٥. Data safety (وەڵامەکان)
 
 - Does your app collect or share any of the required user data types? **Yes**
@@ -152,8 +159,9 @@ Full description:
 | App activity → App interactions | Yes | Required | App functionality |
 | App activity → Other user-generated content | Yes | Optional | App functionality |
 | App info and performance → Diagnostics | Yes | Required | App functionality (ڕاپۆرتی دەنگ، 7 ڕۆژ) |
+| Device or other IDs | Yes | Optional | App functionality (ئاگادارکردنەوە، 1.0.15+: تەنها کاتێک ئاگادارکردنەوە ڕێگەپێدراوە) |
 
-ئەمانە **No**ن: Location، Financial info، Health، Contacts، Calendar، Files and docs، Web browsing، Device or other IDs، Search history (تەنها لەسەر مۆبایلەکە دەمێنێت).
+ئەمانە **No**ن: Location، Financial info، Health، Contacts، Calendar، Files and docs، Web browsing، Search history (تەنها لەسەر مۆبایلەکە دەمێنێت).
 
 ## ٦. Content rating (پرسیارنامەی IARC)
 

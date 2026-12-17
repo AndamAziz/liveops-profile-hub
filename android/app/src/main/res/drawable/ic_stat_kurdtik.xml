@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification icon: the Kurd Tik sun (rays around a disc with the play mark cut out), white only. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M12,5.2a6.8,6.8 0,1 1,0 13.6a6.8,6.8 0,1 1,0 -13.6z M10.1,8.9 L10.1,15.1 L15.3,12 Z" />
+    <group android:pivotX="12" android:pivotY="12" android:rotation="0">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M11.25,0.6h1.5v3.3h-1.5z M11.25,20.1h1.5v3.3h-1.5z" />
+    </group>
+    <group android:pivotX="12" android:pivotY="12" android:rotation="30">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M11.25,0.6h1.5v3.3h-1.5z M11.25,20.1h1.5v3.3h-1.5z" />
+    </group>
+    <group android:pivotX="12" android:pivotY="12" android:rotation="60">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M11.25,0.6h1.5v3.3h-1.5z M11.25,20.1h1.5v3.3h-1.5z" />
+    </group>
+    <group android:pivotX="12" android:pivotY="12" android:rotation="90">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M11.25,0.6h1.5v3.3h-1.5z M11.25,20.1h1.5v3.3h-1.5z" />
+    </group>
+    <group android:pivotX="12" android:pivotY="12" android:rotation="120">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M11.25,0.6h1.5v3.3h-1.5z M11.25,20.1h1.5v3.3h-1.5z" />
+    </group>
+    <group android:pivotX="12" android:pivotY="12" android:rotation="150">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M11.25,0.6h1.5v3.3h-1.5z M11.25,20.1h1.5v3.3h-1.5z" />
+    </group>
+</vector>

@@ -76,6 +76,7 @@ import {
   roomQuery,
 } from "@/lib/community-queries";
 import { swipeLive } from "@/lib/live-rank";
+import { haptic } from "@/lib/haptics";
 import { community } from "@/lib/community.functions";
 import { isFinalError } from "@/lib/query-retry";
 import { translate } from "@/lib/translate.functions";
@@ -1365,12 +1366,13 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     if (!levelUp) return;
     const tierUp = badgeForLevel(levelUp.to) !== badgeForLevel(levelUp.from);
     playGiftSound(tierUp ? "entrance_royal" : "entrance", tierUp ? "legendary" : "epic");
+    if (levelUp.userId === selfId) haptic("success");
     const timer = setTimeout(
       () => setLevelUp(levelQueue.current.shift() ?? null),
       tierUp ? 4200 : 3000,
     );
     return () => clearTimeout(timer);
-  }, [levelUp]);
+  }, [levelUp, selfId]);
   // "LIVE Match has started!" once per battle.
   useEffect(() => {
     if (!battle || battle.phase !== "active" || announcedBattles.current.has(battle.id)) return;
@@ -1651,6 +1653,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   flushRef.current = flushTaps;
   /** One tap = one like, with a heart where the finger landed (or by the like button). */
   function tapLike(x?: number, y?: number, local = false) {
+    haptic("tap");
     pendingTaps.current = Math.min(300, pendingTaps.current + 1);
     setPendingShown(pendingTaps.current);
     heartsRef.current?.float();
@@ -1840,6 +1843,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       setError(t("Not enough coins"));
       return;
     }
+    haptic("send");
     giftTapped({
       name: c.gift.name,
       art: c.gift.art_key,
@@ -4246,6 +4250,7 @@ export function BattleView({
         )}
         {showReveal && myResult && (
           <div className={`kt-pk-reveal is-${myResult}`} key={`reveal-${battle.id}`} role="status">
+            {myResult === "win" && <WinBuzz />}
             <span className="kt-pk-reveal-beam" aria-hidden="true" />
             <b className="kt-pk-reveal-word">
               {t(myResult === "win" ? "WIN" : myResult === "lose" ? "LOSE" : "DRAW")}
@@ -4447,6 +4452,14 @@ export function BattleView({
  * TikTok's round Combo button in the corner of the LIVE after a cheap gift: each tap sends one
  * more, its ring counts COMBO_MS down, and it goes away by itself when the taps stop.
  */
+/** A short double buzz on the phone when this room's side wins (once, as the result shows). */
+function WinBuzz() {
+  useEffect(() => {
+    haptic("success");
+  }, []);
+  return null;
+}
+
 function GiftComboButton({ combo, onTap }: { combo: GiftCombo; onTap: () => void }) {
   const { t } = useI18n();
   return (
@@ -4694,6 +4707,7 @@ export function GiftPanel({
       return;
     }
     setError("");
+    haptic("send");
     const sent = { id: gift.id, quantity, price };
     onTap?.({
       name: gift.name,

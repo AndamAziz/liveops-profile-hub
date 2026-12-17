@@ -13,6 +13,7 @@ import {
   Lock,
   Users,
 } from "lucide-react";
+import { haptic } from "@/lib/haptics";
 import { videos } from "@/lib/videos.functions";
 import { newWatch, watchPause, watchStep } from "@/lib/watch-time";
 import { community } from "@/lib/community.functions";
@@ -185,6 +186,7 @@ export function VideoSlide({
   async function toggleLike(force?: boolean) {
     const next = force ?? !liked;
     if (next === liked) return;
+    if (next) haptic("tap");
     setLiked(next);
     setLikes((n) => Math.max(0, n + (next ? 1 : -1)));
     try {
@@ -234,6 +236,7 @@ export function VideoSlide({
       };
       setHearts((h) => [...h, heart]);
       setTimeout(() => setHearts((h) => h.filter((x) => x.id !== heart.id)), 900);
+      haptic("tap");
       void toggleLike(true);
       return;
     }

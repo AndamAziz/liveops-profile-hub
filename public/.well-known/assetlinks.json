@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "uk.andam.kurdtik",
+      "sha256_cert_fingerprints": [
+        "62:65:E1:B3:8F:49:E0:EC:4F:78:7C:0D:CF:FF:15:3F:AC:61:1C:EB:97:7D:6A:34:D0:2D:74:D6:E2:F2:72:54"
+      ]
+    }
+  }
+]

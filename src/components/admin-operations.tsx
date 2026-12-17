@@ -13,6 +13,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from ".
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
 import { AdminHeading, ListToolbar, Pagination } from "./admin-list";
 import { DailyPanel, dailySchema } from "./admin-daily";
+import { FirebasePanel } from "./admin-firebase";
 import type { ListInput } from "@/lib/phase2-schemas";
 export type AdminOperation =
   "reports" | "audit" | "ledger" | "packages" | "analytics" | "integrations" | "deletions";
@@ -121,16 +122,19 @@ export function AdminOperations({
           {revenue && <RevenuePanel revenue={revenue} />}
         </div>
       ) : integrations ? (
-        <div className="divide-y divide-border border-y border-border">
-          {Object.entries(integrations).map(([key, value]) => (
-            <div key={key} className="flex justify-between py-5">
-              <strong>{key}</strong>
-              <span className={value ? "text-primary" : "text-muted-foreground"}>
-                {t(value ? "Configured" : "Not configured")}
-              </span>
-            </div>
-          ))}
-        </div>
+        <>
+          <FirebasePanel />
+          <div className="divide-y divide-border border-y border-border">
+            {Object.entries(integrations).map(([key, value]) => (
+              <div key={key} className="flex justify-between py-5">
+                <strong>{key}</strong>
+                <span className={value ? "text-primary" : "text-muted-foreground"}>
+                  {t(value ? "Configured" : "Not configured")}
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
       ) : (
         <>
           <ListToolbar input={input} onSearch={onSearch} count={count} label={t(labels[op])} />

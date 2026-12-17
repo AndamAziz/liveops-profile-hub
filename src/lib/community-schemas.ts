@@ -224,6 +224,15 @@ export const adminCommunitySchema = z.discriminatedUnion("op", [
   /** Blue tick requests from level 69 members: list them, approve or decline one. */
   z.object({ op: z.literal("verify_requests") }).strict(),
   z.object({ op: z.literal("verify_decide"), id, approve: z.boolean() }).strict(),
+  /** Android app notifications: Firebase status, and saving its two files (Admin → Integrations). */
+  z.object({ op: z.literal("firebase") }).strict(),
+  z
+    .object({
+      op: z.literal("firebase_save"),
+      serviceAccount: z.string().min(50).max(10000),
+      googleServices: z.string().min(50).max(50000),
+    })
+    .strict(),
   ...adminResellerOps,
   ...adminCashoutOps,
 ]);

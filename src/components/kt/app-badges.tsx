@@ -3,7 +3,7 @@ import { Share, SquarePlus, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 
 /** The newest Android app version (raise with every APK release, like versionName). */
-export const APP_VERSION = "1.0.14";
+export const APP_VERSION = "1.0.15";
 /**
  * The signed Android app, always the newest build (deploy replaces this file). The version in
  * the link keeps a phone's browser from handing out an older copy it kept (the file is served

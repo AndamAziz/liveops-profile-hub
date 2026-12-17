@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Kurd Tik</string>
+    <string name="channel_live">LIVE</string>
+    <string name="channel_general">Activity</string>
 </resources>

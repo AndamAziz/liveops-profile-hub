@@ -657,6 +657,64 @@ const words: Record<string, [string, string]> = {
   "Gift coins": ["کۆینی دیاری", "عملات الهدايا"],
   "Top receivers (30 days)": ["زۆرترین وەرگرەکان (٣٠ ڕۆژ)", "أكثر المستلمين (30 يومًا)"],
   Today: ["ئەمڕۆ", "اليوم"],
+  "Android app notifications": ["ئاگادارکردنەوەی ئەپی ئەندرۆید", "إشعارات تطبيق أندرويد"],
+  "Notifications are on": ["ئاگادارکردنەوەکان کار دەکەن", "الإشعارات تعمل"],
+  "Firebase project": ["پرۆژەی Firebase", "مشروع Firebase"],
+  "Phones with the app": ["مۆبایلەکان کە ئەپەکەیان هەیە", "الهواتف التي لديها التطبيق"],
+  "Open console.firebase.google.com and create a project (it is free).": [
+    "console.firebase.google.com بکەرەوە و پرۆژەیەک دروست بکە (بێ پارەیە).",
+    "افتح console.firebase.google.com وأنشئ مشروعًا (مجاني).",
+  ],
+  "Add an Android app with the name uk.andam.kurdtik and download google-services.json.": [
+    "ئەپێکی ئەندرۆید زیاد بکە بە ناوی uk.andam.kurdtik و فایلی google-services.json دابگرە.",
+    "أضف تطبيق أندرويد باسم uk.andam.kurdtik ونزّل ملف google-services.json.",
+  ],
+  "In Project settings open Service accounts and tap Generate new private key.": [
+    "لە Project settings بەشی Service accounts بکەرەوە و Generate new private key دابگرە.",
+    "في Project settings افتح Service accounts واضغط Generate new private key.",
+  ],
+  "Choose both files here and tap Save.": [
+    "هەردوو فایلەکە لێرە هەڵبژێرە و پاشەکەوتکردن دابگرە.",
+    "اختر الملفين هنا واضغط حفظ.",
+  ],
+  "Choose the two files": ["دوو فایلەکە هەڵبژێرە", "اختر الملفين"],
+  "Key file": ["فایلی کلیل", "ملف المفتاح"],
+  "This file is not one of the two Firebase files.": [
+    "ئەم فایلە یەکێک نییە لە دوو فایلەکەی Firebase.",
+    "هذا الملف ليس أحد ملفي Firebase.",
+  ],
+  "Saved. Notifications are on.": [
+    "پاشەکەوت کرا. ئاگادارکردنەوەکان کار دەکەن.",
+    "تم الحفظ. الإشعارات تعمل.",
+  ],
+  "A test notification went to your phone.": [
+    "ئاگادارکردنەوەیەکی تاقیکردنەوە بۆ مۆبایلەکەت نێردرا.",
+    "تم إرسال إشعار تجريبي إلى هاتفك.",
+  ],
+  "Phones get them after updating to the new app.": [
+    "مۆبایلەکان دوای نوێکردنەوەی ئەپەکە وەریدەگرن.",
+    "تصل إلى الهواتف بعد تحديث التطبيق.",
+  ],
+  "The service account key file is not right.": [
+    "فایلی کلیلەکە دروست نییە.",
+    "ملف المفتاح غير صحيح.",
+  ],
+  "google-services.json is not for the Kurd Tik app (uk.andam.kurdtik).": [
+    "google-services.json بۆ ئەپی کورد تیک (uk.andam.kurdtik) نییە.",
+    "ملف google-services.json ليس لتطبيق كورد تيك (uk.andam.kurdtik).",
+  ],
+  "The two files are from different Firebase projects.": [
+    "دوو فایلەکە هی دوو پرۆژەی جیاوازی Firebase ن.",
+    "الملفان من مشروعين مختلفين في Firebase.",
+  ],
+  "Google did not accept this key. Download a new key and try again.": [
+    "گووگڵ ئەم کلیلەی قبووڵ نەکرد. کلیلێکی نوێ دابگرە و دووبارە هەوڵ بدەرەوە.",
+    "لم تقبل Google هذا المفتاح. نزّل مفتاحًا جديدًا وحاول مرة أخرى.",
+  ],
+  "Unable to save the Firebase settings": [
+    "نەتوانرا ڕێکخستنەکانی Firebase پاشەکەوت بکرێن",
+    "تعذر حفظ إعدادات Firebase",
+  ],
   "See profile": ["بینینی پرۆفایل", "عرض الملف الشخصي"],
   "Sign up to like, comment and follow": [
     "هەژمار دروست بکە بۆ لایک، کۆمێنت و فۆڵۆکردن",

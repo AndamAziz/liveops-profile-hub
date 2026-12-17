@@ -37,14 +37,18 @@ export const adminCommunity = createServerFn({ method: "POST" })
             process.env["LIVEKIT_API_SECRET"],
           ),
           cdn: Boolean(process.env["HLS_PLAYBACK_BASE_URL"]),
-          push: Boolean(
-            process.env["FCM_PROJECT_ID"] &&
-            process.env["FCM_CLIENT_EMAIL"] &&
-            process.env["FCM_PRIVATE_KEY"],
-          ),
+          // Android app notifications: FCM_* on the server or the files saved below.
+          push: Boolean(await (await import("./push.server")).fcmSettings()),
           payments: false,
         },
       };
+    if (data.op === "firebase") return (await import("./push.server")).fcmStatus();
+    if (data.op === "firebase_save")
+      return (await import("./push.server")).saveFcmFiles(
+        context.userId,
+        data.serviceAccount,
+        data.googleServices,
+      );
     if (data.op === "retry_deletion") {
       const request = await db
         .from("account_deletions")

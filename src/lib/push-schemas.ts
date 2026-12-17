@@ -13,3 +13,12 @@ export const pushSubscribeSchema = z.object({
 export type PushSubscribe = z.infer<typeof pushSubscribeSchema>;
 
 export const pushUnsubscribeSchema = z.object({ endpoint: z.string().url().max(1024) });
+
+/** The Android app's Firebase token (app 1.0.15+). */
+export const pushAppSchema = z.object({
+  token: z.string().regex(/^[A-Za-z0-9_:-]{20,1000}$/),
+  lang: z.enum(["en", "ckb", "ar"]).default("en"),
+});
+export const pushAppUnsubscribeSchema = z.object({
+  token: z.string().regex(/^[A-Za-z0-9_:-]{20,1000}$/),
+});

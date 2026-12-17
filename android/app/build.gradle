@@ -15,8 +15,8 @@ android {
         applicationId "uk.andam.kurdtik"
         minSdk 24
         targetSdk 36
-        versionCode 15
-        versionName "1.0.14"
+        versionCode 16
+        versionName "1.0.15"
     }
 
     // "direct": the APK from our site and APKPure (everything, coins included).
@@ -64,4 +64,11 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    // Notifications (Firebase Cloud Messaging). There is no google-services.json in the build:
+    // the owner uploads it in Admin → Integrations and the web app hands its values to the app
+    // (KurdTikNative.pushRegister), which starts Firebase with them.
+    implementation "com.google.firebase:firebase-messaging:26.0.3"
 }

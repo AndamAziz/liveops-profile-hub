@@ -15,6 +15,9 @@ import {
   newGame,
   play,
   canRejoin,
+  deadJoker,
+  jokerSwap,
+  meldProblem,
   rejoinPlayer,
   removePlayer,
   roundOver,
@@ -228,6 +231,51 @@ describe("konkan game", () => {
     expect(s.melds[0]!.cards).toEqual([c(6, 1), c(7, 1, 1), c(8, 1)]);
     expect(s.hands["a"]).toContain(W1);
     expect(s.stolen).toEqual([W1]);
+  });
+  it("takes a joker back from a set of three with a missing colour (it never turns dead first)", () => {
+    const set3 = [c(7, 0), c(7, 1), W2];
+    // Yellow 7 could also be added (a set of four), but it takes the joker: the set stays three.
+    expect(m([...set3, c(7, 2)])).toBeTruthy();
+    expect(jokerSwap(set3, c(7, 2), JK)).toEqual({ joker: W2, order: [c(7, 0), c(7, 1), c(7, 2)] });
+    expect(jokerSwap(set3, c(7, 0, 1), JK)).toBeNull(); // black 7 is already there
+    let s = fixed(
+      { a: [c(7, 2), c(3, 2), c(9, 0)], b: [c(5, 0)] },
+      { opened: ["a"], melds: [{ id: 4, owner: "b", cards: set3 }] },
+    );
+    s = play(s, "a", { type: "swap", meld: 4, card: c(7, 2) });
+    expect(s.melds[0]!.cards).toEqual([c(7, 0), c(7, 1), c(7, 2)]);
+    expect(s.hands["a"]).toContain(W2);
+  });
+  it("a joker is taken only by the exact number it stands for in a run", () => {
+    const run = m([c(6, 1), c(7, 1), W1])!.order; // the joker stands for red 8
+    expect(jokerSwap(run, c(8, 1), JK)?.joker).toBe(W1);
+    expect(jokerSwap(run, c(5, 1), JK)).toBeNull(); // red 5 is added instead
+    expect(jokerSwap([c(6, 1), W1, c(8, 1)], c(7, 1, 1), JK)?.order).toEqual([
+      c(6, 1),
+      c(7, 1, 1),
+      c(8, 1),
+    ]);
+  });
+  it("only a joker next to three real tiles of a set is dead", () => {
+    expect(deadJoker([c(9, 0), c(9, 1), c(9, 2), W1], JK)).toBe(true);
+    expect(deadJoker([c(9, 0), c(9, 1), W1, W2], JK)).toBe(false);
+    expect(deadJoker([c(6, 1), c(7, 1), c(8, 1), W1], JK)).toBe(false);
+    expect(jokerSwap([c(9, 0), c(9, 1), W1, W2], c(9, 2), JK)?.order).toHaveLength(4);
+  });
+  it("says why two jokers did not make a group", () => {
+    expect(meldProblem([c(6, 1), W1, W2], JK)).toBe("joker_three");
+    expect(meldProblem([c(6, 1), c(7, 1), W1, W2], JK)).toBe("joker_place");
+    expect(meldProblem([c(6, 1), W1, c(8, 1), W2, c(10, 1)], JK)).toBeNull(); // a good group
+    expect(meldProblem([c(6, 1), c(7, 2), W1], JK)).toBeNull(); // not about jokers
+    const s = fixed({ a: [c(6, 1), W1, W2, c(9, 0)], b: [c(5, 0)] });
+    expect(() => play(s, "a", { type: "lay", melds: [[c(6, 1), W1, W2]] })).toThrow("joker_three");
+  });
+  it("a turn that runs out never throws away a joker the player just drew", () => {
+    let s = fixed({ a: [c(3, 0), c(4, 0)], b: [c(5, 0), c(9, 1)] }, { stock: [W1, c(2, 2)] });
+    s = play(s, "a", { type: "discard", card: c(4, 0) });
+    s = timeoutTurn(s);
+    expect(s.hands["b"]).toContain(W1);
+    expect(s.discard[s.discard.length - 1]).toBe(c(9, 1));
   });
   it("an empty stock is refilled three times, then the round is dealt again", () => {
     let s = fixed({ a: [c(3, 0), c(4, 0)], b: [c(5, 0), c(6, 0)] }, { stock: [], reshuffles: 3 });

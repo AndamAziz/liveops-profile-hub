@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { writeFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -381,5 +381,122 @@ describe("Konkan table", () => {
     expect(top.querySelector(".kt-kk-score-add")?.textContent).toBe("+0");
     expect(container.querySelector(".kt-kk-score-add.is-pen")?.textContent).toBe("+100");
     if (process.env["KK_SHOT5"]) writeFileSync(process.env["KK_SHOT5"], document.body.innerHTML);
+  });
+});
+
+/** Tile id from number (1–13), colour (0 black, 1 red, 2 yellow, 3 blue) and copy (0/1). */
+const tile = (rank: number, suit: number, deck = 0) => deck * 52 + suit * 13 + rank - 1;
+/** A press that starts at `from`, moves to `to` and lets go there, over `under`. */
+function press(el: Element, from: [number, number], to: [number, number], under: Element | null) {
+  const spot = vi.fn(() => under);
+  const before = document.elementFromPoint;
+  document.elementFromPoint = spot;
+  const at = ([x, y]: [number, number]) => ({ bubbles: true, clientX: x, clientY: y, button: 0 });
+  act(() => {
+    el.dispatchEvent(new MouseEvent("pointerdown", at(from)));
+    window.dispatchEvent(new MouseEvent("pointermove", at(to)));
+    window.dispatchEvent(new MouseEvent("pointerup", at(to)));
+  });
+  document.elementFromPoint = before;
+}
+const opened = (g: KonkanGame) => {
+  g.view = {
+    ...g.view!,
+    players: g.view!.players.map((p) => (p.id === "me" ? { ...p, opened: true } : p)),
+  };
+};
+
+describe("Konkan table: drawing and the joker", () => {
+  beforeEach(() => {
+    api.mockReset();
+    sessionStorage.clear();
+  });
+
+  it("a tap on the deck that slips a little still draws (it used to do nothing)", async () => {
+    const { container } = setup("draw");
+    await waitFor(() => expect(container.querySelector(".kt-kk-pile.is-go")).toBeTruthy());
+    const deck = container.querySelector(".kt-kk-pile.is-deck")!;
+    press(deck, [100, 100], [104, 118], document.body);
+    await waitFor(() => expect(sent().filter((a) => a === "draw")).toHaveLength(1));
+  });
+
+  it("the deck dragged onto the rack draws into that place; dragged away it does nothing", async () => {
+    const { container } = setup("draw");
+    await waitFor(() => expect(container.querySelector(".kt-kk-pile.is-go")).toBeTruthy());
+    const deck = container.querySelector(".kt-kk-pile.is-deck")!;
+    press(deck, [100, 100], [300, 400], document.body);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(sent()).not.toContain("draw");
+    press(deck, [100, 100], [120, 300], container.querySelector(".kt-kk-hand [data-slot='19']"));
+    await waitFor(() => expect(sent()).toContain("draw"));
+  });
+
+  it("the real tile on a group with a joker takes the joker back instead of being added", async () => {
+    const set3 = [tile(7, 0), tile(7, 1), 95]; // 95: the second copy of this round's joker
+    const { container } = setup("play", [{ id: 9, owner: "b", cards: set3 }], (g) => {
+      opened(g);
+      g.view = { ...g.view!, hand: [tile(7, 2), 0, 1, 2, 104, 5] };
+    });
+    await waitFor(() =>
+      expect(container.querySelector(".kt-kk-hand [data-card='32']")).toBeTruthy(),
+    );
+    fireEvent.click(container.querySelector(".kt-kk-hand [data-card='32']")!);
+    fireEvent.click(container.querySelector(".kt-kk-meld")!);
+    await waitFor(() =>
+      expect(
+        api.mock.calls.some((c) => c[1].action === "swap" && c[1].meld === 9 && c[1].card === 32),
+      ).toBe(true),
+    );
+    expect(sent()).not.toContain("add");
+  });
+
+  it("with only that tile and one more left, it is added so the player can go out", async () => {
+    const set3 = [tile(7, 0), tile(7, 1), 95];
+    const { container } = setup("play", [{ id: 9, owner: "b", cards: set3 }], (g) => {
+      opened(g);
+      g.view = { ...g.view!, hand: [tile(7, 2), 5] };
+    });
+    await waitFor(() =>
+      expect(container.querySelector(".kt-kk-hand [data-card='32']")).toBeTruthy(),
+    );
+    fireEvent.click(container.querySelector(".kt-kk-hand [data-card='32']")!);
+    fireEvent.click(container.querySelector(".kt-kk-meld")!);
+    await waitFor(() => expect(sent()).toContain("add"));
+    expect(sent()).not.toContain("swap");
+  });
+
+  it("tells the player they can take a joker, and Add to table never buries it", async () => {
+    const set3 = [tile(7, 0), tile(7, 1), 95];
+    const { findByText, queryByText } = setup("play", [{ id: 9, owner: "b", cards: set3 }], (g) => {
+      opened(g);
+      g.view = { ...g.view!, hand: [tile(7, 2), 0, 1, 104, 5] };
+    });
+    expect(
+      await findByText("You can take a joker: tap your matching tile, then its group"),
+    ).toBeTruthy();
+    expect(queryByText(/Add to table/)).toBeNull();
+  });
+
+  it("two quick taps on a joker never throw it", async () => {
+    const { container } = setup("play");
+    const joker = () => container.querySelector(".kt-kk-hand [data-card='43']")!;
+    await waitFor(() => expect(joker()).toBeTruthy());
+    fireEvent.click(joker());
+    fireEvent.click(joker());
+    await new Promise((r) => setTimeout(r, 30));
+    expect(sent()).not.toContain("discard");
+  });
+
+  it("two jokers in three tiles say why they make no group", async () => {
+    const { container, findByText } = setup("play", undefined, (g) => {
+      g.view = { ...g.view!, hand: [0, 43, 95, 1, 2, 104] };
+    });
+    await waitFor(() =>
+      expect(container.querySelector(".kt-kk-hand [data-card='95']")).toBeTruthy(),
+    );
+    for (const id of [0, 43, 95])
+      fireEvent.click(container.querySelector(`.kt-kk-hand [data-card='${id}']`)!);
+    fireEvent.click(await findByText("Not a group"));
+    expect(await findByText("A group of three can hold only one joker")).toBeTruthy();
   });
 });

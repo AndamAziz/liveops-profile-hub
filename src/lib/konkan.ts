@@ -120,8 +120,9 @@ export type MeldInfo = {
  * A valid set or run and its value, or null. Sets: 3–4 of one number, every colour different.
  * Runs: 3+ in a row of one colour, 1 low (1-2-3) or high (12-13-1), never 13-1-2. A meld of three
  * holds at most one wild, a longer one at most two, and two only where their places are certain.
+ * `loose` drops that last condition (only used to tell people why two jokers did not fit).
  */
-export function meldInfo(cards: Card[], joker: number): MeldInfo | null {
+export function meldInfo(cards: Card[], joker: number, loose = false): MeldInfo | null {
   const n = cards.length;
   if (n < 3 || new Set(cards).size !== n) return null;
   const wild = cards.filter((c) => isWild(c, joker));
@@ -152,7 +153,7 @@ export function meldInfo(cards: Card[], joker: number): MeldInfo | null {
     if (gaps > w) continue;
     const extra = w - gaps;
     // A second wild at an end could stand on either side: not allowed.
-    if (extra > 0 && w > 1) continue;
+    if (extra > 0 && w > 1 && !loose) continue;
     let ok = true;
     for (let k = 0; k < extra; k++) {
       if (hi < 14) hi += 1;
@@ -172,6 +173,51 @@ export function meldInfo(cards: Card[], joker: number): MeldInfo | null {
     if (!best || value > best.value) best = { kind: "run", value, order };
   }
   return best;
+}
+
+/**
+ * Why tiles holding two jokers make no group, when the jokers are the reason: two jokers never go
+ * in a group of three, and in a longer one both need a certain place (between real tiles).
+ */
+export function meldProblem(cards: Card[], joker: number): "joker_three" | "joker_place" | null {
+  if (cards.filter((c) => isWild(c, joker)).length < 2 || meldInfo(cards, joker)) return null;
+  if (cards.length === 3) return "joker_three";
+  return meldInfo(cards, joker, true) ? "joker_place" : null;
+}
+
+/**
+ * A joker that can no longer be taken: one standing in a set of four next to three real tiles
+ * (konkan.krd: "3 real tiles and one joker", dead until the round ends).
+ */
+export function deadJoker(cards: Card[], joker: number) {
+  return (
+    cards.length === 4 &&
+    cards.filter((c) => isWild(c, joker)).length === 1 &&
+    meldInfo(cards, joker)?.kind === "set"
+  );
+}
+
+/**
+ * Taking a joker off the table: the real tile goes where the joker stood (in a run exactly the
+ * number it stood for, in a set a missing colour) and the joker comes back. Null when the tile
+ * cannot take any joker's place in this group (or its joker is dead).
+ */
+export function jokerSwap(cards: Card[], card: Card, joker: number) {
+  if (isWild(card, joker) || deadJoker(cards, joker)) return null;
+  const now = meldInfo(cards, joker);
+  if (!now) return null;
+  for (const j of cards.filter((c) => isWild(c, joker))) {
+    const info = meldInfo([...cards.filter((c) => c !== j), card], joker);
+    if (!info) continue;
+    // In a run the real tile must be exactly the one the joker stood for.
+    if (
+      now.kind === "run" &&
+      info.order.join() !== now.order.map((c) => (c === j ? card : c)).join()
+    )
+      continue;
+    return { joker: j, order: info.order };
+  }
+  return null;
 }
 
 /**
@@ -569,7 +615,9 @@ export function play(prev: KonkanState, actor: string, a: Action): KonkanState {
       if (s.phase !== "play") fail("draw_first");
       if (!a.melds.length) fail("bad_meld");
       const left = removeCards(hand, a.melds.flat());
-      const infos = a.melds.map((m) => meldInfo(m, s.joker) ?? fail("bad_meld"));
+      const infos = a.melds.map(
+        (m) => meldInfo(m, s.joker) ?? fail(meldProblem(m, s.joker) ?? "bad_meld"),
+      );
       const total = infos.reduce((sum, i) => sum + i.value, 0);
       // Laying the whole hand at once (one tile left to throw) finishes without the minimum.
       if (!opened && total < openNeed(s, actor) && left.length > 1) fail("open_min");
@@ -589,7 +637,8 @@ export function play(prev: KonkanState, actor: string, a: Action): KonkanState {
       if (!a.cards.length) fail("bad_meld");
       const m = s.melds.find((x) => x.id === a.meld) ?? fail("no_meld");
       const left = removeCards(hand, a.cards);
-      const info = meldInfo([...m.cards, ...a.cards], s.joker) ?? fail("bad_meld");
+      const grown = [...m.cards, ...a.cards];
+      const info = meldInfo(grown, s.joker) ?? fail(meldProblem(grown, s.joker) ?? "bad_meld");
       m.cards = info.order;
       s.hands[actor] = left;
       s.acted = true;
@@ -601,28 +650,14 @@ export function play(prev: KonkanState, actor: string, a: Action): KonkanState {
       if (!opened) fail("open_first");
       if (isWild(a.card, s.joker)) fail("bad_swap");
       const m = s.melds.find((x) => x.id === a.meld) ?? fail("no_meld");
-      const wilds = m.cards.filter((c) => isWild(c, s.joker));
-      if (!wilds.length) fail("no_joker");
-      const now = meldInfo(m.cards, s.joker);
-      // A joker in a set of four is dead: it stays for the rest of the round.
-      if (now?.kind === "set" && m.cards.length === 4) fail("dead_joker");
+      if (!m.cards.some((c) => isWild(c, s.joker))) fail("no_joker");
+      // A joker next to three real tiles of one number is dead: it stays for the rest of the round.
+      if (deadJoker(m.cards, s.joker)) fail("dead_joker");
       const left = removeCards(hand, [a.card]);
-      let done: { joker: Card; order: Card[] } | null = null;
-      for (const j of wilds) {
-        const info = meldInfo([...m.cards.filter((c) => c !== j), a.card], s.joker);
-        if (!info) continue;
-        // In a run the real tile must be exactly the one the joker stood for.
-        if (now?.kind === "run") {
-          const want = now.order.map((c) => (c === j ? a.card : c));
-          if (info.order.join() !== want.join()) continue;
-        }
-        done = { joker: j, order: info.order };
-        break;
-      }
-      if (!done) fail("bad_swap");
-      m.cards = done!.order;
-      s.hands[actor] = [...left, done!.joker];
-      s.stolen.push(done!.joker);
+      const done = jokerSwap(m.cards, a.card, s.joker) ?? fail("bad_swap");
+      m.cards = done.order;
+      s.hands[actor] = [...left, done.joker];
+      s.stolen.push(done.joker);
       s.acted = true;
       return s;
     }
@@ -705,7 +740,10 @@ export function timeoutTurn(prev: KonkanState): KonkanState {
     s.phase = "play";
   }
   const hand = s.hands[p] ?? [];
+  // The tile just drawn goes back, but never a joker while another tile can go instead.
+  const spare = (c: Card) => c !== s.took && !isWild(c, s.joker);
   let card = s.drew !== null && hand.includes(s.drew) ? s.drew : hand[hand.length - 1];
+  if (card === undefined || !spare(card)) card = [...hand].reverse().find(spare) ?? card;
   if (card === s.took) card = hand.find((c) => c !== s.took);
   if (card !== undefined) {
     s.hands[p] = removeCards(hand, [card]);

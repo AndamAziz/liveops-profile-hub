@@ -25,18 +25,21 @@ import { Link } from "@tanstack/react-router";
 import { Avatar } from "./avatar";
 import { useTileSpots } from "./dice-game";
 import { KonkanBadge } from "./konkan-level";
-import { authenticatedApi } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
 import { RACK_COLS, moveInRack, sortedRack, syncRack, type Rack } from "@/lib/konkan-rack";
+import { konkanRequest, newerKonkan } from "@/lib/konkan-sync";
 import { enterLandscape, exitLandscape, onFullscreenLeft } from "@/lib/landscape";
 import {
   ROUNDS,
   TILE_COLORS,
+  deadJoker,
   faceColour,
   faceRank,
   isSun,
   isWild,
+  jokerSwap,
   meldInfo,
+  meldProblem,
   rankOf,
   suitOf,
   suggestMelds,
@@ -69,11 +72,15 @@ const parse = (raw: unknown): KonkanAnswer => {
   return { serverTime: r.serverTime ?? new Date().toISOString(), game: r.game ?? null };
 };
 
+/** One Konkan request, read into an answer (it gives up after `ms`, see konkanRequest). */
+const konkanCall = async (body: Record<string, unknown>, ms: number, signal?: AbortSignal) =>
+  parse(await konkanRequest(body, ms, signal));
+
 export const konkanQuery = (roomId: string) =>
   queryOptions({
     queryKey: ["konkan", roomId],
-    queryFn: async () =>
-      parse(await authenticatedApi("live/interactions", { op: "konkan", roomId, action: "state" })),
+    queryFn: ({ signal }) => konkanCall({ op: "konkan", roomId, action: "state" }, 8000, signal),
+    structuralSharing: newerKonkan,
     staleTime: 1000,
     // Polling also settles turns that ran out of time; signals bring every other change at once.
     refetchInterval: (q) => {
@@ -93,13 +100,29 @@ type Move =
   | { action: "discard"; card: Card };
 
 export async function konkanMove(roomId: string, move: Move) {
-  return parse(await authenticatedApi("live/interactions", { op: "konkan", roomId, ...move }));
+  return konkanCall({ op: "konkan", roomId, ...move }, 10000);
 }
 
 /** Opens (or creates) the room's game from Room controls / My seat. */
 export const KONKAN_OPEN = "kt-konkan-open";
 /** Two taps on the same rack tile within this time throw it. */
 export const DOUBLE_TAP_MS = 380;
+/** A press on a tile, the deck or the pile that slips less than this is still a tap. */
+const TAP_SLIP = 36;
+/** Refusals that mean this phone's table was behind: it reads the table again at once. */
+const STALE = new Set([
+  "not_your_turn",
+  "already_drew",
+  "draw_first",
+  "no_game",
+  "round_over",
+  "use_taken",
+  "no_meld",
+  "not_in_hand",
+  "cannot_return",
+  "discard_empty",
+  "no_lobby",
+]);
 
 const REASONS: Record<string, string> = {
   open_min: "Your first lay down needs more points",
@@ -120,6 +143,8 @@ const REASONS: Record<string, string> = {
   discard_empty: "The pile is empty",
   not_allowed: "Action not permitted",
   cannot_rejoin: "You can come back when the next round starts",
+  joker_three: "A group of three can hold only one joker",
+  joker_place: "Two jokers need a clear place: put them between tiles",
 };
 
 /** The joker tile's mark: our own golden Kurdish sun. */
@@ -309,21 +334,31 @@ export function KonkanLayer({
     return () => clearTimeout(id);
   }, [error]);
 
+  // One move at a time (a ref, so two quick taps in the same moment never send two draws).
+  const busyRef = useRef(false);
   const run = async (move: Move) => {
-    if (busy) return false;
+    if (busyRef.current) return false;
+    busyRef.current = true;
     setBusy(true);
     setError("");
+    const key = konkanQuery(roomId).queryKey;
     try {
       const r = await konkanMove(roomId, move);
-      cache.setQueryData(konkanQuery(roomId).queryKey, r);
+      // A table read that left before this move must not bring the old table back.
+      await cache.cancelQueries({ queryKey: key });
+      cache.setQueryData(key, r);
       if (move.action === "lay") setStaged([]);
       if (["lay", "add", "swap", "discard"].includes(move.action)) setSelected([]);
       return true;
     } catch (e) {
       const m = e instanceof Error ? e.message : "";
-      setError(t(m.startsWith("reason:") ? (REASONS[m.slice(7)] ?? "Action not permitted") : m));
+      const reason = m.startsWith("reason:") ? m.slice(7) : "";
+      setError(t(reason ? (REASONS[reason] ?? "Action not permitted") : m));
+      // This phone's table was behind, or the answer got lost on the way: read it again now.
+      if (!reason || STALE.has(reason)) void cache.invalidateQueries({ queryKey: key });
       return false;
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -742,10 +777,14 @@ function Table({
    */
   const lastTap = useRef<{ card: Card; at: number } | null>(null);
   const tapTile = (c: Card) => {
-    if (dragged.current) return;
+    if (!dragged.current) chooseTile(c);
+  };
+  const chooseTile = (c: Card) => {
     const at = Date.now();
     const prev = lastTap.current;
-    if (canThrow && prev?.card === c && at - prev.at < DOUBLE_TAP_MS) {
+    // Never a joker: two quick taps on it only choose it and let it go (it is thrown on purpose
+    // with Throw or by dragging it onto the pile).
+    if (canThrow && prev?.card === c && at - prev.at < DOUBLE_TAP_MS && !isWild(c, view.joker)) {
       lastTap.current = null;
       setSelected(() => [c]);
       void run({ action: "discard", card: c });
@@ -762,7 +801,7 @@ function Table({
   const startDrag = (
     e: ReactPointerEvent<HTMLElement>,
     key: string,
-    drop: (target: Element | null) => void,
+    drop: (target: Element | null, distance: number) => void,
   ) => {
     if (e.button !== 0) return;
     const sx = e.clientX;
@@ -788,7 +827,10 @@ function Table({
       if (!moved || ev.type === "pointercancel") return;
       dragged.current = true;
       setTimeout(() => (dragged.current = false), 60);
-      drop(document.elementFromPoint(ev.clientX, ev.clientY));
+      drop(
+        document.elementFromPoint(ev.clientX, ev.clientY),
+        Math.hypot(ev.clientX - sx, ev.clientY - sy),
+      );
     };
     window.addEventListener("pointermove", move, { passive: false });
     window.addEventListener("pointerup", up);
@@ -799,19 +841,29 @@ function Table({
     return s ? Number(s.dataset["slot"]) : null;
   };
   const dragTile = (e: ReactPointerEvent<HTMLElement>, card: Card) =>
-    startDrag(e, `c${card}`, (el) => {
+    startDrag(e, `c${card}`, (el, distance) => {
       if (el?.closest("[data-drop='discard']")) {
         if (canThrow) void run({ action: "discard", card });
         return;
       }
       const to = slotOf(el);
+      // A finger that only slipped a little still taps: it chooses the tile.
+      if (distance <= TAP_SLIP && (to === null || to === rack.indexOf(card)))
+        return chooseTile(card);
       if (to !== null) setRack((r) => moveInRack(r, card, to));
     });
+  /**
+   * The deck or the pile: dropped on the rack, the tile goes to the place under the finger; a
+   * press that slipped a little (or ended back on the pile) is a tap and takes the tile. Taps
+   * that moved a few pixels used to do nothing at all ("sometimes I can't draw").
+   */
   const dragPile = (e: ReactPointerEvent<HTMLElement>, action: "draw" | "take") => {
     if (!canDraw) return;
-    startDrag(e, action, (el) => {
-      if (!el?.closest(".kt-kk-hand")) return;
-      dropAt.current = slotOf(el);
+    const pile = e.currentTarget;
+    startDrag(e, action, (el, distance) => {
+      const onRack = Boolean(el?.closest(".kt-kk-hand"));
+      if (!onRack && distance > TAP_SLIP && !(el && pile.contains(el))) return;
+      dropAt.current = onRack ? slotOf(el) : null;
       void run({ action });
     });
   };
@@ -819,6 +871,8 @@ function Table({
     drag?.key === key ? { style: { translate: `${drag.dx}px ${drag.dy}px` } } : {};
   const play = myTurn && view.phase === "play";
   const sel = selected.length ? meldInfo(selected, view.joker) : null;
+  // Two jokers that make no group say why (the Group button tells it instead of staying grey).
+  const selProblem = selected.length && !sel ? meldProblem(selected, view.joker) : null;
   const stagedValue = staged.reduce((s, m) => s + (meldInfo(m, view.joker)?.value ?? 0), 0);
   // Laying the whole hand at once (one tile left to throw) finishes without the minimum.
   const leftAfter = (view.hand?.length ?? 0) - staged.flat().length;
@@ -858,7 +912,15 @@ function Table({
     const r = suggestMelds([...hand, top], view.joker, top);
     return r.melds.length > 0 && r.value >= view.need;
   }, [hand, opened, top, view.phase, view.joker, view.need, myTurn, partnerTile]);
-  // After opening: free tiles that fit groups already on the table (never a joker).
+  // After opening: tiles that can take a joker off the table (tap the tile, then its group).
+  const steals = useMemo(() => {
+    if (!hand || !opened) return [];
+    return hand.filter(
+      (c) => !out.has(c) && view.melds.some((m) => jokerSwap(m.cards, c, view.joker) !== null),
+    );
+  }, [hand, opened, out, view.melds, view.joker]);
+  // After opening: free tiles that fit groups already on the table (never a joker, and never on
+  // a group whose joker that tile could take back instead: adding would bury the joker there).
   const adds = useMemo(() => {
     if (!hand || !opened) return [];
     const melds = view.melds.map((m) => ({ id: m.id, cards: [...m.cards] }));
@@ -866,6 +928,7 @@ function Table({
     for (const c of hand) {
       if (out.has(c) || isWild(c, view.joker)) continue;
       for (const m of melds) {
+        if (jokerSwap(m.cards, c, view.joker)) continue;
         const info = meldInfo([...m.cards, c], view.joker);
         if (!info) continue;
         m.cards = info.order;
@@ -897,19 +960,26 @@ function Table({
       );
   };
 
+  /**
+   * A chosen tile on a group of the table. The real tile a joker stands for takes that joker back
+   * (konkan.krd: put the real tile in its place and take the joker), even where the tile could
+   * also be added: adding it used to win, so nobody could ever take a joker, and a set of three
+   * then made its joker dead. Only when adding lets the player go out at once is it added.
+   */
   const tapMeld = (id: number, cards: Card[]) => {
     if (!play || !selected.length) return;
     if (!opened) return setError(t("Open first: lay down your groups"));
-    if (meldInfo([...cards, ...selected], view.joker))
-      return void run({ action: "add", meld: id, cards: selected });
-    const wild = cards.find((c) => isWild(c, view.joker));
-    if (
-      selected.length === 1 &&
-      wild !== undefined &&
-      meldInfo([...cards.filter((c) => c !== wild), selected[0]!], view.joker)
-    )
+    const grown = [...cards, ...selected];
+    const fits = meldInfo(grown, view.joker) !== null;
+    const steal = selected.length === 1 ? jokerSwap(cards, selected[0]!, view.joker) : null;
+    const goingOut = (view.hand?.length ?? 0) - selected.length <= 1;
+    if (steal && !(fits && goingOut))
       return void run({ action: "swap", meld: id, card: selected[0]! });
-    setError(t("These cards don't fit this group"));
+    if (fits) return void run({ action: "add", meld: id, cards: selected });
+    const why =
+      meldProblem(grown, view.joker) ??
+      (selected.length === 1 && deadJoker(cards, view.joker) ? "dead_joker" : null);
+    setError(t(why ? REASONS[why]! : "These cards don't fit this group"));
   };
 
   const teamOf = (id: string) => view.players.find((p) => p.id === id)?.team ?? null;
@@ -945,9 +1015,11 @@ function Table({
             ? t("Your groups are worth {n}, you need {m}. Throw one tile")
                 .replace("{n}", String(bestValue))
                 .replace("{m}", String(view.need))
-            : adds.length
-              ? t("Add your tiles to the table, then throw one tile")
-              : t("Double-tap a tile to throw it and end your turn");
+            : steals.length
+              ? t("You can take a joker: tap your matching tile, then its group")
+              : adds.length
+                ? t("Add your tiles to the table, then throw one tile")
+                : t("Double-tap a tile to throw it and end your turn");
 
   // Each side's groups lie on its own half of the table, around the deck and pile in the middle.
   const [sideA] = tableSides(view.players);
@@ -1110,9 +1182,10 @@ function Table({
                 <button
                   type="button"
                   className="kt-kk-btn"
-                  disabled={!sel}
+                  disabled={!sel && !selProblem}
                   onClick={() => {
-                    setStaged((g) => [...g, sel!.order]);
+                    if (!sel) return setError(t(REASONS[selProblem!]!));
+                    setStaged((g) => [...g, sel.order]);
                     setSelected(() => []);
                   }}
                 >
@@ -1222,7 +1295,7 @@ function WatchRack({ game, view, id }: { game: KonkanGame; view: KonkanView; id:
 const RULES = [
   "Goal: use all your tiles in groups. After 5 rounds the fewest penalty points wins.",
   "Groups: 3–4 of one number in different colours, or 3 or more numbers in a row in one colour (1-2-3 or 12-13-1).",
-  "Joker: one number below the turned-over tile, same colour. It stands for any tile; the sun tile is that tile itself.",
+  "Joker: one number below the turned-over tile, same colour. It stands for any tile; the sun tile is that tile itself. After opening, put the real tile on a group to take its joker (a joker beside three real tiles of one number stays).",
   "Each turn: take a tile from the deck or the last thrown tile, lay down or add to groups, then throw one tile.",
   "First lay down needs 81 points (61 once your partner has opened). 1 and 10–13 count 10, 2–9 their number.",
   "Four players play two teams of two. You can't take your partner's thrown tile.",

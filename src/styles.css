@@ -5332,3 +5332,8 @@ button.kt-grid-item{border:0;padding:0;width:100%;font:inherit;color:inherit;tex
   .kt-kk-icon{width:28px;height:28px}
   .kt-kk-jokerbox{padding-inline:7px}
 }
+
+/* Konkan deck and pile take every press themselves: with the panel's pan-y, a tap that slipped a
+   few pixels up or down became a scroll (pointercancel, no click), and dragging the deck down to
+   the rack always failed on phones, so "sometimes I can't draw". */
+.kt-kk-pile{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}

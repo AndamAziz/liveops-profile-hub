@@ -9,7 +9,8 @@ import type { VideoItem } from "./videos-schemas";
 export type LayerView =
   | { kind: "profile"; id: string }
   | { kind: "follows"; id: string; tab: "followed" | "followers" | "friends" }
-  | { kind: "video"; video: VideoItem };
+  | { kind: "video"; video: VideoItem; list?: VideoItem[] | undefined }
+  | { kind: "sound"; id: string };
 
 export type RoomLayerApi = {
   /** The LIVE being watched. */
@@ -33,6 +34,7 @@ export function pushView(stack: LayerView[], view: LayerView): LayerView[] {
     if (view.kind === "profile" && top.kind === "profile" && top.id === view.id) return stack;
     if (view.kind === "video" && top.kind === "video" && top.video.id === view.video.id)
       return stack;
+    if (view.kind === "sound" && top.kind === "sound" && top.id === view.id) return stack;
     if (view.kind === "follows" && top.kind === "follows" && top.id === view.id)
       return [...stack.slice(0, -1), view];
   }

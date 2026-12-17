@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { VideoItem, VideoRequest } from "./videos-schemas";
+import type { SoundCard } from "./sounds-schemas";
 import { extractHashtags, rankScore } from "./videos-schemas";
+import { videosPublicUrl } from "./storage-url";
 
 /**
  * Short-video operations. Every call runs after the caller identity was verified by the
@@ -15,7 +17,7 @@ type Row = Record<string, unknown>;
 const PAGE = 8;
 const GRID_PAGE = 24;
 const VIDEO_COLUMNS =
-  "id,author_id,video_path,thumb_path,caption,hashtags,sound_title,duration_seconds,visibility,allow_comments,likes_count,comments_count,saves_count,shares_count,views_count,created_at";
+  "id,author_id,video_path,thumb_path,caption,hashtags,sound_title,sound_id,media_kind,duration_seconds,visibility,allow_comments,likes_count,comments_count,saves_count,shares_count,views_count,created_at";
 
 class NotReady extends Error {}
 
@@ -33,14 +35,7 @@ function check<T>(r: { data: T; error: { code?: string; message: string } | null
   return r.data;
 }
 
-function publicUrl(path: string | null) {
-  if (!path) return null;
-  const base = String(process.env["SUPABASE_URL"] ?? import.meta.env["VITE_SUPABASE_URL"] ?? "");
-  return `${base.replace(/\/$/, "")}/storage/v1/object/public/videos/${path
-    .split("/")
-    .map(encodeURIComponent)
-    .join("/")}`;
-}
+const publicUrl = videosPublicUrl;
 
 async function blockedIds(db: Db, actor: string) {
   const r = check(
@@ -79,7 +74,8 @@ async function hydrate(db: Db, actor: string, rows: Row[], follows?: Set<string>
   if (rows.length === 0) return [] as VideoItem[];
   const ids = rows.map((r) => String(r["id"]));
   const authors = [...new Set(rows.map((r) => String(r["author_id"])))];
-  const [profiles, likes, saves, following] = await Promise.all([
+  const soundIds = rows.map((r) => r["sound_id"]).filter((x): x is string => typeof x === "string");
+  const [profiles, likes, saves, following, sounds] = await Promise.all([
     db
       .from("profiles")
       .select("id,display_name,username,avatar_url,level,closed_at")
@@ -93,6 +89,9 @@ async function hydrate(db: Db, actor: string, rows: Row[], follows?: Set<string>
           .select("followed_id")
           .eq("follower_id", actor)
           .in("followed_id", authors),
+    soundIds.length
+      ? import("./sounds.server").then((m) => m.soundCards(db, actor, soundIds))
+      : Promise.resolve(new Map<string, SoundCard>()),
   ]);
   const people = new Map(
     (check(profiles) as Row[]).filter((p) => !p["closed_at"]).map((p) => [String(p["id"]), p]),
@@ -132,6 +131,8 @@ async function hydrate(db: Db, actor: string, rows: Row[], follows?: Set<string>
         liked: liked.has(String(r["id"])),
         saved: saved.has(String(r["id"])),
         created_at: String(r["created_at"]),
+        sound: sounds.get(String(r["sound_id"] ?? "")) ?? null,
+        media_kind: r["media_kind"] === "photos" ? "photos" : "video",
       },
     ];
   });
@@ -309,6 +310,35 @@ async function feed(db: Db, actor: string, data: Extract<VideoRequest, { op: "fe
     ).filter((v) => visible(v, actor, follows, blocked));
     hasMore = rows.length > GRID_PAGE;
     rows = rows.slice(0, GRID_PAGE);
+  } else if (data.mode === "sound") {
+    // Posts that use a sound: the post it came from first ("Original"), then the most liked.
+    if (!data.target) return { ready: true, videos: [], hasMore: false };
+    const { soundInfo } = await import("./sounds.server");
+    const info = await soundInfo(db, actor, data.target);
+    if (!info) return { ready: true, videos: [], hasMore: false };
+    const source = info.source_video_id;
+    let q = base().eq("sound_id", data.target).in("visibility", ["public", "followers"]);
+    if (source) q = q.neq("id", source);
+    rows = (
+      check(
+        await q
+          .order("likes_count", { ascending: false })
+          .order("created_at", { ascending: false })
+          .range(data.page * GRID_PAGE, data.page * GRID_PAGE + GRID_PAGE),
+      ) as Row[]
+    ).filter((v) => visible(v, actor, follows, blocked));
+    hasMore = rows.length > GRID_PAGE;
+    rows = rows.slice(0, GRID_PAGE);
+    if (source && data.page === 0) {
+      const first = (check(await base().eq("id", source).limit(1)) as Row[]).filter((v) =>
+        visible(v, actor, follows, blocked),
+      );
+      rows = [...first, ...rows];
+    }
+  } else if (data.mode === "trending") {
+    // The Discover grid's trending videos, in the same order, so a tap swipes through them.
+    if (data.page > 0) return { ready: true, videos: [], hasMore: false };
+    return { ready: true, videos: (await trending(db, actor)).videos, hasMore: false };
   } else if (data.mode === "single") {
     if (!data.video) return { ready: true, videos: [], hasMore: false };
     rows = (check(await base().eq("id", data.video).limit(1)) as Row[]).filter((v) =>
@@ -487,7 +517,9 @@ export async function videoOperation(actor: string, data: VideoRequest) {
       if (data.op === "feed") return { ready: false, videos: [], hasMore: false };
       if (data.op === "comments") return { ready: false, comments: [], hasMore: false };
       if (data.op === "trending") return { ready: false, hashtags: [], videos: [] };
-      if (data.op === "status") return { ready: false };
+      if (data.op === "status") return { ready: false, media: false };
+      if (data.op === "sounds") return { sounds: [], hasMore: false };
+      if (data.op === "sound") return { sound: null };
       if (data.op === "creator_stats") {
         const [following, followers] = await Promise.all([
           db
@@ -516,9 +548,12 @@ export async function videoOperation(actor: string, data: VideoRequest) {
 
 async function run(db: Db, actor: string, data: VideoRequest) {
   switch (data.op) {
-    case "status":
+    case "status": {
       check(await db.from("videos").select("id").limit(1));
-      return { ready: true };
+      // `media` (additive): this server can mix sounds and make photo posts (ffmpeg installed).
+      const { mediaReady } = await import("./sounds.server");
+      return { ready: true, media: await mediaReady() };
+    }
     case "feed":
       return feed(db, actor, data);
     case "react": {
@@ -665,30 +700,69 @@ async function run(db: Db, actor: string, data: VideoRequest) {
       return { ok: true };
     }
     case "publish": {
-      if (
-        !data.videoPath.startsWith(`${actor}/`) ||
-        (data.thumbPath && !data.thumbPath.startsWith(`${actor}/`))
-      )
+      const photos = data.photos ?? [];
+      const own = (p: string | null | undefined) => !p || p.startsWith(`${actor}/`);
+      if (!data.videoPath === !photos.length) throw new Error("Choose a video or photos");
+      if (!own(data.videoPath) || !own(data.thumbPath) || !photos.every(own))
         throw new Error("Use your own uploaded video");
+      let made: {
+        videoPath: string;
+        durationSeconds: number | null;
+        width: number | null;
+        height: number | null;
+        soundId: string | null;
+        mediaKind: "video" | "photos";
+      } = {
+        videoPath: data.videoPath ?? "",
+        durationSeconds: data.durationSeconds,
+        width: data.width,
+        height: data.height,
+        soundId: null,
+        mediaKind: "video",
+      };
+      // Photos become a video and an added sound is mixed in, on this server (ffmpeg).
+      if (photos.length || data.soundId) {
+        const { publishMedia } = await import("./sounds.server");
+        made = await publishMedia(db, actor, {
+          videoPath: data.videoPath,
+          photos,
+          soundId: data.soundId,
+          soundStartMs: data.soundStartMs,
+          originalVolume: data.originalVolume,
+          soundVolume: data.soundVolume,
+        });
+      }
       const row = check(
         await db
           .from("videos")
           .insert({
             author_id: actor,
-            video_path: data.videoPath,
-            thumb_path: data.thumbPath,
+            video_path: made.videoPath,
+            thumb_path: data.thumbPath ?? photos[0] ?? null,
             caption: data.caption,
             hashtags: extractHashtags(data.caption),
-            sound_title: data.soundTitle || null,
-            duration_seconds: data.durationSeconds,
-            width: data.width,
-            height: data.height,
+            sound_title: made.soundId ? null : data.soundTitle || null,
+            sound_id: made.soundId,
+            media_kind: made.mediaKind,
+            duration_seconds: made.durationSeconds,
+            width: made.width,
+            height: made.height,
             visibility: data.visibility,
             allow_comments: data.allowComments,
           })
           .select("id")
           .single(),
       ) as Row;
+      // A post without an added sound gets its own sound, which others can use.
+      if (!made.soundId && made.mediaKind === "video") {
+        const { createOriginalSound } = await import("./sounds.server");
+        await createOriginalSound(db, {
+          id: String(row["id"]),
+          author: actor,
+          title: data.soundTitle,
+          duration: made.durationSeconds,
+        }).catch(() => {});
+      }
       return { ok: true, id: String(row["id"]) };
     }
     case "delete": {
@@ -700,12 +774,34 @@ async function run(db: Db, actor: string, data: VideoRequest) {
           .update({ deleted_at: new Date().toISOString() })
           .eq("id", data.video),
       );
+      // Its own sound stays for the other posts that use it (taken out of this post first).
+      await import("./sounds.server")
+        .then((m) =>
+          m.beforeVideoDeleted(db, data.video, (v["video_path"] as string | null) ?? null),
+        )
+        .catch(() => {});
       const paths = [v["video_path"], v["thumb_path"]].filter(Boolean).map(String);
       if (paths.length) await db.storage.from("videos").remove(paths);
       return { ok: true };
     }
     case "trending":
       return trending(db, actor);
+    case "sounds": {
+      const { soundList } = await import("./sounds.server");
+      return soundList(db, actor, data.tab, data.q ?? "", data.page);
+    }
+    case "sound": {
+      const { soundInfo } = await import("./sounds.server");
+      return { sound: await soundInfo(db, actor, data.sound) };
+    }
+    case "sound_save": {
+      const { soundSave } = await import("./sounds.server");
+      return soundSave(db, actor, data.sound, data.save);
+    }
+    case "sound_upload": {
+      const { soundUpload } = await import("./sounds.server");
+      return soundUpload(db, actor, data.path, data.title);
+    }
     case "creator_stats": {
       const blocked = await blockedIds(db, actor);
       const self = data.target === actor;

@@ -16,6 +16,7 @@ import {
   List,
   Trash2,
   Banknote,
+  Music2,
 } from "lucide-react";
 const links = [
   { key: "users", to: "/admin/users" },
@@ -26,6 +27,7 @@ const links = [
   { key: "reports", to: "/admin/reports" },
   { key: "settings", to: "/admin/settings" },
   { key: "cashouts", to: "/admin/cashouts" },
+  { key: "music", to: "/admin/music" },
   { key: "coin-packages", to: "/admin/coin-packages" },
   { key: "transactions", to: "/admin/transactions" },
   { key: "analytics", to: "/admin/analytics" },
@@ -35,6 +37,7 @@ const links = [
 ] as const;
 const extra = {
   cashouts: { title: "Cash out", icon: Banknote },
+  music: { title: "Music", icon: Music2 },
   "coin-packages": { title: "Coin packages", icon: Coins },
   transactions: { title: "Transactions", icon: List },
   analytics: { title: "Analytics", icon: ChartNoAxesCombined },

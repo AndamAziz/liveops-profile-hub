@@ -19,6 +19,12 @@ if (
   void import("./lib/push.server").then((m) => m.startPushSender()).catch(() => {});
 }
 
+// Sounds: the node server takes each post's own sound out of it in the background (ffmpeg), so
+// others can use it; it does nothing until ffmpeg is installed (deploy.sh installs it).
+if (typeof process !== "undefined" && process.env?.["KT_SMOKE"] !== "1") {
+  void import("./lib/sounds.server").then((m) => m.startSoundJobs()).catch(() => {});
+}
+
 // A restart must never wait on open connections or timers: the server's own graceful
 // shutdown gets 5s, then the process exits (systemd would otherwise wait 90s with the site down).
 if (typeof process !== "undefined" && typeof process.once === "function") {

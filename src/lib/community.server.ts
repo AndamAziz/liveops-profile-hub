@@ -586,7 +586,17 @@ async function accountMediaPaths(admin: unknown, actor: string): Promise<string[
     const list = await db.storage.from("videos").list(folder, { limit: 1000 });
     for (const f of list.data ?? []) if (f.id) paths.add(`${folder}/${f.name}`);
   }
-  return [...paths].filter((p) => p.startsWith(`${actor}/`));
+  // Their own sounds (a post's sound, songs added from the phone) go with the account.
+  const sounds = await db
+    .from("sounds")
+    .select("audio_path")
+    .eq("owner_id", actor)
+    .in("kind", ["original", "upload"])
+    .limit(5000);
+  const own = ((sounds.data ?? []) as { audio_path: string | null }[])
+    .map((x) => x.audio_path)
+    .filter((p): p is string => Boolean(p && /^sounds\/[0-9a-f-]{36}\.m4a$/.test(p)));
+  return [...[...paths].filter((p) => p.startsWith(`${actor}/`)), ...own];
 }
 
 async function removeVideoFiles(admin: unknown, paths: string[]) {

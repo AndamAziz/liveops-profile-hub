@@ -3,9 +3,12 @@ import { ArrowLeft } from "lucide-react";
 import { FeedView } from "@/components/kt/feed";
 import { UserShell } from "@/components/user-shell";
 import { directoryQuery } from "@/lib/community-queries";
+import { listArgs, videoListSearch } from "@/lib/video-list";
 import { pageHead } from "@/lib/validation";
 
 export const Route = createFileRoute("/_authenticated/video/$videoId")({
+  // Opened from a grid (a profile, a hashtag, a sound…): swipe through the rest of that list.
+  validateSearch: videoListSearch,
   loader: ({ context }) => context.queryClient.ensureQueryData(directoryQuery()),
   head: () => pageHead("Video", "Watch this video on Kurd Tik."),
   component: Page,
@@ -13,7 +16,9 @@ export const Route = createFileRoute("/_authenticated/video/$videoId")({
 
 function Page() {
   const { videoId } = Route.useParams();
+  const search = Route.useSearch();
   const router = useRouter();
+  const list = listArgs(search);
   return (
     <UserShell immersive>
       <div className="kt-feed-top">
@@ -30,7 +35,11 @@ function Page() {
         </Link>
         <span />
       </div>
-      <FeedView key={videoId} args={{ mode: "single", video: videoId }} />
+      {list ? (
+        <FeedView key={`${videoId}:${JSON.stringify(list)}`} args={list} start={videoId} />
+      ) : (
+        <FeedView key={videoId} args={{ mode: "single", video: videoId }} />
+      )}
     </UserShell>
   );
 }

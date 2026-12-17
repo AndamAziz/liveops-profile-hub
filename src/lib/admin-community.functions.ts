@@ -192,6 +192,27 @@ export const adminCommunity = createServerFn({ method: "POST" })
         settings: cashoutSettingsSchema.parse(s.data),
       };
     }
+    if (data.op === "sounds_admin" || data.op === "sound_add" || data.op === "sound_status") {
+      // Admin -> Music (service-only admin-checked functions; the media work runs with ffmpeg).
+      const m = await import("./sounds.server");
+      const sb = db as unknown as SupabaseClient;
+      if (data.op === "sound_add")
+        return m.adminSoundAdd(sb, context.userId, {
+          audioPath: data.audioPath,
+          coverPath: data.coverPath,
+          title: data.title,
+          artist: data.artist,
+          licence: data.licence,
+        });
+      if (data.op === "sound_status")
+        return m.adminSoundStatus(sb, context.userId, {
+          sound: data.sound,
+          status: data.status,
+          reason: data.reason,
+          strip: data.strip,
+        });
+      return m.adminSounds(sb, context.userId, data.q, data.kind);
+    }
     if (data.op === "coin_grant") {
       // Credits a member's wallet by username: ledger row + audit log, retry-safe by key.
       const r = await (db as unknown as SupabaseClient).rpc("admin_grant_coins", {

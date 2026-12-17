@@ -19,6 +19,7 @@ import { newWatch, watchPause, watchStep } from "@/lib/watch-time";
 import { community } from "@/lib/community.functions";
 import { compactNumber, timeAgo } from "@/lib/video-queries";
 import type { VideoItem } from "@/lib/videos-schemas";
+import { soundName } from "@/lib/sounds-schemas";
 import { useI18n } from "@/lib/i18n";
 import { Avatar } from "./avatar";
 import { useLiveHosts } from "@/lib/live-hosts";
@@ -26,6 +27,7 @@ import { ShareArrowIcon } from "./room-icons";
 import { setMuted, useMuted } from "./use-muted";
 import { LevelBadge } from "../level-badge";
 import { VerifiedTick } from "./verified";
+import { SoundLink } from "./sound-link";
 
 export function RichCaption({ text }: { text: string }) {
   const parts = text.split(/(#[\p{L}\p{N}_]{1,50}|@[a-z0-9_]{3,34})/gu);
@@ -118,6 +120,20 @@ export function VideoSlide({
   useEffect(() => {
     if (ref.current) ref.current.muted = muted;
   }, [muted]);
+
+  // The disc opens the sound's page (TikTok), so on a computer M mutes and unmutes.
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "m" && e.key !== "M") return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el?.closest("input, textarea, select, [contenteditable='true']")) return;
+      setMuted(!muted);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [active, muted]);
 
   // Progress bar without re-rendering the slide: the video's own timeupdate (about 4 a second)
   // sets it and CSS glides between them. A per-frame loop here ran the whole time a video
@@ -263,6 +279,11 @@ export function VideoSlide({
   }
   const name = video.author.display_name || video.author.username || "Kurd Tik";
   const long = video.caption.length > 90;
+  // The post's sound: a song, someone else's sound it used, or its own (named by its creator).
+  const sound = video.sound?.usable ? video.sound : null;
+  const soundLabel = video.sound
+    ? soundName(video.sound, t("Original sound"))
+    : video.sound_title || `${t("Original sound")} · ${name}`;
   return (
     <article className="kt-slide" aria-label={name}>
       <div className="kt-stage">
@@ -322,12 +343,12 @@ export function VideoSlide({
               {t(expanded ? "Less" : "More")}
             </button>
           )}
-          <div className="kt-sound">
+          <SoundLink sound={sound} className="kt-sound" label={soundLabel}>
             <Music2 size={14} />
             <span className="kt-marquee">
-              <span>{video.sound_title || `${t("Original sound")} · ${name}`}</span>
+              <span>{soundLabel}</span>
             </span>
-          </div>
+          </SoundLink>
         </div>
 
         <div className="kt-rail">
@@ -419,6 +440,19 @@ export function VideoSlide({
             >
               <VolumeX size={26} strokeWidth={2.4} />
             </button>
+          ) : sound ? (
+            // TikTok: the spinning disc opens the sound's page (its posts, Use sound).
+            <SoundLink
+              sound={sound}
+              className={`kt-disc ${active && !paused ? "is-spinning" : ""}`}
+              label={`${t("Sound")}: ${soundLabel}`}
+            >
+              {sound.cover_url ? (
+                <img className="kt-disc-cover" src={sound.cover_url} alt="" draggable={false} />
+              ) : (
+                <Avatar src={video.author.avatar_url} name={name} size={28} />
+              )}
+            </SoundLink>
           ) : (
             <button
               type="button"

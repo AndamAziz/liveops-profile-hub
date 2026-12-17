@@ -13,6 +13,15 @@ if [ "${KT_DEPLOY_FRESH:-0}" != 1 ]; then
   KT_DEPLOY_FRESH=1 exec bash "$APP_DIR/deploy/deploy.sh" "$@"
 fi
 bun install --frozen-lockfile
+# Sounds (a song added to a post or story, photo posts, using another post's sound) are mixed on
+# this server with ffmpeg. Installed once; if it cannot be installed the site still updates and
+# only the sound tools stay hidden until it is.
+if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+  echo "installing ffmpeg (sounds and photo posts)..."
+  if ! (export DEBIAN_FRONTEND=noninteractive; apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg) >/dev/null 2>&1; then
+    echo "note: ffmpeg could not be installed; sounds stay off until it is (apt-get install ffmpeg)"
+  fi
+fi
 # Build in a separate copy, so the running server keeps serving every file (gift videos,
 # pictures, the APK) until the finished build is swapped in with one rename.
 BUILD_DIR=/var/www/kurdtik-build

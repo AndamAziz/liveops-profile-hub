@@ -370,6 +370,7 @@ export function ProfileBody({ id }: { id: string }) {
         ) : (
           <VideoGrid
             items={items}
+            list={tab === "videos" ? { list: "user", target: id } : { list: tab }}
             empty={
               grid.data?.pages[0]?.ready === false
                 ? t("Short videos are not set up yet")

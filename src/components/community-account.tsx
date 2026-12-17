@@ -49,6 +49,7 @@ import {
   BadgeCheck,
   Banknote,
   Play,
+  TriangleAlert,
 } from "lucide-react";
 import { community } from "@/lib/community.functions";
 import {
@@ -66,6 +67,7 @@ import { KonkanSocial } from "./kt/konkan-level";
 import { FollowAlertsButton } from "./kt/follow-alerts";
 import { compactNumber, creatorStatsQuery, timeAgo, videoFeedQuery } from "@/lib/video-queries";
 import { pkPoints } from "@/lib/pk-notice";
+import { giftFailCount } from "@/lib/gift-failures";
 import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { avatarErrorKey, uploadAvatar } from "@/lib/avatar-upload";
@@ -848,6 +850,7 @@ const NOTIFICATION_ICONS: Record<string, ReactNode> = {
   cashout_rejected: <Banknote size={18} />,
   coin_reset_soon: <Coins size={18} />,
   coin_reset_done: <Coins size={18} />,
+  gift_failing: <TriangleAlert size={18} />,
 };
 /** "26,100 IQD · 300,000 coins" (cashout_paid, written by the server) → dinars and coins. */
 function cashPaid(body: string) {
@@ -1065,6 +1068,16 @@ export function NotificationsPage() {
                       {t("Boost")} +{pkPoints(n.body ?? "")!.boost.toLocaleString("en")} ·{" "}
                       {t("Likes")} +{pkPoints(n.body ?? "")!.likes.toLocaleString("en")} (
                       {t("score only")})
+                    </span>
+                  </span>
+                ) : n.kind === "gift_failing" ? (
+                  <span className="kt-note-main">
+                    <strong>{t("Gift sending has a problem")}</strong>
+                    <span className="is-wrap">
+                      {t("{n} gifts failed in the last 10 minutes").replace(
+                        "{n}",
+                        String(giftFailCount(n.body) ?? 1),
+                      )}
                     </span>
                   </span>
                 ) : n.kind === "host_share" && hostShare(n.body ?? "") ? (

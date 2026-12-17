@@ -1,3 +1,4 @@
+import { giftFailCount } from "./gift-failures";
 /** What a push notification says and opens, in the language its device chose (en, ckb, ar). */
 export type PushLang = "en" | "ckb" | "ar";
 export type PushRow = {
@@ -79,6 +80,16 @@ const T = {
     ckb: (n: string) => `${n} داوای گۆڕینی کۆین بە پارەی کرد`,
     ar: (n: string) => `${n} طلب تحويل العملات إلى نقود`,
   },
+  giftFail: {
+    en: () => "Gift sending has a problem",
+    ckb: () => "ناردنی گیفت کێشەی هەیە",
+    ar: () => "إرسال الهدايا فيه مشكلة",
+  },
+  giftFailBody: {
+    en: (n: string) => `${n} gifts failed in the last 10 minutes`,
+    ckb: (n: string) => `لە 10 خولەکی ڕابردوودا ${n} گیفت نەڕۆیشت`,
+    ar: (n: string) => `تعذّر إرسال ${n} هدية خلال آخر 10 دقائق`,
+  },
   cashPaid: {
     en: () => "Your cash out was paid",
     ckb: () => "پارەی کۆینەکانت درا",
@@ -157,6 +168,13 @@ export function pushMessage(row: PushRow, lang: PushLang): PushMessage | null {
         body: T.cashAsk[lang](name),
         url: "/admin/cashouts",
         tag: `n:${row.id}`,
+      };
+    case "gift_failing":
+      return {
+        title: T.giftFail[lang](),
+        body: T.giftFailBody[lang](String(giftFailCount(row.body) ?? 1)),
+        url: "/notifications",
+        tag: "gift_failing",
       };
     case "coin_reset_soon":
       return {

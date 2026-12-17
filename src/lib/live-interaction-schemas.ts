@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { STAGE_LAYOUTS } from "./stage-layout";
+import { STAGE_REACTIONS } from "./stage-reactions";
 const id = z.uuid();
 export const interactionSchema = z.discriminatedUnion("op", [
   z
@@ -99,6 +100,18 @@ export const interactionSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("viewer_ranking"), roomId: id }).strict(),
   /** The stage dice game: the host or a mic guest rolls two dice (once per round). */
   z.object({ op: z.literal("dice"), roomId: id }).strict(),
+  /** An emoji reaction from the host or a mic guest, shown small by their name (not stored). */
+  z
+    .object({
+      op: z.literal("react"),
+      roomId: id,
+      emoji: z.enum(STAGE_REACTIONS),
+      nonce: z
+        .string()
+        .regex(/^[a-z0-9]{1,24}$/i)
+        .optional(),
+    })
+    .strict(),
   /** The stage Konkan card game (host and mic guests play; everyone may read the table). */
   z
     .object({

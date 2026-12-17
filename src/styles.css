@@ -5490,3 +5490,96 @@ button.kt-grid-item{border:0;padding:0;width:100%;font:inherit;color:inherit;tex
 .kt-kk-konkan-note { margin: -4px auto 0; max-width: 100%; padding: 4px 12px; border-radius: 99px; font: 800 12.5px/1.4 system-ui, sans-serif; color: #2a1a00; background: linear-gradient(90deg, #ffd34d, #ffb21f); box-shadow: 0 2px 10px oklch(0.8 0.16 85 / .35); text-align: center; }
 /* PK: the switch by another host's name is a microphone (owner, 17 Dec): a closed one is red, so it reads as off at a glance */
 .kt-tile-label .kt-tile-sound.is-off { color: #ff5c8a; }
+/* Stage reactions (owner request, 17 Dec): the host and mic guests answer with one of our own SVG emojis, shown small by their name (a tile's name label, the host's in the room header) for 3.2s. Only shown reactions move, and only with transform/opacity. */
+.kt-se{display:block;width:100%;height:100%;overflow:visible}
+.kt-se *{transform-box:fill-box;transform-origin:center}
+.kt-react{position:absolute;z-index:4;width:var(--rs,30px);height:var(--rs,30px);pointer-events:none;animation:kt-react-life 3.2s cubic-bezier(.2,.8,.3,1) both}
+@keyframes kt-react-life{0%{opacity:0;transform:translateY(8px) scale(.25)}9%{opacity:1;transform:translateY(-3px) scale(1.2)}15%{transform:translateY(0) scale(1)}86%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-12px) scale(.86)}}
+.kt-react .kt-se-bob{animation:kt-se-bob 1s ease-in-out 3}
+@keyframes kt-se-bob{50%{transform:translateY(-6px)}}
+.kt-react .kt-se-shake{animation:kt-se-shake .32s ease-in-out 8}
+@keyframes kt-se-shake{25%{transform:rotate(-9deg)}75%{transform:rotate(9deg)}}
+.kt-react .kt-se-joy{animation:kt-se-joy .32s ease-in-out 8}
+@keyframes kt-se-joy{50%{transform:translateY(-4px) scale(1.12)}}
+.kt-react .kt-se-beat{animation:kt-se-beat .9s ease-in-out 3}
+@keyframes kt-se-beat{0%,60%,100%{transform:scale(1)}15%{transform:scale(1.16)}35%{transform:scale(1.04)}45%{transform:scale(1.1)}}
+.kt-react .kt-se-float{animation:kt-se-float 1.4s ease-out 2}
+@keyframes kt-se-float{0%{opacity:0;transform:translate(-4px,6px) scale(.5)}25%{opacity:1}100%{opacity:0;transform:translate(12px,-24px) scale(1.15)}}
+.kt-react .kt-se-shine{animation:kt-se-shine 1.1s ease-in-out .3s 2}
+@keyframes kt-se-shine{from{transform:translateX(0)}to{transform:translateX(100px)}}
+.kt-react .kt-se-droop{transform-origin:50% 80%;animation:kt-se-droop 1.5s ease-in-out 2 alternate}
+@keyframes kt-se-droop{to{transform:rotate(-7deg) translateY(2px)}}
+.kt-react .kt-se-fall{animation:kt-se-fall 1s ease-in 3}
+@keyframes kt-se-fall{0%{opacity:0;transform:translateY(-4px)}20%{opacity:1}100%{opacity:0;transform:translateY(18px)}}
+.kt-react .kt-se-stream{transform-origin:50% 0;animation:kt-se-stream .9s ease-in-out infinite}
+.kt-react .kt-se-stream.is-r{animation-delay:.3s}
+@keyframes kt-se-stream{0%,100%{transform:scaleY(.88)}50%{transform:scaleY(1.06)}}
+.kt-react .kt-se-puddle{animation:kt-se-puddle .9s ease-in-out infinite}
+@keyframes kt-se-puddle{50%{transform:scaleX(1.12)}}
+.kt-react .kt-se-shiver{animation:kt-se-shiver .12s linear 14}
+@keyframes kt-se-shiver{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+.kt-react .kt-se-puff{animation:kt-se-puff .8s ease-out 3}
+.kt-react .kt-se-puff.is-r{animation-delay:.25s}
+@keyframes kt-se-puff{0%{opacity:0;transform:scale(.4)}40%{opacity:.95}100%{opacity:0;transform:translateY(-6px) scale(1.25)}}
+.kt-react .kt-se-jump{animation:kt-se-jump .5s ease-in-out 2}
+@keyframes kt-se-jump{40%{transform:translateY(-4px) scale(1.16)}}
+.kt-react .kt-se-split{transform-origin:50% 100%}
+.kt-react .kt-se-split.is-l{animation:kt-se-split-l .5s ease-out .35s both}
+.kt-react .kt-se-split.is-r{animation:kt-se-split-r .5s ease-out .35s both}
+@keyframes kt-se-split-l{to{transform:translateX(-5px) rotate(-11deg)}}
+@keyframes kt-se-split-r{to{transform:translateX(5px) rotate(11deg)}}
+.kt-react .kt-se-spin{animation:kt-se-spin 3.2s linear both}
+@keyframes kt-se-spin{to{transform:rotate(52deg)}}
+.kt-react .kt-se-spin.is-flag{animation-name:kt-se-spin-flag}
+@keyframes kt-se-spin-flag{to{transform:rotate(140deg)}}
+.kt-react .kt-se-glow{animation:kt-se-glow 1s ease-in-out 3}
+@keyframes kt-se-glow{50%{transform:scale(1.08)}}
+.kt-react .kt-se-flicker{transform-origin:50% 100%;animation:kt-se-flicker .42s ease-in-out infinite alternate}
+@keyframes kt-se-flicker{0%{transform:scale(1,1) skewX(0)}50%{transform:scale(.96,1.06) skewX(-2deg)}100%{transform:scale(1.03,.97) skewX(2deg)}}
+.kt-react .kt-se-drop{animation:kt-se-drop .6s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes kt-se-drop{from{transform:translateY(-24px)}}
+.kt-react .kt-se-twinkle path{animation:kt-se-twinkle 1s ease-in-out 3}
+.kt-react .kt-se-twinkle .is-late{animation-delay:.5s}
+@keyframes kt-se-twinkle{0%,100%{opacity:0;transform:scale(.3)}50%{opacity:1;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.kt-react{animation-name:kt-react-fade}.kt-react .kt-se *{animation:none!important}}
+@keyframes kt-react-fade{0%,100%{opacity:0}10%,86%{opacity:1}}
+/* Where it shows: above a tile's name label (sized to the tile), by the host's picture in the header */
+.kt-tile-label .kt-react{--rs:30px;inset-inline-start:-4px;bottom:calc(100% + 2px)}
+.kt-stage-side .kt-tile-label .kt-react{--rs:26px}
+.kt-stage.is-compact .kt-tile-label .kt-react{--rs:24px}
+.kt-tile.is-host .kt-tile-label .kt-react{--rs:36px}
+.kt-room-host{position:relative}
+.kt-room-react{--rs:28px;inset-inline-start:16px;top:18px;z-index:6}
+html.kt-pip .kt-react{display:none}
+/* The picker: three rows (happy, sad, special) at the top of Room controls / My seat */
+.kt-react-pick{display:grid;gap:4px;padding:8px 6px 6px;border-radius:18px;background:oklch(1 0 0 / .05)}
+.kt-react-pick-title{margin:0 8px 2px;font-size:12px;font-weight:700;color:oklch(1 0 0 / .6)}
+.kt-react-pick-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+.kt-react-pick button{display:grid;place-items:center;height:52px;border-radius:14px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .1s,background .15s}
+.kt-react-pick button .kt-se{width:40px;height:40px}
+.kt-react-pick button:active{transform:scale(.88);background:oklch(1 0 0 / .1)}
+@media (hover:hover){.kt-react-pick button:hover{background:oklch(1 0 0 / .07)}}
+/* Small square tiles (PK team guests, roundtable, two narrow columns): the emoji sits centred above the name */
+.kt-stage.is-compact.is-team .kt-tile:not(.is-host) .kt-tile-label .kt-react,.kt-stage-side.is-round .kt-tile-label .kt-react,.kt-stage-side.is-fit.is-two .kt-tile-label .kt-react{--rs:22px;inset-inline-start:50%;margin-inline-start:-11px}
+/* Room controls / My seat, simpler (owner request, 17 Dec): reactions on top, then round tools with one word each; rare settings open a small panel under them */
+.kt-settings-list.is-simple{gap:12px}
+.kt-settings-list.is-simple .kt-tools{row-gap:14px;padding:2px 0}
+.kt-settings-list.is-simple .kt-tools+.kt-tools{padding-top:12px;border-top:1px solid oklch(1 0 0 / .07)}
+.kt-tool.is-dice>i{color:#fff;background:linear-gradient(135deg,#ff5c8a,#8b3dff);box-shadow:0 5px 14px oklch(0.6 0.22 330 / .35)}
+.kt-tool.is-konkan>i{color:#0d3b2a;background:linear-gradient(135deg,#b9ffd8,#3fd99a);box-shadow:0 5px 14px oklch(0.7 0.15 160 / .3)}
+.kt-tool.is-danger>i{color:#ff5c7a;background:rgb(254 44 85 / .14)}
+.kt-tool.is-danger>span{color:#ff7a92}
+.kt-tool-pic{position:relative;display:grid;justify-items:center;min-width:0}
+.kt-tool-pic>.kt-tool{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.kt-tool-pic>.kt-tool>i[style]{background:center/cover no-repeat;box-shadow:0 0 0 2px #fe2c55}
+.kt-tool-pic>.kt-tool:active>i{transform:scale(.94)}
+.kt-tool-pic.is-busy>.kt-tool{pointer-events:none;cursor:progress}
+.kt-tool-pic.is-busy>.kt-tool>i{opacity:.75}
+.kt-tool-x{position:absolute;top:-4px;inset-inline-end:calc(50% - 33px);width:20px;height:20px;display:grid;place-items:center;border-radius:50%;color:#fff;background:#24242c;border:1.5px solid oklch(1 0 0 / .28)}
+.kt-tools-panel{grid-column:1/-1;display:grid;gap:8px;padding:10px;border-radius:16px;background:oklch(1 0 0 / .05)}
+.kt-tools-panel input{width:100%;height:40px;padding:0 12px;border-radius:10px;background:oklch(1 0 0 / .06);border:1px solid oklch(1 0 0 / .1);font-size:13px}
+.kt-tools-panel small{font-size:12px;color:var(--muted-foreground)}
+.kt-tools-panel>div{display:flex;gap:8px}
+.kt-tools-panel>div>*{flex:1}
+.kt-settings-list.is-simple .kt-tool{align-content:start}
+.kt-stage .kt-tile .kt-tile-label>.kt-react{overflow:visible;white-space:normal;min-width:0}

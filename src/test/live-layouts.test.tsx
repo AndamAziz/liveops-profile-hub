@@ -67,6 +67,34 @@ describe("LIVE stage layouts", () => {
     }
   });
 
+  it("shows a guest's emoji reaction small on their name label, in every layout", () => {
+    const list = guests.map((g, i) =>
+      i === 2 ? { ...g, react: { emoji: "laugh" as const, key: "g3:abc" } } : g,
+    );
+    for (const layout of STAGE_LAYOUTS) {
+      const el = stage(layout, "viewer", list);
+      const bubbles = el.querySelectorAll(".kt-tile-label .kt-react");
+      expect(bubbles.length, layout).toBe(1);
+      expect(bubbles[0]!.closest(".kt-tile-label")!.textContent).toContain("Guest 3");
+      expect(bubbles[0]!.querySelector("svg.kt-se.is-laugh")).not.toBeNull();
+      document.body.innerHTML = "";
+    }
+    // A PK side's small guest squares show it on the name too.
+    const { container } = render(
+      <LiveStage
+        roomId={room}
+        host={host}
+        guests={list}
+        selfId="viewer"
+        publishing={false}
+        startCamera={false}
+        compact
+        onSelect={() => {}}
+      />,
+    );
+    expect(container.querySelectorAll(".kt-tile-label .kt-react svg.is-laugh")).toHaveLength(1);
+  });
+
   it("shows the host's picture in the middle when they fill the stage with the camera off", () => {
     const el = stage("panel", "viewer", []);
     expect(el.querySelector(".kt-tile.is-host .kt-tile-avatar")).not.toBeNull();

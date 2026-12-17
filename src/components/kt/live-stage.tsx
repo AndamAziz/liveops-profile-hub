@@ -69,6 +69,8 @@ import {
 import { cameraBitrate, cameraFps, isPhone, publishCodec } from "@/lib/device-heat";
 import { Avatar } from "./avatar";
 import { GiftArt } from "../gift-art";
+import { ReactBubble } from "./stage-reactions";
+import type { StageReaction } from "@/lib/stage-reactions";
 
 export type StageMember = {
   id: string;
@@ -83,6 +85,8 @@ export type StageMember = {
   followed?: boolean | undefined;
   /** A gift this guest just received: shown small next to their coins for a few seconds. */
   gift?: { art: string; key: string } | undefined;
+  /** An emoji this person just answered with: shown small on their name label for 3.2s. */
+  react?: { emoji: StageReaction; key: string } | undefined;
 };
 
 type Sdk = typeof import("livekit-client");
@@ -1831,6 +1835,7 @@ function StageTile({
       )}
       {showLabel && (
         <span className="kt-tile-label">
+          {member.react && <ReactBubble key={member.react.key} emoji={member.react.emoji} />}
           {sound &&
             (sound.onToggle ? (
               <button

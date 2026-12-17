@@ -192,6 +192,21 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
             if (r.error) return apiResponse({ error: "report_rejected" }, 400);
             return apiResponse({ ok: true, saved: r.data === true });
           }
+          if (d.op === "react") {
+            // An emoji from the host or a mic guest: checked, paced and broadcast, never stored.
+            const r = await (db as unknown as SupabaseClient).rpc("room_stage_react", {
+              _actor: auth.userId,
+              _room: d.roomId,
+              _emoji: d.emoji,
+              _nonce: d.nonce ?? "",
+            });
+            if (r.error)
+              return apiResponse(
+                { error: "react_rejected" },
+                r.error.code === "42501" ? 403 : r.error.code === "22023" ? 409 : 503,
+              );
+            return apiResponse(r.data);
+          }
           if (d.op === "dice") {
             // The stage dice game: the server throws two dice for a host or mic guest.
             const r = await (db as unknown as SupabaseClient).rpc("room_dice_roll", {

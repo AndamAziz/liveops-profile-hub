@@ -18,6 +18,7 @@ import {
   Plus,
   ScreenShareOff,
   Coins,
+  Coffee,
 } from "lucide-react";
 import { ScreenShareIcon } from "./room-icons";
 import { APK_URL, APP_VERSION } from "./app-badges";
@@ -427,6 +428,7 @@ export function LiveStage({
         E.LocalTrackPublished,
         E.LocalTrackUnpublished,
         E.ActiveSpeakersChanged,
+        E.ParticipantAttributesChanged,
       ])
         r.on(e, bump);
     }
@@ -604,34 +606,49 @@ export function LiveStage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [publishing, state, permissions]);
 
-  // Phones: switching to another app pauses the camera (the browser stops it anyway) but keeps
-  // the connection and the voice; coming back turns the camera on again, or reconnects at once
-  // if the phone dropped the connection meanwhile.
+  // Phones: switching to another app (or the Android app's floating window) pauses the camera
+  // (the browser stops it anyway) but keeps the connection and the voice, and marks this
+  // publisher away (participant attribute kt_away), so viewers see "LIVE paused" instead of a
+  // frozen picture; coming back turns the camera on again and clears the mark, or reconnects
+  // at once if the phone dropped the connection meanwhile. A computer's hidden tab is not away.
   useEffect(() => {
     let paused = false;
-    async function onVisibility() {
+    let hidden = false;
+    let floating = false;
+    function markAway(r: Room | null, on: boolean) {
+      const lk = sdk.current;
+      if (!r || !lk || r.state !== lk.ConnectionState.Connected) return;
+      const lp = r.localParticipant;
+      if (!lp.permissions?.canUpdateMetadata) return;
+      if ((lp.attributes?.["kt_away"] === "1") === on) return;
+      void lp.setAttributes({ kt_away: on ? "1" : "" }).catch(() => {});
+    }
+    async function apply() {
       const r = room.current;
       const lk = sdk.current;
       if (!lk) return;
       const cam = r?.localParticipant.getTrackPublication(lk.Track.Source.Camera)?.track as
         LocalVideoTrack | undefined;
-      if (document.visibilityState === "hidden") {
-        // Only phones stop the camera in the background; a computer keeps it running, and
-        // while sharing the screen the page is hidden on purpose.
-        const phone = window.matchMedia?.("(pointer: coarse)").matches ?? false;
-        if (phone && !isSharingScreen() && cam && !cam.isMuted) {
+      // Only phones stop the camera in the background; a computer keeps it running, and
+      // while sharing the screen the page is hidden on purpose.
+      const phone = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+      if ((hidden && phone && !isSharingScreen()) || floating) {
+        markAway(r, true);
+        if (!isSharingScreen() && cam && !cam.isMuted) {
           paused = true;
           await cam.mute().catch(() => {});
           bump();
         }
         return;
       }
+      if (hidden) return;
       if (!r || r.state === lk.ConnectionState.Disconnected) {
         setQuiet(true);
         setFailures(0);
         setRetry((x) => x + 1);
         return;
       }
+      markAway(r, false);
       if (paused && cam) {
         paused = false;
         if (sourceTrack(cam)?.readyState === "ended") await cam.restartTrack().catch(() => {});
@@ -639,9 +656,20 @@ export function LiveStage({
         bump();
       }
     }
-    const handler = () => void onVisibility();
-    document.addEventListener("visibilitychange", handler);
-    return () => document.removeEventListener("visibilitychange", handler);
+    const onVisibility = () => {
+      hidden = document.visibilityState === "hidden";
+      void apply();
+    };
+    const onPip = (event: Event) => {
+      floating = Boolean((event as CustomEvent<boolean>).detail);
+      void apply();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("kt-pip", onPip);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("kt-pip", onPip);
+    };
   }, []);
 
   // Retry a dropped or failed connection on its own, quickly at first (0.5s, 1s, 2s, 4s), then
@@ -1084,6 +1112,8 @@ export function LiveStage({
     return pub && !pub.isMuted && pub.track ? (pub.track as VideoTrack) : undefined;
   };
   const videoOf = (p: Participant | undefined) => trackOf(p, "camera");
+  // A publisher whose app is in the background (see the visibility effect above).
+  const awayOf = (p: Participant | undefined) => p?.attributes?.["kt_away"] === "1";
   const screenOf = (p: Participant | undefined) => trackOf(p, "screen");
   const micOn = (p: Participant | undefined) => {
     if (!p || !lk) return false;
@@ -1100,6 +1130,18 @@ export function LiveStage({
   const rest = feat ? [host, ...guests.filter((g) => g.id !== feat.id)] : guests;
   const members = compact ? [host, ...guests.slice(0, team ? 4 : 0)] : [lead, ...rest];
   const self = participant(selfId);
+  // The host gone from the media room for a few seconds (app closed by the phone, a dropped
+  // network) reads as paused too, TikTok style, until they are back or the LIVE ends.
+  const hostHere = Boolean(participant(host.id));
+  const [hostAbsent, setHostAbsent] = useState(false);
+  useEffect(() => {
+    if (host.id === selfId || state !== "connected" || hostHere) {
+      setHostAbsent(false);
+      return;
+    }
+    const timer = setTimeout(() => setHostAbsent(true), 5000);
+    return () => clearTimeout(timer);
+  }, [hostHere, state, host.id, selfId]);
   const selfCamera = Boolean(videoOf(self));
   const selfMic = micOn(self);
   const selfScreen = Boolean(screenOf(self));
@@ -1203,6 +1245,7 @@ export function LiveStage({
         screen={Boolean(screenOf(p))}
         mirror={m.id === selfId && facing === "user"}
         speaking={Boolean(p?.isSpeaking)}
+        paused={awayOf(p) || (isHost && hostAbsent)}
         micOff={m.muted || (p ? !micOn(p) : false)}
         // The host's own mic-off icon sits on their tile in tiled layouts (like the guests');
         // full-screen layouts show it as the small icon under the header instead.
@@ -1544,6 +1587,7 @@ function StageTile({
   screen,
   mirror,
   speaking,
+  paused = false,
   micOff,
   onUnmute,
   own,
@@ -1568,6 +1612,8 @@ function StageTile({
   screen: boolean;
   mirror: boolean;
   speaking: boolean;
+  /** This person's app is in the background (or the host left the media room for a moment). */
+  paused?: boolean;
   micOff: boolean;
   /** Set for your own muted guest tile: the mute badge then turns your mic back on. */
   onUnmute?: (() => void) | undefined;
@@ -1617,7 +1663,7 @@ function StageTile({
     <div
       data-member={member.id}
       data-host={index === 0 ? "" : undefined}
-      className={`kt-tile ${big ? "is-host" : ""} ${big && index > 0 ? "is-featured" : ""} ${speaking ? "is-speaking" : ""} ${video ? "has-video" : ""} ${screen ? "is-screen" : ""}`}
+      className={`kt-tile ${big ? "is-host" : ""} ${big && index > 0 ? "is-featured" : ""} ${speaking ? "is-speaking" : ""} ${video ? "has-video" : ""} ${screen ? "is-screen" : ""} ${paused ? "is-paused" : ""}`}
     >
       {video ? (
         <video
@@ -1695,6 +1741,19 @@ function StageTile({
           muted
           className={`kt-tile-pip ${mirror ? "is-mirror" : ""}`}
         />
+      )}
+      {paused && (
+        <span className={`kt-tile-paused ${index === 0 ? "is-full" : ""}`} role="status">
+          <Coffee className="kt-tile-paused-cup" strokeWidth={1.5} aria-hidden="true" />
+          {index === 0 ? (
+            <>
+              <strong>{t("LIVE paused")}</strong>
+              <small>{t("The creator will be back soon.")}</small>
+            </>
+          ) : (
+            <small>{t("Paused")}</small>
+          )}
+        </span>
       )}
       {showLabel && (
         <span className="kt-tile-label">

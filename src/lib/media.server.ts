@@ -43,7 +43,9 @@ export async function signMediaToken(
       canPublish: publish,
       canSubscribe: true,
       canPublishData: false,
-      ...(publish ? { canPublishSources: sources } : {}),
+      // Publishers mark themselves away (participant attribute kt_away) while their app is in
+      // the background, so viewers see "LIVE paused" instead of a frozen stage.
+      ...(publish ? { canPublishSources: sources, canUpdateOwnMetadata: true } : {}),
     },
   })
     .setProtectedHeader({ alg: "HS256" })
@@ -102,6 +104,7 @@ export async function updateMediaPermission(
           canSubscribe: true,
           canPublish: sources.length > 0,
           canPublishData: false,
+          canUpdateMetadata: sources.length > 0,
           canPublishSources: sources.map((s) => SOURCE_CODE[s]),
         },
       }),

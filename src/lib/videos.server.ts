@@ -295,7 +295,8 @@ async function feed(db: Db, actor: string, data: Extract<VideoRequest, { op: "fe
       ) as Row[];
       const parts = [`caption.ilike.%${term}%`, `sound_title.ilike.%${term}%`];
       if (/^[\p{L}\p{N}_]{1,60}$/u.test(tag)) parts.push(`hashtags.cs.{${tag}}`);
-      if (authors.length) parts.push(`author_id.in.(${authors.map((a) => String(a["id"])).join(",")})`);
+      if (authors.length)
+        parts.push(`author_id.in.(${authors.map((a) => String(a["id"])).join(",")})`);
       q = q.or(parts.join(","));
     }
     rows = (
@@ -558,17 +559,21 @@ async function run(db: Db, actor: string, data: VideoRequest) {
     case "view": {
       const v = await loadVideo(db, actor, data.video);
       if (String(v["author_id"]) === actor) return { ok: true };
+      // One view per person and video per 30 minutes; later reports of the same visit only raise
+      // its watched time and completion (the slide sends them when the video is left).
       const since = new Date(Date.now() - 1000 * 60 * 30).toISOString();
       const recent = check(
         await db
           .from("video_views")
-          .select("id")
+          .select("id,watched_ms,completed")
           .eq("video_id", data.video)
           .eq("viewer_id", actor)
           .gte("created_at", since)
+          .order("created_at", { ascending: false })
           .limit(1),
       ) as Row[];
-      if (!recent.length)
+      const seen = recent[0];
+      if (!seen) {
         check(
           await db.from("video_views").insert({
             video_id: data.video,
@@ -577,6 +582,17 @@ async function run(db: Db, actor: string, data: VideoRequest) {
             completed: data.completed,
           }),
         );
+      } else {
+        const ms = Math.max(Number(seen["watched_ms"] ?? 0), data.watchedMs);
+        const completed = Boolean(seen["completed"]) || data.completed;
+        if (ms !== Number(seen["watched_ms"] ?? 0) || completed !== Boolean(seen["completed"]))
+          check(
+            await db
+              .from("video_views")
+              .update({ watched_ms: ms, completed })
+              .eq("id", seen["id"] as number),
+          );
+      }
       return { ok: true };
     }
     case "comments":

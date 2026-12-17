@@ -14,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { videos } from "@/lib/videos.functions";
+import { newWatch, watchPause, watchStep } from "@/lib/watch-time";
 import { community } from "@/lib/community.functions";
 import { compactNumber, timeAgo } from "@/lib/video-queries";
 import type { VideoItem } from "@/lib/videos-schemas";
@@ -88,7 +89,11 @@ export function VideoSlide({
   const [buffering, setBuffering] = useState(false);
   const lastTap = useRef(0);
   const tapTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const viewed = useRef(false);
+  // Real watch time (src/lib/watch-time.ts): the view is counted after 2.5s of playback and its
+  // watched time and completion are sent again when the video is left or the app is hidden.
+  const watch = useRef(newWatch());
+  const viewSent = useRef<Promise<unknown> | null>(null);
+  const reported = useRef({ ms: 0, completed: false });
 
   useEffect(() => {
     const el = ref.current;
@@ -132,21 +137,49 @@ export function VideoSlide({
     };
   }, [active]);
 
-  // Count a view after 2.5 seconds of real playback.
+  // Count a view after 2.5 seconds of real playback, then keep its watched time and completion up
+  // to date. Every report waits for the one before it, so the server never sees two first views.
   useEffect(() => {
-    if (!active || viewed.current) return;
-    const timer = setTimeout(() => {
-      viewed.current = true;
-      void videos({
-        data: {
-          op: "view",
-          video: video.id,
-          watchedMs: Math.round((ref.current?.currentTime ?? 2.5) * 1000),
-          completed: false,
-        },
-      }).catch(() => {});
-    }, 2500);
-    return () => clearTimeout(timer);
+    const el = ref.current;
+    if (!active || !el) return;
+    const send = () => {
+      const w = watch.current;
+      const ms = Math.min(3_600_000, Math.round(w.ms));
+      const data = { op: "view" as const, video: video.id, watchedMs: ms, completed: w.completed };
+      reported.current = { ms, completed: w.completed };
+      const before = viewSent.current;
+      viewSent.current = (before ? before.then(() => videos({ data })) : videos({ data })).catch(
+        () => {},
+      );
+    };
+    const report = () => {
+      if (!viewSent.current) return;
+      const r = reported.current;
+      if (watch.current.completed === r.completed && watch.current.ms < r.ms + 1000) return;
+      send();
+    };
+    const onTime = () => {
+      watch.current = watchStep(watch.current, el.currentTime, el.duration);
+      if (!viewSent.current && watch.current.ms >= 2500) send();
+    };
+    const onPause = () => {
+      watch.current = watchPause(watch.current);
+    };
+    const onHide = () => {
+      if (document.visibilityState === "hidden") report();
+    };
+    watch.current = watchPause(watch.current);
+    el.addEventListener("timeupdate", onTime);
+    el.addEventListener("pause", onPause);
+    el.addEventListener("waiting", onPause);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      el.removeEventListener("timeupdate", onTime);
+      el.removeEventListener("pause", onPause);
+      el.removeEventListener("waiting", onPause);
+      document.removeEventListener("visibilitychange", onHide);
+      report();
+    };
   }, [active, video.id]);
 
   async function toggleLike(force?: boolean) {
@@ -244,16 +277,6 @@ export function VideoSlide({
           preload={active ? "auto" : near ? "metadata" : "none"}
           onWaiting={() => setBuffering(true)}
           onPlaying={() => setBuffering(false)}
-          onEnded={() => {
-            void videos({
-              data: {
-                op: "view",
-                video: video.id,
-                watchedMs: Math.round((ref.current?.duration ?? 0) * 1000),
-                completed: true,
-              },
-            }).catch(() => {});
-          }}
         />
         <div className="kt-tap-layer" onPointerUp={onTap}>
           {paused && (

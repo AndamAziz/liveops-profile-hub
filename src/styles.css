@@ -5482,3 +5482,7 @@ button.kt-grid-item{border:0;padding:0;width:100%;font:inherit;color:inherit;tex
 .admin-firebase-files > span { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted-foreground); }
 .admin-firebase-files > span.is-ok { color: var(--success); }
 .admin-firebase-files small { opacity: .75; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Safari (iPhone) measured a level badge by its gem's SVG at the default 300px width (WebKit does not carry the gem box's percentage height through aspect-ratio while measuring), so badges became 300px bars above the name and pushed LIVE comments sideways. The gem is drawn out of flow over its box, which measures at least 1.15em (never more than 76% of the pill in any context, so Chrome is unchanged), and the chat never scrolls sideways. */
+.level-badge.nb .nb-g { min-width: 1.15em; }
+.level-badge.nb .nb-g > .nb-gi { position: absolute; inset: 0; }
+.kt-room-chat { overflow-x: hidden; }

@@ -33,7 +33,7 @@ describe("levels up to 69", () => {
     for (let l = 51; l <= 69; l += 1) {
       const c = HIGH_LEVEL_COLORS[l];
       expect(c).toBeDefined();
-      seen.add(`${c![0]}${c![1]}`);
+      seen.add(`${c!.a}${c!.b}${c!.c}`);
     }
     expect(seen.size).toBe(19);
   });

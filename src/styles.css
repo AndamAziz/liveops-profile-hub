@@ -207,14 +207,6 @@ html.kt-native { --kt-safe-b: 0px; --kt-safe-t: 0px; }
 .list-pagination{border-top:1px solid var(--border);margin-top:24px;padding:15px 0;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:11px;color:var(--muted-foreground)}.list-pagination>div{display:flex;align-items:center;gap:8px}.list-pagination button{width:30px;height:30px}
 .no-results{padding:50px 20px;text-align:center;color:var(--muted-foreground);font-size:13px}.form-notice{display:flex;align-items:center;gap:7px;margin:0 0 15px}.form-error{padding:10px;border-radius:4px}
 .level-badge{display:inline-flex;align-items:center;justify-content:center;gap:3px;height:19px;min-width:34px;padding:0 6px 0 3px;border-radius:99px;font-size:10.5px;font-weight:850;font-variant-numeric:tabular-nums;flex-shrink:0;color:#fff;background:var(--lb-bg);box-shadow:inset 0 0 0 1px oklch(1 0 0 / .22),0 1px 4px -1px var(--lb-glow);text-shadow:0 1px 1px oklch(0 0 0 / .35);line-height:1;direction:ltr}
-.level-badge svg{width:13px;height:13px;fill:var(--lb-gem);stroke:oklch(1 0 0 / .85);stroke-width:1;stroke-linejoin:round;filter:drop-shadow(0 1px 1px oklch(0 0 0 / .3))}
-.level-badge .lb-facet{fill:none;stroke:oklch(1 0 0 / .7);stroke-width:.8}
-.badge-bronze{--lb-bg:linear-gradient(135deg,oklch(0.62 0.12 55),oklch(0.5 0.11 45));--lb-gem:oklch(0.8 0.12 60);--lb-glow:oklch(0.6 0.12 55)}
-.badge-silver{--lb-bg:linear-gradient(135deg,oklch(0.7 0.05 250),oklch(0.55 0.08 255));--lb-gem:oklch(0.9 0.03 240);--lb-glow:oklch(0.65 0.06 250)}
-.badge-gold{--lb-bg:linear-gradient(135deg,oklch(0.8 0.15 85),oklch(0.62 0.15 60));--lb-gem:oklch(0.95 0.1 95);--lb-glow:oklch(0.75 0.15 80)}
-.badge-diamond{--lb-bg:linear-gradient(135deg,oklch(0.72 0.14 220),oklch(0.55 0.2 265));--lb-gem:oklch(0.92 0.08 200);--lb-glow:oklch(0.65 0.17 240)}
-.badge-royal{--lb-bg:linear-gradient(135deg,oklch(0.62 0.25 330),oklch(0.5 0.25 295));--lb-gem:oklch(0.88 0.16 90);--lb-glow:oklch(0.6 0.25 320);animation:lb-shine 2.6s ease-in-out infinite}
-@keyframes lb-shine{50%{box-shadow:inset 0 0 0 1px oklch(1 0 0 / .4),0 0 10px oklch(0.7 0.25 330 / .8)}}
 .level-legend{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:25px}.level-legend>div{display:flex;align-items:center;gap:7px;color:var(--muted-foreground);font-size:10px}
 .data-table-scroll{overflow:auto}.data-table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap;font-size:12px}.data-table th{background:var(--muted);color:var(--muted-foreground);font-size:10px;font-weight:500;padding:14px 18px}.data-table td{padding:18px;border-bottom:1px solid var(--border);color:var(--muted-foreground)}.data-table tbody tr{background:var(--card)}.data-table tbody tr:hover{background:var(--muted)}.numeric{font-variant-numeric:tabular-nums;color:var(--foreground)}.user-cell{display:flex;align-items:center;gap:11px}.user-avatar{width:34px;height:34px;display:grid;place-items:center;background:var(--accent);color:var(--primary);border:1px solid var(--border);border-radius:6px;font-weight:600;flex-shrink:0}.user-name{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.user-name strong{font-size:12px;font-weight:550;color:var(--foreground);overflow-wrap:anywhere}.record-id{font-size:10px;color:var(--muted-foreground)}
 .gift-editor,.activity-dialog{width:calc(100% - 32px);max-height:90svh;overflow-y:auto;border-radius:8px;background:var(--card)}.gift-editor label{display:block;font-size:12px;color:var(--muted-foreground);margin:16px 0 7px}.editor-input{display:block;width:100%;height:38px;border:1px solid var(--input);border-radius:5px;padding:0 11px;background:var(--background);color:var(--foreground);outline:none;font-size:13px}.editor-input:focus{border-color:var(--ring)}.editor-pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}.editor-preview{border-bottom:1px solid var(--border);margin-top:-12px}.editor-preview .gift-art{height:100px}.gift-editor .editor-checkbox{display:flex;align-items:center;gap:8px;margin:20px 0}.editor-checkbox input{accent-color:var(--primary);width:15px;height:15px}.editor-footer{display:flex;justify-content:flex-end;gap:9px;border-top:1px solid var(--border);padding-top:18px;margin-top:22px}
@@ -1731,9 +1723,6 @@ body { -webkit-font-smoothing: antialiased; }
 .kt-auth-glow { background: radial-gradient(42% 38% at 22% 30%, oklch(0.6 0.22 27 / .4), transparent 70%), radial-gradient(36% 34% at 52% 22%, oklch(0.86 0.16 85 / .28), transparent 70%), radial-gradient(40% 36% at 82% 38%, oklch(0.62 0.16 150 / .3), transparent 70%); }
 
 /* Legend tier (honorary levels above 50), tier-coloured names, blue tick */
-.badge-legend { --lb-bg: linear-gradient(110deg, #c8961a 0%, #ffd24a 25%, #fff6cf 45%, #ffd24a 62%, #c8961a 82%, #ffd24a 100%); --lb-gem: #fff3b0; --lb-glow: oklch(0.85 0.17 85); background-size: 220% 100%; color: #3a2400; text-shadow: 0 1px 0 oklch(1 0 0 / .45); box-shadow: inset 0 0 0 1px oklch(1 0 0 / .5), 0 0 10px -1px oklch(0.85 0.17 85 / .9); animation: lb-legend 2.8s linear infinite; }
-.badge-legend svg { stroke: #5a3a00; fill: #fff3b0; }
-.badge-legend .lb-facet { stroke: #8a5a00; }
 @keyframes lb-legend { to { background-position: -220% 0; } }
 .kt-name-tier { font-weight: 850; }
 .kt-name-tier.is-silver { color: oklch(0.9 0.03 250); }
@@ -1746,7 +1735,7 @@ body { -webkit-font-smoothing: antialiased; }
 .kt-entrance.is-legend small { color: #ffe58a; font-weight: 800; }
 .kt-verified { display: inline-block; flex-shrink: 0; vertical-align: -2px; margin-inline-start: 3px; }
 .kt-room-msg-name .kt-verified, .kt-room-line-who .kt-verified, .kt-entrance-who .kt-verified { margin-inline-start: 0; }
-@media (prefers-reduced-motion: reduce) { .badge-legend, .kt-name-tier.is-legend { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .kt-name-tier.is-legend { animation: none; } }
 .kt-battle-open { position: absolute; inset: 0; z-index: 3; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .kt-battle-open:active { background: oklch(1 0 0 / .06); }
 .kt-go-live { background: var(--kt-grad); color: #fff; font-weight: 800; }
@@ -2266,7 +2255,6 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-li-head { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 18px; background: linear-gradient(150deg, oklch(0.26 0.06 300 / .7), oklch(0.19 0.01 285)); border: 1px solid oklch(1 0 0 / .07); }
 .kt-li-head.is-legend { background: linear-gradient(150deg, oklch(0.42 0.1 85 / .55), oklch(0.2 0.02 80)); border-color: oklch(0.85 0.17 85 / .45); }
 .kt-li-head .level-badge { height: 30px; min-width: 56px; font-size: 15px; }
-.kt-li-head .level-badge svg { width: 17px; height: 17px; }
 .kt-li-head > div { display: grid; gap: 2px; min-width: 0; }
 .kt-li-head strong { font-size: 17px; }
 .kt-li-head small { font-size: 12.5px; color: var(--muted-foreground); }
@@ -2322,7 +2310,6 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-room-msg-name .kt-name-tier { font-weight: 650; }
 .kt-room-msg-name > span:has(.kt-name) { max-width: 140px; }
 .kt-room-msg-name .level-badge { height: 15px; min-width: 27px; font-size: 9.5px; padding: 0 5px 0 2px; }
-.kt-room-msg-name .level-badge svg { width: 11px; height: 11px; }
 .kt-room-msg-name .kt-room-tag { height: 14px; padding: 0 5px; font-size: 9px; }
 .kt-room-msg-name .kt-gifter-rank, .kt-room-msg-name .kt-room-gifts { height: 14px; font-size: 9px; }
 /* TikTok-sized LIVE chat text: lighter comments, smaller system lines and welcome note */
@@ -2333,7 +2320,6 @@ button.kt-mini-mic:active { transform: scale(.9); }
 .kt-room-line { gap: 4px; padding: 3px 9px 3px 5px; font-size: 12px; font-weight: 500; }
 .kt-room-line-who b { font-weight: 650; }
 .kt-room-line .level-badge { height: 15px; min-width: 27px; font-size: 9.5px; }
-.kt-room-line .level-badge svg { width: 11px; height: 11px; }
 .kt-room-line-art .gift-art, .kt-room-line-art .gift-art svg { width: 20px; height: 20px; }
 .kt-room-tr { font-size: 10px; }
 /* LIVE background picture: shown sharp behind the host while the camera is off */
@@ -3012,32 +2998,9 @@ button.kt-pk-chip{cursor:pointer}
 .kt-entrance.is-royal-grand .kt-entrance-who .level-badge { height: 16px; }
 .kt-entrance.is-royal-grand .kt-entrance-joined { font-size: 10.5px; }
 .kt-entrance.is-royal-grand .kt-entrance-crown { top: -10px; width: 14px; height: 14px; }
-/* Level badge colours: a new colour every five levels (LevelBadge lb-s1…lb-s10), green → teal → blue → indigo → purple → pink → red → orange → gold → black with a gold rim; 51+ stays the owner's golden crown. */
-.level-badge.lb-s1 { --lb-bg: linear-gradient(135deg, #34c77b, #1a9255); --lb-gem: #c9f7dc; --lb-glow: #2bb36c; }
-.level-badge.lb-s2 { --lb-bg: linear-gradient(135deg, #1cc2b0, #0b8a86); --lb-gem: #c4f6ef; --lb-glow: #14a89c; }
-.level-badge.lb-s3 { --lb-bg: linear-gradient(135deg, #4b9bff, #1f5fe0); --lb-gem: #d4e6ff; --lb-glow: #3b82f6; }
-.level-badge.lb-s4 { --lb-bg: linear-gradient(135deg, #7c7bff, #4636d6); --lb-gem: #dedcff; --lb-glow: #6366f1; }
-.level-badge.lb-s5 { --lb-bg: linear-gradient(135deg, #b46cff, #7a22d0); --lb-gem: #ecd9ff; --lb-glow: #a855f7; }
-.level-badge.lb-s6 { --lb-bg: linear-gradient(135deg, #ff5fae, #c81a72); --lb-gem: #ffd6ea; --lb-glow: #ec4899; }
-.level-badge.lb-s7 { --lb-bg: linear-gradient(135deg, #ff5a5a, #c01c2c); --lb-gem: #ffd5d5; --lb-glow: #ef4444; animation: lb-pulse 2.8s ease-in-out infinite; }
-.level-badge.lb-s8 { --lb-bg: linear-gradient(135deg, #ff9a3c, #d9480f); --lb-gem: #ffe3c8; --lb-glow: #f97316; animation: lb-pulse 2.6s ease-in-out infinite; }
-.level-badge.lb-s9 { --lb-bg: linear-gradient(110deg, #c98a0b 0%, #f7c948 35%, #fff0b8 50%, #f7c948 65%, #c98a0b 100%); --lb-gem: #fff6d6; --lb-glow: #f5b81c; background-size: 220% 100%; color: #3a2400; text-shadow: 0 1px 0 oklch(1 0 0 / .4); animation: lb-legend 3.2s linear infinite; }
-.level-badge.lb-s9 svg { stroke: #6b4300; }
-.level-badge.lb-s10 { --lb-bg: linear-gradient(135deg, #2b2b30, #0c0c0e); --lb-gem: #ffd24a; --lb-glow: #ffcc33; color: #ffe08a; box-shadow: inset 0 0 0 1.5px #e7b53a, 0 0 9px -1px oklch(0.85 0.16 85 / .85); text-shadow: 0 0 6px oklch(0.85 0.16 85 / .6); animation: lb-black-gold 2.4s ease-in-out infinite; }
-.level-badge.lb-s10 svg { stroke: #fff3c4; filter: drop-shadow(0 0 3px #ffcc33); }
-@keyframes lb-pulse { 50% { box-shadow: inset 0 0 0 1px oklch(1 0 0 / .35), 0 0 9px -1px var(--lb-glow); } }
-@keyframes lb-black-gold { 50% { box-shadow: inset 0 0 0 1.5px #ffe08a, 0 0 14px 0 oklch(0.85 0.16 85 / .95); } }
-@media (prefers-reduced-motion: reduce) { .level-badge.lb-s7, .level-badge.lb-s8, .level-badge.lb-s9, .level-badge.lb-s10 { animation: none; } }
 .kt-li-bands .kt-li-gem { display: grid; gap: 4px; justify-items: center; flex-shrink: 0; }
 .kt-li-bands .kt-li-gem .level-badge { height: 21px; min-width: 40px; font-size: 11px; }
 .kt-li-bands li.is-legend .kt-li-gem .level-badge { height: 24px; min-width: 44px; font-size: 12px; }
-/* Levels 40–49: TikTok's shining purple (deep violet to magenta, a soft lavender rim and a moving shine). */
-.level-badge.lb-tt { --lb-bg: linear-gradient(110deg, #5b1fd1 0%, #8a3ffc 30%, #c26bff 48%, #8a3ffc 66%, #5b1fd1 100%); --lb-gem: #f1e2ff; --lb-glow: #9b4dff; background-size: 220% 100%; color: #fff; box-shadow: inset 0 0 0 1px oklch(0.88 0.1 300 / .75), 0 0 9px -1px oklch(0.65 0.25 300 / .9); text-shadow: 0 1px 1px oklch(0.25 0.15 290 / .6); animation: lb-legend 3s linear infinite; }
-.level-badge.lb-tt svg { stroke: #fff; filter: drop-shadow(0 0 3px #d9b3ff); }
-@media (prefers-reduced-motion: reduce) { .level-badge.lb-tt { animation: none; } }
-/* Levels 40–49, TikTok style: light lavender at the top running into deep violet at the bottom, with a soft moving shine. */
-.level-badge.lb-tt { --lb-bg: linear-gradient(110deg, transparent 38%, oklch(1 0 0 / .42) 50%, transparent 62%), linear-gradient(180deg, #ecdcff 0%, #c08bff 30%, #8b3dff 58%, #5a17d6 80%, #330a86 100%); background-size: 260% 100%, 100% 100%; --lb-gem: #f6ecff; --lb-glow: #8b3dff; color: #fff; box-shadow: inset 0 0 0 1px oklch(0.9 0.08 300 / .8), inset 0 -2px 3px oklch(0.2 0.15 290 / .45), 0 0 8px -1px oklch(0.6 0.25 295 / .85); text-shadow: 0 1px 1.5px #2a0870, 0 0 2px #3d0d8f; }
-.level-badge.lb-tt svg { stroke: #fff; fill: #f6ecff; filter: drop-shadow(0 1px 1px #3d0d8f); }
 /* "+" tab: video Upload / Record under the Go LIVE button */
 .kt-golive-post { display: grid; gap: 10px; border-radius: 12px; transition: background .15s; }
 .kt-golive-post.is-drag { background: oklch(0.65 0.235 12 / .1); outline: 1.5px dashed #fe2c55; outline-offset: 4px; }
@@ -3925,7 +3888,6 @@ html.kt-ios .kt-link-body input{font-size:16px}
 .kt-glv{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 10px;padding:4px 2px 10px;border:0;border-bottom:1px solid oklch(1 0 0 / .08);background:none;color:inherit;text-align:start;cursor:pointer}
 .kt-glv-face{position:relative;flex-shrink:0;display:grid;justify-items:center}
 .kt-glv-face .level-badge{position:absolute;bottom:-7px;height:15px;min-width:30px;font-size:9px;padding:0 4px}
-.kt-glv-face .level-badge svg{width:9px;height:9px}
 .kt-glv-body{flex:1;min-width:0;display:grid;gap:6px}
 .kt-glv-text{display:flex;align-items:center;gap:5px;font-size:13.5px;font-weight:650;color:oklch(0.95 0.01 285);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kt-glv-text b{font-weight:850}
@@ -3961,7 +3923,6 @@ html.kt-ios .kt-link-body input{font-size:16px}
 .kt-glp-title span{font-size:14px;font-weight:700;opacity:.85}
 .kt-glp-gems{position:absolute;inset-inline-end:16px;top:46px;display:grid;gap:8px;justify-items:end}
 .kt-glp-gems .level-badge{height:30px;min-width:60px;font-size:15px}
-.kt-glp-gems .level-badge svg{width:17px;height:17px}
 .kt-glp-progress{display:grid;gap:6px;margin-top:auto}
 .kt-glp-progress .kt-glv-bar{height:6px;background:oklch(0 0 0 / .3)}
 .kt-glp-progress .kt-glv-bar i{background:#fff}
@@ -3994,7 +3955,6 @@ html.kt-ios .kt-link-body input{font-size:16px}
 .kt-glp-title span{flex:1;min-width:0}
 .kt-glp-gems{position:static;display:flex;gap:6px;margin-inline-start:auto}
 .kt-glp-gems .level-badge{height:24px;min-width:48px;font-size:12.5px}
-.kt-glp-gems .level-badge svg{width:13px;height:13px}
 .kt-glp-sheet .kt-sheet-body,.kt-glr-sheet .kt-sheet-body{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .kt-glr{display:grid;gap:10px;margin:0;padding:0;list-style:none}
 .kt-glr li{display:flex;gap:12px;align-items:flex-start;padding:13px 14px;border-radius:16px;background:oklch(1 0 0 / .05);border:1px solid oklch(1 0 0 / .06)}
@@ -4003,8 +3963,6 @@ html.kt-ios .kt-link-body input{font-size:16px}
 .kt-glr strong{display:flex;align-items:center;gap:7px;font-size:14.5px;font-weight:800}
 .kt-glr strong small{display:grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:99px;font-size:10.5px;font-weight:800;background:oklch(1 0 0 / .12);color:oklch(1 0 0 / .8)}
 .kt-glr p{margin:0;font-size:13px;line-height:1.55;color:var(--muted-foreground)}
-/* Phones: badges in sheets stand still (their moving shine repaints every frame and made the drawer stutter) */
-@media (pointer: coarse){.kt-sheet .level-badge{animation:none!important}}
 /* Level bars fill in the badge colours of the level ahead, with TikTok's small "sent / needed" */
 .kt-glv-bar i{background:linear-gradient(90deg,var(--bar1,#fe2c55),var(--bar2,#ff5c8a));box-shadow:0 0 6px -1px var(--bar2,#ff5c8a)}
 .kt-glv-body{gap:5px}
@@ -4061,10 +4019,9 @@ html.kt-ios .kt-link-body input{font-size:16px}
 .kt-battle.is-n3 .kt-battle-side:nth-child(-n+2) > .kt-battle-wins, .kt-battle.is-n3 .kt-battle-side:nth-child(-n+2) .kt-battle-mute { top: 26px; }
 .kt-live-preview.is-n3 .kt-live-pk { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); aspect-ratio: 9 / 8; }
 .kt-live-preview.is-n3 .kt-live-pk > :first-child { grid-row: 1 / 3; }
-/* Phones stay cool: decorative loops (badge glows and shines, pulsing rings, bobbing gift art)
-   repaint every frame and add up across a long chat; they stay still on touch devices. */
+/* Phones stay cool: decorative loops (name shimmer, pulsing rings, bobbing gift art) repaint every
+   frame and add up across a long chat; they stay still on touch devices. Level badges move with transform/opacity only (Level badges v2). */
 @media (pointer: coarse) {
-  .level-badge, .level-badge::before, .level-badge::after, .level-badge *,
   .kt-name-tier, .kt-avatar-live::after, .kt-story-ring.is-live, .kt-room-pk.is-on,
   .kt-live-dot, .kt-pk-live-dot, .kt-room-gift svg, .kt-btn-live, .kt-live-glow,
   .kt-gift-grid .gift-art.is-animated svg, .kt-room-chat .gift-art.is-animated svg,
@@ -4423,15 +4380,6 @@ html.kt-land .kt-gift-sheet .kt-sheet-title{margin-top:10px}
 html.kt-land .kt-gift-sheet .kt-gift-grid{max-height:none!important}
 html.kt-land .kt-gift-sheet .kt-sheet-body{gap:10px;padding:8px 10px 10px}
 html.kt-land .kt-sheet-overlay{background:oklch(0 0 0/.25)}
-/* Levels 51–69: each its own colour (LevelBadge inline --lb-bg), a white double rim, a soft glow and a light sweep; 51–60 star, 61–69 winged diamond; 69 is a moving rainbow. */
-.level-badge.lb-hi{position:relative;overflow:hidden;box-shadow:inset 0 0 0 1.5px oklch(1 0 0 / .7),0 0 0 1px var(--lb-glow),0 0 10px -1px var(--lb-glow);text-shadow:0 1px 1px oklch(0 0 0 / .3);font-weight:900}
-.level-badge.lb-hi svg{stroke:#fff;filter:drop-shadow(0 0 2px oklch(1 0 0 / .8))}
-.level-badge.lb-hi::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,oklch(1 0 0 / .55) 50%,transparent 65%);background-size:250% 100%;background-position:120% 0;animation:lb-hi-sweep 3.2s ease-in-out infinite;pointer-events:none}
-@keyframes lb-hi-sweep{60%,100%{background-position:-120% 0}}
-.badge-supreme.lb-hi{box-shadow:inset 0 0 0 1.5px oklch(1 0 0 / .8),0 0 0 1.5px var(--lb-glow),0 0 14px 0 var(--lb-glow)}
-.level-badge.lb-69{--lb-bg:linear-gradient(110deg,#ff5fa2,#ffb86b,#ffe66b,#6bffb8,#5ec8ff,#a16bff,#ff5fa2)!important;background-size:300% 100%;animation:lb-69 4s linear infinite;box-shadow:inset 0 0 0 1.5px #fff,0 0 0 1.5px #a16bff,0 0 14px 1px #ff5fa2;text-shadow:0 1px 2px #3a0a5a,0 0 3px #3a0a5a}
-@keyframes lb-69{to{background-position:-300% 0}}
-@media (pointer:coarse),(prefers-reduced-motion:reduce){.level-badge.lb-hi::after,.level-badge.lb-69{animation:none}}
 
 /* Settings → Blue tick */
 .kt-bluetick .kt-bluetick-ico{color:#1d9bf0}
@@ -4659,8 +4607,6 @@ html.kt-land .kt-sheet-overlay{background:oklch(0 0 0/.25)}
 .kt-lvcard b{font-size:17px;font-weight:850;line-height:1.1;font-variant-numeric:tabular-nums}
 .kt-lvcard small{font-size:10.5px;font-weight:650;color:var(--muted-foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .kt-lvcard .kt-level-gem,.kt-lvcard-mark{position:absolute;top:-17px;inset-inline-start:8px;filter:drop-shadow(0 3px 5px oklch(0 0 0/.45))}
-.kt-lvcard .kt-level-gem path{stroke:oklch(1 0 0/.85);stroke-width:.7;stroke-linejoin:round}
-.kt-lvcard .kt-level-gem .lb-facet{fill:none;stroke:oklch(1 0 0/.6);stroke-width:.5}
 .kt-lvcard.is-konkan{--lv-a:#0f5a3a;--lv-b:#e9c25b}
 .kt-lvcard-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#1d7a4f,#0b3f28);border:2px solid #d9b04f}
 .kt-person .kt-person-cta.has-at{grid-template-columns:42px 1fr}
@@ -5337,3 +5283,104 @@ button.kt-grid-item{border:0;padding:0;width:100%;font:inherit;color:inherit;tex
    few pixels up or down became a scroll (pointercancel, no click), and dragging the deck down to
    the rack always failed on phones, so "sometimes I can't draw". */
 .kt-kk-pile{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+/* Level badges v2 (owner-approved sample, Dec 2026; LevelBadge .nb): a glossy pill in three tones of the level's colour (--a/--b/--c inline from badgeColors), a faceted gem sized by the pill's height (so every context size keeps working), a glint and twinkles; 51–69 and the owner's 70+ get a metallic frame with a light running round it plus star rays (51–60) or flapping wings (61–69). Motion is transform/opacity only and runs only on badges on screen ([data-on], one IntersectionObserver), so phones keep it; reduced motion stops it. */
+:where(.level-badge).nb{position:relative}
+.level-badge.nb{--a:#c6ffb0;--b:#2fd27a;--c:#0b6e5a;--gem:#e4ffe9;--glow:#2fd27a;isolation:isolate;gap:2.5px;color:#fff;background:linear-gradient(135deg,var(--a),var(--b) 48%,var(--c));box-shadow:inset 0 0 0 1px rgba(255,255,255,.4),0 0 0 .6px var(--c),0 1px 5px -1px var(--glow);text-shadow:0 1px 1.5px rgba(0,0,0,.55)}
+.nb b{position:relative;z-index:3;font-weight:inherit}
+.nb-fx{position:absolute;inset:0;z-index:1;border-radius:inherit;overflow:hidden;pointer-events:none}
+.nb-fx::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,.1) 42%,rgba(255,255,255,0) 50%,rgba(0,0,0,.22))}
+.nb-fx::after{content:"";position:absolute;z-index:3;top:-40%;bottom:-40%;left:0;width:36%;background:linear-gradient(90deg,transparent,var(--gl,rgba(255,255,255,.85)),transparent);transform:translateX(-140%) skewX(-22deg)}
+.nb-g{position:relative;z-index:2;flex:none;height:76%;aspect-ratio:1}
+.level-badge.nb .nb-g>.nb-gi{display:block;width:100%;height:100%;overflow:visible;fill:var(--gem);stroke:#fff;stroke-width:1.1;stroke-linejoin:round;filter:none}
+.nb-ds{fill:#000;stroke:#000;stroke-width:1.1;stroke-linejoin:round;opacity:.3}
+.nb-bs,.nb-hl,.nb-sh,.nb-dot{stroke:none}.nb-hl,.nb-dot{fill:#fff}.nb-sh{fill:var(--c)}.nb-ln{fill:none;stroke:#fff;stroke-width:.55}.nb-ol{fill:none}
+.nb-tw{position:absolute;z-index:2;left:60%;top:-18%;width:52%;height:52%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath fill='%23fff' d='M5 0 5.9 4.1 10 5 5.9 5.9 5 10 4.1 5.9 0 5 4.1 4.1Z'/%3E%3C/svg%3E") center/contain no-repeat;opacity:0;transform:scale(0);pointer-events:none}
+.nb-tw.t2{left:-14%;top:58%;width:38%;height:38%}
+.nb-p{position:absolute;z-index:2;bottom:-2px;width:2px;height:2px;border-radius:50%;background:var(--pc,#fff);box-shadow:0 0 2px var(--pc,#fff);opacity:0}
+.nb-p.p1{left:30%}.nb-p.p2{left:56%}.nb-p.p3{left:80%}
+.nb-st{position:absolute;z-index:2;width:1.6px;height:1.6px;border-radius:50%;background:#fff;box-shadow:0 0 2px #fff}
+.nb-st.s1{left:44%;top:22%}.nb-st.s2{left:68%;top:70%}.nb-st.s3{left:88%;top:28%}
+.nb-rb{position:absolute;top:0;bottom:0;left:0;width:300%;z-index:0}
+.nb-ring{position:absolute;inset:-1.4px;z-index:4;border-radius:inherit;padding:1.4px;overflow:hidden;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);pointer-events:none}
+.nb-ring i{position:absolute;left:50%;top:50%;width:170%;aspect-ratio:1;background:conic-gradient(from 0deg,transparent 0 55%,var(--rc,var(--a)) 80%,#fff 91%,transparent 93%);transform:translate(-50%,-50%) rotate(0)}
+.nb-orb{position:absolute;inset:-22%;z-index:3}
+.nb-orb::after{content:"";position:absolute;left:50%;top:-1px;width:3px;height:3px;margin-left:-1.5px;border-radius:50%;background:var(--ob,#fff);box-shadow:0 0 3px 1px var(--og,rgba(255,255,255,.9))}
+.nb-ray{position:absolute;inset:-46%;z-index:-1;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3CradialGradient id='g' cx='0' cy='0' r='50' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='.3' stop-color='%23fff' stop-opacity='.9'/%3E%3Cstop offset='.88' stop-color='%23fff' stop-opacity='0'/%3E%3C/radialGradient%3E%3Cpath fill='url(%23g)' d='M0 0L0 -50 5.2 -49.7ZM0 0L25 -43.3 29.4 -40.5ZM0 0L43.3 -25 45.7 -20.3ZM0 0L50 0 49.7 5.2ZM0 0L43.3 25 40.5 29.4ZM0 0L25 43.3 20.3 45.7ZM0 0L0 50 -5.2 49.7ZM0 0L-25 43.3 -29.4 40.5ZM0 0L-43.3 25 -45.7 20.3ZM0 0L-50 0 -49.7 -5.2ZM0 0L-43.3 -25 -40.5 -29.4ZM0 0L-25 -43.3 -20.3 -45.7Z'/%3E%3C/svg%3E") center/100% 100% no-repeat}
+.level-badge.nb .nb-g>.nb-wl,.level-badge.nb .nb-g>.nb-wr{position:absolute;z-index:-1;top:2%;width:58%;height:58%;overflow:visible;fill:#fff;stroke:var(--c);stroke-width:.45;stroke-linejoin:round;filter:none}
+.level-badge.nb .nb-g>.nb-wl{left:-22%;transform-origin:100% 58%}.level-badge.nb .nb-g>.nb-wr{right:-22%;transform-origin:0 58%}
+.nb-wf{fill:none;stroke-width:.35;opacity:.7}
+.nb.g-rho{--gd:4.6s}.nb.g-kite{--gd:4.4s}.nb.g-bri{--gd:4s}.nb.g-hex{--gd:3.8s}.nb.g-star,.nb.g-wing,.nb.g-crown{--gd:3.4s}
+.nb.g-star .nb-gi{transform-origin:50% 51%}
+.level-badge.nb.g-star,.level-badge.nb.g-wing,.level-badge.nb.g-crown{border:1.4px solid transparent;background:linear-gradient(135deg,var(--a),var(--b) 48%,var(--c)) padding-box,linear-gradient(140deg,#fff 0%,var(--a) 22%,var(--c) 52%,var(--a) 78%,#fff 100%) border-box;box-shadow:0 0 0 .6px rgba(0,0,0,.45),0 0 10px -1px var(--glow)}
+.nb.g-star .nb-g,.nb.g-wing .nb-g,.nb.g-crown .nb-g{height:98%}
+.nb.g-star b,.nb.g-wing b{text-shadow:0 1px 1.5px rgba(0,0,0,.6),0 0 6px var(--glow)}
+.nb.g-wing::before,.nb.g-crown::before{content:"";position:absolute;inset:-1.4px;z-index:-1;border-radius:inherit;box-shadow:0 0 0 1.5px var(--glow),0 0 9px 1px var(--glow);opacity:0;pointer-events:none}
+.nb.d1{--d:.6s}.nb.d2{--d:1.2s}.nb.d3{--d:1.8s}.nb.d4{--d:2.4s}
+.nb.k8{--pc:#ffe08a}
+.level-badge.nb.k9{--ob:#fff3b0;--og:rgba(255,210,74,.95);box-shadow:inset 0 0 0 1px rgba(255,255,255,.7),0 0 0 .6px var(--c),0 0 8px -1px var(--glow)}
+.level-badge.nb.k10{--gl:rgba(255,226,140,.9);--ob:#fff3b0;--og:rgba(255,204,51,.95);--rc:#ffd24a;box-shadow:inset 0 0 0 1.5px #e7b53a,0 0 0 .6px #000,0 0 9px -1px rgba(255,204,51,.85)}
+.level-badge.nb.k10 .nb-g>.nb-gi{stroke:#fff3c4}
+.nb.k10 b{text-shadow:0 0 6px rgba(255,204,51,.7),0 1px 1px #000}
+.nb.k10 .nb-ring{inset:0;padding:1.5px}
+.nb.m59 b,.nb.m60 b,.nb.m63 b,.nb.m64 b{text-shadow:0 1px 0 rgba(255,255,255,.6)}
+.nb.m63{--rc:#7cc0ff}.nb.m63 .nb-st{background:#5fa6db;box-shadow:0 0 2px #fff}
+.nb.m64{--gl:#fff;--rc:#aab2c8}
+.level-badge.nb.m63 .nb-g>.nb-wl,.level-badge.nb.m63 .nb-g>.nb-wr,.level-badge.nb.m64 .nb-g>.nb-wl,.level-badge.nb.m64 .nb-g>.nb-wr{stroke:#7d8fb3}
+.level-badge.nb.m69{--rc:#fff;background:#a16bff padding-box,linear-gradient(140deg,#fff,#ffb86b 25%,#6bffb8 50%,#5ec8ff 75%,#fff) border-box;box-shadow:0 0 0 .6px rgba(0,0,0,.45),0 0 12px 0 #ff5fa2}
+.nb.m69 b{text-shadow:0 1px 2px #3a0a5a,0 0 3px #3a0a5a}
+.nb.m69::before{box-shadow:0 0 0 1.5px #fff,0 0 8px 2px #ff5fa2,0 0 14px 2px #5ec8ff}
+.nb.m69 .p1{--pc:#ffe66b}.nb.m69 .p2{--pc:#6bffb8}.nb.m69 .p3{--pc:#5ec8ff}
+.nb.m69 .nb-rb{background:linear-gradient(90deg,#ff5fa2,#ffb86b,#ffe66b,#6bffb8,#5ec8ff,#a16bff,#ff5fa2,#ffb86b,#ffe66b,#6bffb8,#5ec8ff,#a16bff,#ff5fa2)}
+.level-badge.nb.m69 .nb-g>.nb-wl,.level-badge.nb.m69 .nb-g>.nb-wr{stroke:#a16bff}
+.nb.m70{--pc:#fff3b0;--rc:#fff}
+.nb.m70 .nb-rb{background:linear-gradient(90deg,#c8961a,#ffd24a,#fff6cf,#ffd24a,#c8961a,#ffd24a,#fff6cf,#ffd24a,#c8961a)}
+.level-badge.nb.m70 .nb-g>.nb-gi{stroke:#6b4300}
+.nb.m70 b{text-shadow:0 1px 0 rgba(255,255,255,.55)}
+@media (prefers-reduced-motion:no-preference){
+.nb[data-on] .nb-fx::after{animation:nb-glint var(--gd,5s) ease-in-out var(--d,0s) infinite}
+.nb[data-on] .nb-tw{animation:nb-tw 3.4s ease-in-out var(--d,0s) infinite}
+.nb[data-on] .nb-tw.t2{animation-delay:calc(var(--d,0s) + 1.6s)}
+.nb[data-on] .nb-p{animation:nb-rise 2.2s ease-out infinite}
+.nb[data-on] .nb-p.p2{animation-delay:.75s}.nb[data-on] .nb-p.p3{animation-delay:1.5s}
+.nb[data-on] .nb-st{animation:nb-blink 1.9s ease-in-out infinite}
+.nb[data-on] .nb-st.s2{animation-delay:.6s}.nb[data-on] .nb-st.s3{animation-delay:1.2s}
+.nb[data-on] .nb-rb{animation:nb-flow 5s linear infinite}
+.nb[data-on].m70 .nb-rb{animation-duration:3.2s}
+.nb[data-on] .nb-ring i{animation:nb-ring 2.8s linear var(--d,0s) infinite}
+.nb[data-on] .nb-orb{animation:nb-spin 2.8s linear infinite}
+.nb[data-on] .nb-ray{animation:nb-spin 8s linear infinite}
+.nb[data-on].g-tri .nb-gi{animation:nb-bob 2.4s ease-in-out infinite}
+.nb[data-on].g-rho .nb-gi{animation:nb-flip 4s ease-in-out var(--d,0s) infinite}
+.nb[data-on].g-kite .nb-gi{animation:nb-breath 2.6s ease-in-out infinite}
+.nb[data-on].g-bri .nb-gi{animation:nb-beat 2.8s ease-in-out infinite}
+.nb[data-on].g-hex .nb-gi{animation:nb-breath 3.2s ease-in-out infinite}
+.nb[data-on].g-star .nb-gi{animation:nb-pop 3.2s ease-in-out var(--d,0s) infinite}
+.nb[data-on].g-wing .nb-gi{animation:nb-bob 1.4s ease-in-out infinite}
+.nb[data-on].g-crown .nb-gi{animation:nb-bob 2.2s ease-in-out infinite}
+.nb[data-on] .nb-wl{animation:nb-flapl 1.4s ease-in-out infinite}
+.nb[data-on] .nb-wr{animation:nb-flapr 1.4s ease-in-out infinite}
+.nb[data-on].g-wing::before,.nb[data-on].g-crown::before{animation:nb-aura 2.6s ease-out infinite}
+.kt-lvcard .kt-level-gem{animation:nb-float 3.2s ease-in-out infinite}
+}
+@keyframes nb-glint{0%{transform:translateX(-140%) skewX(-22deg)}38%,100%{transform:translateX(330%) skewX(-22deg)}}
+@keyframes nb-tw{0%,52%,100%{transform:scale(0) rotate(0);opacity:0}62%{transform:scale(1) rotate(45deg);opacity:1}76%{transform:scale(0) rotate(90deg);opacity:0}}
+@keyframes nb-bob{50%{transform:translateY(-1px)}}
+@keyframes nb-float{50%{transform:translateY(-2px)}}
+@keyframes nb-flip{0%,62%{transform:perspective(40px) rotateY(0)}100%{transform:perspective(40px) rotateY(360deg)}}
+@keyframes nb-breath{50%{transform:scale(1.15)}}
+@keyframes nb-beat{0%,58%,100%{transform:scale(1)}66%{transform:scale(1.22)}74%{transform:scale(.97)}82%{transform:scale(1.13)}90%{transform:scale(1)}}
+@keyframes nb-spin{to{transform:rotate(360deg)}}
+@keyframes nb-pop{0%,70%{transform:rotate(0) scale(1)}82%{transform:rotate(40deg) scale(1.2)}100%{transform:rotate(72deg) scale(1)}}
+@keyframes nb-ring{to{transform:translate(-50%,-50%) rotate(360deg)}}
+@keyframes nb-rise{0%{transform:translateY(0) scale(.5);opacity:0}25%{opacity:1}100%{transform:translateY(-19px) scale(1.1);opacity:0}}
+@keyframes nb-blink{0%,100%{opacity:.15;transform:scale(.6)}50%{opacity:1;transform:scale(1.25)}}
+@keyframes nb-flapl{0%,100%{transform:rotate(14deg) scaleY(.82)}50%{transform:rotate(-12deg) scaleY(1.05)}}
+@keyframes nb-flapr{0%,100%{transform:rotate(-14deg) scaleY(.82)}50%{transform:rotate(12deg) scaleY(1.05)}}
+@keyframes nb-aura{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.14,1.45);opacity:0}}
+@keyframes nb-flow{to{transform:translateX(-50%)}}
+/* The big gem on the person card's level card (LevelGem): the same gems in the level's three tones, floating gently. */
+.kt-level-gem{overflow:visible}
+.kt-level-gem .nb-ds{display:none}
+.kt-level-gem .nb-ol{stroke:rgba(255,255,255,.85);stroke-width:.7;stroke-linejoin:round}
+.kt-level-gem .nb-ln{stroke-width:.4}
+.kt-lg-wing{fill:#fff;stroke:var(--c);stroke-width:.4;stroke-linejoin:round}

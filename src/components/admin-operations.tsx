@@ -12,6 +12,7 @@ import { Switch } from "./ui/switch";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "./ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
 import { AdminHeading, ListToolbar, Pagination } from "./admin-list";
+import { DailyPanel, dailySchema } from "./admin-daily";
 import type { ListInput } from "@/lib/phase2-schemas";
 export type AdminOperation =
   "reports" | "audit" | "ledger" | "packages" | "analytics" | "integrations" | "deletions";
@@ -71,6 +72,7 @@ export function AdminOperations({
   const metrics = "metrics" in data ? z.record(z.string(), z.unknown()).parse(data.metrics) : null;
   const integrations = "integrations" in data ? data.integrations : null;
   const revenue = revenueSchema.safeParse("revenue" in data ? data.revenue : null).data ?? null;
+  const daily = dailySchema.safeParse("daily" in data ? data.daily : null).data ?? null;
   const columns =
     op === "reports"
       ? ["reason", "reported_user_id", "status", "created_at"]
@@ -105,6 +107,7 @@ export function AdminOperations({
           {error}
         </p>
       )}
+      {daily && <DailyPanel daily={daily} />}
       {metrics ? (
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-6 border-y border-border py-7">
           {Object.entries(metrics)

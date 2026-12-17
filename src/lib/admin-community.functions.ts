@@ -14,13 +14,19 @@ export const adminCommunity = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     if (data.op === "analytics") {
-      const [r, revenue] = await Promise.all([
+      const [r, revenue, daily] = await Promise.all([
         db.rpc("admin_community_metrics", { _actor: context.userId }),
         // The app's share of every gift (service-only, admin-checked; rate from gift_fee_rates).
         db.rpc("app_revenue_report" as never, { _actor: context.userId, _days: 30 } as never),
+        // Morning numbers (service-only, admin-checked; Baghdad days, deploy/admin/daily-report.sql).
+        db.rpc("admin_daily_report" as never, { _actor: context.userId, _days: 14 } as never),
       ]);
       if (r.error) throw new Error("Unable to load metrics");
-      return { metrics: r.data, revenue: revenue.error ? null : (revenue.data as Json) };
+      return {
+        metrics: r.data,
+        revenue: revenue.error ? null : (revenue.data as Json),
+        daily: daily.error ? null : (daily.data as Json),
+      };
     }
     if (data.op === "integrations")
       return {

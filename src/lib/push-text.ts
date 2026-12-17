@@ -105,6 +105,11 @@ const T = {
     ckb: () => "کۆینی تاقیکردنەوە 23ی کانوونی یەکەم کۆتایی دێت",
     ar: () => "تنتهي عملات التجربة في 23 ديسمبر",
   },
+  resetTonightTitle: {
+    en: () => "Test coins end tonight at 12 (Erbil time)",
+    ckb: () => "کۆینی تاقیکردنەوە ئەمشەو کاتژمێر 12ی شەو کۆتایی دێت (کاتی هەولێر)",
+    ar: () => "تنتهي عملات التجربة الليلة الساعة 12 (بتوقيت أربيل)",
+  },
   resetSoon: {
     en: () =>
       "Every wallet goes back to 10,000 coins, and everyone here now gets the Founder badge.",
@@ -178,7 +183,7 @@ export function pushMessage(row: PushRow, lang: PushLang): PushMessage | null {
       };
     case "coin_reset_soon":
       return {
-        title: T.resetSoonTitle[lang](),
+        title: (row.body === "last_day" ? T.resetTonightTitle : T.resetSoonTitle)[lang](),
         body: T.resetSoon[lang](),
         url: "/wallet",
         tag: "coin_reset",

@@ -1028,7 +1028,9 @@ export function NotificationsPage() {
                 ) : n.kind === "coin_reset_soon" ? (
                   <span className="kt-note-main">
                     <strong>
-                      {t("Test coins end on {date}").replace("{date}", coinResetDay(locale))}
+                      {n.body === "last_day"
+                        ? t("Test coins end tonight at 12 (Erbil time)")
+                        : t("Test coins end on {date}").replace("{date}", coinResetDay(locale))}
                     </strong>
                     <span className="is-wrap">
                       {t(

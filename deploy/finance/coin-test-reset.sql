@@ -92,3 +92,30 @@ END $function$;
 -- The reset is due 23 Dec 2026 00:00 Baghdad time (21:00 UTC on the 22nd); move it by updating run_at.
 INSERT INTO public.coin_resets(run_at, starter) VALUES ('2026-12-22 21:00:00+00', 10000);
 SELECT cron.schedule('kt-coin-reset', '*/5 * * * *', 'SELECT public.run_coin_reset()');
+
+-- Last-day reminder (migration coin_reset_last_day): at 19:00 Baghdad on 22 Dec (16:00 UTC), five
+-- hours before the reset, every open account gets a second `coin_reset_soon` notice with body
+-- 'last_day' ("Test coins end tonight at 12 (Erbil time)"; push and Inbox read the body). It runs
+-- once: it sends nothing outside the 8 hours before run_at or when already sent, and unschedules
+-- its own job.
+CREATE OR REPLACE FUNCTION public.coin_reset_last_day()
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE r record; n integer := 0;
+BEGIN
+  SELECT * INTO r FROM public.coin_resets WHERE done_at IS NULL ORDER BY run_at LIMIT 1;
+  IF r.id IS NOT NULL AND now() >= r.run_at - interval '8 hours' AND now() < r.run_at
+     AND NOT EXISTS (SELECT 1 FROM public.notifications WHERE kind = 'coin_reset_soon' AND body = 'last_day'
+                     AND created_at > r.run_at - interval '1 day') THEN
+    INSERT INTO public.notifications(user_id, kind, title, body)
+    SELECT p.id, 'coin_reset_soon', 'Test coins end tonight', 'last_day'
+    FROM public.profiles p WHERE p.closed_at IS NULL;
+    GET DIAGNOSTICS n = ROW_COUNT;
+  END IF;
+  IF r.id IS NULL OR now() >= r.run_at - interval '8 hours' THEN
+    BEGIN PERFORM cron.unschedule('kt-coin-last-day'); EXCEPTION WHEN OTHERS THEN NULL; END;
+  END IF;
+  RETURN n;
+END $$;
+REVOKE ALL ON FUNCTION public.coin_reset_last_day() FROM public, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.coin_reset_last_day() TO service_role;
+SELECT cron.schedule('kt-coin-last-day', '0 16 22 12 *', 'SELECT public.coin_reset_last_day()');

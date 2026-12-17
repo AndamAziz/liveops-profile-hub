@@ -46,6 +46,11 @@ describe("end of the free test coins", () => {
     const soon = pushMessage({ ...row, kind: "coin_reset_soon", body: "" }, "ckb")!;
     expect(soon.title).toContain("کانوونی یەکەم");
     expect(soon.url).toBe("/wallet");
+    const tonight = pushMessage({ ...row, kind: "coin_reset_soon", body: "last_day" }, "ckb")!;
+    expect(tonight.title).toContain("ئەمشەو");
+    expect(pushMessage({ ...row, kind: "coin_reset_soon", body: "last_day" }, "en")!.title).toBe(
+      "Test coins end tonight at 12 (Erbil time)",
+    );
     const done = pushMessage(
       { ...row, kind: "coin_reset_done", body: "+10,000 coins · balance 10,000" },
       "en",

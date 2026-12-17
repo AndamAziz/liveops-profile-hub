@@ -7,6 +7,10 @@ const words: Record<string, [string, string]> = {
     "مؤسس: هنا منذ أيام تجربة كورد تيك",
   ],
   "Test coins end on {date}": ["کۆینی تاقیکردنەوە {date} کۆتایی دێت", "تنتهي عملات التجربة في {date}"],
+  "Test coins end tonight at 12 (Erbil time)": [
+    "کۆینی تاقیکردنەوە ئەمشەو کاتژمێر 12ی شەو کۆتایی دێت (کاتی هەولێر)",
+    "تنتهي عملات التجربة الليلة الساعة 12 (بتوقيت أربيل)",
+  ],
   "{n} days left": ["{n} ڕۆژی ماوە", "باقي {n} أيام"],
   "On that day every wallet goes back to {n} coins. Everyone here now gets the Founder badge.":
     [

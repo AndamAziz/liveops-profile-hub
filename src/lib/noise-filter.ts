@@ -45,16 +45,21 @@ export function noiseFilterState() {
 }
 
 /**
- * Whether this device can run the filter: every device with AudioWorklet, phones included (the
- * owner asked for clean sound on phones too). Phones once had it switched off because a busy
- * Android phone starved the audio worklet and sent silence; now every running filter is
- * watched (FilterWatch) and handed back to the plain microphone within about 1.5s when its
- * audio stops, stalls or goes silent, and a device that fails three times keeps the plain
- * microphone for ten minutes.
+ * Whether this device can run the filter: computers and Android (the owner asked for clean
+ * sound on phones too). Android once had it switched off because a busy phone starved the
+ * audio worklet and sent silence; now every running filter is watched (FilterWatch) and handed
+ * back to the plain microphone within about 1.5s when its audio stops, stalls or goes silent,
+ * and a device that fails three times keeps the plain microphone for ten minutes.
+ * iPhone/iPad never run it: with a Web Audio graph on the microphone, Apple's own echo
+ * cancellation stopped working and an iPhone guest sent the host's voice back as an echo
+ * (Dec 2026); Apple's voice processing already removes background noise there.
  */
 export function noiseFilterSupported(
-  _ua = typeof navigator === "undefined" ? "" : navigator.userAgent,
+  ua = typeof navigator === "undefined" ? "" : navigator.userAgent,
 ) {
+  if (/iPhone|iPad|iPod/.test(ua)) return false;
+  if (/Macintosh/.test(ua) && typeof navigator !== "undefined" && navigator.maxTouchPoints > 1)
+    return false;
   return typeof AudioWorkletNode !== "undefined";
 }
 

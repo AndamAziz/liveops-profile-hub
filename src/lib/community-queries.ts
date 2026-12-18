@@ -6,6 +6,7 @@ import { directorySchema } from "./community-schemas";
 import { z } from "zod";
 import { STAGE_LAYOUTS } from "./stage-layout";
 import { profileLinksSchema } from "./profile-links";
+import { noteServerDate } from "./clock-skew";
 export const directoryQuery = (
   q = "",
   feed: "recommended" | "popular" | "following" | "pk" | "followers" | "followed" = "recommended",
@@ -168,6 +169,8 @@ export async function authenticatedApi(
     if (e instanceof Error && e.name === "AbortError") throw e;
     throw new Error(OFFLINE_MESSAGE, { cause: e });
   }
+  // Our server's clock: corrects the stored sign-in expiry on phones whose clock is wrong.
+  noteServerDate(r.headers.get("date"));
   // A proxy page (deploy restart, gateway timeout) is not JSON: treat it like a busy moment.
   const data: unknown = await r.json().catch(() => null);
   if (data === null && r.ok) throw new Error(BUSY_MESSAGE);

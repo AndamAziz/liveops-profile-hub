@@ -21,6 +21,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { APP_LOGIN_INTERCEPT } from "@/lib/app-login";
 import { screenshotAllowed, useSecureScreen } from "@/lib/secure-screen";
 import { registerServiceWorker } from "@/lib/push";
+import { onSessionSaved } from "@/lib/clock-skew";
 
 const NATIVE_SHELL_CLASS =
   "(function(){var c=document.documentElement.classList,n=navigator;if(window.KurdTikNative||/KurdTikAndroid\\//.test(n.userAgent))c.add('kt-native');if(/KurdTikPlay\\b/.test(n.userAgent))c.add('kt-play');if(/iP(hone|ad|od)/.test(n.userAgent)||(n.platform==='MacIntel'&&n.maxTouchPoints>1))c.add('kt-ios');if(n.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))c.add('kt-standalone')})()";
@@ -240,6 +241,8 @@ function RootComponent() {
   }, []);
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      // A phone with a wrong clock: keep the stored expiry in its own terms (src/lib/clock-skew.ts).
+      onSessionSaved(event, session?.access_token ?? null);
       if (event === "PASSWORD_RECOVERY") {
         sessionStorage.setItem("kurd-tik-recovery-at", String(Date.now()));
         return;

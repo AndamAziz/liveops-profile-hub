@@ -80,3 +80,17 @@ export function likesSignal(payload: unknown) {
   const r = likesSignalSchema.safeParse(payload);
   return r.success ? r.data : null;
 }
+
+/** `mod_action` signal: a moderation notice, the same row the event pull returns later. */
+export function modSignal(payload: unknown) {
+  if (!payload || typeof payload !== "object") return null;
+  const p = payload as Record<string, unknown>;
+  const id = Number(p["liveEventId"]);
+  if (!Number.isSafeInteger(id) || typeof p["kind"] !== "string") return null;
+  return {
+    id,
+    event_type: "mod_action",
+    created_at: typeof p["createdAt"] === "string" ? p["createdAt"] : new Date().toISOString(),
+    payload: p,
+  };
+}

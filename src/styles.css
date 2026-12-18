@@ -5769,3 +5769,25 @@ a.kt-sound,button.kt-sound{color:inherit;text-align:start;padding:0;background:n
 .kt-pk-req.is-wait>.spinner{flex-shrink:0;color:#ff5c8a}
 .kt-pk-req.is-wait .kt-pk-req-text small{font-size:12.5px;color:#fff}
 .kt-pk-req:not(.is-wait) .kt-pk-req-text small{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:11px;line-height:1.15}
+/* Moderation notices (owner, 18 Dec 2026): who did what to whom, 3s at the top of the LIVE over the title row,
+   then a quiet chat line. Red removes someone, amber mutes, green undoes, blue is the Kurd Tik team. */
+.kt-mod-notice{--mn:#ffb020;position:absolute;z-index:12;top:56px;left:50%;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 20px);min-height:38px;padding:4px 14px 4px 4px;border-radius:99px;color:#fff;background:linear-gradient(90deg,color-mix(in oklab,var(--mn) 30%,transparent),rgb(14 10 18/.9) 70%),rgb(14 10 18/.88);border:1px solid color-mix(in oklab,var(--mn) 55%,transparent);box-shadow:0 6px 20px rgb(0 0 0/.4);font-size:12.5px;line-height:1.25;pointer-events:none;transform:translateX(-50%);animation:kt-mod-in 3s ease both}
+.kt-mod-notice.is-red{--mn:#ff3b5c}
+.kt-mod-notice.is-green{--mn:#22c55e}
+.kt-mod-notice.is-staff{--mn:#3a8dff}
+.kt-mod-notice-face{position:relative;flex-shrink:0;display:flex}
+.kt-mod-notice-face>.kt-avatar{box-shadow:0 0 0 2px var(--mn)}
+.kt-mod-notice-staff{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#3a8dff,#1c4fd6);box-shadow:0 0 0 2px rgb(255 255 255/.85)}
+.kt-mod-notice-face>i{position:absolute;right:-4px;bottom:-3px;display:grid;place-items:center;width:16px;height:16px;border-radius:50%;color:#fff;background:var(--mn);border:1.5px solid #120c16}
+.kt-mod-notice-text{min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;text-shadow:0 1px 2px rgb(0 0 0/.5)}
+.kt-mod-notice-text b{font-weight:800}
+.kt-mod-notice-text .kt-mod-whom{color:color-mix(in oklab,var(--mn) 55%,#fff)}
+@keyframes kt-mod-in{0%{opacity:0;transform:translate(-50%,-10px) scale(.96)}9%{opacity:1;transform:translate(-50%,0) scale(1)}88%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-6px)}}
+@media (prefers-reduced-motion:reduce){.kt-mod-notice{animation:none}}
+.kt-room-line.is-mod .kt-room-line-text b{font-weight:750;color:#fff}
+.kt-room-line.is-mod.is-red .kt-room-line-ico,.kt-room-line.is-mod.is-red .kt-room-line-ico svg{color:#ff5c7a}
+.kt-room-line.is-mod.is-amber .kt-room-line-ico,.kt-room-line.is-mod.is-amber .kt-room-line-ico svg{color:#ffb020}
+.kt-room-line.is-mod.is-green .kt-room-line-ico,.kt-room-line.is-mod.is-green .kt-room-line-ico svg{color:#22c55e}
+.kt-room-line.is-mod.is-staff .kt-room-line-ico,.kt-room-line.is-mod.is-staff .kt-room-line-ico svg{color:#5aa2ff}
+.kt-room.is-typing .kt-mod-notice{display:none}
+html.kt-pip .kt-mod-notice{display:none!important}

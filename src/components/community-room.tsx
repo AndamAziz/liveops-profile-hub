@@ -109,6 +109,14 @@ import {
 } from "./kt/gifter-level";
 import { levelForCoins } from "@/lib/levels";
 import { useI18n } from "@/lib/i18n";
+import {
+  MOD_NOTICE_LATE_MS,
+  MOD_NOTICE_MS,
+  modNotice,
+  queueModNotice,
+  type ModNotice,
+} from "@/lib/mod-notice";
+import { ModChatLine, ModNoticeBar } from "@/components/kt/mod-notice";
 import { usePlayApp } from "@/lib/store-build";
 import { giftSoundEnabled, playGiftSound, setGiftSoundEnabled } from "@/lib/gift-sound";
 import { badgeForLevel } from "@/lib/phase2-schemas";
@@ -179,6 +187,7 @@ import {
 import {
   applyScoreSignal,
   diceSignal,
+  modSignal,
   giftSignal,
   newerOrSame,
   scoreSignal,
@@ -300,6 +309,7 @@ function roomSignalKeys(roomId: string | null) {
         "likes_updated",
         "dice_rolled",
         "stage_react",
+        "mod_action",
       ].includes(event)
     )
       return [];
@@ -723,6 +733,14 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const myLikes = useRef(p.my_likes);
   const milestoneAt = useRef(Math.floor(p.my_likes / 100) * 100);
   const [milestone, setMilestone] = useState<{ id: number; count: number } | null>(null);
+  /** Moderation notices waiting for the top of the LIVE; the first shows for 3 seconds. */
+  const [modQueue, setModQueue] = useState<ModNotice[]>([]);
+  const modNow = modQueue[0];
+  useEffect(() => {
+    if (!modNow) return;
+    const timer = setTimeout(() => setModQueue((q) => q.slice(1)), MOD_NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [modNow]);
   const [serverShares, setServerShares] = useState(0);
   const announcedBattles = useRef(new Set<string>());
   /** The latest score-only PK snapshot, fetched the moment a score signal arrives. */
@@ -991,6 +1009,11 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       if (r && r.userId !== selfId)
         setReactions((cur) => addReaction(cur, r, Date.now(), Date.now() + offsetRef.current));
     }
+    if (event === "mod_action") {
+      // A host, LIVE admin or the Kurd Tik team acted on someone: shown at once, nothing to fetch.
+      const m = modSignal(payload);
+      if (m) showEvents([m]);
+    }
     if (event === "dice_rolled") {
       // Someone on the stage rolled: their dice tumble at once, then the pull catches up.
       const roll = diceSignal(payload);
@@ -1249,6 +1272,24 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
             level: hiddenRef.current?.has(line.userId) ? null : line.level,
             quantity: line.gift!.quantity,
           });
+        continue;
+      }
+      if (e.event_type === "mod_action") {
+        const m = modNotice(`e${e.id}`, pl, e.created_at);
+        if (!m) continue;
+        lines.push({
+          id: `e${e.id}`,
+          kind: "mod",
+          at,
+          userId: m.actorId ?? "",
+          name: m.actorName,
+          avatar: m.actorAvatar,
+          level: null,
+          mod: m,
+        });
+        // Only fresh ones at the top: an old action read when joining stays a chat line.
+        if (Date.now() + offsetRef.current - m.at < MOD_NOTICE_LATE_MS)
+          setModQueue((q) => queueModNotice(q, m));
         continue;
       }
       if (e.event_type === "dice_rolled") {
@@ -2433,6 +2474,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 </Link>
               </div>
             </header>
+            {modNow && <ModNoticeBar key={modNow.id} notice={modNow} />}
             <div className="kt-room-title">
               <span className="kt-live-badge">LIVE</span>
               <span className="kt-room-title-text">{data.room.title}</span>
@@ -3542,6 +3584,7 @@ function FeedRow({
         </span>
       </div>
     );
+  if (line.kind === "mod" && line.mod) return <ModChatLine notice={line.mod} />;
   if (line.kind === "konkanlevel")
     return (
       <div className="kt-room-line is-match is-result is-dice">

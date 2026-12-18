@@ -1,3 +1,4 @@
+import type { ModNotice } from "@/lib/mod-notice";
 /** A system line in the chat: someone joined, liked, shared, sent a gift, or a match began. */
 export type FeedLine = {
   id: string;
@@ -12,7 +13,8 @@ export type FeedLine = {
     | "dice"
     | "dicewin"
     | "konkanwin"
-    | "konkanlevel";
+    | "konkanlevel"
+    | "mod";
   at: number;
   userId: string;
   name: string;
@@ -41,6 +43,8 @@ export type FeedLine = {
   /** Konkan result: the names of everyone who lost, and the winner's XP from the game. */
   lost?: string;
   xp?: number;
+  /** Moderation line: who did what to whom (src/lib/mod-notice.ts). */
+  mod?: ModNotice;
 };
 /**
  * Adds chat lines, keeping one gift line per person, gift and recipient: a repeat raises that line's

@@ -68,7 +68,7 @@ export function useLiveUpdates(
       eventRef.current?.(event, message?.payload);
       // Likes arrive many times a second and carry their own count, and stage emoji reactions
       // carry everything they show: never a refetch.
-      if (event === "likes_updated" || event === "stage_react") return;
+      if (event === "likes_updated" || event === "stage_react" || event === "mod_action") return;
       refresh(keysRef.current ? keysRef.current(event, message?.payload) : all);
     };
     // Back online: catch up on everything at once instead of waiting for the next signal.

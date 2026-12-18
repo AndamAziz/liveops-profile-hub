@@ -153,6 +153,20 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
                 },
                 r.error.code === "42501" ? 403 : r.error.code === "22023" ? 409 : 503,
               );
+            // Taking someone off the mic or closing / opening their mic is shown to the whole LIVE.
+            {
+              const { seatNotice } = await import("@/lib/mod-notice");
+              const kind = seatNotice(d.action);
+              if (kind && d.targetId && d.targetId !== auth.userId) {
+                const { sendModNotice } = await import("@/lib/mod-notice.server");
+                void sendModNotice(db, {
+                  actor: auth.userId,
+                  room: d.roomId,
+                  kind,
+                  target: d.targetId,
+                });
+              }
+            }
             // The guest's existing media connection gains or loses the stage at once, so moving
             // on or off the mic never needs a reconnect (their next token carries the same).
             if (["kick", "mute", "unmute", "leave", "approve", "accept"].includes(d.action)) {
@@ -361,6 +375,34 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
               { error: r.error.code === "P0001" ? "chat_rate_limit" : "action_rejected" },
               r.error.code === "P0001" ? 429 : r.error.code === "42501" ? 403 : 409,
             );
+          if (d.op === "control") {
+            // Mutes, blocks, deleted comments, LIVE admins and comments on/off: everyone in the
+            // LIVE sees who did it to whom (3 seconds at the top, a quiet line in the chat).
+            const { controlNotice } = await import("@/lib/mod-notice");
+            const kind = controlNotice(d.action, d.enabled);
+            if (kind) {
+              let target = d.targetId ?? null;
+              if (kind === "comment_hidden" && d.messageId) {
+                const m = await db
+                  .from("chat_messages")
+                  .select("user_id")
+                  .eq("id", d.messageId)
+                  .maybeSingle();
+                target = m.data?.user_id ?? null;
+              }
+              const needsTarget = kind !== "comments_on" && kind !== "comments_off";
+              if (!needsTarget || (target && target !== auth.userId)) {
+                const { sendModNotice } = await import("@/lib/mod-notice.server");
+                await sendModNotice(db, {
+                  actor: auth.userId,
+                  room: d.roomId,
+                  kind,
+                  target,
+                  minutes: kind === "chat_mute" ? d.minutes : null,
+                });
+              }
+            }
+          }
           return apiResponse({ ok: true, id: r.data });
         } catch {
           return apiResponse({ error: "service_unavailable" }, 503);

@@ -117,6 +117,18 @@ export const moderateUser = createServerFn({ method: "POST" })
       _minutes: data.minutes,
     });
     if (r.error) throw new Error("Unable to apply moderation.");
+    // Every LIVE the person is in sees it, named as the Kurd Tik team.
+    const { appNotice } = await import("@/lib/mod-notice");
+    const kind = appNotice(data.action);
+    if (kind) {
+      const { sendAppModNotice } = await import("@/lib/mod-notice.server");
+      await sendAppModNotice(supabaseAdmin, {
+        actor: context.userId,
+        target: data.userId,
+        kind,
+        minutes: data.action === "mute" ? data.minutes : null,
+      });
+    }
     return { id: r.data };
   });
 export const userModeration = createServerFn({ method: "POST" })

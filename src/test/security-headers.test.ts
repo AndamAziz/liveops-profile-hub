@@ -11,6 +11,21 @@ describe("security headers", () => {
     expect(r.headers.get("x-content-type-options")).toBe("nosniff");
     expect(r.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
     expect(r.headers.get("strict-transport-security")).toBe(HSTS);
+    const policy = r.headers.get("permissions-policy") ?? "";
+    for (const used of [
+      "camera",
+      "microphone",
+      "display-capture",
+      "geolocation",
+      "fullscreen",
+      "screen-wake-lock",
+      "picture-in-picture",
+      "clipboard-read",
+      "clipboard-write",
+    ])
+      expect(policy).toContain(`${used}=(self)`);
+    expect(policy).toContain("usb=()");
+    expect(policy).toContain("payment=()");
   });
 
   it("sends HSTS only over HTTPS, as nginx reports it", () => {

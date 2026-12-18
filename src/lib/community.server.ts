@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CITIES } from "./cities";
 import { searchSuggestSchema } from "./smart-search";
 import { liveRankSchema } from "./live-rank";
 import { verifyStatusSchema } from "./verify-request";
@@ -379,6 +380,21 @@ export async function communityOperation(
     const r = await sb.rpc("cashout_status", { _actor: actor });
     if (r.error) throw new Error("Unable to load cash out");
     return { cashout: cashoutStateSchema.parse(r.data) };
+  }
+  if (data.op === "city" || data.op === "set_city") {
+    // City LIVEs: the caller's own city only (service-only get_my_city / set_my_city).
+    const sb = db as unknown as SupabaseClient;
+    const r =
+      data.op === "set_city"
+        ? await sb.rpc("set_my_city", { _actor: actor, _city: data.city ?? "" })
+        : await sb.rpc("get_my_city", { _actor: actor });
+    if (r.error) throw new Error("Unable to save this setting");
+    return {
+      city: z
+        .enum(CITIES)
+        .nullable()
+        .parse(r.data ?? null),
+    };
   }
   if (data.op === "hide_level") {
     // Settings switch: hide my level badge everywhere (presentation only).

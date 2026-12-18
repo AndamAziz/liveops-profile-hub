@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CITIES } from "./cities";
 import { saveLinksSchema } from "./profile-links";
 import { adminResellerOps, resellerOps } from "./reseller";
 import { adminCashoutOps, cashoutOps } from "./cashout";
@@ -54,6 +55,9 @@ export const communityRequestSchema = z.discriminatedUnion("op", [
     .strict(),
   z.object({ op: z.literal("private_account"), private: z.boolean() }).strict(),
   z.object({ op: z.literal("hide_level"), hide: z.boolean() }).strict(),
+  /** City LIVEs: read my city, or choose one (null = none). */
+  z.object({ op: z.literal("city") }).strict(),
+  z.object({ op: z.literal("set_city"), city: z.enum(CITIES).nullable() }).strict(),
   /** Blue tick: read my request, or ask the owner for it (level 69+). */
   z.object({ op: z.literal("verify_status") }).strict(),
   z.object({ op: z.literal("verify_request") }).strict(),

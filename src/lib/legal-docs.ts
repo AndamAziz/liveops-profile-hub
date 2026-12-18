@@ -42,7 +42,7 @@ const privacyEn: PolicyDoc = {
       title: "2. Information you give us",
       list: [
         "Account: email address, password (stored only as a secure hash) or your Google sign-in (name, email, picture), username and display name.",
-        "Profile: photo, cover photo, bio, website and social links, and your settings (private account, follow list privacy, level visibility, notifications).",
+        "Profile: photo, cover photo, bio, website and social links, your city if you choose one (only its name, never your location), and your settings (private account, follow list privacy, level visibility, notifications).",
         "Content: videos, photo posts, stories, captions, comments, LIVE chat messages, LIVE background pictures and songs you add from your phone.",
         "LIVE audio and video: while you host a LIVE or are on the mic, your camera and microphone are sent live to the people watching. We do not record LIVEs.",
         "Cash out (only when it is open): name, phone number, city and an ID check, to pay you and prevent fraud.",
@@ -151,7 +151,7 @@ const privacyCkb: PolicyDoc = {
       title: "2. ئەو زانیارییانەی خۆت پێمانی دەدەیت",
       list: [
         "هەژمار: ئیمەیڵ، وشەی نهێنی (تەنها بە شێوەیەکی شاراوەی پارێزراو هەڵدەگیرێت) یان چوونەژوورەوە بە گووگڵ (ناو، ئیمەیڵ، وێنە)، ناوی بەکارهێنەر و ناوی پیشاندان.",
-        "پرۆفایل: وێنە، وێنەی کەڤەر، دەربارە، ماڵپەڕ و بەستەری سۆشیاڵ میدیا، و ڕێکخستنەکانت (هەژماری تایبەت، شاردنەوەی لیستی فۆڵۆو، پیشاندانی لێڤڵ، ئاگادارکردنەوەکان).",
+        "پرۆفایل: وێنە، وێنەی کەڤەر، دەربارە، ماڵپەڕ و بەستەری سۆشیاڵ میدیا، شارەکەت ئەگەر خۆت هەڵیبژێریت (تەنها ناوی شار، هەرگیز شوێنی خۆت نا)، و ڕێکخستنەکانت (هەژماری تایبەت، شاردنەوەی لیستی فۆڵۆو، پیشاندانی لێڤڵ، ئاگادارکردنەوەکان).",
         "ناوەڕۆک: ڤیدیۆ، پۆستی وێنە، ستۆری، نووسینی ژێر ڤیدیۆ، کۆمێنت، نامەی چاتی لایڤ، وێنەی باکگراوەندی لایڤ و ئەو گۆرانییانەی لە مۆبایلەکەتەوە زیادیان دەکەیت.",
         "دەنگ و ڤیدیۆی لایڤ: کاتێک لایڤ دەکەیت یان لەسەر مایکیت، کامێرا و مایکەکەت ڕاستەوخۆ بۆ بینەران دەنێردرێت. ئێمە لایڤەکان تۆمار ناکەین.",
         "کاش ئاوت (تەنها کاتێک کراوە بێت): ناو، ژمارەی مۆبایل، شار و پشکنینی ناسنامە، بۆ پارەدان و ڕێگرتن لە فێڵ.",
@@ -260,7 +260,7 @@ const privacyAr: PolicyDoc = {
       title: "2. المعلومات التي تقدمها لنا",
       list: [
         "الحساب: البريد الإلكتروني، وكلمة المرور (تُحفظ فقط كقيمة مشفرة آمنة) أو تسجيل الدخول عبر Google (الاسم والبريد والصورة)، واسم المستخدم والاسم الظاهر.",
-        "الملف الشخصي: الصورة، صورة الغلاف، النبذة، الموقع وروابط التواصل، وإعداداتك (الحساب الخاص، خصوصية قوائم المتابعة، إظهار المستوى، الإشعارات).",
+        "الملف الشخصي: الصورة، صورة الغلاف، النبذة، الموقع وروابط التواصل، ومدينتك إن اخترتها (اسمها فقط، وليس موقعك أبداً)، وإعداداتك (الحساب الخاص، خصوصية قوائم المتابعة، إظهار المستوى، الإشعارات).",
         "المحتوى: الفيديوهات، منشورات الصور، القصص، النصوص، التعليقات، رسائل دردشة البث، صور خلفية البث والأغاني التي تضيفها من هاتفك.",
         "صوت وصورة البث: أثناء بثك أو وجودك على المايك تُرسل الكاميرا والميكروفون مباشرة إلى المشاهدين. نحن لا نسجل البث.",
         "السحب النقدي (عند فتحه فقط): الاسم، رقم الهاتف، المدينة والتحقق من الهوية، للدفع لك ومنع الاحتيال.",

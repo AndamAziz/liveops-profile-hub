@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { Radio, Eye, Swords } from "lucide-react";
-import { directoryQuery } from "@/lib/community-queries";
+import { Radio, Eye, Swords, MapPin } from "lucide-react";
+import { directoryQuery, liveRankQuery } from "@/lib/community-queries";
+import { CITY_NAMES, citySections, type City } from "@/lib/cities";
 import { compactNumber } from "@/lib/video-queries";
 import { useI18n } from "@/lib/i18n";
 import { UserShell } from "../user-shell";
@@ -17,8 +18,19 @@ export function LivePage() {
   const { t, locale } = useI18n();
   const [feed, setFeed] = useState<Feed>("recommended");
   const query = useQuery(directoryQuery("", feed));
-  const rooms = query.data?.rooms ?? [];
+  const allRooms = query.data?.rooms ?? [];
   const { data: me } = useSuspenseQuery(directoryQuery());
+  // City LIVEs: hosts who chose a city in Settings; the row shows only cities with a LIVE on.
+  const rank = useQuery(liveRankQuery());
+  const [city, setCity] = useState<City | "all">("all");
+  const cityOf = useMemo(() => {
+    const m = new Map<string, City>();
+    for (const r of rank.data ?? []) if (r.city) m.set(r.id, r.city);
+    return m;
+  }, [rank.data]);
+  const sections = citySections(allRooms, cityOf);
+  if (city !== "all" && !sections.some((s) => s.city === city)) sections.push({ city, count: 0 });
+  const rooms = city === "all" ? allRooms : allRooms.filter((r) => cityOf.get(r.id) === city);
   return (
     <UserShell>
       <div className="kt-page">
@@ -60,6 +72,28 @@ export function LivePage() {
             </button>
           ))}
         </div>
+        {sections.length > 0 && (
+          <div className="kt-chips kt-city-chips" role="group" aria-label={t("City LIVEs")}>
+            <button
+              type="button"
+              className={city === "all" ? "is-active" : ""}
+              onClick={() => setCity("all")}
+            >
+              {t("All")}
+            </button>
+            {sections.map((c) => (
+              <button
+                key={c.city}
+                type="button"
+                className={city === c.city ? "is-active" : ""}
+                onClick={() => setCity(c.city)}
+              >
+                <MapPin size={13} aria-hidden="true" /> {t(CITY_NAMES[c.city])}
+                {c.count > 0 && <em>{c.count}</em>}
+              </button>
+            ))}
+          </div>
+        )}
         {query.isPending ? (
           <div className="kt-live-grid">
             {Array.from({ length: 6 }, (_, i) => (
@@ -71,7 +105,11 @@ export function LivePage() {
             <span className="kt-end-icon">
               <Radio />
             </span>
-            <h2>{t("No broadcasts right now")}</h2>
+            <h2>
+              {city === "all"
+                ? t("No broadcasts right now")
+                : t("No LIVEs in {city} right now").replace("{city}", t(CITY_NAMES[city]))}
+            </h2>
             <p>{t("Be the first to go LIVE and gather your audience.")}</p>
           </div>
         ) : (

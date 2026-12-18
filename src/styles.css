@@ -5741,3 +5741,31 @@ a.kt-sound,button.kt-sound{color:inherit;text-align:start;padding:0;background:n
 .kt-kk-pool ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:7px 5px;margin:0;padding:2px;list-style:none;overflow-y:auto;min-height:0}
 .kt-kk-pool li{display:flex;flex-direction:column;align-items:center;gap:3px}
 .kt-kk-pool li.is-top .kt-kk-card{box-shadow:inset 0 1px 0 #fff,0 0 0 2.5px var(--kk-gold),0 0 12px oklch(0.85 0.17 85 / .7)}
+/* PK host controls v2 (owner, 18 Dec 2026: "make the match, add host and leave buttons better"): one even row of
+   rounded buttons under the videos (match in the PK pink→blue, add host cyan, leave red), and a match request as one
+   card (picture, name, Not now, Start match) that never runs into the chat. */
+.kt-battle.is-connected .kt-battle-host{padding:6px 8px 0}
+.kt-pk-ctl{display:flex;gap:6px;width:100%;max-width:430px}
+.kt-battle.is-connected .kt-battle-host .kt-pk-ctl button{flex:1 1 auto}
+.kt-battle.is-connected .kt-battle-host .kt-pk-ctl .is-go{flex-grow:1.6}
+.kt-battle.is-connected .kt-battle-host .kt-pk-ctl button,.kt-battle.is-connected .kt-battle-host .kt-pk-req button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;height:38px;padding:0 8px;border-radius:12px;font-size:12.5px;font-weight:800;letter-spacing:.01em;color:#fff;white-space:nowrap;box-shadow:none;backdrop-filter:none}
+.kt-pk-ctl button>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.kt-pk-ctl button svg,.kt-pk-req button svg{flex-shrink:0}
+.kt-battle.is-connected .kt-battle-host .kt-pk-ctl .is-go,.kt-battle.is-connected .kt-battle-host .kt-pk-req .is-go{border:0;background:linear-gradient(100deg,#ff2d6f,#b14dff 55%,#3a8dff);box-shadow:0 4px 16px rgb(254 44 85/.32),inset 0 1px 0 rgb(255 255 255/.28)}
+.kt-battle.is-connected .kt-battle-host .kt-pk-ctl .is-go svg,.kt-battle.is-connected .kt-battle-host .kt-pk-req .is-go svg{color:#fff}
+.kt-battle.is-connected .kt-battle-host .kt-pk-ctl .is-quiet,.kt-battle.is-connected .kt-battle-host .kt-pk-req .is-quiet{background:rgb(255 255 255/.08);border:1px solid rgb(255 255 255/.14)}
+.kt-battle.is-connected .kt-battle-host .kt-pk-ctl .is-add svg{color:#25f4ee}
+.kt-battle.is-connected .kt-battle-host .kt-pk-ctl .is-leave{color:#ffb3c1;background:rgb(254 44 85/.12);border-color:rgb(254 44 85/.35)}
+.kt-battle.is-connected .kt-battle-host .kt-pk-ctl .is-leave svg{color:#ff5c7a}
+.kt-pk-req{display:flex;align-items:center;gap:8px;width:100%;max-width:440px;height:44px;padding:0 5px 0 6px;border-radius:14px;background:linear-gradient(90deg,rgb(254 44 85/.24),rgb(58 141 255/.2)),rgb(20 12 24/.94);border:1px solid rgb(255 255 255/.12);box-shadow:0 6px 18px rgb(0 0 0/.35)}
+.kt-pk-req>.kt-avatar{flex-shrink:0;box-shadow:0 0 0 2px #ff2d6f}
+.kt-pk-req-text{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.kt-pk-req-text b,.kt-pk-req-text small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kt-pk-req-text b{font-size:13px;font-weight:800}
+.kt-pk-req-text small{font-size:11.5px;color:rgb(255 255 255/.72)}
+.kt-battle.is-connected .kt-battle-host .kt-pk-req button{flex-shrink:0;height:34px;padding:0 12px;border-radius:11px}
+.kt-battle.is-connected .kt-battle-host .kt-pk-req .is-icon{width:34px;padding:0}
+.kt-pk-req.is-wait{padding-inline-start:12px}
+.kt-pk-req.is-wait>.spinner{flex-shrink:0;color:#ff5c8a}
+.kt-pk-req.is-wait .kt-pk-req-text small{font-size:12.5px;color:#fff}
+.kt-pk-req:not(.is-wait) .kt-pk-req-text small{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:11px;line-height:1.15}

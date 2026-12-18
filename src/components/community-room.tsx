@@ -4350,47 +4350,59 @@ export function BattleView({
       {connected ? (
         iAmHost && (
           <div className="kt-battle-host" onClick={(e) => e.stopPropagation()}>
-            {requestFresh && !meReady && multi ? (
-              // Three or four hosts answer in the match request pop-up (teams, Accept, Change).
-              <span className="kt-battle-ask">
-                {requester?.name} {t("wants to start a match")}
-                {requestFormat && <em> · {requestFormat}</em>}
-              </span>
-            ) : requestFresh && !meReady ? (
-              <>
-                <span className="kt-battle-ask">
-                  {requester?.name} {t("wants to start a match")}
-                  {requestFormat && <em> · {requestFormat}</em>}
+            {requestFresh && !meReady ? (
+              // A match request: who asks, then the answer (three or four hosts answer in the
+              // match request pop-up with teams, Accept and Change, so only the line shows).
+              <div className="kt-pk-req" role="status">
+                <Avatar
+                  src={requester?.avatar_url ?? null}
+                  name={requester?.name ?? null}
+                  size={30}
+                />
+                <span className="kt-pk-req-text">
+                  <b>{requester?.name}</b>
+                  <small>
+                    {t("wants to start a match")}
+                    {requestFormat ? ` · ${requestFormat}` : ""}
+                  </small>
                 </span>
-                <button
-                  type="button"
-                  className="is-quiet"
-                  disabled={Boolean(busy)}
-                  onClick={() => void act("match_decline")}
-                >
-                  {t("Not now")}
-                </button>
-                <button
-                  type="button"
-                  className="is-go"
-                  disabled={Boolean(busy)}
-                  onClick={() => void act("match_request")}
-                >
-                  {busy === "match_request" ? (
-                    <LoaderCircle className="spinner" size={15} />
-                  ) : (
-                    <MatchIcon size={16} />
-                  )}
-                  {t("Start match")}
-                </button>
-              </>
+                {!multi && (
+                  <>
+                    <button
+                      type="button"
+                      className="is-quiet is-icon"
+                      disabled={Boolean(busy)}
+                      title={t("Not now")}
+                      aria-label={t("Not now")}
+                      onClick={() => void act("match_decline")}
+                    >
+                      <X size={17} />
+                    </button>
+                    <button
+                      type="button"
+                      className="is-go"
+                      disabled={Boolean(busy)}
+                      onClick={() => void act("match_request")}
+                    >
+                      {busy === "match_request" ? (
+                        <LoaderCircle className="spinner" size={15} />
+                      ) : (
+                        <MatchIcon size={16} />
+                      )}
+                      {t("Start match")}
+                    </button>
+                  </>
+                )}
+              </div>
             ) : requestFresh && meReady ? (
-              <>
-                <span className="kt-battle-ask">
-                  <LoaderCircle className="spinner" size={14} />{" "}
-                  {multi
-                    ? `${t("Waiting for the other hosts")} · ${ready.size}/${n}`
-                    : `${t("Waiting for")} ${other?.name}…`}
+              <div className="kt-pk-req is-wait" role="status">
+                <LoaderCircle className="spinner" size={16} />
+                <span className="kt-pk-req-text">
+                  <small>
+                    {multi
+                      ? `${t("Waiting for the other hosts")} · ${ready.size}/${n}`
+                      : `${t("Waiting for")} ${other?.name}…`}
+                  </small>
                 </span>
                 {multi && (
                   <span className="kt-pk-ready">
@@ -4421,9 +4433,9 @@ export function BattleView({
                 >
                   {t("Cancel")}
                 </button>
-              </>
+              </div>
             ) : (
-              <>
+              <div className="kt-pk-ctl">
                 <button
                   type="button"
                   className="is-go"
@@ -4432,8 +4444,8 @@ export function BattleView({
                     multi && onMatchSetup ? onMatchSetup() : void act("match_request")
                   }
                 >
-                  <MatchIcon size={16} />
-                  {t(battle.result ? "Rematch" : "Start match")}
+                  <MatchIcon size={17} />
+                  <span>{t(battle.result ? "Rematch" : "Start match")}</span>
                 </button>
                 {canAdd && (
                   <button
@@ -4443,8 +4455,10 @@ export function BattleView({
                     title={t("Add host")}
                     onClick={onAddHost}
                   >
-                    <UserPlus size={15} />
-                    {openInvites.length > 0 ? `${n + openInvites.length}/4` : t("Add host")}
+                    <UserPlus size={16} />
+                    <span>
+                      {openInvites.length > 0 ? `${n + openInvites.length}/4` : t("Add host")}
+                    </span>
                   </button>
                 )}
                 <button
@@ -4452,16 +4466,17 @@ export function BattleView({
                   className="is-quiet is-leave"
                   disabled={Boolean(busy)}
                   title={t("Leave PK · back to my LIVE")}
+                  aria-label={t("Leave PK")}
                   onClick={() => void act("disconnect")}
                 >
                   {busy === "disconnect" ? (
-                    <LoaderCircle className="spinner" size={15} />
+                    <LoaderCircle className="spinner" size={16} />
                   ) : (
-                    <LogOut size={15} />
+                    <LogOut size={16} />
                   )}
-                  {t("Leave PK")}
+                  <span>{t("Leave")}</span>
                 </button>
-              </>
+              </div>
             )}
             {failed && <span className="kt-battle-failed">{failed}</span>}
           </div>

@@ -367,7 +367,8 @@ export function suggestMelds(hand: Card[], joker: number, must: Card | null = nu
       best = { value, tiles, konkan, pick: [...chosen] };
     for (let i = from; i < valid.length; i++) {
       const c = valid[i]!;
-      if (!fits(c)) continue;
+      // One tile always stays in the hand to throw last.
+      if (tiles + c.faces.length + c.w >= hand.length || !fits(c)) continue;
       for (const f of c.faces) used.set(f, (used.get(f) ?? 0) + 1);
       wildsUsed += c.w;
       chosen.push(c);
@@ -636,10 +637,6 @@ export function gameWinners(s: KonkanState) {
   return left.filter((p) => score(p) === low);
 }
 
-function finishIfEmpty(s: KonkanState, p: string) {
-  if ((s.hands[p] ?? []).length === 0) endRound(s, p);
-}
-
 /** Draws from the stock; an empty stock takes the discards (all but the top) up to three times. */
 function drawStock(s: KonkanState): Card | null {
   if (!s.stock.length) {
@@ -716,6 +713,11 @@ export function play(prev: KonkanState, actor: string, a: Action): KonkanState {
         (m) => meldInfo(m, s.joker) ?? fail(meldProblem(m, s.joker) ?? "bad_meld"),
       );
       const total = infos.reduce((sum, i) => sum + i.value, 0);
+      // A round ends with a throw: one tile always stays in the hand to throw last.
+      if (!left.length) fail("keep_one");
+      // A pile tile taken before opening must be in the groups that open the hand.
+      if (!opened && s.took !== null && hand.includes(s.took) && left.includes(s.took))
+        fail("use_taken");
       // Laying the whole hand at once (one tile left to throw) finishes without the minimum.
       if (!opened && total < openNeed(s, actor) && left.length > 1) fail("open_min");
       if (!opened) {
@@ -726,7 +728,6 @@ export function play(prev: KonkanState, actor: string, a: Action): KonkanState {
       for (const i of infos) s.melds.push({ id: s.nextMeld++, owner: actor, cards: i.order });
       s.hands[actor] = left;
       s.acted = true;
-      finishIfEmpty(s, actor);
       return s;
     }
     case "add": {
@@ -735,12 +736,12 @@ export function play(prev: KonkanState, actor: string, a: Action): KonkanState {
       if (!a.cards.length) fail("bad_meld");
       const m = s.melds.find((x) => x.id === a.meld) ?? fail("no_meld");
       const left = removeCards(hand, a.cards);
+      if (!left.length) fail("keep_one");
       const grown = [...m.cards, ...a.cards];
       const info = meldInfo(grown, s.joker) ?? fail(meldProblem(grown, s.joker) ?? "bad_meld");
       m.cards = info.order;
       s.hands[actor] = left;
       s.acted = true;
-      finishIfEmpty(s, actor);
       return s;
     }
     case "swap": {
@@ -887,6 +888,8 @@ export type KonkanView = {
   /** Who threw the top of the pile. */
   discardBy: string | null;
   discardCount: number;
+  /** Every tile in the pool (the discard pile), oldest first, with who threw it (additive). */
+  pool?: { card: Card; by: string }[];
   reshuffles: number;
   melds: Meld[];
   players: {
@@ -940,6 +943,7 @@ export function viewFor(s: KonkanState, me: string): KonkanView {
     discardTop: s.discard[s.discard.length - 1] ?? null,
     discardBy: s.discardBy[s.discardBy.length - 1] ?? null,
     discardCount: s.discard.length,
+    pool: s.discard.map((card, i) => ({ card, by: s.discardBy[i] ?? "" })),
     reshuffles: s.reshuffles,
     melds: s.melds,
     players: s.players.map((p) => ({

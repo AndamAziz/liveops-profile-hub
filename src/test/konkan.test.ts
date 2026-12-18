@@ -200,6 +200,49 @@ describe("konkan game", () => {
     expect(roundOver(s)).toBe(true);
     expect(s.rounds[0]).toMatchObject({ winner: "a", penalties: { a: 0, b: 100 } });
   });
+  it("a round always ends with a throw: one tile stays in the hand", () => {
+    let s = fixed({ a: [c(2, 1), c(3, 1), c(4, 1)], b: [c(5, 2), c(6, 2)] });
+    expect(() => play(s, "a", { type: "lay", melds: [[c(2, 1), c(3, 1), c(4, 1)]] })).toThrow(
+      "keep_one",
+    );
+    s = fixed(
+      { a: [c(5, 1)], b: [c(5, 2), c(6, 2)] },
+      {
+        opened: ["a"],
+        openValue: { a: 90 },
+        melds: [{ id: 1, owner: "a", cards: [c(2, 1), c(3, 1), c(4, 1)] }],
+      },
+    );
+    expect(() => play(s, "a", { type: "add", meld: 1, cards: [c(5, 1)] })).toThrow("keep_one");
+    // The groups finder never uses the last tile either.
+    const hand = [c(2, 1), c(3, 1), c(4, 1), c(7, 0), c(7, 1), c(7, 2)];
+    expect(suggestMelds(hand, JK).melds.flat()).toHaveLength(3);
+  });
+  it("a pile tile taken before opening must be in the opening groups", () => {
+    let s = fixed(
+      { a: [...open81.flat(), c(9, 0), c(2, 2)], b: [c(5, 2), c(6, 2)] },
+      {
+        phase: "draw",
+        discard: [c(13, 0, 1)],
+        discardBy: ["b"],
+      },
+    );
+    s = play(s, "a", { type: "take" });
+    expect(() => play(s, "a", { type: "lay", melds: open81 })).toThrow("use_taken");
+  });
+  it("everyone sees every tile in the pool and who threw it", () => {
+    const s = fixed(
+      { a: [c(2, 1), c(9, 0)], b: [c(5, 2)] },
+      {
+        discard: [c(13, 0), c(4, 2)],
+        discardBy: ["b", "a"],
+      },
+    );
+    expect(viewFor(s, "b").pool).toEqual([
+      { card: c(13, 0), by: "b" },
+      { card: c(4, 2), by: "a" },
+    ]);
+  });
   it("partners: 61 once the partner opened", () => {
     const c13 = [c(13, 0), c(13, 1), c(13, 2), c(13, 3)]; // 40
     const c7 = [c(7, 0), c(7, 1), c(7, 2)]; // 21

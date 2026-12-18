@@ -148,6 +148,7 @@ const REASONS: Record<string, string> = {
   joker_three: "A group of three can hold only one joker",
   joker_place: "Two jokers need a clear place: put them between tiles",
   sun_tile: "The sun tile is only the number it shows: the gold tile is the joker",
+  keep_one: "Keep one tile to throw last: the round ends with a throw",
 };
 
 /** The joker tile's mark: our own golden Kurdish sun. */
@@ -802,6 +803,9 @@ function Table({
   const dragged = useRef(false);
   const canDraw = myTurn && view.phase === "draw" && !busy;
   const canThrow = myTurn && view.phase === "play" && !busy;
+  // The pool: every thrown tile, face up like on a real table (its count on the pile opens it).
+  const [poolOpen, setPoolOpen] = useState(false);
+  const pool = view.pool ?? [];
   /**
    * A tap chooses a tile (or lets it go); a second tap on the same tile right after it throws that
    * tile when it is time to throw, so a tile goes out with a double tap.
@@ -913,8 +917,12 @@ function Table({
   const stagedValue = staged.reduce((s, m) => s + (meldInfo(m, view.joker)?.value ?? 0), 0);
   // Laying the whole hand at once (one tile left to throw) finishes without the minimum.
   const leftAfter = (view.hand?.length ?? 0) - staged.flat().length;
+  // One tile always stays in the hand: the round ends with a throw.
   const canLay =
-    play && staged.length > 0 && (opened || stagedValue >= view.need || leftAfter <= 1);
+    play &&
+    staged.length > 0 &&
+    leftAfter >= 1 &&
+    (opened || stagedValue >= view.need || leftAfter === 1);
   const partnerTile =
     view.discardBy !== null &&
     view.discardBy !== selfId &&
@@ -939,7 +947,8 @@ function Table({
   const bestValue = stagedValue + (best?.value ?? 0);
   const bestMelds = [...staged, ...(best?.melds ?? [])];
   const bestLeft = leftAfter - (best?.melds.flat().length ?? 0);
-  const ready = bestMelds.length > 0 && (opened || bestValue >= view.need || bestLeft <= 1);
+  const ready =
+    bestMelds.length > 0 && bestLeft >= 1 && (opened || bestValue >= view.need || bestLeft === 1);
   const hinted = useMemo(() => new Set(best?.melds.flat() ?? []), [best]);
   // Before the draw: would the pile's tile let this player lay down this turn?
   const top = view.discardTop;
@@ -984,7 +993,8 @@ function Table({
         break;
       }
     }
-    return found;
+    // One tile always stays in the hand to throw last.
+    return found.slice(0, Math.max(0, hand.length - out.size - 1));
   }, [hand, opened, out, view.melds, view.joker]);
   const layBest = () => void run({ action: "lay", melds: bestMelds });
   const addAll = async () => {
@@ -1134,6 +1144,14 @@ function Table({
   return (
     <>
       <div className="kt-kk-board">
+        {poolOpen && (
+          <KonkanPool
+            game={game}
+            joker={view.joker}
+            pool={pool}
+            onClose={() => setPoolOpen(false)}
+          />
+        )}
         <div className={`kt-kk-melds ${meldsMore ? "is-more" : ""}`} ref={meldsRef}>
           <div className="kt-kk-half is-a">
             {view.melds.filter((m) => sideA.includes(m.owner)).map(meld)}
@@ -1157,41 +1175,58 @@ function Table({
             <PlayingCard card={null} size="lg" dragging={drag?.key === "draw"} {...lift("draw")} />
             <small>{view.stock}</small>
           </button>
-          <button
-            type="button"
-            data-drop="discard"
-            className={`kt-kk-pile is-discard ${
-              canDraw && view.discardTop !== null && !partnerTile ? "is-go" : ""
-            } ${pileOpens && canDraw ? "is-win" : ""} ${canThrow ? "is-throw" : ""} ${drag?.key.startsWith("c") && canThrow ? "is-target" : ""}`}
-            disabled={
-              canThrow ? selected.length !== 1 : !canDraw || view.discardTop === null || partnerTile
-            }
-            onPointerDown={(e) => view.discardTop !== null && !partnerTile && dragPile(e, "take")}
-            onClick={() => {
-              if (dragged.current) return;
-              if (canThrow && selected.length === 1)
-                return void run({ action: "discard", card: selected[0]! });
-              void run({ action: "take" });
-            }}
-          >
-            {/* Thrown tiles lie in a loose heap under the top one. */}
-            <span className="kt-kk-stack" data-n={Math.max(0, Math.min(2, view.discardCount - 1))}>
-              {view.discardTop === null ? (
-                <span className="kt-kk-card is-lg is-slot" />
-              ) : (
-                <PlayingCard
-                  card={view.discardTop}
-                  size="lg"
-                  joker={view.joker}
-                  dragging={drag?.key === "take"}
-                  {...lift("take")}
-                />
-              )}
-            </span>
-            <small>
-              {canThrow ? t("Throw here") : partnerTile ? t("Partner's tile") : t("Pile")}
-            </small>
-          </button>
+          <span className="kt-kk-pilebox">
+            <button
+              type="button"
+              data-drop="discard"
+              className={`kt-kk-pile is-discard ${
+                canDraw && view.discardTop !== null && !partnerTile ? "is-go" : ""
+              } ${pileOpens && canDraw ? "is-win" : ""} ${canThrow ? "is-throw" : ""} ${drag?.key.startsWith("c") && canThrow ? "is-target" : ""}`}
+              disabled={
+                canThrow
+                  ? selected.length !== 1
+                  : !canDraw || view.discardTop === null || partnerTile
+              }
+              onPointerDown={(e) => view.discardTop !== null && !partnerTile && dragPile(e, "take")}
+              onClick={() => {
+                if (dragged.current) return;
+                if (canThrow && selected.length === 1)
+                  return void run({ action: "discard", card: selected[0]! });
+                void run({ action: "take" });
+              }}
+            >
+              {/* Thrown tiles lie in a loose heap under the top one. */}
+              <span
+                className="kt-kk-stack"
+                data-n={Math.max(0, Math.min(2, view.discardCount - 1))}
+              >
+                {view.discardTop === null ? (
+                  <span className="kt-kk-card is-lg is-slot" />
+                ) : (
+                  <PlayingCard
+                    card={view.discardTop}
+                    size="lg"
+                    joker={view.joker}
+                    dragging={drag?.key === "take"}
+                    {...lift("take")}
+                  />
+                )}
+              </span>
+              <small>
+                {canThrow ? t("Throw here") : partnerTile ? t("Partner's tile") : t("Pile")}
+              </small>
+            </button>
+            {pool.length > 0 && (
+              <button
+                type="button"
+                className="kt-kk-poolbtn"
+                aria-label={t("Tiles in the pool")}
+                onClick={() => setPoolOpen(true)}
+              >
+                {pool.length}
+              </button>
+            )}
+          </span>
           <span className="kt-kk-jokerbox" title={t("Joker")}>
             <span className="kt-kk-cap">
               <PlayingCard card={view.cap} size="sm" />
@@ -1390,13 +1425,49 @@ function WatchRack({ game, view, id }: { game: KonkanGame; view: KonkanView; id:
   );
 }
 
+/** Every tile thrown into the pool this round, newest first, each with who threw it. */
+function KonkanPool({
+  game,
+  joker,
+  pool,
+  onClose,
+}: {
+  game: KonkanGame;
+  joker: number;
+  pool: { card: Card; by: string }[];
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="kt-kk-pool" role="dialog" aria-label={t("Tiles in the pool")}>
+      <header>
+        <b>
+          {t("Tiles in the pool")} · {pool.length}
+        </b>
+        <button type="button" className="kt-kk-icon" aria-label={t("Close")} onClick={onClose}>
+          <X size={16} />
+        </button>
+      </header>
+      <p>{t("Newest first. Only the top tile can be taken.")}</p>
+      <ul>
+        {[...pool].reverse().map((p, i) => (
+          <li key={`${p.card}-${i}`} className={i === 0 ? "is-top" : ""}>
+            <PlayingCard card={p.card} size="sm" joker={joker} />
+            <Avatar src={game.people[p.by]?.avatar} size={16} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** The short rules, from the ⓘ in the table's header. */
 const RULES = [
   "Goal: use all your tiles in groups. After 5 rounds the fewest penalty points wins.",
   "Groups: 3–4 of one number in different colours, or 3 or more numbers in a row in one colour (1-2-3 or 12-13-1).",
   "Joker: the gold tile with the big sun (one number below the turned-over tile, same colour). It stands for any tile. A white tile with a small sun is only the number it shows. On the table a joker shows the tile it stands for: after opening, put that tile on it (drag or tap) to take the joker; a joker beside three real tiles of one number stays.",
-  "Each turn: take a tile from the deck or the last thrown tile, lay down or add to groups, then throw one tile.",
-  "First lay down needs 81 points (61 once your partner has opened). 1 and 10–13 count 10, 2–9 their number.",
+  "Each turn: take a tile from the deck or the last thrown tile, lay down or add to groups, then throw one tile. You finish a round by throwing your last tile. Tap the number on the pile to see every thrown tile.",
+  "First lay down needs 81 points (61 once your partner has opened; once every opponent has opened, one more than their highest). A thrown tile you take before opening must be in that lay down. 1 and 10–13 count 10, 2–9 their number.",
   "Four players play two teams of two. You can't take your partner's thrown tile.",
   "Penalties: 100 if you never opened, otherwise the tiles left in your hand (a joker 25).",
   "Konkan: lay your whole hand in one turn, before you ever opened, with 10 or more in a row of one colour (like 1 to 10). Then those who never opened pay 200, the others 100 + their tiles.",

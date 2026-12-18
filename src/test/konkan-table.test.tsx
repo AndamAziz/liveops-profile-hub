@@ -125,6 +125,29 @@ describe("Konkan table", () => {
     if (process.env["KK_SHOT"]) writeFileSync(process.env["KK_SHOT"], document.body.innerHTML);
   });
 
+  it("the number on the pile shows every tile in the pool, newest first, and never takes one", async () => {
+    const { container } = setup("draw", undefined, (g) => {
+      g.view = {
+        ...g.view!,
+        discardCount: 3,
+        pool: [
+          { card: 5, by: "b" },
+          { card: 30, by: "me" },
+          { card: 10, by: "b" },
+        ],
+      };
+    });
+    await waitFor(() => expect(container.querySelector(".kt-kk-poolbtn")?.textContent).toBe("3"));
+    fireEvent.click(container.querySelector(".kt-kk-poolbtn")!);
+    const tiles = container.querySelectorAll(".kt-kk-pool li");
+    expect(tiles.length).toBe(3);
+    expect(tiles[0]!.classList.contains("is-top")).toBe(true);
+    expect(tiles[0]!.querySelector(".kt-kk-card")?.textContent).toContain("11");
+    expect(sent()).not.toContain("take");
+    fireEvent.click(container.querySelector(".kt-kk-pool header button")!);
+    expect(container.querySelector(".kt-kk-pool")).toBeNull();
+  });
+
   it("draws from the deck in the middle with one tap", async () => {
     const { container } = setup("draw");
     await waitFor(() => expect(container.querySelector(".kt-kk-pile.is-go")).toBeTruthy());

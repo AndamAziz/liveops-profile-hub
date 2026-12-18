@@ -5719,3 +5719,15 @@ a.kt-sound,button.kt-sound{color:inherit;text-align:start;padding:0;background:n
 .admin-sound-cover img{width:100%;height:100%;object-fit:cover}
 .admin-sound-actions{display:inline-flex;gap:4px;flex-wrap:wrap}
 @media (max-width:760px){.admin-music-form{grid-template-columns:1fr}}
+/* Konkan jokers (owner, 18 Dec 2026): the free joker is the gold tile with the big sun; on the table a joker shows the tile it stands for (several dots = any missing colour); a sun tile is only its number; the tile that takes a joker and that joker get a gold ring */
+.kt-kk-card.is-c-any{color:#8a5a00}
+.kt-kk-dots{display:flex;gap:2px;margin-top:3px}
+.kt-kk-card .kt-kk-dots i{margin-top:0}
+.kt-kk-card.is-sm .kt-kk-dots{gap:1px;margin-top:2px}
+.kt-kk-slot>.kt-kk-card .kt-kk-dots{gap:3cqw;margin-top:6cqw}
+.kt-kk-dots .is-c-black{color:#15161b}
+.kt-kk-dots .is-c-red{color:#c8102e}
+.kt-kk-dots .is-c-yellow{color:#e08a00}
+.kt-kk-dots .is-c-blue{color:#0d47c2}
+.kt-kk-card.is-sun .kt-kk-wild{width:30%}
+.kt-kk .kt-kk-card.is-glow:not(.is-back):not(.is-slot){box-shadow:inset 0 1px 0 #fff,0 0 0 2.5px #f4b400,0 0 14px oklch(0.85 0.17 85 / .9),0 3px 6px oklch(0 0 0 / .35)}

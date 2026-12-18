@@ -38,6 +38,7 @@ import {
   isSun,
   isWild,
   jokerSwap,
+  meldFaces,
   meldInfo,
   meldProblem,
   rankOf,
@@ -45,6 +46,7 @@ import {
   suggestMelds,
   tableSides,
   type Card,
+  type JokerFace,
   type KonkanView,
 } from "@/lib/konkan";
 
@@ -145,6 +147,7 @@ const REASONS: Record<string, string> = {
   cannot_rejoin: "You can come back when the next round starts",
   joker_three: "A group of three can hold only one joker",
   joker_place: "Two jokers need a clear place: put them between tiles",
+  sun_tile: "The sun tile is only the number it shows: the gold tile is the joker",
 };
 
 /** The joker tile's mark: our own golden Kurdish sun. */
@@ -165,13 +168,20 @@ function SunMark() {
   );
 }
 
-/** One Konkan tile (or its back): a number in one of four colours, or the joker's sun. */
+/**
+ * One Konkan tile (or its back). A joker in the hand is the gold tile with the big sun (its own
+ * number small under it); on the table it shows the tile it stands for (number and colour, or the
+ * colours still missing in a set) with a small sun; a sun tile is only the joker's own number, so
+ * it looks like that number with a small sun on white.
+ */
 export function PlayingCard({
   card,
   size = "md",
   joker = -1,
+  stands = null,
   selected = false,
   hint = false,
+  glow = false,
   onClick,
   onPointerDown,
   dragging = false,
@@ -179,11 +189,15 @@ export function PlayingCard({
 }: {
   card: Card | null;
   size?: "sm" | "md" | "lg";
-  /** This round's joker face: its two copies wear the sun, a sun tile shows the face it stands for. */
+  /** This round's joker face: its two copies are jokers, a sun tile shows the face it stands for. */
   joker?: number;
+  /** For a joker lying in a group on the table: the tile it stands for there. */
+  stands?: JokerFace | null;
   selected?: boolean;
   /** Part of a group the player could lay down: a soft green mark. */
   hint?: boolean;
+  /** A joker the player can take now, or the tile of theirs that takes it: a gold ring. */
+  glow?: boolean;
   onClick?: (() => void) | undefined;
   onPointerDown?: ((e: ReactPointerEvent<HTMLElement>) => void) | undefined;
   dragging?: boolean;
@@ -191,34 +205,51 @@ export function PlayingCard({
 }) {
   const sun = card !== null && isSun(card);
   const wild = card !== null && joker >= 0 && isWild(card, joker);
+  const placed = wild ? stands : null;
   const colour =
     card === null
       ? ""
-      : sun
-        ? joker >= 0
-          ? TILE_COLORS[faceColour(joker)]
-          : ""
-        : TILE_COLORS[suitOf(card)];
-  const cls = `kt-kk-card is-${size} ${card === null ? "is-back" : ""} ${sun ? "is-joker" : ""} ${
+      : placed
+        ? placed.colours.length === 1
+          ? TILE_COLORS[placed.colours[0]!]
+          : "any"
+        : sun
+          ? joker >= 0
+            ? TILE_COLORS[faceColour(joker)]
+            : ""
+          : TILE_COLORS[suitOf(card)];
+  const look = sun ? (joker >= 0 ? "is-sun" : "is-joker") : wild && !placed ? "is-joker" : "";
+  const cls = `kt-kk-card is-${size} ${card === null ? "is-back" : ""} ${look} ${
     colour ? `is-c-${colour}` : ""
-  } ${wild ? "is-wild" : ""} ${selected ? "is-sel" : ""} ${hint ? "is-hint" : ""} ${dragging ? "is-drag" : ""}`;
+  } ${wild ? "is-wild" : ""} ${placed ? "is-placed" : ""} ${selected ? "is-sel" : ""} ${hint ? "is-hint" : ""} ${glow ? "is-glow" : ""} ${dragging ? "is-drag" : ""}`;
+  const badge = (
+    <span className="kt-kk-wild" aria-hidden="true">
+      <SunMark />
+    </span>
+  );
   const body =
     card === null ? (
       <span className="kt-kk-back" />
-    ) : sun ? (
+    ) : sun && joker < 0 ? (
+      <SunMark />
+    ) : wild && !placed ? (
       <>
         <SunMark />
-        {joker >= 0 && <b className="kt-kk-face">{faceRank(joker)}</b>}
+        <b className="kt-kk-face">{rankOf(card)}</b>
       </>
     ) : (
       <>
-        <b>{rankOf(card)}</b>
-        <i />
-        {wild && (
-          <span className="kt-kk-wild" aria-hidden="true">
-            <SunMark />
+        <b>{placed ? placed.rank : sun ? faceRank(joker) : rankOf(card)}</b>
+        {placed && placed.colours.length > 1 ? (
+          <span className="kt-kk-dots">
+            {placed.colours.map((k) => (
+              <i key={k} className={`is-c-${TILE_COLORS[k]}`} />
+            ))}
           </span>
+        ) : (
+          <i />
         )}
+        {(placed || sun) && badge}
       </>
     );
   return onClick ? (
@@ -846,6 +877,12 @@ function Table({
         if (canThrow) void run({ action: "discard", card });
         return;
       }
+      // Onto a group of the table: the tile goes on it, or takes the joker it shows.
+      const onMeld = el?.closest<HTMLElement>("[data-meld]");
+      const target = onMeld
+        ? view.melds.find((m) => m.id === Number(onMeld.dataset["meld"]))
+        : null;
+      if (target) return placeOn(target.id, target.cards, [card]);
       const to = slotOf(el);
       // A finger that only slipped a little still taps: it chooses the tile.
       if (distance <= TAP_SLIP && (to === null || to === rack.indexOf(card)))
@@ -912,13 +949,24 @@ function Table({
     const r = suggestMelds([...hand, top], view.joker, top);
     return r.melds.length > 0 && r.value >= view.need;
   }, [hand, opened, top, view.phase, view.joker, view.need, myTurn, partnerTile]);
-  // After opening: tiles that can take a joker off the table (tap the tile, then its group).
-  const steals = useMemo(() => {
-    if (!hand || !opened) return [];
-    return hand.filter(
-      (c) => !out.has(c) && view.melds.some((m) => jokerSwap(m.cards, c, view.joker) !== null),
-    );
+  // After opening: tiles that can take a joker off the table, and those jokers (both get a gold
+  // ring on the player's turn: put the tile on the joker, or tap the joker, to take it).
+  const takes = useMemo(() => {
+    const tiles = new Set<Card>();
+    const jokers = new Set<Card>();
+    if (!hand || !opened) return { tiles, jokers };
+    for (const c of hand) {
+      if (out.has(c)) continue;
+      for (const m of view.melds) {
+        const done = jokerSwap(m.cards, c, view.joker);
+        if (!done) continue;
+        tiles.add(c);
+        jokers.add(done.joker);
+      }
+    }
+    return { tiles, jokers };
   }, [hand, opened, out, view.melds, view.joker]);
+  const steals = [...takes.tiles];
   // After opening: free tiles that fit groups already on the table (never a joker, and never on
   // a group whose joker that tile could take back instead: adding would bury the joker there).
   const adds = useMemo(() => {
@@ -966,20 +1014,44 @@ function Table({
    * also be added: adding it used to win, so nobody could ever take a joker, and a set of three
    * then made its joker dead. Only when adding lets the player go out at once is it added.
    */
-  const tapMeld = (id: number, cards: Card[]) => {
-    if (!play || !selected.length) return;
+  const placeOn = (id: number, cards: Card[], tiles: Card[]) => {
+    if (!play || !tiles.length) return;
     if (!opened) return setError(t("Open first: lay down your groups"));
-    const grown = [...cards, ...selected];
+    const grown = [...cards, ...tiles];
     const fits = meldInfo(grown, view.joker) !== null;
-    const steal = selected.length === 1 ? jokerSwap(cards, selected[0]!, view.joker) : null;
-    const goingOut = (view.hand?.length ?? 0) - selected.length <= 1;
+    const steal = tiles.length === 1 ? jokerSwap(cards, tiles[0]!, view.joker) : null;
+    const goingOut = (view.hand?.length ?? 0) - tiles.length <= 1;
     if (steal && !(fits && goingOut))
-      return void run({ action: "swap", meld: id, card: selected[0]! });
-    if (fits) return void run({ action: "add", meld: id, cards: selected });
+      return void run({ action: "swap", meld: id, card: tiles[0]! });
+    if (fits) return void run({ action: "add", meld: id, cards: tiles });
     const why =
       meldProblem(grown, view.joker) ??
-      (selected.length === 1 && deadJoker(cards, view.joker) ? "dead_joker" : null);
-    setError(t(why ? REASONS[why]! : "These cards don't fit this group"));
+      (tiles.length === 1 && deadJoker(cards, view.joker) ? "dead_joker" : null);
+    if (why) return setError(t(REASONS[why]!));
+    // One tile on a group with a joker: only the tile that joker shows takes it.
+    if (tiles.length === 1 && cards.some((c) => isWild(c, view.joker)))
+      return setError(t("Only the tile the joker shows can take it"));
+    setError(t("These cards don't fit this group"));
+  };
+  /**
+   * A tap on a group of the table: the chosen tiles go on it (or take its joker). With nothing
+   * chosen, a tap on a group with a joker picks the player's tile that takes it (a second tap then
+   * takes the joker), or says why it can't be taken now.
+   */
+  const tapMeld = (id: number, cards: Card[]) => {
+    if (!play) return;
+    if (selected.length) return placeOn(id, cards, selected);
+    if (!cards.some((c) => isWild(c, view.joker))) return;
+    if (!opened) return setError(t("Open first, then you can take a joker"));
+    const match = (view.hand ?? []).find((c) => !out.has(c) && jokerSwap(cards, c, view.joker));
+    if (match !== undefined) return setSelected(() => [match]);
+    setError(
+      t(
+        deadJoker(cards, view.joker)
+          ? REASONS["dead_joker"]!
+          : "You don't have the tile this joker stands for",
+      ),
+    );
   };
 
   const teamOf = (id: string) => view.players.find((p) => p.id === id)?.team ?? null;
@@ -1007,44 +1079,57 @@ function Table({
       ? pileOpens
         ? t("Take the pile's tile: with it you can lay down!")
         : t("Take a tile: tap the deck")
-      : view.took !== null && !view.acted && !ready
-        ? t("Use the card you took, or put it back")
-        : ready && best?.melds.length
-          ? t(
-              best.konkan && !opened
-                ? "You have a Konkan! Tap the green button"
-                : "You can lay down! Tap the green button",
-            )
-          : !opened
-            ? t("Your groups are worth {n}, you need {m}. Throw one tile")
-                .replace("{n}", String(bestValue))
-                .replace("{m}", String(view.need))
-            : steals.length
-              ? t("You can take a joker: tap your matching tile, then its group")
-              : adds.length
-                ? t("Add your tiles to the table, then throw one tile")
-                : t("Double-tap a tile to throw it and end your turn");
+      : selected.length === 1 && takes.tiles.has(selected[0]!)
+        ? t("Now tap the joker on the table to take it")
+        : view.took !== null && !view.acted && !ready
+          ? t("Use the card you took, or put it back")
+          : opened && steals.length
+            ? t("You can take a joker: put your glowing tile on it")
+            : ready && best?.melds.length
+              ? t(
+                  best.konkan && !opened
+                    ? "You have a Konkan! Tap the green button"
+                    : "You can lay down! Tap the green button",
+                )
+              : !opened
+                ? t("Your groups are worth {n}, you need {m}. Throw one tile")
+                    .replace("{n}", String(bestValue))
+                    .replace("{m}", String(view.need))
+                : adds.length
+                  ? t("Add your tiles to the table, then throw one tile")
+                  : t("Double-tap a tile to throw it and end your turn");
 
   // Each side's groups lie on its own half of the table, around the deck and pile in the middle.
   const [sideA] = tableSides(view.players);
-  const meld = (m: KonkanView["melds"][number]) => (
-    <button
-      type="button"
-      key={m.id}
-      className={`kt-kk-meld ${play && selected.length ? "is-target" : ""} ${
-        teamOf(m.owner) !== null ? `is-team-${teamOf(m.owner)}` : ""
-      }`}
-      onClick={() => tapMeld(m.id, m.cards)}
-      aria-label={game.people[m.owner]?.name}
-    >
-      <span className="kt-kk-meld-who" aria-hidden="true">
-        <Avatar src={game.people[m.owner]?.avatar} size={16} />
-      </span>
-      {m.cards.map((c) => (
-        <PlayingCard key={c} card={c} size="sm" joker={view.joker} />
-      ))}
-    </button>
-  );
+  const meld = (m: KonkanView["melds"][number]) => {
+    const { order, faces } = meldFaces(m.cards, view.joker);
+    return (
+      <button
+        type="button"
+        key={m.id}
+        data-meld={m.id}
+        className={`kt-kk-meld ${play && (selected.length || drag?.key.startsWith("c")) ? "is-target" : ""} ${
+          teamOf(m.owner) !== null ? `is-team-${teamOf(m.owner)}` : ""
+        }`}
+        onClick={() => tapMeld(m.id, m.cards)}
+        aria-label={game.people[m.owner]?.name}
+      >
+        <span className="kt-kk-meld-who" aria-hidden="true">
+          <Avatar src={game.people[m.owner]?.avatar} size={16} />
+        </span>
+        {order.map((c, i) => (
+          <PlayingCard
+            key={c}
+            card={c}
+            size="sm"
+            joker={view.joker}
+            stands={faces[i] ?? null}
+            glow={play && takes.jokers.has(c)}
+          />
+        ))}
+      </button>
+    );
+  };
 
   return (
     <>
@@ -1124,20 +1209,29 @@ function Table({
         <div className="kt-kk-mine">
           {staged.length > 0 && (
             <div className="kt-kk-staged">
-              {staged.map((m, i) => (
-                <button
-                  type="button"
-                  key={m.join("-")}
-                  className="kt-kk-group"
-                  onClick={() => setStaged((g) => g.filter((_, k) => k !== i))}
-                  aria-label={t("Take back")}
-                >
-                  {m.map((c) => (
-                    <PlayingCard key={c} card={c} size="sm" joker={view.joker} />
-                  ))}
-                  <b>{meldInfo(m, view.joker)?.value}</b>
-                </button>
-              ))}
+              {staged.map((m, i) => {
+                const { order, faces } = meldFaces(m, view.joker);
+                return (
+                  <button
+                    type="button"
+                    key={m.join("-")}
+                    className="kt-kk-group"
+                    onClick={() => setStaged((g) => g.filter((_, k) => k !== i))}
+                    aria-label={t("Take back")}
+                  >
+                    {order.map((c, k) => (
+                      <PlayingCard
+                        key={c}
+                        card={c}
+                        size="sm"
+                        joker={view.joker}
+                        stands={faces[k] ?? null}
+                      />
+                    ))}
+                    <b>{meldInfo(m, view.joker)?.value}</b>
+                  </button>
+                );
+              })}
               {!opened && (
                 <span className={`kt-kk-sum ${stagedValue >= view.need ? "is-ok" : ""}`}>
                   {stagedValue}/{view.need}
@@ -1256,6 +1350,7 @@ function Table({
                     joker={view.joker}
                     selected={selected.includes(c)}
                     hint={hinted.has(c) && !selected.includes(c)}
+                    glow={play && takes.tiles.has(c) && !selected.includes(c)}
                     dragging={drag?.key === `c${c}`}
                     {...lift(`c${c}`)}
                     onPointerDown={(e) => dragTile(e, c)}
@@ -1299,7 +1394,7 @@ function WatchRack({ game, view, id }: { game: KonkanGame; view: KonkanView; id:
 const RULES = [
   "Goal: use all your tiles in groups. After 5 rounds the fewest penalty points wins.",
   "Groups: 3–4 of one number in different colours, or 3 or more numbers in a row in one colour (1-2-3 or 12-13-1).",
-  "Joker: one number below the turned-over tile, same colour. It stands for any tile; the sun tile is that tile itself. After opening, put the real tile on a group to take its joker (a joker beside three real tiles of one number stays).",
+  "Joker: the gold tile with the big sun (one number below the turned-over tile, same colour). It stands for any tile. A white tile with a small sun is only the number it shows. On the table a joker shows the tile it stands for: after opening, put that tile on it (drag or tap) to take the joker; a joker beside three real tiles of one number stays.",
   "Each turn: take a tile from the deck or the last thrown tile, lay down or add to groups, then throw one tile.",
   "First lay down needs 81 points (61 once your partner has opened). 1 and 10–13 count 10, 2–9 their number.",
   "Four players play two teams of two. You can't take your partner's thrown tile.",

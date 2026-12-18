@@ -511,9 +511,7 @@ describe("Konkan table: drawing and the joker", () => {
       opened(g);
       g.view = { ...g.view!, hand: [tile(7, 2), 0, 1, 104, 5] };
     });
-    expect(
-      await findByText("You can take a joker: tap your matching tile, then its group"),
-    ).toBeTruthy();
+    expect(await findByText("You can take a joker: put your glowing tile on it")).toBeTruthy();
     expect(queryByText(/Add to table/)).toBeNull();
   });
 
@@ -525,6 +523,107 @@ describe("Konkan table: drawing and the joker", () => {
     fireEvent.click(joker());
     await new Promise((r) => setTimeout(r, 30));
     expect(sent()).not.toContain("discard");
+  });
+
+  it("a joker on the table shows the tile it stands for; a sun tile is only its number", async () => {
+    // This round's joker is blue 5 (ids 43 and 95); the sun tiles (104, 105) are blue 5 too.
+    const melds = [
+      { id: 9, owner: "b", cards: [tile(6, 1), 95, tile(8, 1)] },
+      { id: 8, owner: "b", cards: [tile(12, 1), tile(12, 2), 43] },
+    ];
+    const { container } = setup("play", melds, (g) => {
+      g.view = { ...g.view!, hand: [0, 1, 2, 104, 5] };
+    });
+    const joker = (id: number) =>
+      container.querySelector(`[data-meld='${id}'] .kt-kk-card.is-wild`)!;
+    await waitFor(() => expect(joker(9)).toBeTruthy());
+    // Red 6, joker, red 8: the joker reads red 7 (it used to read its own 5), with a small sun.
+    expect(joker(9).querySelector("b")!.textContent).toBe("7");
+    expect(joker(9).className).toMatch(/is-placed/);
+    expect(joker(9).className).toMatch(/is-c-red/);
+    expect(joker(9).querySelector(".kt-kk-wild")).toBeTruthy();
+    // In a set of 12s it reads 12 with the two colours still missing (black, blue).
+    expect(joker(8).querySelector("b")!.textContent).toBe("12");
+    expect(joker(8).querySelectorAll(".kt-kk-dots i")).toHaveLength(2);
+    // The sun tile in the hand is a plain blue 5 with a small sun, not a joker.
+    const sun = container.querySelector(".kt-kk-hand [data-card='104']")!;
+    expect(sun.className).toMatch(/is-sun/);
+    expect(sun.className).not.toMatch(/is-wild|is-joker/);
+    expect(sun.querySelector("b")!.textContent).toBe("5");
+    // The joker box shows the free joker: the gold tile with the big sun.
+    expect(container.querySelector(".kt-kk-jokerbox .kt-kk-card.is-joker.is-wild")).toBeTruthy();
+  });
+
+  it("a tile dragged onto a group takes the joker it shows", async () => {
+    const set3 = [tile(7, 0), tile(7, 1), 95];
+    const { container } = setup("play", [{ id: 9, owner: "b", cards: set3 }], (g) => {
+      opened(g);
+      g.view = { ...g.view!, hand: [tile(7, 2), 0, 1, 2, 104, 5] };
+    });
+    const mine = () => container.querySelector(".kt-kk-hand [data-card='32']")!;
+    await waitFor(() => expect(mine()).toBeTruthy());
+    // On the player's turn the tile and the joker it takes wear a gold ring.
+    expect(mine().className).toMatch(/is-glow/);
+    expect(container.querySelector("[data-meld='9'] [class*='is-wild']")!.className).toMatch(
+      /is-glow/,
+    );
+    press(mine(), [100, 500], [100, 200], container.querySelector("[data-meld='9'] .kt-kk-card"));
+    await waitFor(() =>
+      expect(
+        api.mock.calls.some((c) => c[1].action === "swap" && c[1].meld === 9 && c[1].card === 32),
+      ).toBe(true),
+    );
+  });
+
+  it("a tap on a joker picks the tile that takes it, a second tap takes it", async () => {
+    const set3 = [tile(7, 0), tile(7, 1), 95];
+    const { container, findByText } = setup("play", [{ id: 9, owner: "b", cards: set3 }], (g) => {
+      opened(g);
+      g.view = { ...g.view!, hand: [tile(7, 2), 0, 1, 2, 104, 5] };
+    });
+    await waitFor(() => expect(container.querySelector("[data-meld='9']")).toBeTruthy());
+    fireEvent.click(container.querySelector("[data-meld='9']")!);
+    await waitFor(() =>
+      expect(container.querySelector(".kt-kk-hand [data-card='32']")!.className).toMatch(/is-sel/),
+    );
+    expect(await findByText("Now tap the joker on the table to take it")).toBeTruthy();
+    expect(sent()).not.toContain("swap");
+    fireEvent.click(container.querySelector("[data-meld='9']")!);
+    await waitFor(() => expect(sent()).toContain("swap"));
+  });
+
+  it("says why a joker can't be taken: not opened yet, or no tile for it", async () => {
+    const set3 = [tile(7, 0), tile(7, 1), 95];
+    const first = setup("play", [{ id: 9, owner: "b", cards: set3 }], (g) => {
+      g.view = { ...g.view!, hand: [tile(7, 2), 0, 1, 2, 104, 5] };
+    });
+    await waitFor(() => expect(first.container.querySelector("[data-meld='9']")).toBeTruthy());
+    fireEvent.click(first.container.querySelector("[data-meld='9']")!);
+    expect(await first.findByText("Open first, then you can take a joker")).toBeTruthy();
+    first.unmount();
+    const second = setup("play", [{ id: 9, owner: "b", cards: set3 }], (g) => {
+      opened(g);
+      g.view = { ...g.view!, hand: [0, 1, 2, 104, 5] };
+    });
+    await waitFor(() => expect(second.container.querySelector("[data-meld='9']")).toBeTruthy());
+    fireEvent.click(second.container.querySelector("[data-meld='9']")!);
+    expect(await second.findByText("You don't have the tile this joker stands for")).toBeTruthy();
+    expect(sent()).not.toContain("swap");
+  });
+
+  it("a sun tile used as a joker says it is only its number", async () => {
+    const { container, findByText } = setup("play", undefined, (g) => {
+      g.view = { ...g.view!, hand: [tile(7, 0), tile(7, 1), 104, 1, 2, 5] };
+    });
+    await waitFor(() =>
+      expect(container.querySelector(".kt-kk-hand [data-card='104']")).toBeTruthy(),
+    );
+    for (const id of [tile(7, 0), tile(7, 1), 104])
+      fireEvent.click(container.querySelector(`.kt-kk-hand [data-card='${id}']`)!);
+    fireEvent.click(await findByText("Not a group"));
+    expect(
+      await findByText("The sun tile is only the number it shows: the gold tile is the joker"),
+    ).toBeTruthy();
   });
 
   it("two jokers in three tiles say why they make no group", async () => {

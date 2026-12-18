@@ -193,13 +193,25 @@ export function meldInfo(cards: Card[], joker: number, loose = false): MeldInfo 
 }
 
 /**
- * Why tiles holding two jokers make no group, when the jokers are the reason: two jokers never go
- * in a group of three, and in a longer one both need a certain place (between real tiles).
+ * Why tiles make no group, when a joker is the reason: two jokers never go in a group of three, in
+ * a longer one both need a certain place (between real tiles), and a sun tile is only the joker's
+ * own tile, never a joker (said when the tiles would make a group with a joker in its place).
  */
-export function meldProblem(cards: Card[], joker: number): "joker_three" | "joker_place" | null {
-  if (cards.filter((c) => isWild(c, joker)).length < 2 || meldInfo(cards, joker)) return null;
-  if (cards.length === 3) return "joker_three";
-  return meldInfo(cards, joker, true) ? "joker_place" : null;
+export function meldProblem(
+  cards: Card[],
+  joker: number,
+): "joker_three" | "joker_place" | "sun_tile" | null {
+  if (meldInfo(cards, joker)) return null;
+  if (cards.filter((c) => isWild(c, joker)).length >= 2) {
+    if (cards.length === 3) return "joker_three";
+    if (meldInfo(cards, joker, true)) return "joker_place";
+  }
+  const suns = cards.filter(isSun);
+  const free = [joker, joker + 52].filter((w) => !cards.includes(w));
+  if (!suns.length || suns.length > free.length) return null;
+  let k = 0;
+  const asJokers = cards.map((c) => (isSun(c) ? free[k++]! : c));
+  return meldInfo(asJokers, joker, true) ? "sun_tile" : null;
 }
 
 /**
@@ -235,6 +247,43 @@ export function jokerSwap(cards: Card[], card: Card, joker: number) {
     return { joker: j, order: info.order };
   }
   return null;
+}
+
+/** What a joker in a group stands for: its number, and the colour (or colours) it can be. */
+export type JokerFace = { rank: number; colours: number[] };
+
+/**
+ * A group as it lies on the table, with what each joker in it stands for: in a run the number and
+ * colour of its place, in a set its number and the colours still missing. A joker used to show its
+ * own number there (a 9 in 7-?-9), so nobody saw which real tile takes it back. Tiles that make no
+ * group come back as they are, without faces.
+ */
+export function meldFaces(cards: Card[], joker: number) {
+  const info = meldInfo(cards, joker);
+  if (!info) return { order: cards, faces: cards.map((): JokerFace | null => null) };
+  const { order } = info;
+  const at = order.findIndex((c) => !isWild(c, joker));
+  const first = faceOf(order[at]!, joker);
+  const rank = faceRank(first);
+  if (info.kind === "set") {
+    const have = new Set(
+      order.filter((c) => !isWild(c, joker)).map((c) => faceColour(faceOf(c, joker))),
+    );
+    const colours = [0, 1, 2, 3].filter((k) => !have.has(k));
+    return {
+      order,
+      faces: order.map((c): JokerFace | null => (isWild(c, joker) ? { rank, colours } : null)),
+    };
+  }
+  // A run counts up from its first real tile; an ace after other tiles is the high one.
+  const start = (rank === 1 && at > 0 ? 14 : rank) - at;
+  const colours = [faceColour(first)];
+  return {
+    order,
+    faces: order.map((c, k): JokerFace | null =>
+      isWild(c, joker) ? { rank: start + k === 14 ? 1 : start + k, colours } : null,
+    ),
+  };
 }
 
 /**

@@ -17,6 +17,7 @@ import {
   canRejoin,
   deadJoker,
   jokerSwap,
+  meldFaces,
   meldProblem,
   rejoinPlayer,
   removePlayer,
@@ -50,6 +51,58 @@ describe("konkan joker", () => {
     // The sun tile stands for blue 5: it fits 4-5-6 blue, not a red run.
     expect(m([c(4, 3), SUN, c(6, 3)])).toMatchObject({ kind: "run", value: 15 });
     expect(m([c(4, 1), SUN, c(6, 1)])).toBeNull();
+  });
+});
+
+describe("konkan jokers on the table", () => {
+  const f = (cards: number[]) => meldFaces(cards, JK);
+  it("show the tile they stand for, not their own number", () => {
+    // Red 6, joker, red 8: the joker is the red 7 (it used to show its own blue 5).
+    expect(f([c(6, 1), W2, c(8, 1)]).faces).toEqual([null, { rank: 7, colours: [1] }, null]);
+    // At the end of a run it is the next number up, and after a king it is the ace.
+    expect(f([c(6, 1), c(7, 1), W1]).faces[2]).toEqual({ rank: 8, colours: [1] });
+    expect(f([c(12, 2), c(13, 2), W1]).faces[2]).toEqual({ rank: 1, colours: [2] });
+    // Two jokers in a long run each show their own place.
+    const two = f([c(9, 0), W2, c(5, 0), W1, c(7, 0)]);
+    expect(two.order).toEqual([c(5, 0), W2, c(7, 0), W1, c(9, 0)]);
+    expect(two.faces).toEqual([
+      null,
+      { rank: 6, colours: [0] },
+      null,
+      { rank: 8, colours: [0] },
+      null,
+    ]);
+  });
+  it("in a set show the number and the colours still missing", () => {
+    expect(f([c(12, 1), c(12, 2), W1]).faces[2]).toEqual({ rank: 12, colours: [0, 3] });
+    expect(f([c(11, 1), c(11, 2), c(11, 3), W1]).faces[3]).toEqual({ rank: 11, colours: [0] });
+  });
+  it("leave tiles that make no group as they are", () => {
+    expect(f([c(2, 1), W1, c(9, 3)])).toEqual({
+      order: [c(2, 1), W1, c(9, 3)],
+      faces: [null, null, null],
+    });
+  });
+  it("say a sun tile is not a joker when it would only fit as one", () => {
+    // Black 7, red 7 and a sun (blue 5 this round) make no set: as a joker it would.
+    expect(meldProblem([c(7, 0), c(7, 1), SUN], JK)).toBe("sun_tile");
+    expect(() =>
+      play(
+        fixed(
+          { a: [c(7, 0), c(7, 1), SUN, c(2, 2), c(3, 2)], b: [c(9, 2)] },
+          { phase: "play", opened: ["a"] },
+        ),
+        "a",
+        {
+          type: "lay",
+          melds: [[c(7, 0), c(7, 1), SUN]],
+        },
+      ),
+    ).toThrow("sun_tile");
+    // As its own tile it is fine, and tiles that fit nothing say nothing about the sun.
+    expect(meldProblem([c(4, 3), SUN, c(6, 3)], JK)).toBeNull();
+    expect(meldProblem([c(2, 1), c(9, 0), SUN], JK)).toBeNull();
+    expect(meldProblem([c(6, 1), W1, W2], JK)).toBe("joker_three");
   });
 });
 

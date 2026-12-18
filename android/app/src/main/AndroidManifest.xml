@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Notifications (1.0.15+): Android 13+ asks once; older phones need nothing. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -29,6 +33,7 @@
     </queries>
 
     <application
+        android:name=".KurdTikApp"
         android:allowBackup="true"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
@@ -52,11 +57,21 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <intent-filter>
+            <!-- Shared links (a video, a profile, a LIVE) open in the app when it is installed
+                 (verified by /.well-known/assetlinks.json). Only these paths: the APK download,
+                 Google sign-in and every other page stay in the browser. -->
+            <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="tik.andam.uk" />
+                <data android:scheme="https" />
+                <data android:host="tik.andam.uk" />
+                <data android:pathPrefix="/video/" />
+                <data android:pathPrefix="/profile/" />
+                <data android:pathPrefix="/room/" />
+                <data android:pathPrefix="/v/" />
+                <data android:pathPrefix="/u/" />
+                <data android:pathPrefix="/l/" />
             </intent-filter>
             <!-- The browser hands a Google sign-in back to the app (checked by a one-time code). -->
             <intent-filter>
@@ -66,5 +81,26 @@
                 <data android:scheme="kurdtik" android:host="login" />
             </intent-filter>
         </activity>
+
+        <!-- Firebase messages and new tokens (the app starts Firebase itself in KurdTikApp). -->
+        <service
+            android:name=".PushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <!-- A token is made only when the app asks for one (notifications allowed), never by itself. -->
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="firebase_analytics_collection_enabled"
+            android:value="false" />
+        <!-- No google-services.json: Firebase must not try to start by itself. -->
+        <provider
+            android:name="com.google.firebase.provider.FirebaseInitProvider"
+            android:authorities="${applicationId}.firebaseinitprovider"
+            tools:node="remove" />
     </application>
 </manifest>

@@ -3,14 +3,26 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { abortedResponse, isAbort } from "./lib/aborted";
+import { sharePath } from "./lib/public-card";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
 
 // Push notifications: the node server sends queued pushes in the background (needs the VAPID keys).
-if (typeof process !== "undefined" && process.env?.["VAPID_PRIVATE_KEY"]) {
+// The copy deploy.sh starts to check a new build (KT_SMOKE=1) never runs background work.
+if (
+  typeof process !== "undefined" &&
+  process.env?.["VAPID_PRIVATE_KEY"] &&
+  process.env?.["KT_SMOKE"] !== "1"
+) {
   void import("./lib/push.server").then((m) => m.startPushSender()).catch(() => {});
+}
+
+// Sounds: the node server takes each post's own sound out of it in the background (ffmpeg), so
+// others can use it; it does nothing until ffmpeg is installed (deploy.sh installs it).
+if (typeof process !== "undefined" && process.env?.["KT_SMOKE"] !== "1") {
+  void import("./lib/sounds.server").then((m) => m.startSoundJobs()).catch(() => {});
 }
 
 // A restart must never wait on open connections or timers: the server's own graceful
@@ -60,6 +72,24 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+/** Shared video / profile / LIVE links get their own link-preview tags (src/lib/share-head.ts). */
+async function withShareHead(request: Request, response: Response): Promise<Response> {
+  if (!sharePath(new URL(request.url).pathname)) return response;
+  try {
+    const [{ addShareHead }, { loadPublicCard, storageBase }] = await Promise.all([
+      import("./lib/share-head"),
+      import("./lib/public-card.server"),
+    ]);
+    return await addShareHead(request, response, loadPublicCard, storageBase);
+  } catch {
+    if (!response.bodyUsed) return response;
+    return new Response(renderErrorPage(), {
+      status: 500,
+      headers: { "content-type": "text/html; charset=utf-8" },
+    });
+  }
+}
+
 // Hosting compresses every response at the edge. Never compress a body (gzip, brotli,
 // CompressionStream) or set content-encoding here or in a server route: the body gets encoded
 // twice and renders garbled.
@@ -68,7 +98,7 @@ export default {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      return await withShareHead(request, await normalizeCatastrophicSsrResponse(response));
     } catch (error) {
       if (isAbort(error) || request.signal.aborted) return abortedResponse();
       console.error(error);

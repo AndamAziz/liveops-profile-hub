@@ -1,10 +1,17 @@
-import { pushConfig, pushSubscribe, pushUnsubscribe } from "./push.functions";
+import {
+  pushAppSubscribe,
+  pushAppUnsubscribe,
+  pushConfig,
+  pushSubscribe,
+  pushUnsubscribe,
+} from "./push.functions";
 import { b64urlToBytes } from "./web-push";
 
 /**
  * Push notifications on this device. iPhone gets them only in the home-screen app (iOS 16.4+);
  * Android's Chrome, desktop browsers and the iPhone home-screen app all use the same Web Push.
- * The Android app's WebView has no Push API.
+ * The Android app's WebView has no Push API: the app (1.0.15+) registers with Firebase by itself
+ * (KurdTikNative.pushRegister / pushToken) and the page saves its token (refreshAppPush).
  */
 export type PushSupport = "ok" | "ios-install" | "app" | "unsupported";
 export type PushLang = "en" | "ckb" | "ar";
@@ -83,7 +90,77 @@ export async function disablePush() {
 
 /** Signing out on this device stops its notifications for that account (best effort, ≤2s). */
 export async function forgetPushDevice() {
-  await Promise.race([disablePush().catch(() => {}), new Promise((r) => setTimeout(r, 2000))]);
+  await Promise.race([
+    Promise.all([disablePush().catch(() => {}), forgetAppPush().catch(() => {})]),
+    new Promise((r) => setTimeout(r, 2000)),
+  ]);
+}
+
+type NativePush = { pushRegister?: (config: string) => void; pushToken?: () => string };
+const APP_SAVED = "kt-app-push-saved";
+const TOKEN = /^[A-Za-z0-9_:-]{20,1000}$/;
+
+function nativePush(): NativePush | null {
+  if (typeof window === "undefined") return null;
+  const n = (window as unknown as { KurdTikNative?: NativePush }).KurdTikNative;
+  return n && typeof n.pushRegister === "function" ? n : null;
+}
+
+function appToken(n: NativePush) {
+  try {
+    const t = n.pushToken?.() ?? "";
+    return TOKEN.test(t) ? t : "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * The app's token once Firebase has one (the app sends a kt-push-token event), or "" after a
+ * minute (Android 13+ first asks for permission; a refusal never sends one).
+ */
+function waitForToken(n: NativePush, ms = 60000): Promise<string> {
+  const now = appToken(n);
+  if (now) return Promise.resolve(now);
+  return new Promise((resolve) => {
+    const done = (t: string) => {
+      window.removeEventListener("kt-push-token", onToken);
+      clearTimeout(timer);
+      resolve(t);
+    };
+    const onToken = (e: Event) => {
+      const t = String((e as CustomEvent).detail ?? "");
+      if (TOKEN.test(t)) done(t);
+    };
+    const timer = setTimeout(() => done(appToken(n)), ms);
+    window.addEventListener("kt-push-token", onToken);
+  });
+}
+
+/**
+ * The Android app (1.0.15+): once the owner has set up Firebase, start it in the app (which
+ * asks Android 13+ for notification permission once) and keep this account's token on file,
+ * again once a day, when the language changes or when Firebase gives the app a new token.
+ */
+export async function refreshAppPush(lang: PushLang) {
+  const n = nativePush();
+  if (!n) return;
+  const { app } = await pushConfig();
+  if (!app) return;
+  n.pushRegister?.(JSON.stringify(app));
+  const token = await waitForToken(n);
+  if (!token) return;
+  const key = `${lang}|${new Date().toDateString()}|${token}`;
+  if (localStorage.getItem(APP_SAVED) === key) return;
+  await pushAppSubscribe({ data: { token, lang } });
+  localStorage.setItem(APP_SAVED, key);
+}
+
+async function forgetAppPush() {
+  const n = nativePush();
+  const token = n ? appToken(n) : "";
+  localStorage.removeItem(APP_SAVED);
+  if (token) await pushAppUnsubscribe({ data: { token } });
 }
 
 /** Keeps a granted device on file once a day and when the app language changes. */

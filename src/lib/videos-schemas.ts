@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { audioUploadPath, MAX_PHOTOS, soundCardSchema, soundTabs } from "./sounds-schemas";
 
 const id = z.uuid();
 const page = z.number().int().min(0).max(10000).default(0);
@@ -21,6 +22,8 @@ export const feedModes = [
   "hashtag",
   "search",
   "single",
+  "trending",
+  "sound",
 ] as const;
 export type FeedMode = (typeof feedModes)[number];
 
@@ -79,7 +82,10 @@ export const videoRequestSchema = z.discriminatedUnion("op", [
   z
     .object({
       op: z.literal("publish"),
-      videoPath: objectPath,
+      /** The uploaded video; a photo post sends `photos` instead. */
+      videoPath: objectPath.optional(),
+      /** A photo post: pictures the phone laid out as 720x1280, made into a video by the server. */
+      photos: z.array(objectPath).min(1).max(MAX_PHOTOS).optional(),
       thumbPath: objectPath.nullable(),
       caption: z.string().trim().max(2200).default(""),
       soundTitle: z.string().trim().max(120).default(""),
@@ -88,9 +94,31 @@ export const videoRequestSchema = z.discriminatedUnion("op", [
       height: z.number().int().min(1).max(8192).nullable(),
       visibility: z.enum(["public", "followers", "private"]).default("public"),
       allowComments: z.boolean().default(true),
+      /** An added sound (from the picker or "Use sound"), mixed in by the server. */
+      soundId: id.optional(),
+      soundStartMs: z.number().int().min(0).max(3_600_000).default(0),
+      originalVolume: z.number().min(0).max(2).default(1),
+      soundVolume: z.number().min(0).max(2).default(1),
     })
     .strict(),
   z.object({ op: z.literal("delete"), video: id }).strict(),
+  z
+    .object({
+      op: z.literal("sounds"),
+      tab: z.enum(soundTabs).default("for_you"),
+      q: z.string().trim().max(80).optional(),
+      page,
+    })
+    .strict(),
+  z.object({ op: z.literal("sound"), sound: id }).strict(),
+  z.object({ op: z.literal("sound_save"), sound: id, save: z.boolean() }).strict(),
+  z
+    .object({
+      op: z.literal("sound_upload"),
+      path: audioUploadPath,
+      title: z.string().trim().max(120).default(""),
+    })
+    .strict(),
   z.object({ op: z.literal("trending") }).strict(),
   z.object({ op: z.literal("creator_stats"), target: id }).strict(),
 ]);
@@ -125,6 +153,10 @@ export const videoItemSchema = z.object({
   liked: z.boolean(),
   saved: z.boolean(),
   created_at: z.string(),
+  /** The post's sound (additive): its name, disc picture and whether it can be used. */
+  sound: soundCardSchema.nullable().optional(),
+  /** "photos" for a photo post (made into a video by the server). */
+  media_kind: z.enum(["video", "photos"]).optional(),
 });
 export type VideoItem = z.infer<typeof videoItemSchema>;
 

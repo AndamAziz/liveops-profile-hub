@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Link2 } from "lucide-react";
+import { Globe } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import {
   SOCIALS,
@@ -94,39 +94,39 @@ export function ProfileLinksRow({
   const { t } = useI18n();
   const socials = links ? SOCIALS.filter((s) => links[s]) : [];
   if (!lead && !links?.website && socials.length === 0) return null;
+  const site = links?.website ? websiteLabel(links.website) : "";
+  // One row of round icons (owner's choice): Konkan first, then the website, then the networks.
   return (
     <div className="kt-profile-links">
-      {links?.website && (
-        <a
-          className="kt-profile-site"
-          href={links.website}
-          target="_blank"
-          rel="noopener noreferrer nofollow ugc"
-          dir="ltr"
-        >
-          <Link2 size={15} strokeWidth={2.4} />
-          <span>{websiteLabel(links.website)}</span>
-        </a>
-      )}
-      {(lead || socials.length > 0) && (
-        <div className="kt-profile-socials">
-          {lead}
-          {links &&
-            socials.map((s) => (
-              <a
-                key={s}
-                className={`kt-social is-${s}`}
-                href={socialUrl(s, links[s] ?? "")}
-                target="_blank"
-                rel="noopener noreferrer nofollow ugc"
-                title={`${SOCIAL_NAMES[s]} · @${links[s]}`}
-                aria-label={`${t("Open")} ${SOCIAL_NAMES[s]} @${links[s]}`}
-              >
-                <SocialMark social={s} size={17} />
-              </a>
-            ))}
-        </div>
-      )}
+      <div className="kt-profile-socials">
+        {lead}
+        {links?.website && (
+          <a
+            className="kt-social is-website"
+            href={links.website}
+            target="_blank"
+            rel="noopener noreferrer nofollow ugc"
+            title={site}
+            aria-label={`${t("Open")} ${site}`}
+          >
+            <Globe size={17} strokeWidth={2.2} aria-hidden="true" />
+          </a>
+        )}
+        {links &&
+          socials.map((s) => (
+            <a
+              key={s}
+              className={`kt-social is-${s}`}
+              href={socialUrl(s, links[s] ?? "")}
+              target="_blank"
+              rel="noopener noreferrer nofollow ugc"
+              title={`${SOCIAL_NAMES[s]} · @${links[s]}`}
+              aria-label={`${t("Open")} ${SOCIAL_NAMES[s]} @${links[s]}`}
+            >
+              <SocialMark social={s} size={17} />
+            </a>
+          ))}
+      </div>
     </div>
   );
 }

@@ -20,12 +20,13 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 import { directoryQuery, notificationsQuery } from "@/lib/community-queries";
 import { useI18n } from "@/lib/i18n";
-import { forgetPushDevice, refreshPush, type PushLang } from "@/lib/push";
+import { forgetPushDevice, refreshAppPush, refreshPush, type PushLang } from "@/lib/push";
 import { supabase } from "@/integrations/supabase/client";
 import { LanguagePicker } from "./language-picker";
 import { useLiveUpdates } from "@/hooks/use-live-updates";
 import { BrandMark } from "./brand";
 import { Avatar } from "./kt/avatar";
+import { WelcomeSteps } from "./kt/welcome-steps";
 
 /**
  * Application frame for signed-in members: a TikTok-class layout with a desktop side
@@ -67,6 +68,9 @@ export function UserShell({
   }, [unread, notifications.data]);
   useEffect(() => {
     void refreshPush(locale as PushLang);
+    // The Android app (1.0.15+) registers its own notifications a moment after the page shows.
+    const timer = setTimeout(() => void refreshAppPush(locale as PushLang).catch(() => {}), 3000);
+    return () => clearTimeout(timer);
   }, [locale]);
   const selfPath = `/profile/${data.self.id}`;
   const homeFeed = path === "/home" ? String(search["feed"] ?? "for_you") : "";
@@ -284,6 +288,7 @@ export function UserShell({
           <span>{t("Profile")}</span>
         </Link>
       </nav>
+      <WelcomeSteps key={data.self.id} self={data.self} pathname={path} />
     </div>
   );
 }

@@ -31,6 +31,13 @@ describe("legal pages", () => {
     expect(safety).toMatch(/zero tolerance/);
     expect(safety).toMatch(/report/i);
   });
+
+  it("set the music rules and say what happens to sounds", () => {
+    const terms = JSON.stringify(legalDoc("terms", "en"));
+    expect(terms).toMatch(/right to use/);
+    expect(terms).toMatch(/sound of your public videos/);
+    expect(JSON.stringify(legalDoc("delete", "en"))).toMatch(/sounds, with their files/);
+  });
 });
 
 describe("Google Play build marker", () => {

@@ -104,3 +104,80 @@ export function BackgroundPicker({
     </div>
   );
 }
+
+/**
+ * The same picture as a round tool (Room controls / My seat): the circle shows the picture on
+ * air (a tap changes it, the small × removes it), a spinner while it uploads. The file input
+ * sits behind a <label> like BackgroundPicker's, so the tap opens the picker everywhere.
+ */
+export function BackgroundTool({
+  userId,
+  value,
+  onChange,
+  onError,
+}: {
+  userId: string;
+  value: string | null;
+  onChange: (url: string | null) => Promise<void> | void;
+  /** Shows (or clears, with "") a failed upload's reason under the tools. */
+  onError: (message: string) => void;
+}) {
+  const { t } = useI18n();
+  const id = useId();
+  const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
+  const shown = preview ?? value;
+  async function save(next: () => Promise<string | null>) {
+    setBusy(true);
+    onError("");
+    try {
+      await onChange(await next());
+    } catch (e) {
+      onError(t(backgroundErrorKey(e)));
+    } finally {
+      setPreview(null);
+      setBusy(false);
+    }
+  }
+  return (
+    <div className={`kt-tool-pic${busy ? " is-busy" : ""}`} data-no-swipe>
+      <label htmlFor={id} className="kt-tool" aria-disabled={busy}>
+        <i style={shown ? { backgroundImage: `url(${JSON.stringify(shown)})` } : undefined}>
+          {busy ? (
+            <LoaderCircle className="spinner" size={20} />
+          ) : (
+            !shown && <ImagePlus size={20} />
+          )}
+        </i>
+        <span>{t("Background")}</span>
+      </label>
+      {value && !busy ? (
+        <button
+          type="button"
+          className="kt-tool-x"
+          aria-label={t("Remove background")}
+          title={t("Remove background")}
+          onClick={() => void save(async () => null)}
+        >
+          <X size={11} strokeWidth={3} />
+        </button>
+      ) : null}
+      <input
+        id={id}
+        className="kt-bgpick-input"
+        type="file"
+        accept="image/*"
+        disabled={busy}
+        tabIndex={-1}
+        onChange={(e) => {
+          const picked = e.target.files?.[0];
+          e.target.value = "";
+          if (!picked) return;
+          setPreview(URL.createObjectURL(picked));
+          void save(() => uploadLiveBackground(userId, picked));
+        }}
+      />
+    </div>
+  );
+}

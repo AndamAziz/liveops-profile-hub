@@ -6,8 +6,30 @@ import {
   storyViewersSchema,
   type StoryRequest,
 } from "./stories-schemas";
+import { videosPublicUrl } from "./storage-url";
 
 let lastSweep = 0;
+
+/** story_feed gives each story's sound with its cover as a storage path: make it an address. */
+function withSoundCards(data: unknown) {
+  if (!Array.isArray(data)) return data;
+  for (const g of data as { stories?: Record<string, unknown>[] }[])
+    for (const st of g.stories ?? []) {
+      const s = st["sound"] as Record<string, unknown> | null | undefined;
+      if (!s) continue;
+      st["sound"] = {
+        id: s["id"],
+        kind: s["kind"],
+        title: s["title"] ?? "",
+        artist: s["artist"] ?? "",
+        owner_name: s["owner_name"] ?? null,
+        cover_url:
+          videosPublicUrl((s["cover_path"] as string | null) ?? null) ?? s["owner_avatar"] ?? null,
+        usable: Boolean(s["usable"]),
+      };
+    }
+  return data;
+}
 
 /** Removes files of stories that expired or were deleted. Runs at most once a minute. */
 async function sweep(db: SupabaseClient) {
@@ -30,7 +52,7 @@ export async function storyOperation(actor: string, data: StoryRequest) {
       ...(data.target ? { _target: data.target } : {}),
     });
     if (r.error) throw new Error("Unable to load stories");
-    return { groups: z.array(storyGroupSchema).parse(r.data) };
+    return { groups: z.array(storyGroupSchema).parse(withSoundCards(r.data)) };
   }
   if (data.op === "live") {
     // following_live is newer than the generated types.
@@ -40,16 +62,38 @@ export async function storyOperation(actor: string, data: StoryRequest) {
   }
   if (data.op === "create") {
     if (!data.path.startsWith(`${actor}/stories/`)) throw new Error("Invalid story");
+    let media: { path: string; type: "image" | "video"; soundId: string | null } = {
+      path: data.path,
+      type: data.type,
+      soundId: null,
+    };
+    // A sound is mixed in on this server (ffmpeg): a photo becomes a 15-second video.
+    if (data.soundId) {
+      const { storyMedia } = await import("./sounds.server");
+      media = await storyMedia(db, actor, {
+        path: data.path,
+        type: data.type,
+        soundId: data.soundId,
+        soundStartMs: data.soundStartMs,
+        originalVolume: data.originalVolume,
+        soundVolume: data.soundVolume,
+      });
+    }
     const r = await db.rpc("story_action", {
       _actor: actor,
       _action: "create",
-      _path: data.path,
-      _type: data.type,
+      _path: media.path,
+      _type: media.type,
       _caption: data.caption,
     });
-    if (r.error)
+    if (r.error) {
+      if (media.path !== data.path) await db.storage.from("videos").remove([media.path]);
       throw new Error(r.error.code === "P0001" ? "Story limit reached" : "Unable to post story");
-    return z.object({ id: z.uuid() }).parse(r.data);
+    }
+    const created = z.object({ id: z.uuid() }).parse(r.data);
+    if (media.soundId)
+      await db.from("stories").update({ sound_id: media.soundId }).eq("id", created.id);
+    return created;
   }
   const r = await db.rpc("story_action", { _actor: actor, _action: data.op, _story: data.story });
   if (r.error) throw new Error("Story unavailable");

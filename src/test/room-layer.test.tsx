@@ -101,7 +101,7 @@ describe("in-LIVE profile layer", () => {
     });
     expect(container.querySelector("a")).toBeNull();
     fireEvent.click(container.querySelector("button.kt-grid-item")!);
-    expect(open).toHaveBeenCalledWith({ kind: "video", video: VIDEO });
+    expect(open).toHaveBeenCalledWith({ kind: "video", video: VIDEO, list: [VIDEO] });
   });
 
   it("outside a LIVE the grid still links to the video page", () => {

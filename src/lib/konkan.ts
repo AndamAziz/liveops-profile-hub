@@ -19,6 +19,8 @@ export type RoundResult = {
   penalties: Record<string, number>;
   /** The draw pile ran out three times and nobody finished: the round is played again. */
   cancelled?: boolean;
+  /** The winner went out with a Konkan (10 or more in a row, the whole hand in one turn). */
+  konkan?: boolean;
 };
 export type KonkanState = {
   /** Rules version: games saved under older rules are stopped. */
@@ -63,6 +65,11 @@ export type KonkanState = {
   reshuffles: number;
   rounds: RoundResult[];
   nextMeld: number;
+  /**
+   * The player who opened during this turn and the id of the first group they laid then: a Konkan
+   * counts only groups laid since (null otherwise; missing in games saved before it).
+   */
+  fresh?: { player: string; from: number } | null;
 };
 
 export const ROUNDS = 5;
@@ -79,6 +86,16 @@ export const JOKER_PENALTY = 25;
 export const STOLEN_JOKER_PENALTY = 2;
 export const MAX_RESHUFFLES = 3;
 export const MAX_TIMEOUTS = 3;
+/**
+ * A Konkan (konkan.krd, the game's own finish): a player who never opened lays the whole hand in
+ * one turn, with a run of at least 10 tiles of one colour (1-2-…-10 up to 5-…-13-1) and their own
+ * groups holding at least 13 tiles (the run plus a group of 3 or 4; at most one tile goes on other
+ * groups). The others then pay 200 if they never opened (twice 100), otherwise 100 plus their tiles.
+ */
+export const KONKAN_RUN = 10;
+export const KONKAN_TILES = 13;
+export const KONKAN_NOT_OPENED_PENALTY = 200;
+export const KONKAN_OPENED_PENALTY = 100;
 
 /** The two sun tiles: they stand for the joker's face, they are not wild. */
 export const isSun = (c: Card) => c >= 104;
@@ -176,13 +193,25 @@ export function meldInfo(cards: Card[], joker: number, loose = false): MeldInfo 
 }
 
 /**
- * Why tiles holding two jokers make no group, when the jokers are the reason: two jokers never go
- * in a group of three, and in a longer one both need a certain place (between real tiles).
+ * Why tiles make no group, when a joker is the reason: two jokers never go in a group of three, in
+ * a longer one both need a certain place (between real tiles), and a sun tile is only the joker's
+ * own tile, never a joker (said when the tiles would make a group with a joker in its place).
  */
-export function meldProblem(cards: Card[], joker: number): "joker_three" | "joker_place" | null {
-  if (cards.filter((c) => isWild(c, joker)).length < 2 || meldInfo(cards, joker)) return null;
-  if (cards.length === 3) return "joker_three";
-  return meldInfo(cards, joker, true) ? "joker_place" : null;
+export function meldProblem(
+  cards: Card[],
+  joker: number,
+): "joker_three" | "joker_place" | "sun_tile" | null {
+  if (meldInfo(cards, joker)) return null;
+  if (cards.filter((c) => isWild(c, joker)).length >= 2) {
+    if (cards.length === 3) return "joker_three";
+    if (meldInfo(cards, joker, true)) return "joker_place";
+  }
+  const suns = cards.filter(isSun);
+  const free = [joker, joker + 52].filter((w) => !cards.includes(w));
+  if (!suns.length || suns.length > free.length) return null;
+  let k = 0;
+  const asJokers = cards.map((c) => (isSun(c) ? free[k++]! : c));
+  return meldInfo(asJokers, joker, true) ? "sun_tile" : null;
 }
 
 /**
@@ -220,9 +249,47 @@ export function jokerSwap(cards: Card[], card: Card, joker: number) {
   return null;
 }
 
+/** What a joker in a group stands for: its number, and the colour (or colours) it can be. */
+export type JokerFace = { rank: number; colours: number[] };
+
+/**
+ * A group as it lies on the table, with what each joker in it stands for: in a run the number and
+ * colour of its place, in a set its number and the colours still missing. A joker used to show its
+ * own number there (a 9 in 7-?-9), so nobody saw which real tile takes it back. Tiles that make no
+ * group come back as they are, without faces.
+ */
+export function meldFaces(cards: Card[], joker: number) {
+  const info = meldInfo(cards, joker);
+  if (!info) return { order: cards, faces: cards.map((): JokerFace | null => null) };
+  const { order } = info;
+  const at = order.findIndex((c) => !isWild(c, joker));
+  const first = faceOf(order[at]!, joker);
+  const rank = faceRank(first);
+  if (info.kind === "set") {
+    const have = new Set(
+      order.filter((c) => !isWild(c, joker)).map((c) => faceColour(faceOf(c, joker))),
+    );
+    const colours = [0, 1, 2, 3].filter((k) => !have.has(k));
+    return {
+      order,
+      faces: order.map((c): JokerFace | null => (isWild(c, joker) ? { rank, colours } : null)),
+    };
+  }
+  // A run counts up from its first real tile; an ace after other tiles is the high one.
+  const start = (rank === 1 && at > 0 ? 14 : rank) - at;
+  const colours = [faceColour(first)];
+  return {
+    order,
+    faces: order.map((c, k): JokerFace | null =>
+      isWild(c, joker) ? { rank: start + k === 14 ? 1 : start + k, colours } : null,
+    ),
+  };
+}
+
 /**
  * The best groups in a hand, for the "Find groups" helper: every set and run the tiles can make
- * (each checked by meldInfo), then the combination worth the most points (more tiles on a tie).
+ * (each checked by meldInfo), then the combination worth the most points (more tiles on a tie);
+ * a Konkan (the whole hand at once with 10 or more in a row) comes before any other choice.
  * With `must`, only combinations that use that tile (a discard taken before opening).
  */
 export function suggestMelds(hand: Card[], joker: number, must: Card | null = null) {
@@ -279,7 +346,15 @@ export function suggestMelds(hand: Card[], joker: number, must: Card | null = nu
   valid.sort((a, b) => b.value - a.value);
   const used = new Map<number, number>();
   let wildsUsed = 0;
-  let best: { value: number; tiles: number; pick: Cand[] } = { value: 0, tiles: 0, pick: [] };
+  type Best = { value: number; tiles: number; konkan: boolean; pick: Cand[] };
+  const none = (): Best => ({ value: 0, tiles: 0, konkan: false, pick: [] });
+  // Going out with a Konkan makes the others pay more, so it wins over more points.
+  const better = (a: Best, b: Best) =>
+    a.konkan !== b.konkan
+      ? a.konkan
+      : a.value > b.value || (a.value === b.value && a.tiles > b.tiles);
+  const wholeHand = Math.max(KONKAN_TILES, hand.length - 1);
+  let best = none();
   const chosen: Cand[] = [];
   let steps = 0;
   const fits = (c: Cand) =>
@@ -287,11 +362,13 @@ export function suggestMelds(hand: Card[], joker: number, must: Card | null = nu
     c.faces.every((f) => (used.get(f) ?? 0) < byFace.get(f)!.length);
   const walk = (from: number, value: number, tiles: number) => {
     if (++steps > 200000) return;
-    if (value > best.value || (value === best.value && tiles > best.tiles))
-      best = { value, tiles, pick: [...chosen] };
+    const konkan = tiles >= wholeHand && chosen.some((c) => c.faces.length + c.w >= KONKAN_RUN);
+    if (better({ value, tiles, konkan, pick: chosen }, best))
+      best = { value, tiles, konkan, pick: [...chosen] };
     for (let i = from; i < valid.length; i++) {
       const c = valid[i]!;
-      if (!fits(c)) continue;
+      // One tile always stays in the hand to throw last.
+      if (tiles + c.faces.length + c.w >= hand.length || !fits(c)) continue;
       for (const f of c.faces) used.set(f, (used.get(f) ?? 0) + 1);
       wildsUsed += c.w;
       chosen.push(c);
@@ -304,10 +381,10 @@ export function suggestMelds(hand: Card[], joker: number, must: Card | null = nu
   // With a tile that must be used, try each candidate holding it first.
   if (must !== null) {
     const mf = faceOf(must, joker);
-    let top: typeof best = { value: 0, tiles: 0, pick: [] };
+    let top = none();
     for (const c of valid) {
       if (mf >= 0 ? !c.faces.includes(mf) : c.w === 0) continue;
-      best = { value: 0, tiles: 0, pick: [] };
+      best = none();
       for (const f of c.faces) used.set(f, (used.get(f) ?? 0) + 1);
       wildsUsed += c.w;
       chosen.push(c);
@@ -315,8 +392,7 @@ export function suggestMelds(hand: Card[], joker: number, must: Card | null = nu
       chosen.pop();
       wildsUsed -= c.w;
       for (const f of c.faces) used.set(f, used.get(f)! - 1);
-      if (best.value > top.value || (best.value === top.value && best.tiles > top.tiles))
-        top = best;
+      if (better(best, top)) top = best;
     }
     best = top;
   } else walk(0, 0, 0);
@@ -333,7 +409,7 @@ export function suggestMelds(hand: Card[], joker: number, must: Card | null = nu
     const cards = [...c.faces.map((f) => pool.get(f)!.shift()!), ...wildPool.splice(0, c.w)];
     return meldInfo(cards, joker)!.order;
   });
-  return { melds, value: best.value };
+  return { melds, value: best.value, konkan: best.konkan };
 }
 
 export class KonkanError extends Error {
@@ -413,6 +489,7 @@ export function newGame(players: string[], rng: Rng): KonkanState {
     reshuffles: 0,
     rounds: [],
     nextMeld: 1,
+    fresh: null,
   };
   return dealRound(s, rng);
 }
@@ -458,6 +535,7 @@ export function dealRound(prev: KonkanState, rng: Rng): KonkanState {
   s.drew = null;
   s.acted = false;
   s.reshuffles = 0;
+  s.fresh = null;
   return s;
 }
 
@@ -480,6 +558,7 @@ function nextTurn(s: KonkanState) {
   s.tookFrom = null;
   s.drew = null;
   s.acted = false;
+  s.fresh = null;
 }
 
 function removeCards(hand: Card[], cards: Card[]) {
@@ -497,16 +576,34 @@ export const handPoints = (s: KonkanState, p: string) =>
   (s.hands[p] ?? []).reduce((sum, c) => sum + cardPoints(c, s.joker, s.stolen), 0);
 
 /**
+ * Whether `p` goes out with a Konkan: they opened during this turn (their hand was closed before
+ * it), and the groups they laid since hold a run of 10 or more and at least 13 tiles in all.
+ */
+export function konkanFinish(s: KonkanState, p: string) {
+  const fresh = s.fresh;
+  if (!fresh || fresh.player !== p) return false;
+  const mine = s.melds.filter((m) => m.owner === p && m.id >= fresh.from);
+  const tiles = mine.reduce((n, m) => n + m.cards.length, 0);
+  return (
+    tiles >= KONKAN_TILES &&
+    mine.some((m) => m.cards.length >= KONKAN_RUN && meldInfo(m.cards, s.joker)?.kind === "run")
+  );
+}
+
+/**
  * Ends the round. The winner and their partner pay nothing; everyone else pays 100 if they never
  * opened, otherwise the tiles left in their hand (a joker 25, a joker taken off the table 2).
+ * After a Konkan: 200 if they never opened, otherwise 100 plus their tiles.
  * With no winner the round is cancelled: nobody pays and it is dealt again.
  */
 function endRound(s: KonkanState, winner: string | null) {
+  const konkan = winner !== null && konkanFinish(s, winner);
   const penalties: Record<string, number> = {};
   for (const p of activePlayers(s)) {
     if (winner === null || sameSide(s, p, winner)) penalties[p] = 0;
-    else if (!s.opened.includes(p)) penalties[p] = NOT_OPENED_PENALTY;
-    else penalties[p] = handPoints(s, p);
+    else if (!s.opened.includes(p))
+      penalties[p] = konkan ? KONKAN_NOT_OPENED_PENALTY : NOT_OPENED_PENALTY;
+    else penalties[p] = (konkan ? KONKAN_OPENED_PENALTY : 0) + handPoints(s, p);
     s.totals[p] = (s.totals[p] ?? 0) + penalties[p]!;
   }
   s.rounds.push({
@@ -514,6 +611,7 @@ function endRound(s: KonkanState, winner: string | null) {
     winner,
     penalties,
     ...(winner === null ? { cancelled: true } : {}),
+    ...(konkan ? { konkan: true } : {}),
   });
 }
 
@@ -537,10 +635,6 @@ export function gameWinners(s: KonkanState) {
   const score = (p: string) => (s.teams ? teamTotal(s, teamOf(s, p)!) : (s.totals[p] ?? 0));
   const low = Math.min(...left.map(score));
   return left.filter((p) => score(p) === low);
-}
-
-function finishIfEmpty(s: KonkanState, p: string) {
-  if ((s.hands[p] ?? []).length === 0) endRound(s, p);
 }
 
 /** Draws from the stock; an empty stock takes the discards (all but the top) up to three times. */
@@ -619,16 +713,21 @@ export function play(prev: KonkanState, actor: string, a: Action): KonkanState {
         (m) => meldInfo(m, s.joker) ?? fail(meldProblem(m, s.joker) ?? "bad_meld"),
       );
       const total = infos.reduce((sum, i) => sum + i.value, 0);
+      // A round ends with a throw: one tile always stays in the hand to throw last.
+      if (!left.length) fail("keep_one");
+      // A pile tile taken before opening must be in the groups that open the hand.
+      if (!opened && s.took !== null && hand.includes(s.took) && left.includes(s.took))
+        fail("use_taken");
       // Laying the whole hand at once (one tile left to throw) finishes without the minimum.
       if (!opened && total < openNeed(s, actor) && left.length > 1) fail("open_min");
       if (!opened) {
         s.opened.push(actor);
         s.openValue[actor] = total;
+        s.fresh = { player: actor, from: s.nextMeld };
       }
       for (const i of infos) s.melds.push({ id: s.nextMeld++, owner: actor, cards: i.order });
       s.hands[actor] = left;
       s.acted = true;
-      finishIfEmpty(s, actor);
       return s;
     }
     case "add": {
@@ -637,12 +736,12 @@ export function play(prev: KonkanState, actor: string, a: Action): KonkanState {
       if (!a.cards.length) fail("bad_meld");
       const m = s.melds.find((x) => x.id === a.meld) ?? fail("no_meld");
       const left = removeCards(hand, a.cards);
+      if (!left.length) fail("keep_one");
       const grown = [...m.cards, ...a.cards];
       const info = meldInfo(grown, s.joker) ?? fail(meldProblem(grown, s.joker) ?? "bad_meld");
       m.cards = info.order;
       s.hands[actor] = left;
       s.acted = true;
-      finishIfEmpty(s, actor);
       return s;
     }
     case "swap": {
@@ -789,6 +888,8 @@ export type KonkanView = {
   /** Who threw the top of the pile. */
   discardBy: string | null;
   discardCount: number;
+  /** Every tile in the pool (the discard pile), oldest first, with who threw it (additive). */
+  pool?: { card: Card; by: string }[];
   reshuffles: number;
   melds: Meld[];
   players: {
@@ -842,6 +943,7 @@ export function viewFor(s: KonkanState, me: string): KonkanView {
     discardTop: s.discard[s.discard.length - 1] ?? null,
     discardBy: s.discardBy[s.discardBy.length - 1] ?? null,
     discardCount: s.discard.length,
+    pool: s.discard.map((card, i) => ({ card, by: s.discardBy[i] ?? "" })),
     reshuffles: s.reshuffles,
     melds: s.melds,
     players: s.players.map((p) => ({

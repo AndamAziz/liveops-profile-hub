@@ -87,7 +87,8 @@ import { Switch } from "./ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
 import { FounderBadge, VerifiedTick, setOwnLevelHidden } from "./kt/verified";
-import { DisplayName } from "./kt/display-name";
+import { FitName } from "./kt/fit-name";
+import { ProfileBio } from "./kt/profile-bio";
 import { LiveReportsCard } from "./kt/live-report";
 import { PasswordCard } from "./kt/password-card";
 import { BlueTickCard } from "./kt/blue-tick-card";
@@ -178,13 +179,16 @@ export function ProfileBody({ id }: { id: string }) {
         <header className="kt-profile-head is-split">
           <div className="kt-profile-main">
             <div className="kt-profile-id">
-              <h1 className={[...name].length > 14 ? "is-long" : ""}>
-                <DisplayName name={name} />
+              <h1 className={[...name].length > 14 ? "is-long" : ""} data-fit-row>
+                <FitName name={name} min={13} />
                 <VerifiedTick id={id} size={20} />
               </h1>
               <CopyUsername username={username} className="kt-profile-user" />
               <FounderBadge id={id} />
             </div>
+          </div>
+          {/* Under the picture: the numbers, bio and links use the whole width. */}
+          <div className="kt-profile-about">
             <div className="kt-stats">
               <button type="button" onClick={() => openList("followed")}>
                 <strong>{compactNumber(stats.data?.following ?? 0, locale)}</strong>
@@ -201,11 +205,7 @@ export function ProfileBody({ id }: { id: string }) {
                 <span>{t("Likes")}</span>
               </span>
             </div>
-            {bio && (
-              <p className="kt-profile-bio" dir="auto">
-                {bio}
-              </p>
-            )}
+            {bio && <ProfileBio text={bio} />}
             <ProfileLinksRow links={links.data} lead={<KonkanSocial userId={id} self={self} />} />
           </div>
           {live ? (
@@ -370,6 +370,7 @@ export function ProfileBody({ id }: { id: string }) {
         ) : (
           <VideoGrid
             items={items}
+            list={tab === "videos" ? { list: "user", target: id } : { list: tab }}
             empty={
               grid.data?.pages[0]?.ready === false
                 ? t("Short videos are not set up yet")
@@ -1028,7 +1029,9 @@ export function NotificationsPage() {
                 ) : n.kind === "coin_reset_soon" ? (
                   <span className="kt-note-main">
                     <strong>
-                      {t("Test coins end on {date}").replace("{date}", coinResetDay(locale))}
+                      {n.body === "last_day"
+                        ? t("Test coins end tonight at 12 (Erbil time)")
+                        : t("Test coins end on {date}").replace("{date}", coinResetDay(locale))}
                     </strong>
                     <span className="is-wrap">
                       {t(

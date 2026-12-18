@@ -12,6 +12,8 @@ import { Switch } from "./ui/switch";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "./ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
 import { AdminHeading, ListToolbar, Pagination } from "./admin-list";
+import { DailyPanel, dailySchema } from "./admin-daily";
+import { FirebasePanel } from "./admin-firebase";
 import type { ListInput } from "@/lib/phase2-schemas";
 export type AdminOperation =
   "reports" | "audit" | "ledger" | "packages" | "analytics" | "integrations" | "deletions";
@@ -71,6 +73,7 @@ export function AdminOperations({
   const metrics = "metrics" in data ? z.record(z.string(), z.unknown()).parse(data.metrics) : null;
   const integrations = "integrations" in data ? data.integrations : null;
   const revenue = revenueSchema.safeParse("revenue" in data ? data.revenue : null).data ?? null;
+  const daily = dailySchema.safeParse("daily" in data ? data.daily : null).data ?? null;
   const columns =
     op === "reports"
       ? ["reason", "reported_user_id", "status", "created_at"]
@@ -105,6 +108,7 @@ export function AdminOperations({
           {error}
         </p>
       )}
+      {daily && <DailyPanel daily={daily} />}
       {metrics ? (
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-6 border-y border-border py-7">
           {Object.entries(metrics)
@@ -118,16 +122,19 @@ export function AdminOperations({
           {revenue && <RevenuePanel revenue={revenue} />}
         </div>
       ) : integrations ? (
-        <div className="divide-y divide-border border-y border-border">
-          {Object.entries(integrations).map(([key, value]) => (
-            <div key={key} className="flex justify-between py-5">
-              <strong>{key}</strong>
-              <span className={value ? "text-primary" : "text-muted-foreground"}>
-                {t(value ? "Configured" : "Not configured")}
-              </span>
-            </div>
-          ))}
-        </div>
+        <>
+          <FirebasePanel />
+          <div className="divide-y divide-border border-y border-border">
+            {Object.entries(integrations).map(([key, value]) => (
+              <div key={key} className="flex justify-between py-5">
+                <strong>{key}</strong>
+                <span className={value ? "text-primary" : "text-muted-foreground"}>
+                  {t(value ? "Configured" : "Not configured")}
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
       ) : (
         <>
           <ListToolbar input={input} onSearch={onSearch} count={count} label={t(labels[op])} />

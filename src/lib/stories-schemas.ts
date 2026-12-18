@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { soundCardSchema } from "./sounds-schemas";
 
 const id = z.uuid();
 
@@ -14,6 +15,11 @@ export const storyRequestSchema = z.discriminatedUnion("op", [
         .max(200),
       type: z.enum(["image", "video"]),
       caption: z.string().trim().max(150).default(""),
+      /** A sound (additive): a photo becomes a 15s video with it, a video gets it mixed in. */
+      soundId: id.optional(),
+      soundStartMs: z.number().int().min(0).max(3_600_000).default(0),
+      originalVolume: z.number().min(0).max(2).default(1),
+      soundVolume: z.number().min(0).max(2).default(1),
     })
     .strict(),
   z.object({ op: z.enum(["view", "delete", "viewers"]), story: id }).strict(),
@@ -29,6 +35,8 @@ export const storyItemSchema = z.object({
   expires_at: z.string(),
   viewed: z.boolean(),
   views: z.number().nullable().optional(),
+  /** The story's sound (additive). */
+  sound: soundCardSchema.nullable().optional(),
 });
 export type StoryItem = z.infer<typeof storyItemSchema>;
 

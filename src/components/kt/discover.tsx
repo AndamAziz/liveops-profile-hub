@@ -125,11 +125,7 @@ export function DiscoverPage({ q, tag }: { q: string; tag: string }) {
         {editing ? (
           <Suggestions text={typed} onSearch={go} />
         ) : showRecent ? (
-          <RecentSearches
-            items={recent}
-            onPick={go}
-            onChange={() => setRecent(recentSearches())}
-          />
+          <RecentSearches items={recent} onPick={go} onChange={() => setRecent(recentSearches())} />
         ) : tag ? (
           <HashtagView tag={tag} />
         ) : q ? (
@@ -227,7 +223,9 @@ function Suggestions({ text, onSearch }: { text: string; onSearch: (v: string) =
         <SuggestPerson key={p.id} person={p} q={plain} live={liveHosts.has(p.id)} />
       ))}
       {!isPending && !people.length && !tags.length && (
-        <p className="kt-sg-empty">{t("No people or hashtags match. Tap Search to look in videos.")}</p>
+        <p className="kt-sg-empty">
+          {t("No people or hashtags match. Tap Search to look in videos.")}
+        </p>
       )}
     </div>
   );
@@ -263,7 +261,9 @@ function SuggestPerson({ person: p, q, live }: { person: SearchPerson; q: string
           {compactNumber(p.followers_count, locale)} {t("Followers")}
         </small>
       </span>
-      {rel && <span className={`kt-sg-rel${rel === "Friends" ? " is-friends" : ""}`}>{t(rel)}</span>}
+      {rel && (
+        <span className={`kt-sg-rel${rel === "Friends" ? " is-friends" : ""}`}>{t(rel)}</span>
+      )}
     </Link>
   );
 }
@@ -409,6 +409,7 @@ function Explore() {
           <VideoGrid
             items={trending.data?.videos ?? []}
             showAuthor
+            list={{ list: "trending" }}
             empty={
               trending.data?.ready === false ? t("Short videos are not set up yet") : undefined
             }
@@ -497,9 +498,7 @@ function SearchResults({ q, tab }: { q: string; tab: Tab }) {
   const list = vids.data?.pages.flatMap((p) => p.videos) ?? [];
   // Best matches first (smart search); the plain directory match is the fallback.
   const profiles =
-    smart.data?.people ??
-    people.data?.profiles.filter((p) => p.id !== people.data?.self.id) ??
-    [];
+    smart.data?.people ?? people.data?.profiles.filter((p) => p.id !== people.data?.self.id) ?? [];
   const rooms = people.data?.rooms ?? [];
   return (
     <>
@@ -557,7 +556,7 @@ function SearchResults({ q, tab }: { q: string; tab: Tab }) {
       {(tab === "top" || tab === "videos") && (
         <section className="kt-section">
           {tab === "top" && <h2 className="kt-h2">{t("Videos")}</h2>}
-          <VideoGrid items={list} showAuthor />
+          <VideoGrid items={list} showAuthor list={{ list: "search", q }} />
           {vids.hasNextPage && (
             <button type="button" className="kt-link-btn" onClick={() => vids.fetchNextPage()}>
               {t("Show more")}
@@ -591,7 +590,7 @@ function HashtagView({ tag }: { tag: string }) {
           {t("Use this hashtag")}
         </Link>
       </header>
-      <VideoGrid items={list} showAuthor />
+      <VideoGrid items={list} showAuthor list={{ list: "hashtag", tag }} />
       {vids.hasNextPage && (
         <button type="button" className="kt-link-btn" onClick={() => vids.fetchNextPage()}>
           {t("Show more")}

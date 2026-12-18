@@ -33,6 +33,9 @@ import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authen
 import { Route as AuthenticatedResellerRouteImport } from './routes/_authenticated/reseller'
 import { Route as AuthenticatedStudioRouteImport } from './routes/_authenticated/studio'
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
+import { Route as LRoomIdRouteImport } from './routes/l.$roomId'
+import { Route as UUserIdRouteImport } from './routes/u.$userId'
+import { Route as VVideoIdRouteImport } from './routes/v.$videoId'
 import { Route as AuthenticatedAdminAccountCleanupRouteImport } from './routes/_authenticated/admin/account-cleanup'
 import { Route as AuthenticatedAdminAnalyticsRouteImport } from './routes/_authenticated/admin/analytics'
 import { Route as AuthenticatedAdminAuditLogRouteImport } from './routes/_authenticated/admin/audit-log'
@@ -41,6 +44,7 @@ import { Route as AuthenticatedAdminCoinPackagesRouteImport } from './routes/_au
 import { Route as AuthenticatedAdminGiftsRouteImport } from './routes/_authenticated/admin/gifts'
 import { Route as AuthenticatedAdminIntegrationsRouteImport } from './routes/_authenticated/admin/integrations'
 import { Route as AuthenticatedAdminLiveRoomsRouteImport } from './routes/_authenticated/admin/live-rooms'
+import { Route as AuthenticatedAdminMusicRouteImport } from './routes/_authenticated/admin/music'
 import { Route as AuthenticatedAdminPkBattlesRouteImport } from './routes/_authenticated/admin/pk-battles'
 import { Route as AuthenticatedAdminReportsRouteImport } from './routes/_authenticated/admin/reports'
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin/settings'
@@ -51,6 +55,7 @@ import { Route as AuthenticatedFollowsUserIdRouteImport } from './routes/_authen
 import { Route as AuthenticatedLiveReportRoomIdRouteImport } from './routes/_authenticated/live-report.$roomId'
 import { Route as AuthenticatedProfileUserIdRouteImport } from './routes/_authenticated/profile.$userId'
 import { Route as AuthenticatedRoomRoomIdRouteImport } from './routes/_authenticated/room.$roomId'
+import { Route as AuthenticatedSoundSoundIdRouteImport } from './routes/_authenticated/sound.$soundId'
 import { Route as AuthenticatedVideoVideoIdRouteImport } from './routes/_authenticated/video.$videoId'
 import { Route as AuthenticatedWalletBuyRouteImport } from './routes/_authenticated/wallet_.buy'
 import { Route as AuthenticatedWalletCashoutRouteImport } from './routes/_authenticated/wallet_.cashout'
@@ -190,6 +195,21 @@ const AuthenticatedWalletRoute = AuthenticatedWalletRouteImport.update({
   path: '/wallet',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const LRoomIdRoute = LRoomIdRouteImport.update({
+  id: '/l/$roomId',
+  path: '/l/$roomId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UUserIdRoute = UUserIdRouteImport.update({
+  id: '/u/$userId',
+  path: '/u/$userId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VVideoIdRoute = VVideoIdRouteImport.update({
+  id: '/v/$videoId',
+  path: '/v/$videoId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAdminAccountCleanupRoute =
   AuthenticatedAdminAccountCleanupRouteImport.update({
     id: '/account-cleanup',
@@ -237,6 +257,11 @@ const AuthenticatedAdminLiveRoomsRoute =
     path: '/live-rooms',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedAdminMusicRoute = AuthenticatedAdminMusicRouteImport.update({
+  id: '/music',
+  path: '/music',
+  getParentRoute: () => AuthenticatedAdminRouteRoute,
+} as any)
 const AuthenticatedAdminPkBattlesRoute =
   AuthenticatedAdminPkBattlesRouteImport.update({
     id: '/pk-battles',
@@ -295,6 +320,12 @@ const AuthenticatedRoomRoomIdRoute = AuthenticatedRoomRoomIdRouteImport.update({
   path: '/room/$roomId',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedSoundSoundIdRoute =
+  AuthenticatedSoundSoundIdRouteImport.update({
+    id: '/sound/$soundId',
+    path: '/sound/$soundId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedVideoVideoIdRoute =
   AuthenticatedVideoVideoIdRouteImport.update({
     id: '/video/$videoId',
@@ -414,6 +445,9 @@ export interface FileRoutesByFullPath {
   '/reseller': typeof AuthenticatedResellerRoute
   '/studio': typeof AuthenticatedStudioRoute
   '/wallet': typeof AuthenticatedWalletRoute
+  '/l/$roomId': typeof LRoomIdRoute
+  '/u/$userId': typeof UUserIdRoute
+  '/v/$videoId': typeof VVideoIdRoute
   '/admin/account-cleanup': typeof AuthenticatedAdminAccountCleanupRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
@@ -422,6 +456,7 @@ export interface FileRoutesByFullPath {
   '/admin/gifts': typeof AuthenticatedAdminGiftsRoute
   '/admin/integrations': typeof AuthenticatedAdminIntegrationsRoute
   '/admin/live-rooms': typeof AuthenticatedAdminLiveRoomsRoute
+  '/admin/music': typeof AuthenticatedAdminMusicRoute
   '/admin/pk-battles': typeof AuthenticatedAdminPkBattlesRoute
   '/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
@@ -432,6 +467,7 @@ export interface FileRoutesByFullPath {
   '/live-report/$roomId': typeof AuthenticatedLiveReportRoomIdRoute
   '/profile/$userId': typeof AuthenticatedProfileUserIdRoute
   '/room/$roomId': typeof AuthenticatedRoomRoomIdRoute
+  '/sound/$soundId': typeof AuthenticatedSoundSoundIdRoute
   '/video/$videoId': typeof AuthenticatedVideoVideoIdRoute
   '/wallet/buy': typeof AuthenticatedWalletBuyRoute
   '/wallet/cashout': typeof AuthenticatedWalletCashoutRoute
@@ -475,6 +511,9 @@ export interface FileRoutesByTo {
   '/reseller': typeof AuthenticatedResellerRoute
   '/studio': typeof AuthenticatedStudioRoute
   '/wallet': typeof AuthenticatedWalletRoute
+  '/l/$roomId': typeof LRoomIdRoute
+  '/u/$userId': typeof UUserIdRoute
+  '/v/$videoId': typeof VVideoIdRoute
   '/admin/account-cleanup': typeof AuthenticatedAdminAccountCleanupRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
@@ -483,6 +522,7 @@ export interface FileRoutesByTo {
   '/admin/gifts': typeof AuthenticatedAdminGiftsRoute
   '/admin/integrations': typeof AuthenticatedAdminIntegrationsRoute
   '/admin/live-rooms': typeof AuthenticatedAdminLiveRoomsRoute
+  '/admin/music': typeof AuthenticatedAdminMusicRoute
   '/admin/pk-battles': typeof AuthenticatedAdminPkBattlesRoute
   '/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
@@ -493,6 +533,7 @@ export interface FileRoutesByTo {
   '/live-report/$roomId': typeof AuthenticatedLiveReportRoomIdRoute
   '/profile/$userId': typeof AuthenticatedProfileUserIdRoute
   '/room/$roomId': typeof AuthenticatedRoomRoomIdRoute
+  '/sound/$soundId': typeof AuthenticatedSoundSoundIdRoute
   '/video/$videoId': typeof AuthenticatedVideoVideoIdRoute
   '/wallet/buy': typeof AuthenticatedWalletBuyRoute
   '/wallet/cashout': typeof AuthenticatedWalletCashoutRoute
@@ -538,6 +579,9 @@ export interface FileRoutesById {
   '/_authenticated/reseller': typeof AuthenticatedResellerRoute
   '/_authenticated/studio': typeof AuthenticatedStudioRoute
   '/_authenticated/wallet': typeof AuthenticatedWalletRoute
+  '/l/$roomId': typeof LRoomIdRoute
+  '/u/$userId': typeof UUserIdRoute
+  '/v/$videoId': typeof VVideoIdRoute
   '/_authenticated/admin/account-cleanup': typeof AuthenticatedAdminAccountCleanupRoute
   '/_authenticated/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/_authenticated/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
@@ -546,6 +590,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/gifts': typeof AuthenticatedAdminGiftsRoute
   '/_authenticated/admin/integrations': typeof AuthenticatedAdminIntegrationsRoute
   '/_authenticated/admin/live-rooms': typeof AuthenticatedAdminLiveRoomsRoute
+  '/_authenticated/admin/music': typeof AuthenticatedAdminMusicRoute
   '/_authenticated/admin/pk-battles': typeof AuthenticatedAdminPkBattlesRoute
   '/_authenticated/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
@@ -556,6 +601,7 @@ export interface FileRoutesById {
   '/_authenticated/live-report/$roomId': typeof AuthenticatedLiveReportRoomIdRoute
   '/_authenticated/profile/$userId': typeof AuthenticatedProfileUserIdRoute
   '/_authenticated/room/$roomId': typeof AuthenticatedRoomRoomIdRoute
+  '/_authenticated/sound/$soundId': typeof AuthenticatedSoundSoundIdRoute
   '/_authenticated/video/$videoId': typeof AuthenticatedVideoVideoIdRoute
   '/_authenticated/wallet_/buy': typeof AuthenticatedWalletBuyRoute
   '/_authenticated/wallet_/cashout': typeof AuthenticatedWalletCashoutRoute
@@ -601,6 +647,9 @@ export interface FileRouteTypes {
     | '/reseller'
     | '/studio'
     | '/wallet'
+    | '/l/$roomId'
+    | '/u/$userId'
+    | '/v/$videoId'
     | '/admin/account-cleanup'
     | '/admin/analytics'
     | '/admin/audit-log'
@@ -609,6 +658,7 @@ export interface FileRouteTypes {
     | '/admin/gifts'
     | '/admin/integrations'
     | '/admin/live-rooms'
+    | '/admin/music'
     | '/admin/pk-battles'
     | '/admin/reports'
     | '/admin/settings'
@@ -619,6 +669,7 @@ export interface FileRouteTypes {
     | '/live-report/$roomId'
     | '/profile/$userId'
     | '/room/$roomId'
+    | '/sound/$soundId'
     | '/video/$videoId'
     | '/wallet/buy'
     | '/wallet/cashout'
@@ -662,6 +713,9 @@ export interface FileRouteTypes {
     | '/reseller'
     | '/studio'
     | '/wallet'
+    | '/l/$roomId'
+    | '/u/$userId'
+    | '/v/$videoId'
     | '/admin/account-cleanup'
     | '/admin/analytics'
     | '/admin/audit-log'
@@ -670,6 +724,7 @@ export interface FileRouteTypes {
     | '/admin/gifts'
     | '/admin/integrations'
     | '/admin/live-rooms'
+    | '/admin/music'
     | '/admin/pk-battles'
     | '/admin/reports'
     | '/admin/settings'
@@ -680,6 +735,7 @@ export interface FileRouteTypes {
     | '/live-report/$roomId'
     | '/profile/$userId'
     | '/room/$roomId'
+    | '/sound/$soundId'
     | '/video/$videoId'
     | '/wallet/buy'
     | '/wallet/cashout'
@@ -724,6 +780,9 @@ export interface FileRouteTypes {
     | '/_authenticated/reseller'
     | '/_authenticated/studio'
     | '/_authenticated/wallet'
+    | '/l/$roomId'
+    | '/u/$userId'
+    | '/v/$videoId'
     | '/_authenticated/admin/account-cleanup'
     | '/_authenticated/admin/analytics'
     | '/_authenticated/admin/audit-log'
@@ -732,6 +791,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/gifts'
     | '/_authenticated/admin/integrations'
     | '/_authenticated/admin/live-rooms'
+    | '/_authenticated/admin/music'
     | '/_authenticated/admin/pk-battles'
     | '/_authenticated/admin/reports'
     | '/_authenticated/admin/settings'
@@ -742,6 +802,7 @@ export interface FileRouteTypes {
     | '/_authenticated/live-report/$roomId'
     | '/_authenticated/profile/$userId'
     | '/_authenticated/room/$roomId'
+    | '/_authenticated/sound/$soundId'
     | '/_authenticated/video/$videoId'
     | '/_authenticated/wallet_/buy'
     | '/_authenticated/wallet_/cashout'
@@ -776,6 +837,9 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   TermsRoute: typeof TermsRoute
   TestUserRoute: typeof TestUserRoute
+  LRoomIdRoute: typeof LRoomIdRoute
+  UUserIdRoute: typeof UUserIdRoute
+  VVideoIdRoute: typeof VVideoIdRoute
   ApiPublicGiftVideoFileRoute: typeof ApiPublicGiftVideoFileRoute
   ApiPublicLivekitWebhookRoute: typeof ApiPublicLivekitWebhookRoute
   ApiPublicV1ChatRoute: typeof ApiPublicV1ChatRoute
@@ -960,6 +1024,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWalletRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/l/$roomId': {
+      id: '/l/$roomId'
+      path: '/l/$roomId'
+      fullPath: '/l/$roomId'
+      preLoaderRoute: typeof LRoomIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/u/$userId': {
+      id: '/u/$userId'
+      path: '/u/$userId'
+      fullPath: '/u/$userId'
+      preLoaderRoute: typeof UUserIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v/$videoId': {
+      id: '/v/$videoId'
+      path: '/v/$videoId'
+      fullPath: '/v/$videoId'
+      preLoaderRoute: typeof VVideoIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/admin/account-cleanup': {
       id: '/_authenticated/admin/account-cleanup'
       path: '/account-cleanup'
@@ -1014,6 +1099,13 @@ declare module '@tanstack/react-router' {
       path: '/live-rooms'
       fullPath: '/admin/live-rooms'
       preLoaderRoute: typeof AuthenticatedAdminLiveRoomsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/music': {
+      id: '/_authenticated/admin/music'
+      path: '/music'
+      fullPath: '/admin/music'
+      preLoaderRoute: typeof AuthenticatedAdminMusicRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
     '/_authenticated/admin/pk-battles': {
@@ -1084,6 +1176,13 @@ declare module '@tanstack/react-router' {
       path: '/room/$roomId'
       fullPath: '/room/$roomId'
       preLoaderRoute: typeof AuthenticatedRoomRoomIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/sound/$soundId': {
+      id: '/_authenticated/sound/$soundId'
+      path: '/sound/$soundId'
+      fullPath: '/sound/$soundId'
+      preLoaderRoute: typeof AuthenticatedSoundSoundIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/video/$videoId': {
@@ -1224,6 +1323,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminGiftsRoute: typeof AuthenticatedAdminGiftsRoute
   AuthenticatedAdminIntegrationsRoute: typeof AuthenticatedAdminIntegrationsRoute
   AuthenticatedAdminLiveRoomsRoute: typeof AuthenticatedAdminLiveRoomsRoute
+  AuthenticatedAdminMusicRoute: typeof AuthenticatedAdminMusicRoute
   AuthenticatedAdminPkBattlesRoute: typeof AuthenticatedAdminPkBattlesRoute
   AuthenticatedAdminReportsRoute: typeof AuthenticatedAdminReportsRoute
   AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRoute
@@ -1243,6 +1343,7 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminGiftsRoute: AuthenticatedAdminGiftsRoute,
     AuthenticatedAdminIntegrationsRoute: AuthenticatedAdminIntegrationsRoute,
     AuthenticatedAdminLiveRoomsRoute: AuthenticatedAdminLiveRoomsRoute,
+    AuthenticatedAdminMusicRoute: AuthenticatedAdminMusicRoute,
     AuthenticatedAdminPkBattlesRoute: AuthenticatedAdminPkBattlesRoute,
     AuthenticatedAdminReportsRoute: AuthenticatedAdminReportsRoute,
     AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRoute,
@@ -1272,6 +1373,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedLiveReportRoomIdRoute: typeof AuthenticatedLiveReportRoomIdRoute
   AuthenticatedProfileUserIdRoute: typeof AuthenticatedProfileUserIdRoute
   AuthenticatedRoomRoomIdRoute: typeof AuthenticatedRoomRoomIdRoute
+  AuthenticatedSoundSoundIdRoute: typeof AuthenticatedSoundSoundIdRoute
   AuthenticatedVideoVideoIdRoute: typeof AuthenticatedVideoVideoIdRoute
   AuthenticatedWalletBuyRoute: typeof AuthenticatedWalletBuyRoute
   AuthenticatedWalletCashoutRoute: typeof AuthenticatedWalletCashoutRoute
@@ -1293,6 +1395,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedLiveReportRoomIdRoute: AuthenticatedLiveReportRoomIdRoute,
   AuthenticatedProfileUserIdRoute: AuthenticatedProfileUserIdRoute,
   AuthenticatedRoomRoomIdRoute: AuthenticatedRoomRoomIdRoute,
+  AuthenticatedSoundSoundIdRoute: AuthenticatedSoundSoundIdRoute,
   AuthenticatedVideoVideoIdRoute: AuthenticatedVideoVideoIdRoute,
   AuthenticatedWalletBuyRoute: AuthenticatedWalletBuyRoute,
   AuthenticatedWalletCashoutRoute: AuthenticatedWalletCashoutRoute,
@@ -1339,6 +1442,9 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   TermsRoute: TermsRoute,
   TestUserRoute: TestUserRoute,
+  LRoomIdRoute: LRoomIdRoute,
+  UUserIdRoute: UUserIdRoute,
+  VVideoIdRoute: VVideoIdRoute,
   ApiPublicGiftVideoFileRoute: ApiPublicGiftVideoFileRoute,
   ApiPublicLivekitWebhookRoute: ApiPublicLivekitWebhookRoute,
   ApiPublicV1ChatRoute: ApiPublicV1ChatRoute,

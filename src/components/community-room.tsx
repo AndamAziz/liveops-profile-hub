@@ -76,6 +76,7 @@ import {
   roomQuery,
 } from "@/lib/community-queries";
 import { swipeLive } from "@/lib/live-rank";
+import { haptic } from "@/lib/haptics";
 import { community } from "@/lib/community.functions";
 import { isFinalError } from "@/lib/query-retry";
 import { translate } from "@/lib/translate.functions";
@@ -84,7 +85,7 @@ import { CommentMenu } from "./kt/comment-menu";
 import { LikeHearts, type LikeHeartsHandle } from "./kt/like-hearts";
 import { LikeMilestone } from "./kt/like-milestone";
 import { likesSignal } from "@/lib/live-signals";
-import { BackgroundPicker } from "./kt/background-picker";
+import { BackgroundTool } from "./kt/background-picker";
 import {
   cleanupLiveBackgrounds,
   rememberLiveBackground,
@@ -108,6 +109,14 @@ import {
 } from "./kt/gifter-level";
 import { levelForCoins } from "@/lib/levels";
 import { useI18n } from "@/lib/i18n";
+import {
+  MOD_NOTICE_LATE_MS,
+  MOD_NOTICE_MS,
+  modNotice,
+  queueModNotice,
+  type ModNotice,
+} from "@/lib/mod-notice";
+import { ModChatLine, ModNoticeBar } from "@/components/kt/mod-notice";
 import { usePlayApp } from "@/lib/store-build";
 import { giftSoundEnabled, playGiftSound, setGiftSoundEnabled } from "@/lib/gift-sound";
 import { badgeForLevel } from "@/lib/phase2-schemas";
@@ -160,13 +169,25 @@ import { enterLandscape, exitLandscape, onFullscreenLeft, turnedScroll } from "@
 import { GiftBoxIcon, GuestsIcon, MatchIcon, ShareArrowIcon, WaveIcon } from "./kt/room-icons";
 import { compactNumber } from "@/lib/video-queries";
 import { pkScore } from "@/lib/pk-score";
+import { pkSound } from "@/lib/pk-sound";
 import { battleSnapshotSchema, type LiveSnapshot } from "@/lib/phase3-schemas";
 import { OWN_POINTS_MS, withOwnGifts, type OwnPoints } from "@/lib/pk-own-points";
 import { teamSupporters } from "@/lib/pk-supporters";
 import { PkEmoji } from "./kt/pk-emoji";
+import { ReactBubble, ReactionPicker } from "./kt/stage-reactions";
+import {
+  addReaction,
+  liveReactions,
+  REACT_MS,
+  reactNonce,
+  reactSignal,
+  type ShownReactions,
+  type StageReaction,
+} from "@/lib/stage-reactions";
 import {
   applyScoreSignal,
   diceSignal,
+  modSignal,
   giftSignal,
   newerOrSame,
   scoreSignal,
@@ -281,7 +302,16 @@ function num(v: unknown) {
 function roomSignalKeys(roomId: string | null) {
   return (event: string): QueryKey[] => {
     // PK scores and likes carry their own data: nothing to refetch.
-    if (["score_updated", "supporters_updated", "likes_updated", "dice_rolled"].includes(event))
+    if (
+      [
+        "score_updated",
+        "supporters_updated",
+        "likes_updated",
+        "dice_rolled",
+        "stage_react",
+        "mod_action",
+      ].includes(event)
+    )
       return [];
     if (event === "gift_sent") return roomId ? [["community-room", roomId, "extras"]] : [];
     // The Konkan table changed: re-read only the game (hands come back to their owner only).
@@ -605,6 +635,17 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     );
     return () => clearTimeout(timer);
   }, [guestGifts]);
+  // Emoji reactions from the host and mic guests (also the other PK rooms'), one per person.
+  const [reactions, setReactions] = useState<ShownReactions>({});
+  useEffect(() => {
+    const ats = Object.values(reactions).map((r) => r.at);
+    if (ats.length === 0) return undefined;
+    const timer = setTimeout(
+      () => setReactions((cur) => liveReactions(cur, Date.now())),
+      Math.max(100, Math.min(...ats) + REACT_MS - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [reactions]);
   const [diceBusy, setDiceBusy] = useState(false);
   /** Server clock minus this device's, for events that do not carry their own serverTime. */
   const offsetRef = useRef(0);
@@ -692,6 +733,14 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const myLikes = useRef(p.my_likes);
   const milestoneAt = useRef(Math.floor(p.my_likes / 100) * 100);
   const [milestone, setMilestone] = useState<{ id: number; count: number } | null>(null);
+  /** Moderation notices waiting for the top of the LIVE; the first shows for 3 seconds. */
+  const [modQueue, setModQueue] = useState<ModNotice[]>([]);
+  const modNow = modQueue[0];
+  useEffect(() => {
+    if (!modNow) return;
+    const timer = setTimeout(() => setModQueue((q) => q.slice(1)), MOD_NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [modNow]);
   const [serverShares, setServerShares] = useState(0);
   const announcedBattles = useRef(new Set<string>());
   /** The latest score-only PK snapshot, fetched the moment a score signal arrives. */
@@ -953,6 +1002,18 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       setServerLikes((l) => Math.max(l, like.likes));
       if (like.userId !== selfId) heartsRef.current?.float(like.n);
     }
+    if (event === "stage_react") {
+      // Someone on a stage answered with an emoji: shown small by their name, nothing to fetch.
+      // Your own shows the moment you tap it, so its copy coming back is skipped.
+      const r = reactSignal(payload);
+      if (r && r.userId !== selfId)
+        setReactions((cur) => addReaction(cur, r, Date.now(), Date.now() + offsetRef.current));
+    }
+    if (event === "mod_action") {
+      // A host, LIVE admin or the Kurd Tik team acted on someone: shown at once, nothing to fetch.
+      const m = modSignal(payload);
+      if (m) showEvents([m]);
+    }
     if (event === "dice_rolled") {
       // Someone on the stage rolled: their dice tumble at once, then the pull catches up.
       const roll = diceSignal(payload);
@@ -1213,6 +1274,24 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
           });
         continue;
       }
+      if (e.event_type === "mod_action") {
+        const m = modNotice(`e${e.id}`, pl, e.created_at);
+        if (!m) continue;
+        lines.push({
+          id: `e${e.id}`,
+          kind: "mod",
+          at,
+          userId: m.actorId ?? "",
+          name: m.actorName,
+          avatar: m.actorAvatar,
+          level: null,
+          mod: m,
+        });
+        // Only fresh ones at the top: an old action read when joining stays a chat line.
+        if (Date.now() + offsetRef.current - m.at < MOD_NOTICE_LATE_MS)
+          setModQueue((q) => queueModNotice(q, m));
+        continue;
+      }
       if (e.event_type === "dice_rolled") {
         const d1 = num(pl["d1"]);
         const d2 = num(pl["d2"]);
@@ -1365,12 +1444,13 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     if (!levelUp) return;
     const tierUp = badgeForLevel(levelUp.to) !== badgeForLevel(levelUp.from);
     playGiftSound(tierUp ? "entrance_royal" : "entrance", tierUp ? "legendary" : "epic");
+    if (levelUp.userId === selfId) haptic("success");
     const timer = setTimeout(
       () => setLevelUp(levelQueue.current.shift() ?? null),
       tierUp ? 4200 : 3000,
     );
     return () => clearTimeout(timer);
-  }, [levelUp]);
+  }, [levelUp, selfId]);
   // "LIVE Match has started!" once per battle.
   useEffect(() => {
     if (!battle || battle.phase !== "active" || announcedBattles.current.has(battle.id)) return;
@@ -1651,6 +1731,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   flushRef.current = flushTaps;
   /** One tap = one like, with a heart where the finger landed (or by the like button). */
   function tapLike(x?: number, y?: number, local = false) {
+    haptic("tap");
     pendingTaps.current = Math.min(300, pendingTaps.current + 1);
     setPendingShown(pendingTaps.current);
     heartsRef.current?.float();
@@ -1778,6 +1859,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     coins: extras.data?.received[s.user_id] ?? 0,
     background: s.background,
     gift: guestGifts[s.user_id],
+    react: reactions[s.user_id],
     followed: extras.data
       ? extras.data.followed.includes(s.user_id) || justFollowed.includes(s.user_id)
       : undefined,
@@ -1840,6 +1922,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       setError(t("Not enough coins"));
       return;
     }
+    haptic("send");
     giftTapped({
       name: c.gift.name,
       art: c.gift.art_key,
@@ -1877,6 +1960,27 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   };
   /** The host and mic guests can play the stage dice game. */
   const canDice = p.is_host || mySeat?.status === "active";
+  /** Your own emoji: by your name at once, then sent (the server checks the seat and the pace). */
+  const sendReaction = (emoji: StageReaction) => {
+    const nonce = reactNonce();
+    setReactions((cur) => addReaction(cur, { userId: selfId, emoji, nonce }, Date.now()));
+    const takeBack = () =>
+      setReactions((cur) => {
+        if (cur[selfId]?.key !== `${selfId}:${nonce}`) return cur;
+        const rest = { ...cur };
+        delete rest[selfId];
+        return rest;
+      });
+    void authenticatedApi("live/interactions", { op: "react", roomId, emoji, nonce })
+      .then((r) => {
+        // Too quick after the last one (the server keeps a gentle pace): not shown.
+        if (r && typeof r === "object" && "ok" in r && r.ok === false) takeBack();
+      })
+      .catch(() => {
+        takeBack();
+        setError(t("Try again"));
+      });
+  };
   /** Rolls this person's two dice (the server throws them; everyone sees them at once). */
   const rollDice = () => {
     if (diceBusy) return;
@@ -2121,6 +2225,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                   onSelectOwn={selectOnStage}
                   onPoints={setPointsFor}
                   onTeam={setTeamFor}
+                  reactions={reactions}
                   onGiftOwn={giftOnStage}
                   onAddHost={p.is_host ? () => setSheet("pkadd") : undefined}
                   onMatchSetup={p.is_host ? () => openMatchSetup(null) : undefined}
@@ -2310,6 +2415,14 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                     <Check size={14} />
                   </span>
                 )}
+                {/* The host's emoji reaction, by their picture (their name lives up here). */}
+                {reactions[data.room.host_id] && (
+                  <ReactBubble
+                    key={reactions[data.room.host_id]!.key}
+                    emoji={reactions[data.room.host_id]!.emoji}
+                    className="kt-room-react"
+                  />
+                )}
               </div>
               <div className="kt-room-top-end">
                 {/* TikTok's two seats: Top 1 gold and Top 2 silver, a chair while nobody holds it. */}
@@ -2361,6 +2474,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 </Link>
               </div>
             </header>
+            {modNow && <ModNoticeBar key={modNow.id} notice={modNow} />}
             <div className="kt-room-title">
               <span className="kt-live-badge">LIVE</span>
               <span className="kt-room-title-text">{data.room.title}</span>
@@ -3062,6 +3176,14 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
               background={p.background_url}
               onDone={() => void query.refetch()}
               onViewers={() => setSheet("viewers")}
+              onReact={
+                publishing
+                  ? (emoji) => {
+                      setSheet("");
+                      sendReaction(emoji);
+                    }
+                  : undefined
+              }
               {...(p.is_host
                 ? {
                     onDice: () => {
@@ -3117,6 +3239,14 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                 void extras.refetch();
               }}
               onViewers={() => setSheet("viewers")}
+              onReact={
+                mySeat?.status === "active"
+                  ? (emoji) => {
+                      setSheet("");
+                      sendReaction(emoji);
+                    }
+                  : undefined
+              }
               onDice={() => {
                 setSheet("");
                 rollDice();
@@ -3454,6 +3584,7 @@ function FeedRow({
         </span>
       </div>
     );
+  if (line.kind === "mod" && line.mod) return <ModChatLine notice={line.mod} />;
   if (line.kind === "konkanlevel")
     return (
       <div className="kt-room-line is-match is-result is-dice">
@@ -3716,6 +3847,7 @@ export function BattleView({
   onSelectOwn,
   onPoints,
   onTeam,
+  reactions = {},
   onGiftOwn,
   onAddHost,
   onMatchSetup,
@@ -3732,7 +3864,7 @@ export function BattleView({
   opponentMuted: boolean;
   /** Another host flipped their switch: the rooms do not hear each other either way. */
   mutedByOpponent: boolean;
-  /** Hosts this room silenced one by one (their sound stays out of this LIVE). */
+  /** Hosts this room silenced one by one (no sound between their LIVE and this one). */
   mutedRooms: string[];
   /** Hosts that silenced this room, so they are not heard here either. */
   mutedMe: string[];
@@ -3746,6 +3878,9 @@ export function BattleView({
   onPoints: (id: string) => void;
   /** Tapping a row of supporters: the contributors of those hosts (a side, team or column). */
   onTeam: (hosts: string[]) => void;
+  /** Emoji reactions showing now: on the other hosts' and their guests' name labels (this
+   *  room's guests carry theirs in `own.guests`, this room's host shows in the header). */
+  reactions?: ShownReactions;
   /** Tapping a name on your own side: the gift panel for that person (TikTok style). */
   onGiftOwn: (id: string) => void;
   /** Host: invite one more host into the connection (the PK sheet in "add" mode). */
@@ -3866,20 +4001,15 @@ export function BattleView({
     (battle.phase === "active" &&
       Boolean(battle.starts_at) &&
       clock - Date.parse(battle.starts_at ?? "") < 2200);
-  // Each other host can be silenced on their own, in this LIVE only (this room's switch for
-  // them, or the old all-hosts switch). Muting is one-way, like TikTok: another host's switch
-  // never silences this LIVE, so everyone in a PK keeps hearing everyone unless this room chose
-  // otherwise. (mutedMe / mutedByOpponent stay in the API for older clients.)
-  void mutedMe;
+  // The small mic by another host's name closes the sound between this LIVE and theirs, both ways
+  // (src/lib/pk-sound.ts); switches reset with every new connection. (mutedByOpponent stays in the
+  // API for older clients; muted_me already counts it.)
   void mutedByOpponent;
-  // This room's host (or LIVE admin) can mute another host's side here, TikTok style: a small
-  // speaker by that host's name (room_control opponent_mute with that room). One-way: it only
-  // silences that side in this LIVE; the switch resets with every new PK connection.
-  // (opponentMuted, the old all-hosts switch, still counts for older clients.)
-  const silent = (room: string) =>
-    room !== roomId && (soundWish[room] ?? (opponentMuted || mutedRooms.includes(room)));
+  const sound = (room: string) =>
+    pkSound({ roomId, wish: soundWish, opponentMuted, mutedRooms, mutedMe }, room);
+  const silent = (room: string) => sound(room).silent;
   async function toggleSound(room: string) {
-    const mute = !silent(room);
+    const mute = !sound(room).here;
     setSoundWish((w) => ({ ...w, [room]: mute }));
     try {
       await authenticatedApi("live/interactions", {
@@ -4086,6 +4216,7 @@ export function BattleView({
                   name: side.name,
                   avatar: mine ? hostAvatar : side.avatar_url,
                   background: mine ? hostBackground : side.background_url,
+                  react: mine ? undefined : reactions[side.user_id],
                 }}
                 guests={
                   mine
@@ -4096,6 +4227,7 @@ export function BattleView({
                         avatar: g.avatar_url,
                         muted: g.host_muted,
                         coins: g.coins ?? 0,
+                        react: reactions[g.user_id],
                       }))
                 }
                 selfId={selfId}
@@ -4111,7 +4243,10 @@ export function BattleView({
                     ? undefined
                     : {
                         muted: silent(side.room_id),
-                        onToggle: canManage ? () => void toggleSound(side.room_id) : undefined,
+                        onToggle:
+                          canManage && sound(side.room_id).canToggle
+                            ? () => void toggleSound(side.room_id)
+                            : undefined,
                       }
                 }
                 onSelect={mine ? onSelectOwn : onProfile}
@@ -4246,6 +4381,7 @@ export function BattleView({
         )}
         {showReveal && myResult && (
           <div className={`kt-pk-reveal is-${myResult}`} key={`reveal-${battle.id}`} role="status">
+            {myResult === "win" && <WinBuzz />}
             <span className="kt-pk-reveal-beam" aria-hidden="true" />
             <b className="kt-pk-reveal-word">
               {t(myResult === "win" ? "WIN" : myResult === "lose" ? "LOSE" : "DRAW")}
@@ -4257,47 +4393,59 @@ export function BattleView({
       {connected ? (
         iAmHost && (
           <div className="kt-battle-host" onClick={(e) => e.stopPropagation()}>
-            {requestFresh && !meReady && multi ? (
-              // Three or four hosts answer in the match request pop-up (teams, Accept, Change).
-              <span className="kt-battle-ask">
-                {requester?.name} {t("wants to start a match")}
-                {requestFormat && <em> · {requestFormat}</em>}
-              </span>
-            ) : requestFresh && !meReady ? (
-              <>
-                <span className="kt-battle-ask">
-                  {requester?.name} {t("wants to start a match")}
-                  {requestFormat && <em> · {requestFormat}</em>}
+            {requestFresh && !meReady ? (
+              // A match request: who asks, then the answer (three or four hosts answer in the
+              // match request pop-up with teams, Accept and Change, so only the line shows).
+              <div className="kt-pk-req" role="status">
+                <Avatar
+                  src={requester?.avatar_url ?? null}
+                  name={requester?.name ?? null}
+                  size={30}
+                />
+                <span className="kt-pk-req-text">
+                  <b>{requester?.name}</b>
+                  <small>
+                    {t("wants to start a match")}
+                    {requestFormat ? ` · ${requestFormat}` : ""}
+                  </small>
                 </span>
-                <button
-                  type="button"
-                  className="is-quiet"
-                  disabled={Boolean(busy)}
-                  onClick={() => void act("match_decline")}
-                >
-                  {t("Not now")}
-                </button>
-                <button
-                  type="button"
-                  className="is-go"
-                  disabled={Boolean(busy)}
-                  onClick={() => void act("match_request")}
-                >
-                  {busy === "match_request" ? (
-                    <LoaderCircle className="spinner" size={15} />
-                  ) : (
-                    <MatchIcon size={16} />
-                  )}
-                  {t("Start match")}
-                </button>
-              </>
+                {!multi && (
+                  <>
+                    <button
+                      type="button"
+                      className="is-quiet is-icon"
+                      disabled={Boolean(busy)}
+                      title={t("Not now")}
+                      aria-label={t("Not now")}
+                      onClick={() => void act("match_decline")}
+                    >
+                      <X size={17} />
+                    </button>
+                    <button
+                      type="button"
+                      className="is-go"
+                      disabled={Boolean(busy)}
+                      onClick={() => void act("match_request")}
+                    >
+                      {busy === "match_request" ? (
+                        <LoaderCircle className="spinner" size={15} />
+                      ) : (
+                        <MatchIcon size={16} />
+                      )}
+                      {t("Start match")}
+                    </button>
+                  </>
+                )}
+              </div>
             ) : requestFresh && meReady ? (
-              <>
-                <span className="kt-battle-ask">
-                  <LoaderCircle className="spinner" size={14} />{" "}
-                  {multi
-                    ? `${t("Waiting for the other hosts")} · ${ready.size}/${n}`
-                    : `${t("Waiting for")} ${other?.name}…`}
+              <div className="kt-pk-req is-wait" role="status">
+                <LoaderCircle className="spinner" size={16} />
+                <span className="kt-pk-req-text">
+                  <small>
+                    {multi
+                      ? `${t("Waiting for the other hosts")} · ${ready.size}/${n}`
+                      : `${t("Waiting for")} ${other?.name}…`}
+                  </small>
                 </span>
                 {multi && (
                   <span className="kt-pk-ready">
@@ -4328,9 +4476,9 @@ export function BattleView({
                 >
                   {t("Cancel")}
                 </button>
-              </>
+              </div>
             ) : (
-              <>
+              <div className="kt-pk-ctl">
                 <button
                   type="button"
                   className="is-go"
@@ -4339,8 +4487,8 @@ export function BattleView({
                     multi && onMatchSetup ? onMatchSetup() : void act("match_request")
                   }
                 >
-                  <MatchIcon size={16} />
-                  {t(battle.result ? "Rematch" : "Start match")}
+                  <MatchIcon size={17} />
+                  <span>{t(battle.result ? "Rematch" : "Start match")}</span>
                 </button>
                 {canAdd && (
                   <button
@@ -4350,8 +4498,10 @@ export function BattleView({
                     title={t("Add host")}
                     onClick={onAddHost}
                   >
-                    <UserPlus size={15} />
-                    {openInvites.length > 0 ? `${n + openInvites.length}/4` : t("Add host")}
+                    <UserPlus size={16} />
+                    <span>
+                      {openInvites.length > 0 ? `${n + openInvites.length}/4` : t("Add host")}
+                    </span>
                   </button>
                 )}
                 <button
@@ -4359,16 +4509,17 @@ export function BattleView({
                   className="is-quiet is-leave"
                   disabled={Boolean(busy)}
                   title={t("Leave PK · back to my LIVE")}
+                  aria-label={t("Leave PK")}
                   onClick={() => void act("disconnect")}
                 >
                   {busy === "disconnect" ? (
-                    <LoaderCircle className="spinner" size={15} />
+                    <LoaderCircle className="spinner" size={16} />
                   ) : (
-                    <LogOut size={15} />
+                    <LogOut size={16} />
                   )}
-                  {t("Leave PK")}
+                  <span>{t("Leave")}</span>
                 </button>
-              </>
+              </div>
             )}
             {failed && <span className="kt-battle-failed">{failed}</span>}
           </div>
@@ -4447,6 +4598,14 @@ export function BattleView({
  * TikTok's round Combo button in the corner of the LIVE after a cheap gift: each tap sends one
  * more, its ring counts COMBO_MS down, and it goes away by itself when the taps stop.
  */
+/** A short double buzz on the phone when this room's side wins (once, as the result shows). */
+function WinBuzz() {
+  useEffect(() => {
+    haptic("success");
+  }, []);
+  return null;
+}
+
 function GiftComboButton({ combo, onTap }: { combo: GiftCombo; onTap: () => void }) {
   const { t } = useI18n();
   return (
@@ -4694,6 +4853,7 @@ export function GiftPanel({
       return;
     }
     setError("");
+    haptic("send");
     const sent = { id: gift.id, quantity, price };
     onTap?.({
       name: gift.name,
@@ -5567,7 +5727,8 @@ function AdminsPanel({
   );
 }
 
-function RoomSettings({
+/** Room controls (host and LIVE admins) and My seat (a guest on the mic), in one sheet body. */
+export function RoomSettings({
   roomId,
   isHost,
   onAir,
@@ -5583,6 +5744,7 @@ function RoomSettings({
   onLeaveSeat,
   onDice,
   onKonkan,
+  onReact,
   seatOnly = false,
 }: {
   roomId: string;
@@ -5609,6 +5771,8 @@ function RoomSettings({
   onDice?: (() => void) | undefined;
   /** Host or mic guest: start (or join) the stage Konkan card game. */
   onKonkan?: (() => void) | undefined;
+  /** Host or mic guest: answer with an emoji, shown small by their name. */
+  onReact?: ((emoji: StageReaction) => void) | undefined;
 }) {
   const { t } = useI18n();
   const media = useStageState(roomId);
@@ -5618,6 +5782,9 @@ function RoomSettings({
   const facing = useFacing();
   const [sidePick, setSidePick] = useState(false);
   void opponentMuted;
+  void opponent;
+  /** The one small panel open under the tools: blocked words, or unmute/unblock by ID. */
+  const [panel, setPanel] = useState<"" | "words" | "unblock">("");
   const [filters, setFilters] = useState(keywords.join(", "));
   const [comments, setComments] = useState(enabled);
   const [target, setTarget] = useState("");
@@ -5634,25 +5801,24 @@ function RoomSettings({
       setError(t("Try again"));
     }
   }
+  const leave = (go: () => Promise<void>) => {
+    setLeaving(true);
+    setError("");
+    void go()
+      .catch(() => setError(t("Try again")))
+      .finally(() => setLeaving(false));
+  };
+  const toggle = (which: "words" | "unblock") => {
+    setNote("");
+    setPanel((cur) => (cur === which ? "" : which));
+  };
+  const leaveIcon = leaving ? <LoaderCircle className="spinner" size={20} /> : <LogOut size={20} />;
+  // Simple on purpose (owner request): emoji reactions on top, then round tools with one word
+  // each; the rarer settings open a small panel under the tools.
   return (
-    <div className="kt-settings-list">
-      {(isHost || (seatOnly && onAir)) && (
-        <BackgroundPicker
-          userId={selfId}
-          value={background}
-          onChange={async (url) => {
-            await setRoomBackground(roomId, url);
-            if (isHost) rememberLiveBackground(url);
-            // The picture shows while the camera is off, so choosing one turns the camera off.
-            if (url && media.camera) await setStageCamera(roomId, false).catch(() => {});
-            onDone();
-            // Keep only the picture now on air, however often the host changes it.
-            void cleanupLiveBackgrounds(selfId, [url]);
-          }}
-        />
-      )}
+    <div className="kt-settings-list is-simple">
+      {onAir && onReact && <ReactionPicker onPick={onReact} />}
       {onAir && media.ready && (
-        // Icon tools, TikTok style: the icon says what it does, a tiny caption underneath.
         <div className="kt-tools">
           <ToolButton
             on={media.camera}
@@ -5693,124 +5859,115 @@ function RoomSettings({
           )}
         </div>
       )}
-      {onDice && (
-        <button type="button" className="kt-dice-start" onClick={onDice}>
-          <span className="kt-dice-start-ico" aria-hidden="true">
-            <Dices size={22} strokeWidth={2.1} />
-          </span>
-          <span className="kt-dice-start-text">
-            <strong>{t("Dice game")}</strong>
-            <small>{t("Roll two dice · the highest total wins")}</small>
-          </span>
-          <b className="kt-dice-start-go">{t("Roll")}</b>
-        </button>
-      )}
-      {onKonkan && (
-        <button type="button" className="kt-dice-start is-konkan" onClick={onKonkan}>
-          <span className="kt-dice-start-ico" aria-hidden="true">
-            <Spade size={22} strokeWidth={2.1} />
-          </span>
-          <span className="kt-dice-start-text">
-            <strong>{t("Konkan")}</strong>
-            <small>{t("Card game for 2–4 people on the stage")}</small>
-          </span>
-          <b className="kt-dice-start-go">{t("Play")}</b>
-        </button>
-      )}
-      {seatOnly && onLeaveSeat && (
-        <>
-          <button
-            type="button"
-            className="kt-btn kt-btn-ghost kt-settings-leavepk"
-            disabled={leaving}
-            onClick={() => {
-              setLeaving(true);
-              setError("");
-              void onLeaveSeat()
-                .catch(() => setError(t("Try again")))
-                .finally(() => setLeaving(false));
+      <div className="kt-tools">
+        {(isHost || (seatOnly && onAir)) && (
+          <BackgroundTool
+            userId={selfId}
+            value={background}
+            onError={setError}
+            onChange={async (url) => {
+              await setRoomBackground(roomId, url);
+              if (isHost) rememberLiveBackground(url);
+              // The picture shows while the camera is off, so choosing one turns the camera off.
+              if (url && media.camera) await setStageCamera(roomId, false).catch(() => {});
+              onDone();
+              // Keep only the picture now on air, however often the host changes it.
+              void cleanupLiveBackgrounds(selfId, [url]);
             }}
-          >
-            {leaving ? <LoaderCircle className="spinner" size={16} /> : <LogOut size={16} />}
-            {t("Leave seat")}
-          </button>
-          {error && (
-            <p role="alert" className="kt-error">
-              {error}
-            </p>
-          )}
-        </>
-      )}
-      {!seatOnly && (
-        <>
-          <label className="kt-settings-row" htmlFor="room-comments">
-            <span>
-              <strong>{t("Comments")}</strong>
-            </span>
-            <Switch
-              id="room-comments"
-              checked={comments}
-              onCheckedChange={(on) => {
+          />
+        )}
+        {onDice && (
+          <ToolButton tone="dice" label={t("Dice")} icon={<Dices size={21} />} onClick={onDice} />
+        )}
+        {onKonkan && (
+          <ToolButton
+            tone="konkan"
+            label={t("Konkan")}
+            icon={<Spade size={20} />}
+            onClick={onKonkan}
+          />
+        )}
+        {!seatOnly && (
+          <>
+            <ToolButton
+              on={comments}
+              label={t("Comments")}
+              icon={comments ? <MessageCircle size={20} /> : <MessageCircleOff size={20} />}
+              onClick={() => {
+                const on = !comments;
                 setComments(on);
                 void run("comments", { enabled: on });
               }}
             />
-          </label>
-          {onLeavePk && (
+            <ToolButton label={t("Viewers")} icon={<Users size={20} />} onClick={onViewers} />
+            {isHost && (
+              <ToolButton
+                on={panel === "words"}
+                extra
+                label={t("Keyword filters")}
+                icon={<MessageSquareOff size={20} />}
+                onClick={() => toggle("words")}
+              />
+            )}
+            <ToolButton
+              on={panel === "unblock"}
+              extra
+              label={t("Unblock")}
+              icon={<ShieldOff size={20} />}
+              onClick={() => toggle("unblock")}
+            />
+            {onLeavePk && (
+              <ToolButton
+                tone="danger"
+                label={t("Leave PK")}
+                icon={leaveIcon}
+                disabled={leaving}
+                onClick={() => leave(onLeavePk)}
+              />
+            )}
+          </>
+        )}
+        {seatOnly && onLeaveSeat && (
+          <ToolButton
+            tone="danger"
+            label={t("Leave seat")}
+            icon={leaveIcon}
+            disabled={leaving}
+            onClick={() => leave(onLeaveSeat)}
+          />
+        )}
+        {panel === "words" && isHost && !seatOnly && (
+          <div className="kt-tools-panel">
+            <input
+              value={filters}
+              aria-label={t("Keyword filters")}
+              placeholder={t("Words separated by commas")}
+              onChange={(e) => setFilters(e.target.value)}
+            />
             <button
               type="button"
-              className="kt-btn kt-btn-ghost kt-settings-leavepk"
-              disabled={leaving}
-              onClick={() => {
-                setLeaving(true);
-                setError("");
-                void onLeavePk()
-                  .catch(() => setError(t("Try again")))
-                  .finally(() => setLeaving(false));
-              }}
+              className="kt-btn kt-btn-grad kt-btn-sm"
+              onClick={() =>
+                void run("settings", {
+                  keywords: filters
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+                  enabled: comments,
+                })
+              }
             >
-              {leaving ? <LoaderCircle className="spinner" size={16} /> : <LogOut size={16} />}
-              {t("Leave PK · back to my LIVE")}
+              {t("Save")}
             </button>
-          )}
-          {isHost && (
-            <>
-              <label className="kt-field">
-                <span>{t("Keyword filters")}</span>
-                <input
-                  value={filters}
-                  placeholder={t("Words separated by commas")}
-                  onChange={(e) => setFilters(e.target.value)}
-                />
-              </label>
-              <button
-                type="button"
-                className="kt-btn kt-btn-grad"
-                onClick={() =>
-                  void run("settings", {
-                    keywords: filters
-                      .split(",")
-                      .map((s) => s.trim())
-                      .filter(Boolean),
-                    enabled: comments,
-                  })
-                }
-              >
-                {t("Save")}
-              </button>
-            </>
-          )}
-          <button type="button" className="kt-settings-row" onClick={onViewers}>
-            <span>
-              <strong>{t("Viewers")}</strong>
-            </span>
-            <Users size={18} />
-          </button>
-          <details className="kt-settings-more">
-            <summary>{t("Unmute or unblock by user ID")}</summary>
+          </div>
+        )}
+        {panel === "unblock" && !seatOnly && (
+          <div className="kt-tools-panel">
+            <small>{t("Unmute or unblock by user ID")}</small>
             <input
               dir="ltr"
               value={target}
+              aria-label={t("User ID")}
               placeholder="00000000-0000-0000-0000-000000000000"
               onChange={(e) => setTarget(e.target.value.trim())}
             />
@@ -5827,25 +5984,26 @@ function RoomSettings({
                 </button>
               ))}
             </div>
-          </details>
-          {note && <p className="kt-muted kt-center">{note}</p>}
-          {error && (
-            <p role="alert" className="kt-error">
-              {error}
-            </p>
-          )}
-        </>
+          </div>
+        )}
+      </div>
+      {note && <p className="kt-muted kt-center">{note}</p>}
+      {error && (
+        <p role="alert" className="kt-error">
+          {error}
+        </p>
       )}
     </div>
   );
 }
 
-/** A round icon tool with a tiny caption (room Settings: camera, flip, mic, beauty). */
+/** A round icon tool with a tiny caption (Room controls / My seat). */
 function ToolButton({
   icon,
   label,
   on,
   extra = false,
+  tone,
   disabled = false,
   onClick,
 }: {
@@ -5855,13 +6013,15 @@ function ToolButton({
   on?: boolean;
   /** An extra (beauty): off is plain and on is pink, instead of off showing as a warning. */
   extra?: boolean;
+  /** A coloured circle: the games, or red for leaving. */
+  tone?: "dice" | "konkan" | "danger" | undefined;
   disabled?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
-      className={`kt-tool ${on === false && !extra ? "is-off" : ""} ${on ? (extra ? "is-accent" : "is-on") : ""}`}
+      className={`kt-tool ${on === false && !extra ? "is-off" : ""} ${on ? (extra ? "is-accent" : "is-on") : ""} ${tone ? `is-${tone}` : ""}`}
       aria-pressed={on}
       disabled={disabled}
       onClick={onClick}

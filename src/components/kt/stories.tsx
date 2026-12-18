@@ -9,11 +9,14 @@ import {
   ImagePlus,
   LoaderCircle,
   Mic,
+  Music2,
   Plus,
   RefreshCw,
   Send,
   Trash2,
   Type,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { stories } from "@/lib/stories.functions";
@@ -27,6 +30,18 @@ import { Sheet } from "./sheet";
 import { LevelBadge } from "../level-badge";
 import { FitName } from "./fit-name";
 import { SCREEN_PROTECTION, useSecureScreen } from "@/lib/secure-screen";
+import { mediaStatusQuery } from "@/lib/sound-queries";
+import {
+  PHOTO_STORY_SECONDS,
+  soundName,
+  type SoundChoice,
+  type SoundItem,
+} from "@/lib/sounds-schemas";
+import { useSoundPreview } from "@/lib/sound-preview";
+import { composeFrame } from "@/lib/photo-frame";
+import { SoundLink } from "./sound-link";
+import { SoundPicker } from "./sound-picker";
+import { SoundPill, SoundVolumes } from "./sound-volumes";
 
 const IMAGE_MS = 5000;
 const MAX_VIDEO_SECONDS = 60;
@@ -491,6 +506,14 @@ function StoryViewer({
           </div>
         </div>
         {story.caption && <p className="kt-story-caption">{story.caption}</p>}
+        {story.sound && (
+          <SoundLink sound={story.sound} className="kt-story-sound" onOpen={close}>
+            <Music2 size={13} />
+            <span className="kt-marquee">
+              <span>{soundName(story.sound, t("Original sound"))}</span>
+            </span>
+          </SoundLink>
+        )}
         {own && (
           <div className="kt-story-own">
             <button type="button" onClick={() => setViewers(true)}>
@@ -541,24 +564,38 @@ function StoryViewers({ story }: { story: string }) {
   );
 }
 
-/** Pick a photo or a short video, add a caption, and post it for 24 hours. */
+/**
+ * Pick a photo or a short video, add a caption and, if wanted, a sound (a photo then becomes a
+ * 15-second video with it, a video gets it mixed in), and post it for 24 hours.
+ */
 export function StoryComposer({
   selfId,
   open,
   onOpenChange,
+  sound = null,
 }: {
   selfId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Chosen already ("Post to story" on a sound's page). */
+  sound?: SoundItem | null;
 }) {
   const { t } = useI18n();
   const cache = useQueryClient();
+  const status = useQuery({ ...mediaStatusQuery(), enabled: open });
+  const canSound = Boolean(status.data?.media);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
   const [caption, setCaption] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState("");
+  const [choice, setChoice] = useState<SoundChoice | null>(null);
+  const [vol, setVol] = useState({ original: 0.5, added: 1 });
+  const [view, setView] = useState<"compose" | "sounds">("compose");
+  const [hear, setHear] = useState(false);
+  const [clip, setClip] = useState(0);
   const picker = useRef<HTMLInputElement>(null);
+  const stageVideo = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     if (!file) return;
@@ -567,25 +604,46 @@ export function StoryComposer({
     return () => URL.revokeObjectURL(url);
   }, [file]);
   useEffect(() => {
-    if (open) return;
+    if (open) {
+      if (sound) setChoice({ sound, startMs: 0 });
+      return;
+    }
     setFile(null);
     setPreview("");
     setCaption("");
     setProgress(null);
     setError("");
-  }, [open]);
+    setChoice(null);
+    setVol({ original: 0.5, added: 1 });
+    setView("compose");
+    setHear(false);
+    setClip(0);
+  }, [open, sound]);
+
+  const isVideo = file?.type.startsWith("video/") ?? false;
+  useSoundPreview({
+    audioUrl: choice?.sound.audio_url ?? null,
+    startMs: choice?.startMs ?? 0,
+    soundVolume: choice ? vol.added : 0,
+    originalVolume: choice ? vol.original : 1,
+    video: isVideo ? stageVideo : null,
+    clipSeconds: isVideo ? clip || PHOTO_STORY_SECONDS : PHOTO_STORY_SECONDS,
+    playing: hear && open && view === "compose" && Boolean(file),
+  });
 
   function choose(f: File | undefined) {
     setError("");
     if (!f) return;
     if (!EXT[f.type]) return setError(t("Choose a photo or video"));
     if (f.size > MAX_BYTES) return setError(t("File too large"));
+    setClip(0);
     setFile(f);
   }
   async function post() {
     if (!file || progress !== null) return;
     setError("");
     setProgress(0);
+    setHear(false);
     try {
       if (file.type.startsWith("video/")) {
         const seconds = await new Promise<number>((resolve) => {
@@ -597,14 +655,26 @@ export function StoryComposer({
         });
         if (seconds > MAX_VIDEO_SECONDS + 1) throw new Error("Videos up to 60 seconds");
       }
-      const path = `${selfId}/stories/${crypto.randomUUID()}.${EXT[file.type]}`;
-      await uploadToVideos(file, path, file.type, setProgress);
+      const video = file.type.startsWith("video/");
+      // A photo with a sound is laid out as the 720x1280 picture the server makes the video from.
+      const body: Blob = choice && !video ? await composeFrame(file) : file;
+      const type = choice && !video ? "image/jpeg" : file.type;
+      const path = `${selfId}/stories/${crypto.randomUUID()}.${EXT[type]}`;
+      await uploadToVideos(body, path, type, setProgress);
       await stories({
         data: {
           op: "create",
           path,
-          type: file.type.startsWith("video/") ? "video" : "image",
+          type: video ? "video" : "image",
           caption,
+          ...(choice
+            ? {
+                soundId: choice.sound.id,
+                soundStartMs: choice.startMs,
+                originalVolume: video ? vol.original : 0,
+                soundVolume: vol.added,
+              }
+            : {}),
         },
       });
       await cache.invalidateQueries({ queryKey: ["stories"] });
@@ -615,7 +685,6 @@ export function StoryComposer({
     }
   }
 
-  const isVideo = file?.type.startsWith("video/") ?? false;
   function pick(kind: "image" | "video") {
     const input = picker.current;
     if (!input) return;
@@ -625,6 +694,22 @@ export function StoryComposer({
     input.value = "";
     input.click();
   }
+
+  if (view === "sounds")
+    return (
+      <Sheet open={open} onOpenChange={onOpenChange} title={t("Add sound")}>
+        <SoundPicker
+          selfId={selfId}
+          value={choice}
+          onChange={(c) => {
+            setChoice(c);
+            setHear(false);
+          }}
+          clipSeconds={isVideo ? clip || PHOTO_STORY_SECONDS : PHOTO_STORY_SECONDS}
+          onDone={() => setView("compose")}
+        />
+      </Sheet>
+    );
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={t("Add to story")}>
@@ -639,7 +724,15 @@ export function StoryComposer({
         {file ? (
           <div className="kt-sc-stage">
             {isVideo ? (
-              <video src={preview} muted autoPlay loop playsInline />
+              <video
+                ref={stageVideo}
+                src={preview}
+                muted
+                autoPlay
+                loop
+                playsInline
+                onLoadedMetadata={(e) => setClip(e.currentTarget.duration || 0)}
+              />
             ) : (
               <>
                 <img className="kt-sc-blur" src={preview} alt="" aria-hidden="true" />
@@ -659,6 +752,17 @@ export function StoryComposer({
               <RefreshCw size={14} /> {t("Change")}
             </button>
             {caption.trim() && <p className="kt-sc-cap">{caption}</p>}
+            {choice && progress === null && (
+              <button
+                type="button"
+                className="kt-sc-hear"
+                aria-label={t(hear ? "Mute" : "Unmute")}
+                aria-pressed={hear}
+                onClick={() => setHear(!hear)}
+              >
+                {hear ? <Volume2 size={17} /> : <VolumeX size={17} />}
+              </button>
+            )}
             {progress !== null && (
               <span className="kt-sc-upload">
                 <LoaderCircle className="spinner" size={26} />
@@ -684,6 +788,30 @@ export function StoryComposer({
                 <small>{t("up to 60s")}</small>
               </button>
             </div>
+          </div>
+        )}
+        {canSound && (
+          <div className="kt-sc-sound">
+            <SoundPill
+              choice={choice}
+              disabled={progress !== null}
+              onOpen={() => {
+                setHear(false);
+                setView("sounds");
+              }}
+              onClear={() => {
+                setChoice(null);
+                setHear(false);
+              }}
+            />
+            {choice && isVideo && (
+              <SoundVolumes
+                value={vol}
+                onChange={setVol}
+                showOriginal
+                disabled={progress !== null}
+              />
+            )}
           </div>
         )}
         <label className="kt-sc-field">
@@ -720,7 +848,8 @@ export function StoryComposer({
           >
             {progress !== null ? (
               <>
-                <LoaderCircle className="spinner" size={17} /> {Math.round(progress * 100)}%
+                <LoaderCircle className="spinner" size={17} />{" "}
+                {progress >= 1 && choice ? t("Preparing…") : `${Math.round(progress * 100)}%`}
               </>
             ) : (
               <>

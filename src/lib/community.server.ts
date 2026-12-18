@@ -2,6 +2,7 @@ import { z } from "zod";
 import { searchSuggestSchema } from "./smart-search";
 import { liveRankSchema } from "./live-rank";
 import { verifyStatusSchema } from "./verify-request";
+import { welcomeSchema } from "./welcome";
 const visibility = z.enum(["everyone", "followers", "only_me"]).catch("everyone");
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
@@ -239,6 +240,18 @@ export async function communityOperation(
     const r = await sb.rpc("set_profile_cover", { _actor: actor, _url: data.url ?? "" });
     if (r.error) throw new Error("Unable to save the cover photo");
     return { cover: typeof r.data === "string" ? r.data : null };
+  }
+  if (data.op === "welcome" || data.op === "welcome_done") {
+    // One-time welcome steps (service-only account_welcome; deploy/account/welcome.sql).
+    const sb = db as unknown as SupabaseClient;
+    if (data.op === "welcome_done") {
+      const r = await sb.rpc("welcome_done", { _actor: actor });
+      if (r.error) throw new Error("Unable to save");
+      return { ok: true };
+    }
+    const r = await sb.rpc("welcome_info", { _actor: actor, _limit: 6 });
+    if (r.error) throw new Error("Unable to load");
+    return { welcome: welcomeSchema.parse(r.data ?? {}) };
   }
   if (data.op === "friends_count") {
     const r = await (db as unknown as SupabaseClient).rpc("friends_count", {
@@ -573,7 +586,17 @@ async function accountMediaPaths(admin: unknown, actor: string): Promise<string[
     const list = await db.storage.from("videos").list(folder, { limit: 1000 });
     for (const f of list.data ?? []) if (f.id) paths.add(`${folder}/${f.name}`);
   }
-  return [...paths].filter((p) => p.startsWith(`${actor}/`));
+  // Their own sounds (a post's sound, songs added from the phone) go with the account.
+  const sounds = await db
+    .from("sounds")
+    .select("audio_path")
+    .eq("owner_id", actor)
+    .in("kind", ["original", "upload"])
+    .limit(5000);
+  const own = ((sounds.data ?? []) as { audio_path: string | null }[])
+    .map((x) => x.audio_path)
+    .filter((p): p is string => Boolean(p && /^sounds\/[0-9a-f-]{36}\.m4a$/.test(p)));
+  return [...[...paths].filter((p) => p.startsWith(`${actor}/`)), ...own];
 }
 
 async function removeVideoFiles(admin: unknown, paths: string[]) {

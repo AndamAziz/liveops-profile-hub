@@ -26,6 +26,7 @@ import { holdScreenShare, isSharingScreen } from "@/lib/screen-share";
 import { z } from "zod";
 import { authenticatedApi } from "@/lib/community-queries";
 import { mediaTabId } from "@/lib/media-owner";
+import { appUpdateUrl, usePlayApp } from "@/lib/store-build";
 import { useI18n } from "@/lib/i18n";
 import { compactNumber } from "@/lib/video-queries";
 import { publishStage, registerStage } from "@/lib/stage-control";
@@ -68,6 +69,8 @@ import {
 import { cameraBitrate, cameraFps, isPhone, publishCodec } from "@/lib/device-heat";
 import { Avatar } from "./avatar";
 import { GiftArt } from "../gift-art";
+import { ReactBubble } from "./stage-reactions";
+import type { StageReaction } from "@/lib/stage-reactions";
 
 export type StageMember = {
   id: string;
@@ -82,6 +85,8 @@ export type StageMember = {
   followed?: boolean | undefined;
   /** A gift this guest just received: shown small next to their coins for a few seconds. */
   gift?: { art: string; key: string } | undefined;
+  /** An emoji this person just answered with: shown small on their name label for 3.2s. */
+  react?: { emoji: StageReaction; key: string } | undefined;
 };
 
 type Sdk = typeof import("livekit-client");
@@ -789,6 +794,8 @@ export function LiveStage({
   const [mediaOff, setMediaOff] = useState(false);
   // Android app older than the sound fixes: on the mic it may hear nobody (volume keys, earpiece).
   const [oldApp, setOldApp] = useState(false);
+  // The Google Play build sends that update to its Play Store page, never to our site's APK.
+  const playApp = usePlayApp();
   useEffect(() => {
     if (!publishing || typeof navigator === "undefined") return;
     if (!androidAppBelow(navigator.userAgent, APP_VERSION)) return;
@@ -1568,8 +1575,9 @@ export function LiveStage({
           <span>
             <strong>{t("Update the Kurd Tik app")}</strong>
             <small>{t("The newest version makes sure you hear everyone on the mic.")}</small>
-            {/* The app opens the download in the phone's browser; install the file it downloads. */}
-            <a className="kt-stage-update" href={APK_URL}>
+            {/* Our site's app opens the download in the phone's browser; the Google Play build
+                opens its Play Store page instead, so Play installs only ever update from Play. */}
+            <a className="kt-stage-update" href={appUpdateUrl(playApp, APK_URL)}>
               {t("Download the update")}
             </a>
           </span>
@@ -1827,6 +1835,7 @@ function StageTile({
       )}
       {showLabel && (
         <span className="kt-tile-label">
+          {member.react && <ReactBubble key={member.react.key} emoji={member.react.emoji} />}
           {sound &&
             (sound.onToggle ? (
               <button
@@ -1840,12 +1849,16 @@ function StageTile({
                   sound.onToggle?.();
                 }}
               >
-                {sound.muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
+                {sound.muted ? (
+                  <MicOff size={13} strokeWidth={2.4} />
+                ) : (
+                  <Mic size={13} strokeWidth={2.4} />
+                )}
               </button>
             ) : (
               sound.muted && (
                 <span className="kt-tile-sound is-off" title={t("Muted")}>
-                  <VolumeX size={13} />
+                  <MicOff size={13} strokeWidth={2.4} />
                 </span>
               )
             ))}

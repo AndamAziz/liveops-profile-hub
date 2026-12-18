@@ -10,7 +10,7 @@ import type { PolicyDoc } from "./coins-policy";
  * LIVE chat lines under "Deleted account"), and the contact address.
  */
 export const LEGAL_CONTACT = "info@andam.uk";
-export const LEGAL_UPDATED = "2026-12-16";
+export const LEGAL_UPDATED = "2026-12-17";
 
 export type LegalKind = "privacy" | "terms" | "delete" | "safety";
 
@@ -20,7 +20,7 @@ const C = LEGAL_CONTACT;
 
 const privacyEn: PolicyDoc = {
   title: "Privacy Policy",
-  updated: "Last updated: 16 December 2026",
+  updated: "Last updated: 17 December 2026",
   intro:
     "This policy explains what information Kurd Tik (the app and https://tik.andam.uk) collects, why, who it is shared with, how long it is kept and the choices you have.",
   shortTitle: "In short",
@@ -43,7 +43,7 @@ const privacyEn: PolicyDoc = {
       list: [
         "Account: email address, password (stored only as a secure hash) or your Google sign-in (name, email, picture), username and display name.",
         "Profile: photo, cover photo, bio, website and social links, and your settings (private account, follow list privacy, level visibility, notifications).",
-        "Content: videos, stories, captions, comments, LIVE chat messages and LIVE background pictures.",
+        "Content: videos, photo posts, stories, captions, comments, LIVE chat messages, LIVE background pictures and songs you add from your phone.",
         "LIVE audio and video: while you host a LIVE or are on the mic, your camera and microphone are sent live to the people watching. We do not record LIVEs.",
         "Cash out (only when it is open): name, phone number, city and an ID check, to pay you and prevent fraud.",
         "Messages to us: what you write when you contact us or report something.",
@@ -80,7 +80,7 @@ const privacyEn: PolicyDoc = {
     {
       title: "6. Who can see or receive information",
       list: [
-        "Other users: your profile, public videos, stories, LIVEs, LIVE comments, gifts you send in a LIVE and your level are visible to others, according to your privacy settings.",
+        "Other users: your profile, public videos, stories, LIVEs, LIVE comments, gifts you send in a LIVE and your level are visible to others, according to your privacy settings. Others can also use the sound of your public videos in their own posts.",
         "Service providers that run the app for us: database and file hosting (Supabase), our own servers for the website and LIVE video, Google (Google sign-in, and translation when you tap Translate on a comment), and the push services of your phone or browser (Google, Apple, Mozilla) to deliver notifications.",
         "Authorities, when the law requires it or to protect someone's safety, including reports of child sexual abuse material.",
         "We never sell your personal information and never share it for advertising.",
@@ -91,7 +91,7 @@ const privacyEn: PolicyDoc = {
       list: [
         "Most information is kept while your account is open.",
         "Stories disappear after 24 hours. Sound quality reports are deleted after 7 days.",
-        "When you delete your account, your profile, videos, stories, comments, follows, links, devices and settings are removed (see the Delete your account page).",
+        "When you delete your account, your profile, videos, stories, sounds, comments, follows, links, devices and settings are removed (see the Delete your account page).",
         'Some records are kept after deletion because they are needed for money, safety or the law: wallet and gift records, cash-out records, reports, moderation and security logs, and LIVE chat lines, which then show only as "Deleted account".',
       ],
     },
@@ -129,7 +129,7 @@ const privacyEn: PolicyDoc = {
 
 const privacyCkb: PolicyDoc = {
   title: "سیاسەتی تایبەتمەندی",
-  updated: "دوایین نوێکردنەوە: 16ی کانوونی یەکەمی 2026",
+  updated: "دوایین نوێکردنەوە: 17ی کانوونی یەکەمی 2026",
   intro:
     "ئەم سیاسەتە ڕوون دەکاتەوە کورد تیک (ئەپەکە و https://tik.andam.uk) چ زانیارییەک کۆدەکاتەوە، بۆچی، لەگەڵ کێ بەشی دەکات، چەند دەیهێڵێتەوە و تۆ چ هەڵبژاردنێکت هەیە.",
   shortTitle: "بە کورتی",
@@ -152,7 +152,7 @@ const privacyCkb: PolicyDoc = {
       list: [
         "هەژمار: ئیمەیڵ، وشەی نهێنی (تەنها بە شێوەیەکی شاراوەی پارێزراو هەڵدەگیرێت) یان چوونەژوورەوە بە گووگڵ (ناو، ئیمەیڵ، وێنە)، ناوی بەکارهێنەر و ناوی پیشاندان.",
         "پرۆفایل: وێنە، وێنەی کەڤەر، دەربارە، ماڵپەڕ و بەستەری سۆشیاڵ میدیا، و ڕێکخستنەکانت (هەژماری تایبەت، شاردنەوەی لیستی فۆڵۆو، پیشاندانی لێڤڵ، ئاگادارکردنەوەکان).",
-        "ناوەڕۆک: ڤیدیۆ، ستۆری، نووسینی ژێر ڤیدیۆ، کۆمێنت، نامەی چاتی لایڤ و وێنەی باکگراوەندی لایڤ.",
+        "ناوەڕۆک: ڤیدیۆ، پۆستی وێنە، ستۆری، نووسینی ژێر ڤیدیۆ، کۆمێنت، نامەی چاتی لایڤ، وێنەی باکگراوەندی لایڤ و ئەو گۆرانییانەی لە مۆبایلەکەتەوە زیادیان دەکەیت.",
         "دەنگ و ڤیدیۆی لایڤ: کاتێک لایڤ دەکەیت یان لەسەر مایکیت، کامێرا و مایکەکەت ڕاستەوخۆ بۆ بینەران دەنێردرێت. ئێمە لایڤەکان تۆمار ناکەین.",
         "کاش ئاوت (تەنها کاتێک کراوە بێت): ناو، ژمارەی مۆبایل، شار و پشکنینی ناسنامە، بۆ پارەدان و ڕێگرتن لە فێڵ.",
         "نامەکانت بۆ ئێمە: ئەوەی دەینووسیت کاتێک پەیوەندیمان پێوە دەکەیت یان شتێک ڕاپۆرت دەکەیت.",
@@ -189,7 +189,7 @@ const privacyCkb: PolicyDoc = {
     {
       title: "6. کێ دەتوانێت زانیارییەکان ببینێت یان وەریانبگرێت",
       list: [
-        "بەکارهێنەرانی تر: پرۆفایل، ڤیدیۆ گشتییەکان، ستۆری، لایڤ، کۆمێنتی لایڤ، ئەو دیارییانەی لە لایڤدا دەینێریت و لێڤڵەکەت بۆ خەڵکی تر دیارن، بە پێی ڕێکخستنی تایبەتمەندییەکەت.",
+        "بەکارهێنەرانی تر: پرۆفایل، ڤیدیۆ گشتییەکان، ستۆری، لایڤ، کۆمێنتی لایڤ، ئەو دیارییانەی لە لایڤدا دەینێریت و لێڤڵەکەت بۆ خەڵکی تر دیارن، بە پێی ڕێکخستنی تایبەتمەندییەکەت. کەسانی تر دەتوانن دەنگی ڤیدیۆ گشتییەکانیشت لە پۆستەکانی خۆیاندا بەکاربهێنن.",
         "ئەو کۆمپانیایانەی ئەپەکەمان بۆ کاردەپێکەن: هەڵگرتنی داتابەیس و فایل (Supabase)، سێرڤەرەکانی خۆمان بۆ ماڵپەڕ و ڤیدیۆی لایڤ، گووگڵ (چوونەژوورەوە بە گووگڵ، و وەرگێڕان کاتێک لەسەر کۆمێنتێک «وەرگێڕان» دادەگریت)، و خزمەتگوزاری ئاگادارکردنەوەی مۆبایل یان وێبگەڕەکەت (گووگڵ، ئەپڵ، مۆزیلا).",
         "دەسەڵاتداران، کاتێک یاسا داوای بکات یان بۆ پاراستنی سەلامەتی کەسێک، لەوانە ڕاپۆرتکردنی هەر ناوەڕۆکێکی دەستدرێژی سێکسی بۆ سەر منداڵان.",
         "هەرگیز زانیاری کەسیت نافرۆشین و بۆ ڕیکلام بەشی ناکەین.",
@@ -200,7 +200,7 @@ const privacyCkb: PolicyDoc = {
       list: [
         "زۆربەی زانیارییەکان تا هەژمارەکەت کراوە بێت دەمێننەوە.",
         "ستۆری دوای 24 کاتژمێر نامێنێت. ڕاپۆرتی کوالیتی دەنگ دوای 7 ڕۆژ دەسڕدرێتەوە.",
-        "کاتێک هەژمارەکەت دەسڕیتەوە، پرۆفایل، ڤیدیۆ، ستۆری، کۆمێنت، فۆڵۆو، بەستەر، ئامێر و ڕێکخستنەکانت لادەبرێن (بڕوانە پەڕەی سڕینەوەی هەژمار).",
+        "کاتێک هەژمارەکەت دەسڕیتەوە، پرۆفایل، ڤیدیۆ، ستۆری، دەنگ، کۆمێنت، فۆڵۆو، بەستەر، ئامێر و ڕێکخستنەکانت لادەبرێن (بڕوانە پەڕەی سڕینەوەی هەژمار).",
         "هەندێک تۆمار دوای سڕینەوە دەمێننەوە چونکە بۆ پارە، سەلامەتی یان یاسا پێویستن: تۆماری جزدان و دیاری، تۆماری کاش ئاوت، ڕاپۆرتەکان، تۆماری چاودێری و پاراستن، و دێڕەکانی چاتی لایڤ کە دواتر تەنها بە «هەژماری سڕاوە» دەردەکەون.",
       ],
     },
@@ -238,7 +238,7 @@ const privacyCkb: PolicyDoc = {
 
 const privacyAr: PolicyDoc = {
   title: "سياسة الخصوصية",
-  updated: "آخر تحديث: 16 ديسمبر 2026",
+  updated: "آخر تحديث: 17 ديسمبر 2026",
   intro:
     "توضح هذه السياسة المعلومات التي يجمعها كورد تيك (التطبيق وموقع https://tik.andam.uk)، ولماذا، ومع من تتم مشاركتها، ومدة الاحتفاظ بها، والخيارات المتاحة لك.",
   shortTitle: "باختصار",
@@ -261,7 +261,7 @@ const privacyAr: PolicyDoc = {
       list: [
         "الحساب: البريد الإلكتروني، وكلمة المرور (تُحفظ فقط كقيمة مشفرة آمنة) أو تسجيل الدخول عبر Google (الاسم والبريد والصورة)، واسم المستخدم والاسم الظاهر.",
         "الملف الشخصي: الصورة، صورة الغلاف، النبذة، الموقع وروابط التواصل، وإعداداتك (الحساب الخاص، خصوصية قوائم المتابعة، إظهار المستوى، الإشعارات).",
-        "المحتوى: الفيديوهات، القصص، النصوص، التعليقات، رسائل دردشة البث وصور خلفية البث.",
+        "المحتوى: الفيديوهات، منشورات الصور، القصص، النصوص، التعليقات، رسائل دردشة البث، صور خلفية البث والأغاني التي تضيفها من هاتفك.",
         "صوت وصورة البث: أثناء بثك أو وجودك على المايك تُرسل الكاميرا والميكروفون مباشرة إلى المشاهدين. نحن لا نسجل البث.",
         "السحب النقدي (عند فتحه فقط): الاسم، رقم الهاتف، المدينة والتحقق من الهوية، للدفع لك ومنع الاحتيال.",
         "رسائلك إلينا: ما تكتبه عند التواصل معنا أو الإبلاغ عن شيء.",
@@ -298,7 +298,7 @@ const privacyAr: PolicyDoc = {
     {
       title: "6. من يمكنه رؤية المعلومات أو تلقيها",
       list: [
-        "المستخدمون الآخرون: ملفك الشخصي، فيديوهاتك العامة، القصص، البث، تعليقات البث، الهدايا التي ترسلها في البث ومستواك مرئية للآخرين حسب إعدادات خصوصيتك.",
+        "المستخدمون الآخرون: ملفك الشخصي، فيديوهاتك العامة، القصص، البث، تعليقات البث، الهدايا التي ترسلها في البث ومستواك مرئية للآخرين حسب إعدادات خصوصيتك. ويمكن للآخرين أيضًا استخدام صوت فيديوهاتك العامة في منشوراتهم.",
         "مزودو الخدمات الذين يشغلون التطبيق لنا: استضافة قاعدة البيانات والملفات (Supabase)، خوادمنا للموقع وفيديو البث، Google (تسجيل الدخول، والترجمة عند الضغط على «ترجمة» في تعليق)، وخدمات الإشعارات في هاتفك أو متصفحك (Google وApple وMozilla).",
         "السلطات، عندما يطلب القانون ذلك أو لحماية سلامة شخص، بما في ذلك الإبلاغ عن مواد الاعتداء الجنسي على الأطفال.",
         "لا نبيع معلوماتك الشخصية أبدًا ولا نشاركها لأغراض إعلانية.",
@@ -309,7 +309,7 @@ const privacyAr: PolicyDoc = {
       list: [
         "تُحفظ معظم المعلومات طالما حسابك مفتوح.",
         "تختفي القصص بعد 24 ساعة. تُحذف تقارير جودة الصوت بعد 7 أيام.",
-        "عند حذف حسابك تُزال ملفك الشخصي وفيديوهاتك وقصصك وتعليقاتك ومتابعاتك وروابطك وأجهزتك وإعداداتك (راجع صفحة حذف الحساب).",
+        "عند حذف حسابك تُزال ملفك الشخصي وفيديوهاتك وقصصك وأصواتك وتعليقاتك ومتابعاتك وروابطك وأجهزتك وإعداداتك (راجع صفحة حذف الحساب).",
         "تبقى بعض السجلات بعد الحذف لأنها لازمة للأموال أو السلامة أو القانون: سجلات المحفظة والهدايا، سجلات السحب، البلاغات، سجلات الإشراف والأمان، وأسطر دردشة البث التي تظهر بعدها فقط باسم «حساب محذوف».",
       ],
     },
@@ -349,14 +349,14 @@ const privacyAr: PolicyDoc = {
 
 const termsEn: PolicyDoc = {
   title: "Terms of Use",
-  updated: "Last updated: 16 December 2026",
+  updated: "Last updated: 17 December 2026",
   intro:
     "These terms are the agreement between you and Kurd Tik for using the app and https://tik.andam.uk. By creating an account or using Kurd Tik you accept them, together with the Privacy Policy and the Coins & Gifts Policy.",
   shortTitle: "In short",
   short: [
     "You must be 18 or older.",
     "Be respectful: no nudity or sexual content, no content involving minors, no hate, harassment, violence, scams or illegal content.",
-    "You own what you post; you let Kurd Tik show it in the app.",
+    "You own what you post; you let Kurd Tik show it in the app. Use only music you have the right to use.",
     "We may remove content or close accounts that break these rules.",
     "Coins and gifts follow the Coins & Gifts Policy.",
   ],
@@ -395,6 +395,7 @@ const termsEn: PolicyDoc = {
       title: "5. Your content",
       text: [
         "You keep ownership of what you post. You give Kurd Tik a non-exclusive, worldwide, free licence to host, store, show, share inside the app and adapt (for example resize or compress) your content, only to run and improve the service. The licence ends when you delete the content or your account, except for copies others already shared within the app or that we must keep by law.",
+        "Sounds and music: use only songs and sounds you have the right to use; a song you add from your phone is your own responsibility. Other people can use the sound of your public videos in their own Kurd Tik posts, and if they did, that sound stays on Kurd Tik after you delete your video. If someone shows us that a sound breaks their rights, we hide it and may take it out of the posts that use it.",
       ],
     },
     {
@@ -433,14 +434,14 @@ const termsEn: PolicyDoc = {
 
 const termsCkb: PolicyDoc = {
   title: "مەرجەکانی بەکارهێنان",
-  updated: "دوایین نوێکردنەوە: 16ی کانوونی یەکەمی 2026",
+  updated: "دوایین نوێکردنەوە: 17ی کانوونی یەکەمی 2026",
   intro:
     "ئەم مەرجانە ڕێککەوتنی نێوان تۆ و کورد تیکن بۆ بەکارهێنانی ئەپەکە و https://tik.andam.uk. بە دروستکردنی هەژمار یان بەکارهێنانی کورد تیک ئەمانە قبووڵ دەکەیت، لەگەڵ سیاسەتی تایبەتمەندی و سیاسەتی کۆین و دیاری.",
   shortTitle: "بە کورتی",
   short: [
     "دەبێت تەمەنت 18 ساڵ یان زیاتر بێت.",
     "ڕێزدار بە: هیچ ناوەڕۆکێکی ڕووت یان سێکسی، هیچ ناوەڕۆکێک کە منداڵانی تێدا بێت، هیچ ڕق و بێزاری، ئازاردان، توندوتیژی، فێڵ یان شتی نایاسایی.",
-    "ئەوەی بڵاوی دەکەیتەوە هی خۆتە؛ ڕێگە بە کورد تیک دەدەیت لە ئەپەکەدا پیشانی بدات.",
+    "ئەوەی بڵاوی دەکەیتەوە هی خۆتە؛ ڕێگە بە کورد تیک دەدەیت لە ئەپەکەدا پیشانی بدات. تەنها ئەو گۆرانییانە بەکاربهێنە کە مافی بەکارهێنانیانت هەیە.",
     "دەتوانین ئەو ناوەڕۆک یان هەژمارانە لابەرین کە ئەم یاسایانە دەشکێنن.",
     "کۆین و دیاری بە پێی سیاسەتی کۆین و دیارین.",
   ],
@@ -479,6 +480,7 @@ const termsCkb: PolicyDoc = {
       title: "5. ناوەڕۆکەکەت",
       text: [
         "ئەوەی بڵاوی دەکەیتەوە هەر هی خۆتە. مۆڵەتێکی نا-تایبەت، جیهانی و بێ بەرامبەر بە کورد تیک دەدەیت بۆ هەڵگرتن، پیشاندان، بەشکردن لەناو ئەپەکەدا و گونجاندنی ناوەڕۆکەکەت (بۆ نموونە بچووککردنەوە)، تەنها بۆ کارپێکردن و باشترکردنی خزمەتگوزارییەکە. مۆڵەتەکە کۆتایی دێت کاتێک ناوەڕۆکەکە یان هەژمارەکەت دەسڕیتەوە، جگە لەو کۆپیانەی خەڵکی تر پێشتر لەناو ئەپەکەدا بەشیان کردووە یان یاسا داوای هێشتنەوەیان دەکات.",
+        "دەنگ و گۆرانی: تەنها ئەو گۆرانی و دەنگانە بەکاربهێنە کە مافی بەکارهێنانیانت هەیە؛ ئەو گۆرانییەی لە مۆبایلەکەتەوە زیادی دەکەیت لەسەر بەرپرسیارێتی خۆتە. کەسانی تر دەتوانن دەنگی ڤیدیۆ گشتییەکانت لە پۆستەکانی خۆیاندا لە کورد تیک بەکاربهێنن، و ئەگەر بەکاریان هێنابێت ئەو دەنگە دوای سڕینەوەی ڤیدیۆکەت لە کورد تیک دەمێنێتەوە. ئەگەر کەسێک پیشانمان بدات کە دەنگێک مافی ئەو دەشکێنێت، دەیشارینەوە و دەتوانین لەو پۆستانەش لای بەرین کە بەکاریان هێناوە.",
       ],
     },
     {
@@ -517,14 +519,14 @@ const termsCkb: PolicyDoc = {
 
 const termsAr: PolicyDoc = {
   title: "شروط الاستخدام",
-  updated: "آخر تحديث: 16 ديسمبر 2026",
+  updated: "آخر تحديث: 17 ديسمبر 2026",
   intro:
     "هذه الشروط هي الاتفاق بينك وبين كورد تيك لاستخدام التطبيق وموقع https://tik.andam.uk. بإنشاء حساب أو استخدام كورد تيك فإنك توافق عليها، مع سياسة الخصوصية وسياسة العملات والهدايا.",
   shortTitle: "باختصار",
   short: [
     "يجب أن يكون عمرك 18 عامًا أو أكثر.",
     "كن محترمًا: لا عري ولا محتوى جنسي، لا محتوى يتعلق بالقاصرين، لا كراهية أو تحرش أو عنف أو احتيال أو محتوى غير قانوني.",
-    "ما تنشره ملك لك، وتسمح لكورد تيك بعرضه داخل التطبيق.",
+    "ما تنشره ملك لك، وتسمح لكورد تيك بعرضه داخل التطبيق. استخدم فقط الموسيقى التي يحق لك استخدامها.",
     "قد نزيل المحتوى أو نغلق الحسابات التي تخالف هذه القواعد.",
     "تخضع العملات والهدايا لسياسة العملات والهدايا.",
   ],
@@ -563,6 +565,7 @@ const termsAr: PolicyDoc = {
       title: "5. محتواك",
       text: [
         "تبقى ملكية ما تنشره لك. تمنح كورد تيك ترخيصًا غير حصري وعالميًا ومجانيًا لاستضافة محتواك وتخزينه وعرضه ومشاركته داخل التطبيق وتكييفه (مثل تغيير الحجم أو الضغط)، فقط لتشغيل الخدمة وتحسينها. ينتهي الترخيص عند حذف المحتوى أو حسابك، باستثناء النسخ التي شاركها الآخرون داخل التطبيق أو التي يلزمنا القانون بالاحتفاظ بها.",
+        "الأصوات والموسيقى: استخدم فقط الأغاني والأصوات التي يحق لك استخدامها، والأغنية التي تضيفها من هاتفك على مسؤوليتك. يمكن للآخرين استخدام صوت فيديوهاتك العامة في منشوراتهم على كورد تيك، وإذا استخدموه يبقى هذا الصوت على كورد تيك بعد حذف فيديوك. وإذا أثبت لنا أحد أن صوتًا ينتهك حقوقه، نخفيه وقد نزيله من المنشورات التي تستخدمه.",
       ],
     },
     {
@@ -603,7 +606,7 @@ const termsAr: PolicyDoc = {
 
 const deleteEn: PolicyDoc = {
   title: "Delete your Kurd Tik account",
-  updated: "Last updated: 16 December 2026",
+  updated: "Last updated: 17 December 2026",
   intro:
     "You can delete your Kurd Tik account yourself at any time, in the app or on the website. This page explains how, and what is deleted and what is kept.",
   shortTitle: "How to delete your account",
@@ -620,7 +623,7 @@ const deleteEn: PolicyDoc = {
       list: [
         "Your sign-in (email, password or Google link).",
         "Your profile: name, username, photo, cover photo, bio and links.",
-        "Your videos, stories and video comments, with their files.",
+        "Your videos, stories, video comments and sounds, with their files.",
         "Your follows and followers, blocks, likes, saves, views and notifications.",
         "Your devices for push notifications, alert settings, blue tick requests, Konkan stats and sound reports.",
         "Any LIVE you are hosting ends.",
@@ -632,6 +635,7 @@ const deleteEn: PolicyDoc = {
         "Wallet, coin and gift records, and cash-out records: needed for money records, fraud prevention and the law.",
         "Reports, moderation and security logs: needed to keep people safe and handle disputes.",
         'Your past LIVE chat lines stay in ended LIVEs but show only as "Deleted account".',
+        "Posts other people already made with one of your sounds keep that sound.",
         "Coins left in your wallet are lost and cannot be returned or paid out.",
       ],
     },
@@ -644,7 +648,7 @@ const deleteEn: PolicyDoc = {
 
 const deleteCkb: PolicyDoc = {
   title: "سڕینەوەی هەژماری کورد تیک",
-  updated: "دوایین نوێکردنەوە: 16ی کانوونی یەکەمی 2026",
+  updated: "دوایین نوێکردنەوە: 17ی کانوونی یەکەمی 2026",
   intro:
     "هەر کاتێک بتەوێت دەتوانیت خۆت هەژماری کورد تیکەکەت بسڕیتەوە، لە ئەپەکە یان لە ماڵپەڕەکە. ئەم پەڕەیە ڕوون دەکاتەوە چۆن، و چی دەسڕدرێتەوە و چی دەمێنێتەوە.",
   shortTitle: "چۆن هەژمارەکەت بسڕیتەوە",
@@ -661,7 +665,7 @@ const deleteCkb: PolicyDoc = {
       list: [
         "چوونەژوورەوەکەت (ئیمەیڵ، وشەی نهێنی یان بەستنەوەی گووگڵ).",
         "پرۆفایلەکەت: ناو، ناوی بەکارهێنەر، وێنە، وێنەی کەڤەر، دەربارە و بەستەرەکان.",
-        "ڤیدیۆ، ستۆری و کۆمێنتەکانی سەر ڤیدیۆکانت، لەگەڵ فایلەکانیان.",
+        "ڤیدیۆ، ستۆری، دەنگ و کۆمێنتەکانی سەر ڤیدیۆکانت، لەگەڵ فایلەکانیان.",
         "فۆڵۆوکردن و فۆڵۆوەرەکانت، بلۆک، لایک، پاشەکەوت، بینین و ئاگادارکردنەوەکان.",
         "ئامێرەکانت بۆ ئاگادارکردنەوە، ڕێکخستنی ئاگادارکردنەوە، داواکاری تیکی شین، ئاماری کۆنکان و ڕاپۆرتی دەنگ.",
         "ئەگەر لایڤت هەبێت کۆتایی پێدێت.",
@@ -673,6 +677,7 @@ const deleteCkb: PolicyDoc = {
         "تۆماری جزدان، کۆین و دیاری، و تۆماری کاش ئاوت: بۆ تۆماری پارە، ڕێگرتن لە فێڵ و یاسا پێویستن.",
         "ڕاپۆرت، تۆماری چاودێری و پاراستن: بۆ پاراستنی خەڵک و چارەسەری کێشەکان پێویستن.",
         "دێڕەکانی چاتی لایڤە کۆنەکانت لە لایڤە کۆتاییهاتووەکاندا دەمێننەوە بەڵام تەنها بە «هەژماری سڕاوە» دەردەکەون.",
+        "ئەو پۆستانەی خەڵکی تر پێشتر بە یەکێک لە دەنگەکانت دروستیان کردووە، ئەو دەنگە دەهێڵنەوە.",
         "ئەو کۆینانەی لە جزدانەکەتدا ماونەتەوە لەدەست دەچن و ناگەڕێنەوە و پارەیان پێنادرێت.",
       ],
     },
@@ -685,7 +690,7 @@ const deleteCkb: PolicyDoc = {
 
 const deleteAr: PolicyDoc = {
   title: "حذف حسابك في كورد تيك",
-  updated: "آخر تحديث: 16 ديسمبر 2026",
+  updated: "آخر تحديث: 17 ديسمبر 2026",
   intro:
     "يمكنك حذف حسابك في كورد تيك بنفسك في أي وقت، من التطبيق أو من الموقع. توضح هذه الصفحة الطريقة، وما يُحذف وما يبقى.",
   shortTitle: "كيف تحذف حسابك",
@@ -702,7 +707,7 @@ const deleteAr: PolicyDoc = {
       list: [
         "بيانات تسجيل الدخول (البريد، كلمة المرور أو ربط Google).",
         "ملفك الشخصي: الاسم، اسم المستخدم، الصورة، صورة الغلاف، النبذة والروابط.",
-        "فيديوهاتك وقصصك وتعليقاتك على الفيديوهات، مع ملفاتها.",
+        "فيديوهاتك وقصصك وأصواتك وتعليقاتك على الفيديوهات، مع ملفاتها.",
         "متابعاتك ومتابعوك، الحظر، الإعجابات، المحفوظات، المشاهدات والإشعارات.",
         "أجهزتك للإشعارات، إعدادات التنبيه، طلبات العلامة الزرقاء، إحصاءات كونكان وتقارير الصوت.",
         "ينتهي أي بث مباشر تستضيفه.",
@@ -714,6 +719,7 @@ const deleteAr: PolicyDoc = {
         "سجلات المحفظة والعملات والهدايا وسجلات السحب: لازمة للسجلات المالية ومنع الاحتيال والقانون.",
         "البلاغات وسجلات الإشراف والأمان: لازمة لحماية الناس وحل النزاعات.",
         "تبقى أسطر دردشتك في البثوث المنتهية لكنها تظهر فقط باسم «حساب محذوف».",
+        "المنشورات التي صنعها الآخرون مسبقًا بأحد أصواتك تحتفظ بذلك الصوت.",
         "العملات المتبقية في محفظتك تضيع ولا تُعاد ولا تُصرف.",
       ],
     },

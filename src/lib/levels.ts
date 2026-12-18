@@ -41,29 +41,132 @@ const rateFor = (level: number): number =>
       : (LEVEL_BANDS.find((b) => level <= b.to)?.rate ?? 28800);
 
 /**
- * Levels 51–69 each have their own colour: [light, dark, gem, text]. 69 is the rainbow diamond.
+ * A level badge's colours: `a` light, `b` main and `c` deep (the badge's gradient and the gem's
+ * shaded side), `gem` the gem itself, `glow` its glow and, on the light badges, a dark number.
  */
-export const HIGH_LEVEL_COLORS: Record<number, [string, string, string, string]> = {
-  51: ["#5ef0ff", "#0a9fc4", "#e6fdff", "#fff"],
-  52: ["#4fc3ff", "#1459e6", "#dff1ff", "#fff"],
-  53: ["#8fa8ff", "#2a2fc0", "#e5e9ff", "#fff"],
-  54: ["#cf9dff", "#6a1fd1", "#f3e6ff", "#fff"],
-  55: ["#ff9cf0", "#ad2bbf", "#ffe6fb", "#fff"],
-  56: ["#ff8fb8", "#d0185c", "#ffe3ee", "#fff"],
-  57: ["#ff6b7f", "#99001b", "#ffd9de", "#fff"],
-  58: ["#ffa47a", "#d9401f", "#ffe7dc", "#fff"],
-  59: ["#ffd76b", "#d97c00", "#fff6d6", "#3a1f00"],
-  60: ["#d8ff66", "#4e9a00", "#f6ffd9", "#1f3300"],
-  61: ["#6dffb8", "#008a55", "#e0fff0", "#fff"],
-  62: ["#5cffe3", "#00807c", "#dffffa", "#fff"],
-  63: ["#eaf7ff", "#5fa6db", "#ffffff", "#0d2f4a"],
-  64: ["#f7f7fb", "#8e94a8", "#ffffff", "#20232e"],
-  65: ["#ffb86b", "#ff2d87", "#fff0e0", "#fff"],
-  66: ["#6bffd9", "#7546ff", "#effffb", "#fff"],
-  67: ["#ff6fd8", "#3a1ca6", "#ffe3f7", "#fff"],
-  68: ["#7b3fd6", "#120526", "#e4cfff", "#f1e4ff"],
-  69: ["#ff5fa2", "#3d7bff", "#ffffff", "#fff"],
+export type BadgeColors = {
+  a: string;
+  b: string;
+  c: string;
+  gem: string;
+  glow: string;
+  text?: string;
 };
+
+/** Levels 1–49 get a new colour every five levels (40–49 royal purple); 50 is black and gold. */
+const BAND_COLORS: BadgeColors[] = [
+  { a: "#c6ffb0", b: "#2fd27a", c: "#0b6e5a", gem: "#e4ffe9", glow: "#2fd27a" }, // 1–5 green
+  { a: "#b8fff4", b: "#16c6c0", c: "#0b5c86", gem: "#dcfffb", glow: "#16c6c0" }, // 6–10 teal
+  { a: "#b9e6ff", b: "#3d8bff", c: "#2a2fb8", gem: "#e0f0ff", glow: "#3d8bff" }, // 11–15 blue
+  { a: "#d9d2ff", b: "#7062ff", c: "#3a1aa8", gem: "#ebe7ff", glow: "#7062ff" }, // 16–20 indigo
+  { a: "#ffd6fb", b: "#b15cff", c: "#5a1aa6", gem: "#f8eaff", glow: "#b15cff" }, // 21–25 purple
+  { a: "#ffd9c9", b: "#ff4f9b", c: "#a3125f", gem: "#ffeaf2", glow: "#ff4f9b" }, // 26–30 pink
+  { a: "#ffc7b0", b: "#ff3b4e", c: "#8f0a2e", gem: "#ffe8e4", glow: "#ff3b4e" }, // 31–35 red
+  { a: "#fff0a0", b: "#ff8a1f", c: "#c22a0a", gem: "#fff4d6", glow: "#ff8a1f" }, // 36–39 orange
+  { a: "#f6e8ff", b: "#a35cff", c: "#3b0f9e", gem: "#fbf4ff", glow: "#a35cff" }, // 40–49 royal
+  { a: "#4a4a55", b: "#18181d", c: "#000000", gem: "#ffd24a", glow: "#ffcc33", text: "#ffe08a" }, // 50
+];
+
+/** Levels 51–69 each have their own colours (63 snow, 64 platinum, 69 the rainbow). */
+export const HIGH_LEVEL_COLORS: Record<number, BadgeColors> = {
+  51: { a: "#c4fbff", b: "#1fc8ea", c: "#035a8c", gem: "#ecfeff", glow: "#22d3ee" },
+  52: { a: "#c2e2ff", b: "#3b82f6", c: "#1c2f86", gem: "#e5f1ff", glow: "#3b82f6" },
+  53: { a: "#dfe2ff", b: "#6366f1", c: "#29217a", gem: "#eef0ff", glow: "#7c80ff" },
+  54: { a: "#f3e4ff", b: "#a855f7", c: "#4b1280", gem: "#f7eeff", glow: "#b26bff" },
+  55: { a: "#ffdcf8", b: "#d946ef", c: "#6f1478", gem: "#ffecfc", glow: "#e45cf5" },
+  56: { a: "#ffd9e6", b: "#ec4899", c: "#86123f", gem: "#ffe9f1", glow: "#f0559f" },
+  57: { a: "#ffcbd1", b: "#e11d48", c: "#6a0015", gem: "#ffe6e9", glow: "#f0334f" },
+  58: { a: "#ffdcc2", b: "#f9733b", c: "#9e1f0c", gem: "#fff2e9", glow: "#ff7a45" },
+  59: {
+    a: "#fff6cc",
+    b: "#f5b70a",
+    c: "#93460a",
+    gem: "#fffbe6",
+    glow: "#ffc21a",
+    text: "#3a1f00",
+  },
+  60: {
+    a: "#f4ffcc",
+    b: "#8ad11a",
+    c: "#365a0e",
+    gem: "#fbffe6",
+    glow: "#a3e635",
+    text: "#1d3300",
+  },
+  61: { a: "#ccffe6", b: "#10b981", c: "#055443", gem: "#eafff4", glow: "#34d399" },
+  62: { a: "#c8fff6", b: "#14b8a6", c: "#0d4e4a", gem: "#e8fffb", glow: "#2dd4bf" },
+  63: {
+    a: "#ffffff",
+    b: "#bfe3ff",
+    c: "#3f80bd",
+    gem: "#ffffff",
+    glow: "#9fd3ff",
+    text: "#0d2f4a",
+  },
+  64: {
+    a: "#ffffff",
+    b: "#dcdfe8",
+    c: "#6f768c",
+    gem: "#ffffff",
+    glow: "#c9cfe0",
+    text: "#20232e",
+  },
+  65: { a: "#ffe0b3", b: "#ff6a4d", c: "#c40f63", gem: "#fff1e3", glow: "#ff5a7a" },
+  66: { a: "#aefff0", b: "#6a7dff", c: "#33199c", gem: "#eefffa", glow: "#7c8cff" },
+  67: { a: "#ffc2f0", b: "#b62fd6", c: "#250b58", gem: "#ffe8f8", glow: "#d24bf0" },
+  68: {
+    a: "#a88cff",
+    b: "#3b1786",
+    c: "#0b0418",
+    gem: "#e9dcff",
+    glow: "#8b5cf6",
+    text: "#f3e9ff",
+  },
+  69: { a: "#ffe66b", b: "#a16bff", c: "#5b2bbf", gem: "#ffffff", glow: "#ff5fa2" },
+};
+
+/** 70 and up: the owner's gold. */
+const OWNER_COLORS: BadgeColors = {
+  a: "#fff6cf",
+  b: "#ffd24a",
+  c: "#8a5a00",
+  gem: "#fff8d6",
+  glow: "#ffc21a",
+  text: "#3a2400",
+};
+
+const wholeLevel = (level: number) => (Number.isFinite(level) ? Math.max(1, Math.floor(level)) : 1);
+
+/** The colours of the badge for `level` (LevelBadge, LevelGem and the level bars). */
+export function badgeColors(level: number): BadgeColors {
+  const v = wholeLevel(level);
+  if (v >= 70) return OWNER_COLORS;
+  return HIGH_LEVEL_COLORS[v] ?? BAND_COLORS[v >= 50 ? 9 : v >= 40 ? 8 : Math.ceil(v / 5) - 1]!;
+}
+
+/**
+ * A level's gem: a new shape every ten levels, a star for 51–60, a winged diamond for 61–69 and
+ * the owner's crown from 70.
+ */
+export type BadgeShape = "tri" | "rho" | "kite" | "bri" | "hex" | "star" | "wing" | "crown";
+
+export function badgeShape(level: number): BadgeShape {
+  return level <= 10
+    ? "tri"
+    : level <= 20
+      ? "rho"
+      : level <= 30
+        ? "kite"
+        : level <= 40
+          ? "bri"
+          : level <= 50
+            ? "hex"
+            : level <= 60
+              ? "star"
+              : level <= 69
+                ? "wing"
+                : "crown";
+}
 
 /** Coins it takes to go from `level` to `level + 1`. */
 export const stepCost = (level: number) => rateFor(level) * level * level;
@@ -94,26 +197,14 @@ export function levelProgress(level: number | null, total: number) {
 }
 
 /**
- * The two colours of a level's badge (LevelBadge: lb-s1…lb-s8 every five levels, lb-tt for
- * 40–49, black and gold at 50), so a progress bar can fill in the colour of the level ahead.
+ * A level badge's main and light colour (badgeColors), so a progress bar or the person card's
+ * level card fills in the colour of that level; 50 and the owner's 70+ read as gold.
  */
 export function levelColors(level: number): [string, string] {
-  const v = Math.max(1, Math.floor(level));
-  const high = HIGH_LEVEL_COLORS[v];
-  if (high) return [high[1], high[0]];
-  if (v >= 50) return ["#e7b53a", "#ffd24a"];
-  if (v >= 40) return ["#8b3dff", "#c08bff"];
-  const shades: [string, string][] = [
-    ["#1a9255", "#34c77b"],
-    ["#0b8a86", "#1cc2b0"],
-    ["#1f5fe0", "#4b9bff"],
-    ["#4636d6", "#7c7bff"],
-    ["#7a22d0", "#b46cff"],
-    ["#c81a72", "#ff5fae"],
-    ["#c01c2c", "#ff5a5a"],
-    ["#d9480f", "#ff9a3c"],
-  ];
-  return shades[Math.min(shades.length, Math.ceil(v / 5)) - 1] ?? shades[0]!;
+  const v = wholeLevel(level);
+  if (v === 50 || v >= 70) return ["#e7b53a", "#ffd24a"];
+  const { a, b } = badgeColors(v);
+  return [b, a];
 }
 
 /** The band (I–V) a level belongs to, 0-based. */

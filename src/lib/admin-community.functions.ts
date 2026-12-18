@@ -14,13 +14,19 @@ export const adminCommunity = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     if (data.op === "analytics") {
-      const [r, revenue] = await Promise.all([
+      const [r, revenue, daily] = await Promise.all([
         db.rpc("admin_community_metrics", { _actor: context.userId }),
         // The app's share of every gift (service-only, admin-checked; rate from gift_fee_rates).
         db.rpc("app_revenue_report" as never, { _actor: context.userId, _days: 30 } as never),
+        // Morning numbers (service-only, admin-checked; Baghdad days, deploy/admin/daily-report.sql).
+        db.rpc("admin_daily_report" as never, { _actor: context.userId, _days: 14 } as never),
       ]);
       if (r.error) throw new Error("Unable to load metrics");
-      return { metrics: r.data, revenue: revenue.error ? null : (revenue.data as Json) };
+      return {
+        metrics: r.data,
+        revenue: revenue.error ? null : (revenue.data as Json),
+        daily: daily.error ? null : (daily.data as Json),
+      };
     }
     if (data.op === "integrations")
       return {
@@ -31,14 +37,18 @@ export const adminCommunity = createServerFn({ method: "POST" })
             process.env["LIVEKIT_API_SECRET"],
           ),
           cdn: Boolean(process.env["HLS_PLAYBACK_BASE_URL"]),
-          push: Boolean(
-            process.env["FCM_PROJECT_ID"] &&
-            process.env["FCM_CLIENT_EMAIL"] &&
-            process.env["FCM_PRIVATE_KEY"],
-          ),
+          // Android app notifications: FCM_* on the server or the files saved below.
+          push: Boolean(await (await import("./push.server")).fcmSettings()),
           payments: false,
         },
       };
+    if (data.op === "firebase") return (await import("./push.server")).fcmStatus();
+    if (data.op === "firebase_save")
+      return (await import("./push.server")).saveFcmFiles(
+        context.userId,
+        data.serviceAccount,
+        data.googleServices,
+      );
     if (data.op === "retry_deletion") {
       const request = await db
         .from("account_deletions")
@@ -181,6 +191,27 @@ export const adminCommunity = createServerFn({ method: "POST" })
         requests: z.array(adminCashoutSchema).parse(r.data ?? []),
         settings: cashoutSettingsSchema.parse(s.data),
       };
+    }
+    if (data.op === "sounds_admin" || data.op === "sound_add" || data.op === "sound_status") {
+      // Admin -> Music (service-only admin-checked functions; the media work runs with ffmpeg).
+      const m = await import("./sounds.server");
+      const sb = db as unknown as SupabaseClient;
+      if (data.op === "sound_add")
+        return m.adminSoundAdd(sb, context.userId, {
+          audioPath: data.audioPath,
+          coverPath: data.coverPath,
+          title: data.title,
+          artist: data.artist,
+          licence: data.licence,
+        });
+      if (data.op === "sound_status")
+        return m.adminSoundStatus(sb, context.userId, {
+          sound: data.sound,
+          status: data.status,
+          reason: data.reason,
+          strip: data.strip,
+        });
+      return m.adminSounds(sb, context.userId, data.q, data.kind);
     }
     if (data.op === "coin_grant") {
       // Credits a member's wallet by username: ledger row + audit log, retry-safe by key.

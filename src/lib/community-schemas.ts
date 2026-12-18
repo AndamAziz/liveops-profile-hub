@@ -2,6 +2,7 @@ import { z } from "zod";
 import { saveLinksSchema } from "./profile-links";
 import { adminResellerOps, resellerOps } from "./reseller";
 import { adminCashoutOps, cashoutOps } from "./cashout";
+import { adminMusicOps } from "./admin-music";
 
 const id = z.uuid();
 export const communityProfileSchema = z
@@ -107,6 +108,9 @@ export const communityRequestSchema = z.discriminatedUnion("op", [
       lives: alertLevel.optional(),
     })
     .strict(),
+  /** One-time welcome steps for a new account (language, photo, people to follow). */
+  z.object({ op: z.literal("welcome") }).strict(),
+  z.object({ op: z.literal("welcome_done") }).strict(),
   z.object({ op: z.literal("live_report"), room: id }).strict(),
   z.object({ op: z.literal("live_reports") }).strict(),
   ...resellerOps,
@@ -221,8 +225,18 @@ export const adminCommunitySchema = z.discriminatedUnion("op", [
   /** Blue tick requests from level 69 members: list them, approve or decline one. */
   z.object({ op: z.literal("verify_requests") }).strict(),
   z.object({ op: z.literal("verify_decide"), id, approve: z.boolean() }).strict(),
+  /** Android app notifications: Firebase status, and saving its two files (Admin → Integrations). */
+  z.object({ op: z.literal("firebase") }).strict(),
+  z
+    .object({
+      op: z.literal("firebase_save"),
+      serviceAccount: z.string().min(50).max(10000),
+      googleServices: z.string().min(50).max(50000),
+    })
+    .strict(),
   ...adminResellerOps,
   ...adminCashoutOps,
+  ...adminMusicOps,
 ]);
 export type AdminCommunityRequest = z.infer<typeof adminCommunitySchema>;
 

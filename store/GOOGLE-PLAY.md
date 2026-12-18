@@ -133,6 +133,13 @@ Full description:
 • New privacy and safety pages.
 ```
 
+**Release notes – 1.0.15:**
+```
+• Notifications: know when people you follow go LIVE or post, and when someone follows you, likes or comments.
+• Shared videos, profiles and LIVEs open straight in the app.
+• A light touch when you like, send a gift or win a PK.
+```
+
 ## ٥. Data safety (وەڵامەکان)
 
 - Does your app collect or share any of the required user data types? **Yes**
@@ -152,8 +159,9 @@ Full description:
 | App activity → App interactions | Yes | Required | App functionality |
 | App activity → Other user-generated content | Yes | Optional | App functionality |
 | App info and performance → Diagnostics | Yes | Required | App functionality (ڕاپۆرتی دەنگ، 7 ڕۆژ) |
+| Device or other IDs | Yes | Optional | App functionality (ئاگادارکردنەوە، 1.0.15+: تەنها کاتێک ئاگادارکردنەوە ڕێگەپێدراوە) |
 
-ئەمانە **No**ن: Location، Financial info، Health، Contacts، Calendar، Files and docs، Web browsing، Device or other IDs، Search history (تەنها لەسەر مۆبایلەکە دەمێنێت).
+ئەمانە **No**ن: Location، Financial info، Health، Contacts، Calendar، Files and docs، Web browsing، Search history (تەنها لەسەر مۆبایلەکە دەمێنێت).
 
 ## ٦. Content rating (پرسیارنامەی IARC)
 
@@ -186,3 +194,4 @@ Full description:
 - گووگڵ هەندێک جار ئەپی WebView ـی وەک ئەمە بە "ئەپی کەم بەها" ڕەت دەکاتەوە. ئەپەکەی ئێمە لایڤ، کامێرا، مایک، ئاگادارکردنەوە و پەنجەرەی بچووکی (PiP) تێدایە، بۆیە ئەگەری ڕەتکردنەوە کەمە، بەڵام ئەگەر ڕوویدا پێم بڵێ.
 - هێشتا کۆین و دیاری لە وەشانی گووگڵ پلەیدا هەن (کەس ناتوانێت لەوێ بیکڕێت). ئەگەر گووگڵ پرسیاری لەسەر کرد، وەڵام: "Coins have no money value in the Google Play version and cannot be bought in the app."
 - هەموو جارێک کە وەشانێکی نوێ دەنێریت، versionCode بەرز دەکرێتەوە (من دەیکەم).
+- **"Can't install" لە گووگڵ پلەی:** یەکەم کۆپی تاقیکردنەوەی ناوخۆیی (1.0.13، ١٦ی کانوونی یەکەم) پێش ئەوەی کلیلی خۆمان دابنێین بە کلیلی گووگڵ (`F4:3E…`) واژۆ کرابوو. هەر مۆبایلێک ئەو کۆپییەی لەسەر بێت، تەنها **یەک جار** پێویستە ئەپەکە بسڕێتەوە و لە گووگڵ پلەی دایبمەزرێنێتەوە. دوای ئەوە هەموو نوێکردنەوەکان (گووگڵ پلەی، ماڵپەڕ، APKPure) یەک کلیلیان هەیە (`62:65:E1…`). وەشانی گووگڵ پلەی بەکارهێنەر تەنها دەنێرێت بۆ پەڕەی ئەپەکە لە گووگڵ پلەی، نەک بۆ APK ـی ماڵپەڕ.

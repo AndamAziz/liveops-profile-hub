@@ -17,12 +17,14 @@ import {
   canRejoin,
   deadJoker,
   jokerSwap,
+  meldFaces,
   meldProblem,
   rejoinPlayer,
   removePlayer,
   roundOver,
   timeoutTurn,
   viewFor,
+  suggestMelds,
   type KonkanState,
 } from "@/lib/konkan";
 
@@ -49,6 +51,58 @@ describe("konkan joker", () => {
     // The sun tile stands for blue 5: it fits 4-5-6 blue, not a red run.
     expect(m([c(4, 3), SUN, c(6, 3)])).toMatchObject({ kind: "run", value: 15 });
     expect(m([c(4, 1), SUN, c(6, 1)])).toBeNull();
+  });
+});
+
+describe("konkan jokers on the table", () => {
+  const f = (cards: number[]) => meldFaces(cards, JK);
+  it("show the tile they stand for, not their own number", () => {
+    // Red 6, joker, red 8: the joker is the red 7 (it used to show its own blue 5).
+    expect(f([c(6, 1), W2, c(8, 1)]).faces).toEqual([null, { rank: 7, colours: [1] }, null]);
+    // At the end of a run it is the next number up, and after a king it is the ace.
+    expect(f([c(6, 1), c(7, 1), W1]).faces[2]).toEqual({ rank: 8, colours: [1] });
+    expect(f([c(12, 2), c(13, 2), W1]).faces[2]).toEqual({ rank: 1, colours: [2] });
+    // Two jokers in a long run each show their own place.
+    const two = f([c(9, 0), W2, c(5, 0), W1, c(7, 0)]);
+    expect(two.order).toEqual([c(5, 0), W2, c(7, 0), W1, c(9, 0)]);
+    expect(two.faces).toEqual([
+      null,
+      { rank: 6, colours: [0] },
+      null,
+      { rank: 8, colours: [0] },
+      null,
+    ]);
+  });
+  it("in a set show the number and the colours still missing", () => {
+    expect(f([c(12, 1), c(12, 2), W1]).faces[2]).toEqual({ rank: 12, colours: [0, 3] });
+    expect(f([c(11, 1), c(11, 2), c(11, 3), W1]).faces[3]).toEqual({ rank: 11, colours: [0] });
+  });
+  it("leave tiles that make no group as they are", () => {
+    expect(f([c(2, 1), W1, c(9, 3)])).toEqual({
+      order: [c(2, 1), W1, c(9, 3)],
+      faces: [null, null, null],
+    });
+  });
+  it("say a sun tile is not a joker when it would only fit as one", () => {
+    // Black 7, red 7 and a sun (blue 5 this round) make no set: as a joker it would.
+    expect(meldProblem([c(7, 0), c(7, 1), SUN], JK)).toBe("sun_tile");
+    expect(() =>
+      play(
+        fixed(
+          { a: [c(7, 0), c(7, 1), SUN, c(2, 2), c(3, 2)], b: [c(9, 2)] },
+          { phase: "play", opened: ["a"] },
+        ),
+        "a",
+        {
+          type: "lay",
+          melds: [[c(7, 0), c(7, 1), SUN]],
+        },
+      ),
+    ).toThrow("sun_tile");
+    // As its own tile it is fine, and tiles that fit nothing say nothing about the sun.
+    expect(meldProblem([c(4, 3), SUN, c(6, 3)], JK)).toBeNull();
+    expect(meldProblem([c(2, 1), c(9, 0), SUN], JK)).toBeNull();
+    expect(meldProblem([c(6, 1), W1, W2], JK)).toBe("joker_three");
   });
 });
 
@@ -145,6 +199,49 @@ describe("konkan game", () => {
     s = play(s, "a", { type: "discard", card: c(8, 0) });
     expect(roundOver(s)).toBe(true);
     expect(s.rounds[0]).toMatchObject({ winner: "a", penalties: { a: 0, b: 100 } });
+  });
+  it("a round always ends with a throw: one tile stays in the hand", () => {
+    let s = fixed({ a: [c(2, 1), c(3, 1), c(4, 1)], b: [c(5, 2), c(6, 2)] });
+    expect(() => play(s, "a", { type: "lay", melds: [[c(2, 1), c(3, 1), c(4, 1)]] })).toThrow(
+      "keep_one",
+    );
+    s = fixed(
+      { a: [c(5, 1)], b: [c(5, 2), c(6, 2)] },
+      {
+        opened: ["a"],
+        openValue: { a: 90 },
+        melds: [{ id: 1, owner: "a", cards: [c(2, 1), c(3, 1), c(4, 1)] }],
+      },
+    );
+    expect(() => play(s, "a", { type: "add", meld: 1, cards: [c(5, 1)] })).toThrow("keep_one");
+    // The groups finder never uses the last tile either.
+    const hand = [c(2, 1), c(3, 1), c(4, 1), c(7, 0), c(7, 1), c(7, 2)];
+    expect(suggestMelds(hand, JK).melds.flat()).toHaveLength(3);
+  });
+  it("a pile tile taken before opening must be in the opening groups", () => {
+    let s = fixed(
+      { a: [...open81.flat(), c(9, 0), c(2, 2)], b: [c(5, 2), c(6, 2)] },
+      {
+        phase: "draw",
+        discard: [c(13, 0, 1)],
+        discardBy: ["b"],
+      },
+    );
+    s = play(s, "a", { type: "take" });
+    expect(() => play(s, "a", { type: "lay", melds: open81 })).toThrow("use_taken");
+  });
+  it("everyone sees every tile in the pool and who threw it", () => {
+    const s = fixed(
+      { a: [c(2, 1), c(9, 0)], b: [c(5, 2)] },
+      {
+        discard: [c(13, 0), c(4, 2)],
+        discardBy: ["b", "a"],
+      },
+    );
+    expect(viewFor(s, "b").pool).toEqual([
+      { card: c(13, 0), by: "b" },
+      { card: c(4, 2), by: "a" },
+    ]);
   });
   it("partners: 61 once the partner opened", () => {
     const c13 = [c(13, 0), c(13, 1), c(13, 2), c(13, 3)]; // 40
@@ -382,5 +479,131 @@ describe("konkan levels", () => {
     expect(konkanTier(1).name).toBe("Beginner");
     expect(konkanTier(30).name).toBe("Konkan Legend");
     expect(konkanTier(27).name).toBe("Konkan King");
+  });
+});
+
+/** Black 1–10 in a row: the run of a Konkan (worth 64). */
+const run10 = Array.from({ length: 10 }, (_, i) => c(i + 1, 0));
+/** Four 7s (the black one is the second copy, since the run holds the first). */
+const four7 = [c(7, 0, 1), c(7, 1), c(7, 2), c(7, 3)];
+
+describe("konkan finish (10 or more in a row, the whole hand in one turn)", () => {
+  it("makes those who never opened pay 200 and the others 100 + their tiles", () => {
+    let s = fixed(
+      { a: [...run10, ...four7, c(2, 2)], b: [c(5, 2), c(6, 2)], c: [c(9, 1), c(3, 1)] },
+      { opened: ["c"], openValue: { c: 85 } },
+    );
+    s = play(s, "a", { type: "lay", melds: [run10, four7] });
+    expect(roundOver(s)).toBe(false);
+    s = play(s, "a", { type: "discard", card: c(2, 2) });
+    expect(roundOver(s)).toBe(true);
+    expect(s.rounds[0]).toEqual({
+      round: s.round,
+      winner: "a",
+      konkan: true,
+      penalties: { a: 0, b: 200, c: 112 },
+    });
+    expect(s.totals).toMatchObject({ a: 0, b: 200, c: 112 });
+    expect(viewFor(s, "b").rounds[0]?.konkan).toBe(true);
+  });
+
+  it("two against two: the partner pays nothing, at most 400 for the other team", () => {
+    let s = fixed({
+      a: [...run10, ...four7, c(2, 2)],
+      b: [c(5, 2), c(6, 2)],
+      c: [c(9, 1)],
+      d: [c(11, 2), c(12, 1)],
+    });
+    s = play(s, "a", { type: "lay", melds: [run10, four7] });
+    s = play(s, "a", { type: "discard", card: c(2, 2) });
+    expect(s.rounds[0]!.penalties).toEqual({ a: 0, b: 200, c: 0, d: 200 });
+  });
+
+  it("also counts when the run and the other group go down one after the other", () => {
+    // 5-6-…-13-1 black is worth 85, enough to open on its own.
+    const high = [5, 6, 7, 8, 9, 10, 11, 12, 13, 1].map((r) => c(r, 0));
+    const threes = [c(3, 0), c(3, 1), c(3, 2), c(3, 3)];
+    let s = fixed({ a: [...high, ...threes, c(9, 2)], b: [c(4, 2)] });
+    s = play(s, "a", { type: "lay", melds: [high] });
+    s = play(s, "a", { type: "lay", melds: [threes] });
+    s = play(s, "a", { type: "discard", card: c(9, 2) });
+    expect(s.rounds[0]).toMatchObject({ konkan: true, penalties: { a: 0, b: 200 } });
+  });
+
+  it("allows one tile on another group (a lock), never more", () => {
+    const yellow = [c(11, 2), c(12, 2), c(13, 2)];
+    const sevens = [c(7, 0, 1), c(7, 1), c(7, 2)];
+    let s = fixed(
+      { a: [...run10, ...sevens, c(10, 2), c(2, 1)], b: [c(4, 2)], c: [c(9, 3)] },
+      { opened: ["c"], openValue: { c: 81 }, melds: [{ id: 1, owner: "c", cards: yellow }] },
+    );
+    s = play(s, "a", { type: "lay", melds: [run10, sevens] });
+    s = play(s, "a", { type: "add", meld: 1, cards: [c(10, 2)] });
+    s = play(s, "a", { type: "discard", card: c(2, 1) });
+    expect(s.rounds[0]).toMatchObject({ konkan: true, penalties: { a: 0, b: 200, c: 109 } });
+
+    // The run alone, the rest added to other groups: an ordinary finish.
+    const high = [5, 6, 7, 8, 9, 10, 11, 12, 13, 1].map((r) => c(r, 0));
+    s = fixed(
+      { a: [...high, c(10, 2), c(5, 1), c(8, 0, 1), c(2, 3)], b: [c(4, 2)] },
+      {
+        melds: [
+          { id: 1, owner: "b", cards: yellow },
+          { id: 2, owner: "b", cards: [c(2, 1), c(3, 1), c(4, 1)] },
+          { id: 3, owner: "b", cards: [c(8, 1), c(8, 2), c(8, 3)] },
+        ],
+      },
+    );
+    s = play(s, "a", { type: "lay", melds: [high] });
+    s = play(s, "a", { type: "add", meld: 1, cards: [c(10, 2)] });
+    s = play(s, "a", { type: "add", meld: 2, cards: [c(5, 1)] });
+    s = play(s, "a", { type: "add", meld: 3, cards: [c(8, 0, 1)] });
+    s = play(s, "a", { type: "discard", card: c(2, 3) });
+    expect(s.rounds[0]).toMatchObject({ winner: "a", penalties: { a: 0, b: 100 } });
+    expect(s.rounds[0]!.konkan).toBeUndefined();
+  });
+
+  it("is an ordinary finish with only 9 in a row, or a hand opened in an earlier turn", () => {
+    const nine = run10.slice(0, 9);
+    let s = fixed({ a: [...nine, ...four7, c(2, 2)], b: [c(4, 2)] });
+    s = play(s, "a", { type: "lay", melds: [nine, four7] });
+    s = play(s, "a", { type: "discard", card: c(2, 2) });
+    expect(s.rounds[0]).toMatchObject({ winner: "a", penalties: { a: 0, b: 100 } });
+    expect(s.rounds[0]!.konkan).toBeUndefined();
+
+    s = fixed(
+      { a: [...run10, ...four7, c(2, 2)], b: [c(4, 2)] },
+      { opened: ["a"], openValue: { a: 90 } },
+    );
+    s = play(s, "a", { type: "lay", melds: [run10, four7] });
+    s = play(s, "a", { type: "discard", card: c(2, 2) });
+    expect(s.rounds[0]).toMatchObject({ winner: "a", penalties: { a: 0, b: 100 } });
+    expect(s.rounds[0]!.konkan).toBeUndefined();
+  });
+
+  it("is not carried into the next turn", () => {
+    const high = [5, 6, 7, 8, 9, 10, 11, 12, 13, 1].map((r) => c(r, 0));
+    const threes = [c(3, 0), c(3, 1), c(3, 2), c(3, 3)];
+    let s = fixed({ a: [...high, ...threes, c(6, 2)], b: [c(4, 2), c(11, 1)] });
+    s = play(s, "a", { type: "lay", melds: [high] });
+    expect(s.fresh).toEqual({ player: "a", from: s.melds[0]!.id });
+    s = play(s, "a", { type: "discard", card: c(6, 2) });
+    expect(s.fresh).toBeNull();
+    s = play(s, "b", { type: "draw" });
+    s = play(s, "b", { type: "discard", card: c(11, 1) });
+    s = play(s, "a", { type: "draw" });
+    const drawn = s.drew!;
+    s = play(s, "a", { type: "lay", melds: [threes] });
+    s = play(s, "a", { type: "discard", card: drawn });
+    expect(s.rounds[0]).toMatchObject({ winner: "a" });
+    expect(s.rounds[0]!.konkan).toBeUndefined();
+  });
+
+  it("Find groups keeps the run whole and says it is a Konkan", () => {
+    const hand = [c(2, 2), ...four7, ...run10];
+    const found = suggestMelds(hand, JK);
+    expect(found.konkan).toBe(true);
+    expect(found.melds.map((m) => m.length).sort((x, y) => x - y)).toEqual([4, 10]);
+    expect(suggestMelds([...run10.slice(0, 9), ...four7, c(2, 2)], JK).konkan).toBe(false);
   });
 });

@@ -26,6 +26,7 @@ import android.os.ext.SdkExtensions;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.util.Rational;
+import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -44,6 +45,9 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
+import java.lang.ref.WeakReference;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,6 +62,11 @@ public class MainActivity extends Activity {
     private static final int BG = Color.parseColor("#0D131C");
     private static final int REQ_FILES = 41;
     private static final int REQ_MEDIA = 42;
+    private static final int REQ_NOTIFY = 43;
+    /** Android 13+ notification question: asked once, again after 30 days only if not refused for good. */
+    private static final long NOTIFY_ASK_MS = 30L * 24 * 60 * 60_000L;
+    /** The open activity, for Firebase's new tokens (PushService runs without it). */
+    private static WeakReference<MainActivity> current = new WeakReference<>(null);
     /** A Google sign-in started from the app must come back within this time. */
     private static final long LOGIN_MS = 10 * 60_000L;
     private static final String PREFS = "kurdtik";
@@ -88,6 +97,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        current = new WeakReference<>(this);
         root = new FrameLayout(this);
         root.setBackgroundColor(BG);
         // Keep the page clear of the status and navigation bars (edge-to-edge on Android 15+).
@@ -132,7 +142,8 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new NativeBridge(), "KurdTikNative");
         web.setWebViewClient(new ShellClient());
         web.setWebChromeClient(new ShellChrome());
-        web.setDownloadListener((url, ua, disposition, mime, length) -> openExternal(Uri.parse(url)));
+        // Downloads (the APK update) go to a real browser, never back into this app.
+        web.setDownloadListener((url, ua, disposition, mime, length) -> openInBrowser(Uri.parse(url)));
 
         // Back from a Google sign-in after Android closed the app meanwhile: load the session,
         // not the page that was open before.
@@ -142,7 +153,9 @@ public class MainActivity extends Activity {
         String last = savedInstanceState != null ? savedInstanceState.getString("kt_url") : null;
         boolean wasLive = last != null && Uri.parse(last).getPath() != null
                 && Uri.parse(last).getPath().startsWith("/room/");
-        if (!login && !wasLive && savedInstanceState != null
+        // A shared link or a notification opens its own page, never the one from before.
+        boolean link = ownLink(getIntent() != null ? getIntent().getData() : null);
+        if (!login && !wasLive && !link && savedInstanceState != null
                 && web.restoreState(savedInstanceState) != null) return;
         web.loadUrl(startUrl(getIntent()));
     }
@@ -155,10 +168,27 @@ public class MainActivity extends Activity {
             // keeps it on this device and goes on to the home page.
             return session != null ? HOME + "?login=app#" + session : HOME;
         }
-        if (data != null && "https".equals(data.getScheme()) && HOST.equalsIgnoreCase(data.getHost())) {
-            return data.toString();
-        }
+        if (ownLink(data)) return appPage(data);
         return HOME;
+    }
+
+    private static boolean ownLink(Uri data) {
+        return data != null && "https".equals(data.getScheme()) && HOST.equalsIgnoreCase(data.getHost());
+    }
+
+    /**
+     * A shared link's public page (/v/, /u/, /l/ for people without an account) opens as the
+     * app's own page; someone signed out is sent back to the public page by the web app.
+     */
+    private static String appPage(Uri data) {
+        String path = data.getPath() != null ? data.getPath() : "/";
+        String[][] map = {{"/v/", "/video/"}, {"/u/", "/profile/"}, {"/l/", "/room/"}};
+        for (String[] m : map) {
+            if (path.startsWith(m[0]) && path.length() > m[0].length()) {
+                return data.buildUpon().path(m[1] + path.substring(m[0].length())).build().toString();
+            }
+        }
+        return data.toString();
     }
 
     @Override
@@ -294,6 +324,28 @@ public class MainActivity extends Activity {
             runOnUiThread(MainActivity.this::startBrowserLogin);
         }
 
+        /**
+         * Notifications (1.0.15+): the page hands over the Firebase project's public values once
+         * the owner has set them up; the app keeps them, starts Firebase, asks Android 13+ once
+         * for permission and sends the page its token (window event kt-push-token).
+         */
+        @JavascriptInterface
+        public void pushRegister(String config) {
+            runOnUiThread(() -> registerPush(config));
+        }
+
+        /** This run's Firebase token, or "" until Firebase has given one. */
+        @JavascriptInterface
+        public String pushToken() {
+            return Push.token;
+        }
+
+        /** A light touch for a like ("tap"), a gift ("send") or a PK win / level up ("success"). */
+        @JavascriptInterface
+        public void haptic(String kind) {
+            runOnUiThread(() -> hapticFeedback(kind));
+        }
+
         @JavascriptInterface
         public void share(String title, String text, String url) {
             runOnUiThread(() -> {
@@ -320,6 +372,63 @@ public class MainActivity extends Activity {
                 if (Build.VERSION.SDK_INT < 33) Toast.makeText(MainActivity.this, "✓", Toast.LENGTH_SHORT).show();
             });
         }
+    }
+
+    private void registerPush(String config) {
+        String page = web.getUrl();
+        if (page == null || !isOwnSite(Uri.parse(page))) return;
+        if (Push.options(config) == null) return;
+        Push.save(this, config);
+        if (!Push.start(this)) return;
+        // Android 13+: the token is asked for only after "Allow" (onRequestPermissionsResult).
+        if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) {
+            askNotifications();
+            return;
+        }
+        if (notificationsOn()) Push.fetchToken(this::sendToken);
+    }
+
+    /** Notifications allowed for the app (Android settings); without them no token is made. */
+    private boolean notificationsOn() {
+        android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
+        return nm != null && nm.areNotificationsEnabled();
+    }
+
+    /** Hands the page a new token (from Firebase, possibly while no page is listening). */
+    static void tokenChanged(String token) {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            MainActivity a = current.get();
+            if (a != null && !a.isFinishing() && a.web != null) a.sendToken(token);
+        });
+    }
+
+    private void sendToken(String token) {
+        if (token == null || token.isEmpty() || web == null) return;
+        web.evaluateJavascript("window.dispatchEvent(new CustomEvent('kt-push-token',{detail:"
+                + JSONObject.quote(token) + "}))", null);
+    }
+
+    private void askNotifications() {
+        if (Build.VERSION.SDK_INT < 33 || has(Manifest.permission.POST_NOTIFICATIONS)) return;
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        long asked = prefs.getLong("notify_asked_at", 0);
+        if (asked > 0 && (System.currentTimeMillis() - asked < NOTIFY_ASK_MS
+                || !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))) return;
+        prefs.edit().putLong("notify_asked_at", System.currentTimeMillis()).apply();
+        requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
+    }
+
+    private void hapticFeedback(String kind) {
+        if (web == null) return;
+        int effect;
+        if ("success".equals(kind)) {
+            effect = Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.LONG_PRESS;
+        } else if ("send".equals(kind)) {
+            effect = HapticFeedbackConstants.VIRTUAL_KEY;
+        } else {
+            effect = HapticFeedbackConstants.CLOCK_TICK;
+        }
+        web.performHapticFeedback(effect);
     }
 
     private void setCallAudio(boolean on) {
@@ -785,6 +894,10 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == REQ_NOTIFY) {
+            if (notificationsOn() && Push.start(this)) Push.fetchToken(this::sendToken);
+            return;
+        }
         if (requestCode != REQ_MEDIA || pendingPermission == null) return;
         PermissionRequest request = pendingPermission;
         pendingPermission = null;
@@ -912,6 +1025,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (current.get() == this) current = new WeakReference<>(null);
         setCallAudio(false);
         root.removeAllViews();
         web.destroy();

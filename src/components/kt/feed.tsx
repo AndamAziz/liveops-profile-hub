@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import {
@@ -99,11 +107,17 @@ export function FeedView({
   args,
   liveMode,
   header,
+  start,
 }: {
   args: FeedArgs;
   /** "interleave": most active LIVEs between videos (For you); "lead": LIVEs first. */
   liveMode?: "interleave" | "lead";
   header?: ReactNode;
+  /**
+   * A list (a profile's grid, a hashtag, a sound…) opened at this video: the page starts on it
+   * and swipes through the rest of the list, TikTok style.
+   */
+  start?: string;
 }) {
   const { t } = useI18n();
   const rooms = useRooms();
@@ -118,16 +132,43 @@ export function FeedView({
   const livesRef = useRef<(typeof rooms)[number][] | null>(null);
   const activeRef = useRef(0);
   activeRef.current = active;
-  const slides = useMemo<Slide[]>(() => {
+  const listVideos = useMemo(() => {
     const list = query.data?.pages.flatMap((p) => p.videos) ?? [];
     const seen = new Set<string>();
-    const videos = list.filter((v) => (seen.has(v.id) ? false : (seen.add(v.id), true)));
+    return list.filter((v) => (seen.has(v.id) ? false : (seen.add(v.id), true)));
+  }, [query.data]);
+  const found = Boolean(start) && listVideos.some((v) => v.id === start);
+  const pageCount = query.data?.pages.length ?? 0;
+  // The opened video may sit on a later page of its list: look up to 10 pages ahead.
+  const looking =
+    Boolean(start) && !found && !query.isPending && query.hasNextPage && pageCount < 10;
+  const { fetchNextPage, isFetchingNextPage } = query;
+  useEffect(() => {
+    if (looking && !isFetchingNextPage) void fetchNextPage();
+  }, [looking, isFetchingNextPage, fetchNextPage]);
+  // Not in the list (left it, or further away): it plays first, on its own, then the list.
+  const lost = Boolean(start) && !found && !query.isPending && !looking;
+  const single = useInfiniteQuery({
+    ...videoFeedQuery({ mode: "single", video: start ?? "" }),
+    enabled: lost,
+  });
+  const slides = useMemo<Slide[]>(() => {
+    const videos = listVideos;
+    if (start) {
+      let list = videos;
+      if (!found) {
+        const alone = single.data?.pages[0]?.videos[0];
+        // Still looking for the opened video: wait (a spinner) rather than start elsewhere.
+        if (!lost || (!alone && single.isPending)) return [];
+        list = alone ? [alone, ...videos] : videos;
+      }
+      const out: Slide[] = list.map((v) => ({ kind: "video", key: v.id, video: v }));
+      if (!out.length) out.push({ kind: "end", key: "end" });
+      return out;
+    }
     // The LIVE order only changes while the viewer is at the top, so slides never jump under them.
     const fresh = liveMode ? orderLives(rooms, rank.data, args.mode) : [];
-    const lives =
-      activeRef.current === 0 || !livesRef.current
-        ? fresh
-        : livesRef.current;
+    const lives = activeRef.current === 0 || !livesRef.current ? fresh : livesRef.current;
     livesRef.current = lives;
     const out: Slide[] = feedSlides(videos, lives, liveMode === "lead" ? "lead" : "interleave").map(
       (s) =>
@@ -137,7 +178,37 @@ export function FeedView({
     );
     if (!query.hasNextPage && !query.isPending) out.push({ kind: "end", key: "end" });
     return out;
-  }, [query.data, query.hasNextPage, query.isPending, rooms, rank.data, liveMode, args.mode]);
+  }, [
+    listVideos,
+    query.hasNextPage,
+    query.isPending,
+    rooms,
+    rank.data,
+    liveMode,
+    args.mode,
+    start,
+    found,
+    lost,
+    single.data,
+    single.isPending,
+  ]);
+
+  // A list opened at one of its videos: that slide is the active one before any slide mounts
+  // (so no other video starts playing), then the page jumps to it without scrolling past others.
+  const [placed, setPlaced] = useState(!start);
+  const opened = start ? slides.findIndex((s) => s.kind === "video" && s.video.id === start) : 0;
+  useLayoutEffect(() => {
+    if (placed || !slides.length) return;
+    setActive(Math.max(0, opened));
+    setPlaced(true);
+  }, [placed, slides.length, opened]);
+  const jumped = useRef(false);
+  useLayoutEffect(() => {
+    const root = scroller.current;
+    if (!start || !placed || jumped.current || !root || !slides.length) return;
+    jumped.current = true;
+    root.scrollTop = root.clientHeight * activeRef.current;
+  }, [start, placed, slides.length]);
 
   useEffect(() => {
     const root = scroller.current;
@@ -152,7 +223,7 @@ export function FeedView({
     );
     root.querySelectorAll<HTMLElement>("[data-index]").forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [slides.length]);
+  }, [slides.length, placed]);
 
   useEffect(() => {
     if (active >= slides.length - 3 && query.hasNextPage && !query.isFetchingNextPage)
@@ -189,14 +260,14 @@ export function FeedView({
     <>
       {header}
       <div className="kt-feed" ref={scroller}>
-        {query.isPending && (
+        {(query.isPending || !placed || (start && !slides.length)) && (
           <div className="kt-slide">
             <div className="kt-stage kt-skeleton">
               <span className="kt-buffer" />
             </div>
           </div>
         )}
-        {slides.map((s, i) => (
+        {(placed ? slides : []).map((s, i) => (
           <div key={s.key} data-index={i} className="kt-snap">
             {s.kind === "video" ? (
               <VideoSlide

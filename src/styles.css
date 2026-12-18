@@ -5848,3 +5848,5 @@ html.kt-pip .kt-mod-notice{display:none!important}
 @media (max-width: 700px) { .kt-trend-row { min-height: 56px; gap: 11px; } .kt-trend-icon { width: 40px; height: 40px; border-radius: 12px; } .kt-trend-text strong { font-size: 14.5px; } }
 .kt-trend-track.is-more { -webkit-mask-image: linear-gradient(to right, #000 84%, transparent 99%); mask-image: linear-gradient(to right, #000 84%, transparent 99%); }
 [dir="rtl"] .kt-trend-track.is-more { -webkit-mask-image: linear-gradient(to left, #000 84%, transparent 99%); mask-image: linear-gradient(to left, #000 84%, transparent 99%); }
+/* In a PK the video gift's sender pill takes the first banner place, right under the videos and supporters (owner photo, 18 Dec 2026: one step lower, after the other banners, it sat low over the chat). */
+.has-battle .kt-gift-banners .kt-entrance.is-gift { top: 0; order: -1; }

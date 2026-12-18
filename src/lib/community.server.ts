@@ -487,9 +487,18 @@ export async function communityOperation(
         })),
     };
   }
+  if (data.op === "live_unblock") {
+    // LIVE blocks follow the host to every LIVE (host_live_blocks); this lifts one everywhere.
+    const r = await (db as unknown as SupabaseClient).rpc("host_live_unblock", {
+      _actor: actor,
+      _target: data.target,
+    });
+    if (r.error) throw new Error("Unable to unblock");
+    return { ok: true as const };
+  }
   if (data.op === "blocked") {
-    // Also the people blocked from your LIVE on air now (additive `live`): blocks made in a
-    // LIVE live there, and once showed in no list at all.
+    // Also the people blocked from your LIVEs (additive `live`, host_live_blocks): a block made
+    // in a LIVE once showed in no list at all.
     const [r, live] = await Promise.all([
       db
         .from("user_blocks")

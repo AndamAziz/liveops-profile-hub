@@ -1446,15 +1446,8 @@ export function AccountPage() {
                   muted: false,
                 }))}
                 onUndo={(id) => {
-                  const room = blocked.data?.live.find((p) => p.id === id)?.room;
-                  if (!room) return;
                   setLiveBusy(`${id}:unblock`);
-                  void authenticatedApi("live/interactions", {
-                    op: "control",
-                    roomId: room,
-                    action: "unblock",
-                    targetId: id,
-                  })
+                  void run({ data: { op: "live_unblock", target: id } })
                     .then(() => blocked.refetch())
                     .catch(() => undefined)
                     .finally(() => setLiveBusy(""));

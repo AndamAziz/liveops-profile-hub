@@ -23,6 +23,7 @@ begin
 end $$;
 
 -- People the actor blocked from their own LIVE that is on air now (Settings). Service-only.
+-- Replaced by host-live-blocks.sql (blocks now follow the host to every LIVE).
 create or replace function public.my_live_blocks(_actor uuid)
 returns jsonb language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object(

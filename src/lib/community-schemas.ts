@@ -68,6 +68,8 @@ export const communityRequestSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("verify_status") }).strict(),
   z.object({ op: z.literal("verify_request") }).strict(),
   z.object({ op: z.literal("blocked") }).strict(),
+  /** Let someone back into all your LIVEs (host_live_unblock). */
+  z.object({ op: z.literal("live_unblock"), target: id }).strict(),
   z.object({ op: z.literal("close_account"), confirmation: z.literal("DELETE") }).strict(),
   z
     .object({

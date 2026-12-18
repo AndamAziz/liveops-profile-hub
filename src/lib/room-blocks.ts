@@ -12,9 +12,9 @@ export const roomBlockedSchema = z.object({
 export type RoomBlocked = z.infer<typeof roomBlockedSchema>;
 export const roomBlockedListSchema = z.array(roomBlockedSchema);
 
-/** Someone blocked from your own LIVE on air now (community op `blocked`, additive `live`). */
+/** Someone blocked from all your LIVEs (community op `blocked`, additive `live`). */
 export const liveBlockSchema = z.object({
-  room: z.string(),
+  room: z.string().nullish(),
   id: z.string(),
   name: z.string().nullable(),
   username: z.string().nullable(),

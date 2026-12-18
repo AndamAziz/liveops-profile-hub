@@ -12,7 +12,6 @@ import {
   Hash,
   Radio,
   Eye,
-  TrendingUp,
   X,
   UserPlus,
   Check,
@@ -35,6 +34,7 @@ import { useI18n } from "@/lib/i18n";
 import { UserShell } from "../user-shell";
 import { Avatar } from "./avatar";
 import { VideoGrid } from "./video-grid";
+import { TrendingTags } from "./trending-tags";
 import { LevelBadge } from "../level-badge";
 import { DisplayName } from "./display-name";
 import { VerifiedTick } from "./verified";
@@ -358,43 +358,7 @@ function Explore() {
           </div>
         </section>
       )}
-      <section className="kt-section">
-        <h2 className="kt-h2">
-          <TrendingUp size={16} /> {t("Trending hashtags")}
-        </h2>
-        {trending.data?.hashtags.length ? (
-          <div className="kt-tag-cloud">
-            {trending.data.hashtags.map((h, i) => (
-              <Link key={h.tag} to="/discover" search={{ tag: h.tag }} className="kt-tag-pill">
-                <span className="kt-tag-rank">{i + 1}</span>
-                <Hash size={13} />
-                <strong>{h.tag}</strong>
-                <small>
-                  {compactNumber(h.views, locale)} {t("views")}
-                </small>
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <div className="kt-tag-cloud">
-            {[
-              "kurdistan",
-              "hawler",
-              "slemani",
-              "kurdishmusic",
-              "newroz",
-              "dabke",
-              "comedy",
-              "food",
-            ].map((tag) => (
-              <Link key={tag} to="/discover" search={{ tag }} className="kt-tag-pill">
-                <Hash size={13} />
-                <strong>{tag}</strong>
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
+      <TrendingTags tags={trending.data?.hashtags} />
       <section className="kt-section">
         <h2 className="kt-h2">{t("New users")}</h2>
         <CreatorRow

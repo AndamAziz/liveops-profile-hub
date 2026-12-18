@@ -5823,3 +5823,28 @@ html.kt-pip .kt-mod-notice{display:none!important}
 .admin-founder-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
 .admin-founder-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); }
 .admin-founder-list li span { min-width: 0; overflow-wrap: anywhere; }
+/* Discover trending hashtags v2: ranked rows, five per page, swiped sideways */
+.kt-trend-count { margin-inline-start: auto; font-size: 12px; font-weight: 600; color: var(--muted-foreground); background: oklch(1 0 0 / .06); padding: 2px 9px; border-radius: 99px; }
+.kt-trend-track { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; margin-inline: -4px; padding-inline: 4px; }
+.kt-trend-track::-webkit-scrollbar { display: none; }
+.kt-trend-page { flex: 0 0 88%; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; scroll-snap-align: start; min-width: 0; }
+.kt-trend-page:only-child { flex-basis: 100%; }
+.kt-trend-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 8px; border-radius: 14px; transition: background .15s; touch-action: manipulation; }
+.kt-trend-row:hover { background: oklch(1 0 0 / .05); }
+.kt-trend-row:active { background: oklch(1 0 0 / .08); }
+.kt-trend-rank { flex: none; width: 24px; text-align: center; font-size: 17px; font-weight: 900; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.kt-trend-icon { flex: none; width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; background: oklch(1 0 0 / .07); color: oklch(.88 0 0); }
+.kt-trend-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.kt-trend-text strong { font-size: 15px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kt-trend-text small { font-size: 12px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kt-trend-hot { flex: none; font-size: 11px; font-weight: 800; color: #fe2c55; background: rgb(254 44 85 / .13); padding: 3px 8px; border-radius: 99px; }
+.kt-trend-row.is-hot .kt-trend-rank { color: #fe2c55; }
+.kt-trend-row.is-hot .kt-trend-icon { background: linear-gradient(135deg, rgb(254 44 85 / .28), rgb(255 92 138 / .12)); color: #ff7a9a; }
+.kt-trend-dots { display: flex; justify-content: center; gap: 2px; margin-top: 8px; }
+.kt-trend-dots button { width: 22px; height: 18px; display: grid; place-items: center; padding: 0; background: none; border: 0; cursor: pointer; }
+.kt-trend-dots button::before { content: ""; width: 6px; height: 6px; border-radius: 9px; background: oklch(1 0 0 / .2); transition: width .2s, background .2s; }
+.kt-trend-dots button.is-on::before { width: 16px; background: #fe2c55; }
+@media (min-width: 900px) { .kt-trend-page { flex-basis: calc(50% - 6px); } }
+@media (max-width: 700px) { .kt-trend-row { min-height: 56px; gap: 11px; } .kt-trend-icon { width: 40px; height: 40px; border-radius: 12px; } .kt-trend-text strong { font-size: 14.5px; } }
+.kt-trend-track.is-more { -webkit-mask-image: linear-gradient(to right, #000 84%, transparent 99%); mask-image: linear-gradient(to right, #000 84%, transparent 99%); }
+[dir="rtl"] .kt-trend-track.is-more { -webkit-mask-image: linear-gradient(to left, #000 84%, transparent 99%); mask-image: linear-gradient(to left, #000 84%, transparent 99%); }

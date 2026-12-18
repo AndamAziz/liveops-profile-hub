@@ -657,6 +657,14 @@ const words: Record<string, [string, string]> = {
   "Gift coins": ["کۆینی دیاری", "عملات الهدايا"],
   "Top receivers (30 days)": ["زۆرترین وەرگرەکان (٣٠ ڕۆژ)", "أكثر المستلمين (30 يومًا)"],
   Today: ["ئەمڕۆ", "اليوم"],
+  "This picture or video can't be posted: it isn't suitable for everyone.": [
+    "ئەم وێنە یان ڤیدیۆیە بڵاو ناکرێتەوە: بۆ هەمووان گونجاو نییە.",
+    "لا يمكن نشر هذه الصورة أو هذا الفيديو: غير مناسب للجميع.",
+  ],
+  "This comment has words that aren't allowed": [
+    "ئەم کۆمێنتە وشەی ڕێگەپێنەدراوی تێدایە",
+    "يحتوي هذا التعليق على كلمات غير مسموح بها",
+  ],
   Erbil: ["هەولێر", "أربيل"],
   Sulaymaniyah: ["سلێمانی", "السليمانية"],
   Duhok: ["دهۆک", "دهوك"],

@@ -7,6 +7,7 @@ import { z } from "zod";
 import { adminResellerSchema } from "./reseller";
 import { adminVerifyRowSchema } from "./verify-request";
 import { adminCashoutSchema, cashoutReason, cashoutSettingsSchema } from "./cashout";
+import { mediaRefusalsSchema } from "./word-filter";
 
 export const adminCommunity = createServerFn({ method: "POST" })
   .middleware([adminAccess])
@@ -212,6 +213,47 @@ export const adminCommunity = createServerFn({ method: "POST" })
           strip: data.strip,
         });
       return m.adminSounds(sb, context.userId, data.q, data.kind);
+    }
+    if (
+      data.op === "words" ||
+      data.op === "word_add" ||
+      data.op === "word_remove" ||
+      data.op === "word_test"
+    ) {
+      // Admin -> Words: the blocked-word list for every comment, and the last refused pictures
+      // (service-only admin-checked functions, deploy/moderation/word-filter.sql).
+      const sb = db as unknown as SupabaseClient;
+      if (data.op === "word_add") {
+        const { defaultMode } = await import("./word-filter");
+        const r = await sb.rpc("admin_word_add", {
+          _actor: context.userId,
+          _word: data.word,
+          _mode: data.mode ?? defaultMode(data.word),
+        });
+        if (r.error)
+          throw new Error(r.error.code === "22023" ? "This word can't be added" : "Unable to save");
+        return { ok: true };
+      }
+      if (data.op === "word_remove") {
+        const r = await sb.rpc("admin_word_remove", { _actor: context.userId, _word: data.word });
+        if (r.error) throw new Error("Unable to save");
+        return { ok: true };
+      }
+      if (data.op === "word_test") {
+        const r = await sb.rpc("admin_word_test", { _actor: context.userId, _text: data.text });
+        if (r.error) throw new Error("Unable to check");
+        return z.object({ hit: z.string().nullable(), norm: z.string() }).parse(r.data);
+      }
+      const { blockedWordSchema } = await import("./word-filter");
+      const [w, m] = await Promise.all([
+        sb.rpc("admin_blocked_words", { _actor: context.userId, _q: data.q }),
+        sb.rpc("admin_media_refusals", { _actor: context.userId, _limit: 50 }),
+      ]);
+      if (w.error || m.error) throw new Error("Unable to load");
+      return {
+        words: z.array(blockedWordSchema).parse(w.data ?? []),
+        media: mediaRefusalsSchema.parse(m.data),
+      };
     }
     if (data.op === "coin_grant") {
       // Credits a member's wallet by username: ledger row + audit log, retry-safe by key.

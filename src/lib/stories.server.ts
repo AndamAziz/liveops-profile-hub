@@ -67,6 +67,16 @@ export async function storyOperation(actor: string, data: StoryRequest) {
       type: data.type,
       soundId: null,
     };
+    // The picture or video is looked at first (src/lib/media-check.ts); a refused one is deleted.
+    {
+      const { checkOrRemove, storageUrl } = await import("./media-check.server");
+      await checkOrRemove(
+        db,
+        actor,
+        [{ url: storageUrl("videos", data.path), kind: data.type, place: "story" }],
+        { bucket: "videos", paths: [data.path] },
+      );
+    }
     // A sound is mixed in on this server (ffmpeg): a photo becomes a 15-second video.
     if (data.soundId) {
       const { storyMedia } = await import("./sounds.server");

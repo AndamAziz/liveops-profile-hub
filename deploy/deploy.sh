@@ -22,6 +22,13 @@ if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; 
     echo "note: ffmpeg could not be installed; sounds stay off until it is (apt-get install ffmpeg)"
   fi
 fi
+# Picture check (videos, photo posts, stories, profile photos, covers, LIVE backgrounds): an
+# open NSFW model (AdamCodd/vit-base-nsfw-detector, Apache-2.0, int8 ONNX) runs on this server
+# through deploy/moderation/nsfw-worker.mjs; nothing is sent anywhere else. Installed once into
+# /var/lib/kurdtik/nsfw (the model is checked by its sha256); if it cannot be installed the site
+# still updates and posts go out unchecked until it is (the server log says so).
+bash "$APP_DIR/deploy/moderation/install-nsfw.sh" "$APP_DIR" ||
+  echo "note: the picture check could not be installed; posts are not checked until it is"
 # Build in a separate copy, so the running server keeps serving every file (gift videos,
 # pictures, the APK) until the finished build is swapped in with one rename.
 BUILD_DIR=/var/www/kurdtik-build

@@ -208,11 +208,13 @@ import { useSharingScreen } from "@/lib/screen-share";
 import { useWakeLock } from "@/hooks/use-wake-lock";
 import { markWatched } from "@/lib/recent-lives";
 import { createChatSender } from "@/lib/chat-send";
+import { WORDS_MESSAGE } from "@/lib/word-filter";
 import { RoomLayerContext, pushView, type LayerView, type RoomLayerApi } from "@/lib/room-layer";
 import { RoomLayer } from "./kt/room-layer";
 
 /** What a refused comment tells its writer (the server's 403/409 are muted, off or filtered). */
 function chatError(message: string) {
+  if (message === "reason:words") return WORDS_MESSAGE;
   return message === "Action not permitted" ? "This comment can't be sent right now" : message;
 }
 

@@ -87,6 +87,27 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
             return apiResponse({ admins: r.data });
           }
           if (d.op === "engage") {
+            if (d.kind === "background" && d.background) {
+              // A LIVE background picture is looked at first (src/lib/media-check.ts).
+              const { MediaRefused, avatarPath, checkOrRemove } =
+                await import("@/lib/media-check.server");
+              const path = avatarPath(d.background);
+              try {
+                await checkOrRemove(
+                  db as unknown as SupabaseClient,
+                  auth.userId,
+                  [{ url: d.background, kind: "image", place: "live_bg" }],
+                  {
+                    bucket: "profile-avatars",
+                    paths: path?.startsWith(`${auth.userId}/`) ? [path] : [],
+                  },
+                );
+              } catch (e) {
+                if (e instanceof MediaRefused)
+                  return apiResponse({ error: "engage_rejected", reason: "media_refused" }, 422);
+                throw e;
+              }
+            }
             // room_engage is newer than the generated types.
             const r = await (db as unknown as SupabaseClient).rpc("room_engage", {
               _actor: auth.userId,
@@ -372,7 +393,13 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
                   });
           if (r.error)
             return apiResponse(
-              { error: r.error.code === "P0001" ? "chat_rate_limit" : "action_rejected" },
+              {
+                error: r.error.code === "P0001" ? "chat_rate_limit" : "action_rejected",
+                // A comment with a word from the app's blocked list (additive, for the message).
+                ...(d.op === "chat" && r.error.message === "Comment filtered"
+                  ? { reason: "words" }
+                  : {}),
+              },
               r.error.code === "P0001" ? 429 : r.error.code === "42501" ? 403 : 409,
             );
           if (d.op === "control") {

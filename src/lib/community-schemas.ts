@@ -3,6 +3,7 @@ import { saveLinksSchema } from "./profile-links";
 import { adminResellerOps, resellerOps } from "./reseller";
 import { adminCashoutOps, cashoutOps } from "./cashout";
 import { adminMusicOps } from "./admin-music";
+import { adminWordOps } from "./word-filter";
 
 const id = z.uuid();
 export const communityProfileSchema = z
@@ -246,6 +247,7 @@ export const adminCommunitySchema = z.discriminatedUnion("op", [
   ...adminResellerOps,
   ...adminCashoutOps,
   ...adminMusicOps,
+  ...adminWordOps,
 ]);
 export type AdminCommunityRequest = z.infer<typeof adminCommunitySchema>;
 

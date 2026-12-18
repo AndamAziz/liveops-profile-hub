@@ -5793,3 +5793,6 @@ a.kt-sound,button.kt-sound{color:inherit;text-align:start;padding:0;background:n
 html.kt-pip .kt-mod-notice{display:none!important}
 /* LIVEs by place: place sections (country / Kurdish city) under the LIVE tabs */
 .kt-city-chips{margin-top:-6px}.kt-city-chips button{display:inline-flex;align-items:center;gap:5px}.kt-city-chips em{font-style:normal;font-size:11px;font-weight:800;min-width:18px;height:18px;padding:0 5px;border-radius:99px;display:inline-grid;place-items:center;background:oklch(1 0 0 / .1)}.kt-city-chips button.is-active em{background:#16161d14}
+
+/* Admin -> Words & pictures */
+.admin-words .aw-media{border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:16px;display:grid;gap:10px}.admin-words .aw-media h2{font-size:15px;font-weight:700;margin:0}.aw-stats{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13.5px}.aw-stats b{font-size:17px;margin-inline-end:4px}.aw-stats .is-bad b{color:#e5484d}.aw-add{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}.aw-add input{flex:1 1 220px;min-width:0}.aw-add select{height:36px;border-radius:8px;border:1px solid var(--border);background:transparent;padding:0 8px;font:inherit;color:inherit}.aw-result{font-size:13.5px;font-weight:700}.aw-result.is-bad{color:#e5484d}.aw-result.is-ok{color:#30a46c}

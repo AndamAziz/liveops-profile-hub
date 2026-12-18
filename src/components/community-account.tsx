@@ -71,6 +71,7 @@ import { giftFailCount } from "@/lib/gift-failures";
 import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { avatarErrorKey, uploadAvatar } from "@/lib/avatar-upload";
+import { REFUSED_MESSAGE } from "@/lib/media-check";
 import { UserShell } from "./user-shell";
 import { ProfilePreview } from "./profile-preview";
 import { useRoomLayer } from "@/lib/room-layer";
@@ -512,7 +513,13 @@ function ProfileEditor({ onDone }: { onDone: () => void }) {
       await cache.invalidateQueries({ queryKey: ["community-directory"] });
       await cache.invalidateQueries({ queryKey: ["community-profile"] });
       setPhotoNote({ ok: true, text: url ? "Photo saved" : "Photo removed" });
-    } catch {
+    } catch (e) {
+      // A refused photo was deleted on the server: the one before comes back.
+      if (e instanceof Error && e.message === REFUSED_MESSAGE) {
+        setP((v) => ({ ...v, avatar_url: before }));
+        setPhotoNote({ ok: false, text: REFUSED_MESSAGE });
+        return;
+      }
       // The photo stays chosen; the Save button below tries again with everything else.
       if (!url) setP((v) => ({ ...v, avatar_url: before }));
       setPhotoNote({ ok: false, text: "Could not save the photo. Tap Save." });
@@ -553,7 +560,9 @@ function ProfileEditor({ onDone }: { onDone: () => void }) {
       await cache.invalidateQueries({ queryKey: ["community-profile"] });
       onDone();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("Try again"));
+      if (e instanceof Error && e.message === REFUSED_MESSAGE)
+        setP((v) => ({ ...v, avatar_url: data.self.avatar_url }));
+      setError(e instanceof Error ? t(e.message) : t("Try again"));
     } finally {
       setBusy(false);
     }

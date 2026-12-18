@@ -160,15 +160,16 @@ Full description:
 | App activity → Other user-generated content | Yes | Optional | App functionality |
 | App info and performance → Diagnostics | Yes | Required | App functionality (ڕاپۆرتی دەنگ، 7 ڕۆژ) |
 | Device or other IDs | Yes | Optional | App functionality (ئاگادارکردنەوە، 1.0.15+: تەنها کاتێک ئاگادارکردنەوە ڕێگەپێدراوە) |
+| Location → Approximate location | Yes (not shared) | Optional | App functionality (1.0.16+: تەنها کاتی لایڤ دانان، وڵات / شاری لایڤەکە هەڵدەگیرێت، شوێنی ورد نا) |
 
-ئەمانە **No**ن: Location، Financial info، Health، Contacts، Calendar، Files and docs، Web browsing، Search history (تەنها لەسەر مۆبایلەکە دەمێنێت).
+ئەمانە **No**ن: Precise location، Financial info، Health، Contacts، Calendar، Files and docs، Web browsing، Search history (تەنها لەسەر مۆبایلەکە دەمێنێت).
 
 ## ٦. Content rating (پرسیارنامەی IARC)
 
 - Category: **Social or Communication** (ئەگەر هەبوو: "Social networking, forums, blogs and UGC").
 - Violence، Sexual content، Language، Drugs، Gambling ← **No** (ئەپەکە خۆی ئەمانەی تێدا نییە).
 - Does the app allow users to interact or exchange content? **Yes**
-- Does the app share the user's current physical location? **No**
+- Does the app share the user's current physical location? **Yes** (1.0.16+: وڵاتی لایڤ، یان شار لە هەرێمی کوردستان، لەگەڵ لایڤەکە پیشان دەدرێت)
 - Does the app allow users to purchase digital goods? **No** (وەشانی گووگڵ پلەی کڕینی تێدا نییە)
 - Does the app contain any unrestricted internet access / web browser? **No**
 - Is user-generated content moderated / can users report and block? **Yes**
@@ -177,7 +178,7 @@ Full description:
 
 - **Government app:** No · **Financial features:** My app doesn't provide any financial features · **Health:** No · **News app:** No.
 - **Child safety standards:** Yes we publish them ← `https://tik.andam.uk/child-safety` ← contact `info@andam.uk` ← هەموو پرسیارەکانی تر **Yes** (ڕاپۆرت لەناو ئەپ، لابردنی ناوەڕۆک، ڕاپۆرت بۆ دەسەڵاتداران).
-- **Permissions:** کامێرا و مایک بۆ لایڤ و ڤیدیۆن؛ هیچ مۆڵەتێکی "حساس" (SMS، Location، Call log) نییە، بۆیە فۆڕمی تایبەت پێویست نییە.
+- **Permissions:** کامێرا و مایک بۆ لایڤ و ڤیدیۆن؛ هیچ مۆڵەتێکی "حساس" (SMS، Call log، شوێنی ورد) نییە، بۆیە فۆڕمی تایبەت پێویست نییە؛ 1.0.16+ تەنها شوێنی نزیکەیی (ACCESS_COARSE_LOCATION) دەخوازێت، کاتی لایڤ دانان.
 
 ## ٨. APKPure
 

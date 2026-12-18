@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { CITIES } from "./cities";
 
 /** One LIVE's activity rank for the home feed (service-only live_rank). */
 export const liveRankSchema = z.array(
@@ -12,8 +11,9 @@ export const liveRankSchema = z.array(
     likes: z.number(),
     coins: z.number(),
     score: z.number(),
-    /** The host's chosen city (additive; null when they chose none). */
-    city: z.enum(CITIES).nullable().optional(),
+    /** Where the LIVE is (additive): country code and, in Kurdistan, the city key. */
+    country: z.string().nullable().optional(),
+    place: z.string().nullable().optional(),
   }),
 );
 export type LiveRank = z.infer<typeof liveRankSchema>;

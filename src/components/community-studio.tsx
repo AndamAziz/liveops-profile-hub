@@ -15,7 +15,9 @@ import { BackgroundPicker } from "./kt/background-picker";
 import { GoLivePreview } from "./kt/golive-preview";
 import { LiveElsewhere } from "./kt/live-elsewhere";
 import { isLiveHere, markCountdown, markLiveHere } from "@/lib/live-device";
+import { askPosition } from "@/lib/live-position";
 import { authenticatedApi, directoryQuery } from "@/lib/community-queries";
+import { community } from "@/lib/community.functions";
 import { useI18n } from "@/lib/i18n";
 import { UserShell } from "./user-shell";
 import { Input } from "./ui/input";
@@ -167,10 +169,19 @@ export function CommunityStudio({ extra }: { extra?: ReactNode } = {}) {
                   setBusy(true);
                   setStarting(true);
                   let left = false;
+                  // Ask the phone where it is now (its own prompt, once); the LIVE never waits.
+                  const where = askPosition();
                   try {
                     const r = z
                       .object({ roomId: z.string() })
                       .parse(await authenticatedApi("rooms", { title }));
+                    void where.then((pos) =>
+                      pos
+                        ? community({ data: { op: "live_place", room: r.roomId, ...pos } }).catch(
+                            () => {},
+                          )
+                        : null,
+                    );
                     markLiveHere(r.roomId);
                     markCountdown(r.roomId);
                     saveLiveMode(r.roomId, mode);

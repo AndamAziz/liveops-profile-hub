@@ -52,7 +52,6 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { community } from "@/lib/community.functions";
-import { CitySetting } from "./kt/city-setting";
 import {
   authenticatedApi,
   directoryQuery,
@@ -1253,7 +1252,6 @@ function FollowPrivacy({
           aria-label={t("Show my level")}
         />
       </div>
-      <CitySetting />
       {row("following", "Following list")}
       {row("followers", "Followers list")}
       {state && (

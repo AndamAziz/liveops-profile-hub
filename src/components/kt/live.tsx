@@ -3,7 +3,13 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Radio, Eye, Swords, MapPin } from "lucide-react";
 import { directoryQuery, liveRankQuery } from "@/lib/community-queries";
-import { CITY_NAMES, citySections, type City } from "@/lib/cities";
+import {
+  KURDISH_CITIES,
+  countryName,
+  isKurdishCity,
+  placeKey,
+  placeSections,
+} from "@/lib/live-place";
 import { compactNumber } from "@/lib/video-queries";
 import { useI18n } from "@/lib/i18n";
 import { UserShell } from "../user-shell";
@@ -20,17 +26,24 @@ export function LivePage() {
   const query = useQuery(directoryQuery("", feed));
   const allRooms = query.data?.rooms ?? [];
   const { data: me } = useSuspenseQuery(directoryQuery());
-  // City LIVEs: hosts who chose a city in Settings; the row shows only cities with a LIVE on.
+  // LIVEs by place: the country (or Kurdish city) found by the host's GPS when they went LIVE;
+  // the row shows only places with a LIVE on now.
   const rank = useQuery(liveRankQuery());
-  const [city, setCity] = useState<City | "all">("all");
-  const cityOf = useMemo(() => {
-    const m = new Map<string, City>();
-    for (const r of rank.data ?? []) if (r.city) m.set(r.id, r.city);
+  const [place, setPlace] = useState<string>("all");
+  const keyOf = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const r of rank.data ?? []) {
+      const k = placeKey(r);
+      if (k) m.set(r.id, k);
+    }
     return m;
   }, [rank.data]);
-  const sections = citySections(allRooms, cityOf);
-  if (city !== "all" && !sections.some((s) => s.city === city)) sections.push({ city, count: 0 });
-  const rooms = city === "all" ? allRooms : allRooms.filter((r) => cityOf.get(r.id) === city);
+  const placeName = (key: string) =>
+    isKurdishCity(key) ? t(KURDISH_CITIES[key].name) : countryName(key, locale);
+  const sections = placeSections(allRooms, keyOf);
+  if (place !== "all" && !sections.some((s) => s.key === place))
+    sections.push({ key: place, count: 0 });
+  const rooms = place === "all" ? allRooms : allRooms.filter((r) => keyOf.get(r.id) === place);
   return (
     <UserShell>
       <div className="kt-page">
@@ -73,22 +86,22 @@ export function LivePage() {
           ))}
         </div>
         {sections.length > 0 && (
-          <div className="kt-chips kt-city-chips" role="group" aria-label={t("City LIVEs")}>
+          <div className="kt-chips kt-city-chips" role="group" aria-label={t("LIVEs by place")}>
             <button
               type="button"
-              className={city === "all" ? "is-active" : ""}
-              onClick={() => setCity("all")}
+              className={place === "all" ? "is-active" : ""}
+              onClick={() => setPlace("all")}
             >
               {t("All")}
             </button>
             {sections.map((c) => (
               <button
-                key={c.city}
+                key={c.key}
                 type="button"
-                className={city === c.city ? "is-active" : ""}
-                onClick={() => setCity(c.city)}
+                className={place === c.key ? "is-active" : ""}
+                onClick={() => setPlace(c.key)}
               >
-                <MapPin size={13} aria-hidden="true" /> {t(CITY_NAMES[c.city])}
+                <MapPin size={13} aria-hidden="true" /> {placeName(c.key)}
                 {c.count > 0 && <em>{c.count}</em>}
               </button>
             ))}
@@ -106,9 +119,9 @@ export function LivePage() {
               <Radio />
             </span>
             <h2>
-              {city === "all"
+              {place === "all"
                 ? t("No broadcasts right now")
-                : t("No LIVEs in {city} right now").replace("{city}", t(CITY_NAMES[city]))}
+                : t("No LIVEs in {city} right now").replace("{city}", placeName(place))}
             </h2>
             <p>{t("Be the first to go LIVE and gather your audience.")}</p>
           </div>

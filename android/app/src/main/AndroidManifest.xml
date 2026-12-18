@@ -10,9 +10,13 @@
     <!-- Notifications (1.0.15+): Android 13+ asks once; older phones need nothing. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- LIVE place (1.0.16+): the rough location (country / city) when someone goes LIVE. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
 
     <!-- Google sign-in opens in a real browser: find one (Android 11+ hides other apps otherwise). -->
     <queries>

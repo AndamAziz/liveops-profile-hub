@@ -11,6 +11,9 @@ export const liveRankSchema = z.array(
     likes: z.number(),
     coins: z.number(),
     score: z.number(),
+    /** Where the LIVE is (additive): country code and, in Kurdistan, the city key. */
+    country: z.string().nullable().optional(),
+    place: z.string().nullable().optional(),
   }),
 );
 export type LiveRank = z.infer<typeof liveRankSchema>;

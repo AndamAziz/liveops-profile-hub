@@ -33,6 +33,7 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
+import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -63,6 +64,7 @@ public class MainActivity extends Activity {
     private static final int REQ_FILES = 41;
     private static final int REQ_MEDIA = 42;
     private static final int REQ_NOTIFY = 43;
+    private static final int REQ_LOCATION = 44;
     /** Android 13+ notification question: asked once, again after 30 days only if not refused for good. */
     private static final long NOTIFY_ASK_MS = 30L * 24 * 60 * 60_000L;
     /** The open activity, for Firebase's new tokens (PushService runs without it). */
@@ -79,6 +81,8 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> pendingFiles;
     private PermissionRequest pendingPermission;
+    private GeolocationPermissions.Callback pendingGeo;
+    private String pendingGeoOrigin;
     private View fullscreenView;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     /** The page sends its microphone to a LIVE (KurdTikNative.audio("call")). */
@@ -125,6 +129,7 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        s.setGeolocationEnabled(true);
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
@@ -727,6 +732,18 @@ public class MainActivity extends Activity {
             if (pendingPermission == request) pendingPermission = null;
         }
 
+        /** The page's location request (Go LIVE): only our own site, after Android's own prompt. */
+        @Override
+        public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+            runOnUiThread(() -> handleGeolocation(origin, callback));
+        }
+
+        @Override
+        public void onGeolocationPermissionsHidePrompt() {
+            pendingGeo = null;
+            pendingGeoOrigin = null;
+        }
+
         @Override
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
             if (pendingFiles != null) pendingFiles.onReceiveValue(null);
@@ -876,6 +893,16 @@ public class MainActivity extends Activity {
         requestPermissions(needed.toArray(new String[0]), REQ_MEDIA);
     }
 
+    /** Rough location for the LIVE's country / city; never remembered by WebView itself. */
+    private void handleGeolocation(String origin, GeolocationPermissions.Callback callback) {
+        if (origin == null || !isOwnSite(Uri.parse(origin))) { callback.invoke(origin, false, false); return; }
+        if (has(Manifest.permission.ACCESS_COARSE_LOCATION)) { callback.invoke(origin, true, false); return; }
+        if (pendingGeo != null) pendingGeo.invoke(pendingGeoOrigin, false, false);
+        pendingGeo = callback;
+        pendingGeoOrigin = origin;
+        requestPermissions(new String[] {Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
+    }
+
     private boolean has(String permission) {
         return checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
     }
@@ -896,6 +923,14 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         if (requestCode == REQ_NOTIFY) {
             if (notificationsOn() && Push.start(this)) Push.fetchToken(this::sendToken);
+            return;
+        }
+        if (requestCode == REQ_LOCATION) {
+            if (pendingGeo != null) {
+                pendingGeo.invoke(pendingGeoOrigin, has(Manifest.permission.ACCESS_COARSE_LOCATION), false);
+            }
+            pendingGeo = null;
+            pendingGeoOrigin = null;
             return;
         }
         if (requestCode != REQ_MEDIA || pendingPermission == null) return;

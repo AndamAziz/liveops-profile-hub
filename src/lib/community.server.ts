@@ -380,6 +380,21 @@ export async function communityOperation(
     if (r.error) throw new Error("Unable to load cash out");
     return { cashout: cashoutStateSchema.parse(r.data) };
   }
+  if (data.op === "live_place") {
+    // The host's position becomes a country / Kurdish city here; the position itself is never
+    // stored or logged (service-only set_live_place checks the host and the LIVE).
+    const { placeFromPosition } = await import("./live-place.server");
+    const place = placeFromPosition(data.lat, data.lon);
+    if (!place) return { place: null };
+    const r = await (db as unknown as SupabaseClient).rpc("set_live_place", {
+      _actor: actor,
+      _room: data.room,
+      _country: place.country,
+      _city: place.city ?? "",
+    });
+    if (r.error) throw new Error("Unable to save this setting");
+    return { place };
+  }
   if (data.op === "hide_level") {
     // Settings switch: hide my level badge everywhere (presentation only).
     const r = await (db as unknown as SupabaseClient).rpc("set_hide_level", {

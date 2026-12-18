@@ -10,7 +10,7 @@ import type { PolicyDoc } from "./coins-policy";
  * LIVE chat lines under "Deleted account"), and the contact address.
  */
 export const LEGAL_CONTACT = "info@andam.uk";
-export const LEGAL_UPDATED = "2026-12-17";
+export const LEGAL_UPDATED = "2026-12-18";
 
 export type LegalKind = "privacy" | "terms" | "delete" | "safety";
 
@@ -20,7 +20,7 @@ const C = LEGAL_CONTACT;
 
 const privacyEn: PolicyDoc = {
   title: "Privacy Policy",
-  updated: "Last updated: 17 December 2026",
+  updated: "Last updated: 18 December 2026",
   intro:
     "This policy explains what information Kurd Tik (the app and https://tik.andam.uk) collects, why, who it is shared with, how long it is kept and the choices you have.",
   shortTitle: "In short",
@@ -45,6 +45,7 @@ const privacyEn: PolicyDoc = {
         "Profile: photo, cover photo, bio, website and social links, and your settings (private account, follow list privacy, level visibility, notifications).",
         "Content: videos, photo posts, stories, captions, comments, LIVE chat messages, LIVE background pictures and songs you add from your phone.",
         "LIVE audio and video: while you host a LIVE or are on the mic, your camera and microphone are sent live to the people watching. We do not record LIVEs.",
+        "LIVE place: when you go LIVE and allow your phone's location, we keep only the country of that LIVE (in the Kurdistan region, the nearest city), shown with your LIVE. Your exact location is never stored or shown. If you do not allow it, your LIVE has no place.",
         "Cash out (only when it is open): name, phone number, city and an ID check, to pay you and prevent fraud.",
         "Messages to us: what you write when you contact us or report something.",
       ],
@@ -129,7 +130,7 @@ const privacyEn: PolicyDoc = {
 
 const privacyCkb: PolicyDoc = {
   title: "سیاسەتی تایبەتمەندی",
-  updated: "دوایین نوێکردنەوە: 17ی کانوونی یەکەمی 2026",
+  updated: "دوایین نوێکردنەوە: 18ی کانوونی یەکەمی 2026",
   intro:
     "ئەم سیاسەتە ڕوون دەکاتەوە کورد تیک (ئەپەکە و https://tik.andam.uk) چ زانیارییەک کۆدەکاتەوە، بۆچی، لەگەڵ کێ بەشی دەکات، چەند دەیهێڵێتەوە و تۆ چ هەڵبژاردنێکت هەیە.",
   shortTitle: "بە کورتی",
@@ -154,6 +155,7 @@ const privacyCkb: PolicyDoc = {
         "پرۆفایل: وێنە، وێنەی کەڤەر، دەربارە، ماڵپەڕ و بەستەری سۆشیاڵ میدیا، و ڕێکخستنەکانت (هەژماری تایبەت، شاردنەوەی لیستی فۆڵۆو، پیشاندانی لێڤڵ، ئاگادارکردنەوەکان).",
         "ناوەڕۆک: ڤیدیۆ، پۆستی وێنە، ستۆری، نووسینی ژێر ڤیدیۆ، کۆمێنت، نامەی چاتی لایڤ، وێنەی باکگراوەندی لایڤ و ئەو گۆرانییانەی لە مۆبایلەکەتەوە زیادیان دەکەیت.",
         "دەنگ و ڤیدیۆی لایڤ: کاتێک لایڤ دەکەیت یان لەسەر مایکیت، کامێرا و مایکەکەت ڕاستەوخۆ بۆ بینەران دەنێردرێت. ئێمە لایڤەکان تۆمار ناکەین.",
+        "شوێنی لایڤ: کاتێک لایڤ دەکەیت و ڕێگە بە شوێنی مۆبایلەکەت دەدەیت، تەنها وڵاتی ئەو لایڤە هەڵدەگرین (لە هەرێمی کوردستان نزیکترین شار)، کە لەگەڵ لایڤەکەت پیشان دەدرێت. شوێنی وردی تۆ هەرگیز هەڵناگیرێت و پیشان نادرێت. ئەگەر ڕێگە نەدەیت، لایڤەکەت شوێنی نابێت.",
         "کاش ئاوت (تەنها کاتێک کراوە بێت): ناو، ژمارەی مۆبایل، شار و پشکنینی ناسنامە، بۆ پارەدان و ڕێگرتن لە فێڵ.",
         "نامەکانت بۆ ئێمە: ئەوەی دەینووسیت کاتێک پەیوەندیمان پێوە دەکەیت یان شتێک ڕاپۆرت دەکەیت.",
       ],
@@ -238,7 +240,7 @@ const privacyCkb: PolicyDoc = {
 
 const privacyAr: PolicyDoc = {
   title: "سياسة الخصوصية",
-  updated: "آخر تحديث: 17 ديسمبر 2026",
+  updated: "آخر تحديث: 18 ديسمبر 2026",
   intro:
     "توضح هذه السياسة المعلومات التي يجمعها كورد تيك (التطبيق وموقع https://tik.andam.uk)، ولماذا، ومع من تتم مشاركتها، ومدة الاحتفاظ بها، والخيارات المتاحة لك.",
   shortTitle: "باختصار",
@@ -263,6 +265,7 @@ const privacyAr: PolicyDoc = {
         "الملف الشخصي: الصورة، صورة الغلاف، النبذة، الموقع وروابط التواصل، وإعداداتك (الحساب الخاص، خصوصية قوائم المتابعة، إظهار المستوى، الإشعارات).",
         "المحتوى: الفيديوهات، منشورات الصور، القصص، النصوص، التعليقات، رسائل دردشة البث، صور خلفية البث والأغاني التي تضيفها من هاتفك.",
         "صوت وصورة البث: أثناء بثك أو وجودك على المايك تُرسل الكاميرا والميكروفون مباشرة إلى المشاهدين. نحن لا نسجل البث.",
+        "مكان البث: عندما تبدأ بثاً وتسمح بموقع هاتفك، نحتفظ فقط بدولة هذا البث (وفي إقليم كوردستان أقرب مدينة)، ويظهر مع بثك. لا نحفظ موقعك الدقيق ولا نعرضه أبداً. إن لم تسمح بذلك فلن يكون لبثك مكان.",
         "السحب النقدي (عند فتحه فقط): الاسم، رقم الهاتف، المدينة والتحقق من الهوية، للدفع لك ومنع الاحتيال.",
         "رسائلك إلينا: ما تكتبه عند التواصل معنا أو الإبلاغ عن شيء.",
       ],

@@ -122,9 +122,17 @@ export const adminCommunity = createServerFn({ method: "POST" })
       if (r.error) throw new Error("Unable to save the rate");
       return r.data as { rate: number };
     }
-    if (data.op === "resellers" || data.op === "reseller_set") {
-      // Coin resellers: list or add/remove one by username (admin-checked, audited).
+    if (data.op === "resellers" || data.op === "reseller_set" || data.op === "reseller_place") {
+      // Coin resellers: list, add/remove one by username, or set their city (admin-checked, audited).
       const sb = db as unknown as SupabaseClient;
+      if (data.op === "reseller_place") {
+        const r = await sb.rpc("admin_set_reseller_place", {
+          _actor: context.userId,
+          _user: data.userId,
+          _place: data.place,
+        });
+        if (r.error) throw new Error("Unable to save the city");
+      }
       if (data.op === "reseller_set") {
         const r = await sb.rpc("admin_set_reseller", {
           _actor: context.userId,

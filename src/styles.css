@@ -5803,3 +5803,19 @@ html.kt-pip .kt-mod-notice{display:none!important}
 .kt-blocked-who .kt-name{font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kt-blocked-who small{color:var(--muted-foreground,#9a9aa5);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kt-blocked-head{font-size:13px;font-weight:700;margin:14px 0 6px;color:var(--muted-foreground,#9a9aa5)}
+/* Resellers by city (Wallet) */
+.kt-rs-place { display: grid; gap: 6px; margin-top: 10px; }
+.kt-rs-city { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13.5px; font-weight: 700; color: var(--muted-foreground); }
+.kt-rs-city svg { color: var(--primary); }
+.admin-reseller-place { min-height: 32px; border-radius: 8px; border: 1px solid var(--border); background: var(--background); color: inherit; padding: 0 8px; }
+/* One-time coin reset card (kt/coin-reset-card.tsx) */
+.kt-reset-card { position: fixed; inset: 0; z-index: 69; display: grid; place-items: center; padding: calc(var(--kt-safe-t, 0px) + 16px) 16px calc(var(--kt-safe-b, 0px) + 16px); background: oklch(0.12 0.02 300 / .82); animation: kt-welcome-in .25s ease-out; }
+.kt-reset-card-box { width: min(100%, 380px); display: grid; justify-items: center; gap: 10px; padding: 22px 20px 16px; border-radius: 24px; background: #161823; color: #fff; text-align: center; border: 1px solid oklch(0.8 0.14 80 / .3); box-shadow: 0 24px 60px oklch(0 0 0 / .5); }
+.kt-reset-card-ico { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; color: oklch(0.88 0.13 85); background: oklch(0.8 0.14 80 / .16); }
+.kt-reset-card-box h2 { margin: 0; font-size: 19px; line-height: 1.3; }
+.kt-reset-card-when { margin: 0; font-size: 13.5px; font-weight: 700; color: oklch(0.88 0.13 85); }
+.kt-reset-card-box ul { list-style: none; margin: 6px 0 4px; padding: 0; display: grid; gap: 10px; width: 100%; text-align: start; }
+.kt-reset-card-box li { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.5; color: oklch(1 0 0 / .86); }
+.kt-reset-card-box li svg { flex: none; margin-top: 2px; color: var(--kt-sun, oklch(0.85 0.15 85)); }
+.kt-reset-card-ok { width: 100%; min-height: 46px; border: 0; border-radius: 999px; background: var(--primary); color: #fff; font-weight: 800; font-size: 15px; }
+.kt-reset-card-link { font-size: 13.5px; font-weight: 600; color: oklch(1 0 0 / .7); padding: 4px 10px; }

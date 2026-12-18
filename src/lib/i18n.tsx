@@ -657,6 +657,16 @@ const words: Record<string, [string, string]> = {
   "Gift coins": ["کۆینی دیاری", "عملات الهدايا"],
   "Top receivers (30 days)": ["زۆرترین وەرگرەکان (٣٠ ڕۆژ)", "أكثر المستلمين (30 يومًا)"],
   Today: ["ئەمڕۆ", "اليوم"],
+  "At 12 midnight, Erbil time": ["کاتژمێر ١٢ی شەو، بە کاتی هەولێر", "الساعة 12 منتصف الليل بتوقيت أربيل"],
+  "Every wallet goes back to {n} coins.": ["جزدانی هەمووان دەگەڕێتەوە بۆ {n} کۆین.", "تعود كل محفظة إلى {n} عملة."],
+  "Everyone here now gets the Founder badge.": [
+    "هەموو ئەوانەی ئێستا لێرەن نیشانەی دامەزرێنەر وەردەگرن.",
+    "كل الموجودين الآن يحصلون على شارة المؤسس.",
+  ],
+  "Your level stays as it is.": ["ئاستەکەت وەک خۆی دەمێنێتەوە.", "يبقى مستواك كما هو."],
+  "Open wallet": ["کردنەوەی جزدان", "افتح المحفظة"],
+  Europe: ["ئەوروپا", "أوروبا"],
+  "Other cities": ["شارەکانی تر", "مدن أخرى"],
   "Nobody is blocked": ["کەس بلۆک نەکراوە", "لا يوجد أحد محظور"],
   "Blocked from your LIVE": ["بلۆککراو لە لایڤەکەت", "محظورون من بثك"],
   "This picture or video can't be posted: it isn't suitable for everyone.": [

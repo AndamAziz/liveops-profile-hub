@@ -79,6 +79,7 @@ import { LevelBadge } from "./level-badge";
 import { LanguagePicker } from "./language-picker";
 import { useLiveHosts } from "@/lib/live-hosts";
 import { Avatar } from "./kt/avatar";
+import { BlockedPeople } from "./kt/blocked-people";
 import { VideoGrid } from "./kt/video-grid";
 import { StoriesBar, StoryRingAvatar } from "./kt/stories";
 import { LevelProgram } from "./kt/level-program";
@@ -1306,9 +1307,10 @@ export function AccountPage() {
     queryFn: async () => {
       const r = await community({ data: { op: "blocked" } });
       if (!("blocked" in r)) throw new Error("Unavailable");
-      return r.blocked;
+      return { people: r.blocked, live: r.live ?? [] };
     },
   });
+  const [liveBusy, setLiveBusy] = useState("");
   return (
     <UserShell>
       <div className="kt-page kt-narrow">
@@ -1414,7 +1416,7 @@ export function AccountPage() {
           <h2 className="kt-card-title">
             <ShieldBan size={18} /> {t("Blocked users")}
           </h2>
-          {blocked.data?.map((b) => (
+          {blocked.data?.people.map((b) => (
             <div key={b.blocked_id} className="kt-toggle-row">
               <span>{b.profiles?.display_name || b.profiles?.username}</span>
               <button
@@ -1430,7 +1432,36 @@ export function AccountPage() {
               </button>
             </div>
           ))}
-          {blocked.data?.length === 0 && <p className="kt-muted">{t("No results")}</p>}
+          {blocked.data?.people.length === 0 && !blocked.data.live.length && (
+            <p className="kt-muted">{t("No results")}</p>
+          )}
+          {Boolean(blocked.data?.live.length) && (
+            <>
+              <h3 className="kt-blocked-head">{t("Blocked from your LIVE")}</h3>
+              <BlockedPeople
+                busy={liveBusy}
+                people={(blocked.data?.live ?? []).map((p) => ({
+                  ...p,
+                  blocked: true,
+                  muted: false,
+                }))}
+                onUndo={(id) => {
+                  const room = blocked.data?.live.find((p) => p.id === id)?.room;
+                  if (!room) return;
+                  setLiveBusy(`${id}:unblock`);
+                  void authenticatedApi("live/interactions", {
+                    op: "control",
+                    roomId: room,
+                    action: "unblock",
+                    targetId: id,
+                  })
+                    .then(() => blocked.refetch())
+                    .catch(() => undefined)
+                    .finally(() => setLiveBusy(""));
+                }}
+              />
+            </>
+          )}
         </section>
         <section className="kt-card">
           <button

@@ -310,6 +310,15 @@ export const Route = createFileRoute("/api/public/v1/live/interactions")({
             if (r.error) return apiResponse({ error: "gifters_unavailable" }, 403);
             return apiResponse({ gifters: r.data ?? [] });
           }
+          if (d.op === "room_blocked") {
+            // Who is blocked or muted in this LIVE, so they can be let back in one tap.
+            const r = await (db as unknown as SupabaseClient).rpc("room_blocked_people", {
+              _actor: auth.userId,
+              _room: d.roomId,
+            });
+            if (r.error) return apiResponse({ error: "blocked_unavailable" }, 403);
+            return apiResponse({ people: r.data ?? [] });
+          }
           if (d.op === "battle_supporters") {
             // A PK side's contributors, most points first (the RPC checks access to that room).
             const r = await (db as unknown as SupabaseClient).rpc("battle_side_supporters", {

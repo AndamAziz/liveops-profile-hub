@@ -5796,3 +5796,10 @@ html.kt-pip .kt-mod-notice{display:none!important}
 
 /* Admin -> Words & pictures */
 .admin-words .aw-media{border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:16px;display:grid;gap:10px}.admin-words .aw-media h2{font-size:15px;font-weight:700;margin:0}.aw-stats{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13.5px}.aw-stats b{font-size:17px;margin-inline-end:4px}.aw-stats .is-bad b{color:#e5484d}.aw-add{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}.aw-add input{flex:1 1 220px;min-width:0}.aw-add select{height:36px;border-radius:8px;border:1px solid var(--border);background:transparent;padding:0 8px;font:inherit;color:inherit}.aw-result{font-size:13.5px;font-weight:700}.aw-result.is-bad{color:#e5484d}.aw-result.is-ok{color:#30a46c}
+/* Blocked / muted people lists (LIVE controls, Settings) */
+.kt-blocked-list{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:min(46vh,360px);overflow-y:auto}
+.kt-blocked-list li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:10px;min-height:44px}
+.kt-blocked-who{display:grid;min-width:0}
+.kt-blocked-who .kt-name{font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kt-blocked-who small{color:var(--muted-foreground,#9a9aa5);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kt-blocked-head{font-size:13px;font-weight:700;margin:14px 0 6px;color:var(--muted-foreground,#9a9aa5)}

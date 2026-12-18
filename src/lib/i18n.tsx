@@ -657,6 +657,8 @@ const words: Record<string, [string, string]> = {
   "Gift coins": ["کۆینی دیاری", "عملات الهدايا"],
   "Top receivers (30 days)": ["زۆرترین وەرگرەکان (٣٠ ڕۆژ)", "أكثر المستلمين (30 يومًا)"],
   Today: ["ئەمڕۆ", "اليوم"],
+  "Nobody is blocked": ["کەس بلۆک نەکراوە", "لا يوجد أحد محظور"],
+  "Blocked from your LIVE": ["بلۆککراو لە لایڤەکەت", "محظورون من بثك"],
   "This picture or video can't be posted: it isn't suitable for everyone.": [
     "ئەم وێنە یان ڤیدیۆیە بڵاو ناکرێتەوە: بۆ هەمووان گونجاو نییە.",
     "لا يمكن نشر هذه الصورة أو هذا الفيديو: غير مناسب للجميع.",

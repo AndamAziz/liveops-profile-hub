@@ -237,6 +237,18 @@ export const adminCommunitySchema = z.discriminatedUnion("op", [
   /** Blue tick requests from level 69 members: list them, approve or decline one. */
   z.object({ op: z.literal("verify_requests") }).strict(),
   z.object({ op: z.literal("verify_decide"), id, approve: z.boolean() }).strict(),
+  /** The Founder badge, chosen by the owner: list founders, give or take it by username. */
+  z.object({ op: z.literal("founders") }).strict(),
+  z
+    .object({
+      op: z.literal("founder_set"),
+      username: z
+        .string()
+        .trim()
+        .regex(/^@?[A-Za-z0-9_]{3,34}$/),
+      on: z.boolean(),
+    })
+    .strict(),
   /** Android app notifications: Firebase status, and saving its two files (Admin → Integrations). */
   z.object({ op: z.literal("firebase") }).strict(),
   z

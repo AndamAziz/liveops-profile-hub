@@ -90,15 +90,15 @@ export function TickMark({ size = 14 }: { size?: number }) {
 }
 
 /**
- * The Founder badge: people who had an account during the free test period (it ended with the
- * coin reset on 23 Dec 2026). Set once by the server, never earned or bought later.
+ * The Founder badge: only people the owner chose in Admin → Users (profiles.founder, through the
+ * audited admin_set_founder). Never earned or bought.
  */
 export function FounderBadge({ id }: { id: string | null | undefined }) {
   const { t } = useI18n();
   const founders = usePresentation()?.founders;
   if (!id || !founders?.has(id)) return null;
   return (
-    <span className="kt-founder" title={t("Founder: here since the test days of Kurd Tik")}>
+    <span className="kt-founder" title={t("Founder of Kurd Tik")}>
       <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
         <path
           fill="currentColor"

@@ -6,6 +6,7 @@ import { adminCommunitySchema } from "./community-schemas";
 import { z } from "zod";
 import { adminResellerSchema } from "./reseller";
 import { adminVerifyRowSchema } from "./verify-request";
+import { adminFounderSchema } from "./founders";
 import { adminCashoutSchema, cashoutReason, cashoutSettingsSchema } from "./cashout";
 import { mediaRefusalsSchema } from "./word-filter";
 
@@ -145,6 +146,21 @@ export const adminCommunity = createServerFn({ method: "POST" })
       const r = await sb.rpc("admin_resellers", { _actor: context.userId });
       if (r.error) throw new Error("Unable to load resellers");
       return { resellers: z.array(adminResellerSchema).parse(r.data ?? []) };
+    }
+    if (data.op === "founders" || data.op === "founder_set") {
+      // Founder badge (owner's choice, admin-checked, audited).
+      const sb = db as unknown as SupabaseClient;
+      const r =
+        data.op === "founder_set"
+          ? await sb.rpc("admin_set_founder", {
+              _actor: context.userId,
+              _username: data.username,
+              _on: data.on,
+            })
+          : await sb.rpc("admin_founders", { _actor: context.userId });
+      if (r.error)
+        throw new Error(r.error.code === "P0002" ? "User not found" : "Unable to save founder");
+      return { founders: z.array(adminFounderSchema).parse(r.data ?? []) };
     }
     if (data.op === "verify_requests" || data.op === "verify_decide") {
       // Blue tick requests (admin-checked; approving gives the tick through the audited action).

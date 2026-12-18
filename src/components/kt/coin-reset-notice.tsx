@@ -18,9 +18,10 @@ export function CoinResetNotice({ now = Date.now() }: { now?: number }) {
           <em>{t("{n} days left").replace("{n}", String(left))}</em>
         </strong>
         <p>
-          {t(
-            "On that day every wallet goes back to {n} coins. Everyone here now gets the Founder badge.",
-          ).replace("{n}", COIN_RESET_STARTER.toLocaleString("en"))}
+          {t("On that day every wallet goes back to {n} coins.").replace(
+            "{n}",
+            COIN_RESET_STARTER.toLocaleString("en"),
+          )}
         </p>
       </div>
     </section>

@@ -2,30 +2,12 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 export type Locale = "ckb" | "en" | "ar";
 const words: Record<string, [string, string]> = {
   Founder: ["دامەزرێنەر", "مؤسس"],
-  "Founder: here since the test days of Kurd Tik": [
-    "دامەزرێنەر: لە ڕۆژانی تاقیکردنەوەی کورد تیکەوە لێرەیە",
-    "مؤسس: هنا منذ أيام تجربة كورد تيك",
-  ],
   "Test coins end on {date}": ["کۆینی تاقیکردنەوە {date} کۆتایی دێت", "تنتهي عملات التجربة في {date}"],
   "Test coins end tonight at 12 (Erbil time)": [
     "کۆینی تاقیکردنەوە ئەمشەو کاتژمێر 12ی شەو کۆتایی دێت (کاتی هەولێر)",
     "تنتهي عملات التجربة الليلة الساعة 12 (بتوقيت أربيل)",
   ],
   "{n} days left": ["{n} ڕۆژی ماوە", "باقي {n} أيام"],
-  "On that day every wallet goes back to {n} coins. Everyone here now gets the Founder badge.":
-    [
-      "لەو ڕۆژەدا جزدانی هەمووان دەگەڕێتەوە بۆ {n} کۆین. هەموو ئەوانەی ئێستا لێرەن نیشانەی دامەزرێنەر وەردەگرن.",
-      "في ذلك اليوم تعود كل محفظة إلى {n} عملة. وكل الموجودين الآن يحصلون على شارة المؤسس.",
-    ],
-  "Every wallet goes back to 10,000 coins, and everyone here now gets the Founder badge.":
-    [
-      "جزدانی هەمووان دەگەڕێتەوە بۆ 10,000 کۆین، و هەموو ئەوانەی ئێستا لێرەن نیشانەی دامەزرێنەر وەردەگرن.",
-      "ستعود كل محفظة إلى 10,000 عملة، وكل الموجودين الآن يحصلون على شارة المؤسس.",
-    ],
-  "The test period ended: your gift and the Founder badge are here": [
-    "قۆناغی تاقیکردنەوە کۆتایی هات: دیاریەکەت و نیشانەی دامەزرێنەر گەیشتن",
-    "انتهت فترة التجربة: وصلت هديتك وشارة المؤسس",
-  ],
   "Test coins ended": ["کۆتایی کۆینی تاقیکردنەوە", "انتهاء عملات التجربة"],
   Beginner: ["تازەکار", "مبتدئ"],
   Player: ["یاریزان", "لاعب"],
@@ -657,12 +639,17 @@ const words: Record<string, [string, string]> = {
   "Gift coins": ["کۆینی دیاری", "عملات الهدايا"],
   "Top receivers (30 days)": ["زۆرترین وەرگرەکان (٣٠ ڕۆژ)", "أكثر المستلمين (30 يومًا)"],
   Today: ["ئەمڕۆ", "اليوم"],
+  "Founder of Kurd Tik": ["دامەزرێنەری کورد تیک", "مؤسس كورد تيك"],
+  "On that day every wallet goes back to {n} coins.": [
+    "لەو ڕۆژەدا جزدانی هەمووان دەگەڕێتەوە بۆ {n} کۆین.",
+    "في ذلك اليوم تعود كل محفظة إلى {n} عملة.",
+  ],
+  "The test period ended: your 10,000 coins are here": [
+    "قۆناغی تاقیکردنەوە کۆتایی هات: 10,000 کۆینەکەت گەیشت",
+    "انتهت فترة التجربة: وصلت عملاتك الـ 10,000",
+  ],
   "At 12 midnight, Erbil time": ["کاتژمێر ١٢ی شەو، بە کاتی هەولێر", "الساعة 12 منتصف الليل بتوقيت أربيل"],
   "Every wallet goes back to {n} coins.": ["جزدانی هەمووان دەگەڕێتەوە بۆ {n} کۆین.", "تعود كل محفظة إلى {n} عملة."],
-  "Everyone here now gets the Founder badge.": [
-    "هەموو ئەوانەی ئێستا لێرەن نیشانەی دامەزرێنەر وەردەگرن.",
-    "كل الموجودين الآن يحصلون على شارة المؤسس.",
-  ],
   "Your level stays as it is.": ["ئاستەکەت وەک خۆی دەمێنێتەوە.", "يبقى مستواك كما هو."],
   "Open wallet": ["کردنەوەی جزدان", "افتح المحفظة"],
   Europe: ["ئەوروپا", "أوروبا"],

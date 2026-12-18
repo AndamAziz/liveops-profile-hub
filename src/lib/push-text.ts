@@ -111,16 +111,14 @@ const T = {
     ar: () => "تنتهي عملات التجربة الليلة الساعة 12 (بتوقيت أربيل)",
   },
   resetSoon: {
-    en: () =>
-      "Every wallet goes back to 10,000 coins, and everyone here now gets the Founder badge.",
-    ckb: () =>
-      "جزدانی هەمووان دەگەڕێتەوە بۆ 10,000 کۆین، و هەموو ئەوانەی ئێستا لێرەن نیشانەی دامەزرێنەر وەردەگرن.",
-    ar: () => "ستعود كل محفظة إلى 10,000 عملة، وكل الموجودين الآن يحصلون على شارة المؤسس.",
+    en: () => "Every wallet goes back to 10,000 coins.",
+    ckb: () => "جزدانی هەمووان دەگەڕێتەوە بۆ 10,000 کۆین.",
+    ar: () => "تعود كل محفظة إلى 10,000 عملة.",
   },
   resetDone: {
-    en: () => "The test period ended: your gift and the Founder badge are here",
-    ckb: () => "قۆناغی تاقیکردنەوە کۆتایی هات: دیاریەکەت و نیشانەی دامەزرێنەر گەیشتن",
-    ar: () => "انتهت فترة التجربة: وصلت هديتك وشارة المؤسس",
+    en: () => "The test period ended: your 10,000 coins are here",
+    ckb: () => "قۆناغی تاقیکردنەوە کۆتایی هات: 10,000 کۆینەکەت گەیشت",
+    ar: () => "انتهت فترة التجربة: وصلت عملاتك الـ 10,000",
   },
 } satisfies Record<string, Record<PushLang, (name: string) => string>>;
 

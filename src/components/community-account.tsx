@@ -1033,7 +1033,7 @@ export function NotificationsPage() {
                       +{topUp(n.body ?? "")!.amount.toLocaleString("en")} {t("Coins")}
                     </strong>
                     <span className="is-wrap">
-                      {t("The test period ended: your gift and the Founder badge are here")}
+                      {t("The test period ended: your 10,000 coins are here")}
                     </span>
                   </span>
                 ) : n.kind === "coin_reset_soon" ? (
@@ -1044,9 +1044,7 @@ export function NotificationsPage() {
                         : t("Test coins end on {date}").replace("{date}", coinResetDay(locale))}
                     </strong>
                     <span className="is-wrap">
-                      {t(
-                        "Every wallet goes back to 10,000 coins, and everyone here now gets the Founder badge.",
-                      )}
+                      {t("Every wallet goes back to {n} coins.").replace("{n}", "10,000")}
                     </span>
                   </span>
                 ) : n.kind === "cashout_paid" && cashPaid(n.body ?? "") ? (

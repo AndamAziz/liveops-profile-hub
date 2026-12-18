@@ -1,8 +1,8 @@
 /**
  * The end of the free test coins. On 23 Dec 2026 at 00:00 Baghdad time the database job
- * run_coin_reset (deploy/finance/coin-test-reset.sql, row in coin_resets) puts every normal
- * wallet back to the starter gift plus the coins bought from a reseller, and gives everyone
- * with an account the Founder badge. Keep this date equal to coin_resets.run_at.
+ * run_coin_reset (deploy/finance/founders-by-hand.sql, row in coin_resets) puts every normal
+ * wallet back to the starter gift. The Founder badge is not part of it any more: the owner
+ * chooses founders in Admin → Users. Keep this date equal to coin_resets.run_at.
  */
 import type { Locale } from "./i18n";
 

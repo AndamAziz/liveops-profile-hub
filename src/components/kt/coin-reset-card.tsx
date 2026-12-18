@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { BadgeCheck, Coins, Hourglass, TrendingUp } from "lucide-react";
+import { Coins, Hourglass, TrendingUp } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { COIN_RESET_AT, COIN_RESET_STARTER, coinResetDay } from "@/lib/coin-reset";
 
@@ -17,7 +17,7 @@ export function resetCardSeen(id: string) {
 
 /**
  * One-time card before the free test coins end (owner's choice, 18 Dec 2026): when, what
- * happens to wallets, the Founder badge and that levels stay. Shown once per account on
+ * happens to wallets and that levels stay. Shown once per account on
  * this device, only on the main pages (never over a LIVE) and never over the welcome steps.
  */
 export function CoinResetCard({
@@ -72,10 +72,6 @@ export function CoinResetCard({
                 COIN_RESET_STARTER.toLocaleString("en"),
               )}
             </span>
-          </li>
-          <li>
-            <BadgeCheck size={18} />
-            <span>{t("Everyone here now gets the Founder badge.")}</span>
           </li>
           <li>
             <TrendingUp size={18} />

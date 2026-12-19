@@ -88,6 +88,36 @@ describe("Story likes", () => {
     expect(screen.queryByRole("button", { name: "Like story" })).toBeNull();
     expect(document.querySelector(".kt-story-own-likes")?.textContent).toContain("2");
   });
+
+  it("lets you see who watched your story, even when opened from your profile", async () => {
+    openViewer({ ...group({ views: 1, likes: 0 }), user_id: A }, A);
+    run.mockImplementation(async ({ data }: { data: { op: string } }) =>
+      data.op === "feed"
+        ? { groups: [{ ...group({ views: 1, likes: 0 }), user_id: A }] }
+        : data.op === "viewers"
+          ? {
+              viewers: [
+                {
+                  user_id: B,
+                  name: "Darin",
+                  username: "darin",
+                  avatar_url: null,
+                  level: 1,
+                  viewed_at: new Date().toISOString(),
+                  liked: false,
+                },
+              ],
+              likes: 0,
+            }
+          : { ok: true },
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Stories/ }));
+    // The viewer sits on the page itself, never under the profile header or the tab bar.
+    expect(document.querySelector(".kt-story-viewer")?.parentElement).toBe(document.body);
+    fireEvent.click(document.querySelector(".kt-story-own button") as HTMLElement);
+    expect(await screen.findByText("Darin")).toBeTruthy();
+    expect(run).toHaveBeenCalledWith({ data: { op: "viewers", story: S } });
+  });
 });
 
 describe("Videos shared to stories", () => {

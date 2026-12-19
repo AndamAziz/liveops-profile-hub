@@ -5885,3 +5885,6 @@ html.kt-pip .kt-mod-notice{display:none!important}
 .kt-story-shared-card{aspect-ratio:var(--card-ar,.5625);width:min(72%,calc((100svh - 250px) * var(--card-ar,.5625)))}
 @media (min-width:700px){.kt-story-shared-card{width:min(72%,calc((min(94svh,900px) - 250px) * var(--card-ar,.5625)))}}
 .kt-story-shared-by .kt-avatar{flex:none}
+/* The owner's seen/delete bar and the heart keep clear of the iPhone home bar */
+.kt-story-own{padding-bottom:calc(18px + var(--kt-safe-b))}
+.kt-story-like{bottom:calc(16px + var(--kt-safe-b))}

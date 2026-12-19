@@ -85,6 +85,8 @@ import { BlockedPeople } from "./kt/blocked-people";
 import { roomBlockedListSchema } from "@/lib/room-blocks";
 import { CommentMenu } from "./kt/comment-menu";
 import { LikeHearts, type LikeHeartsHandle } from "./kt/like-hearts";
+import { LikeCountText } from "./kt/like-count";
+import { createLikeBatcher, createLikeCount, type LikeBatcher } from "@/lib/like-batch";
 import { LikeMilestone } from "./kt/like-milestone";
 import { likesSignal } from "@/lib/live-signals";
 import { BackgroundTool } from "./kt/background-picker";
@@ -726,12 +728,11 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   const [unread, setUnread] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  // Tap likes are counted locally and sent in batches of at most 30, about once a second.
-  const pendingTaps = useRef(0);
-  const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flushRef = useRef<() => Promise<void>>(async () => {});
-  const [pendingShown, setPendingShown] = useState(0);
-  const [serverLikes, setServerLikes] = useState(0);
+  // Tap likes are counted locally and sent in batches of at most 30, one request at a time.
+  // Neither a tap nor someone's like signal sets room state: the count is its own small store
+  // (LikeCountText), so a busy LIVE never re-renders the whole room for likes.
+  const likeCount = useState(() => createLikeCount(p.likes))[0];
+  const likeBatch = useRef<LikeBatcher | null>(null);
   const seenLikes = useRef(p.likes);
   /** Your own likes in this LIVE (server count) and the last 100 you were celebrated for. */
   const myLikes = useRef(p.my_likes);
@@ -1003,7 +1004,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       const like = likesSignal(payload);
       if (!like) return;
       seenLikes.current = Math.max(seenLikes.current, like.likes);
-      setServerLikes((l) => Math.max(l, like.likes));
+      likeCount.setServer(like.likes);
       if (like.userId !== selfId) heartsRef.current?.float(like.n);
     }
     if (event === "stage_react") {
@@ -1064,7 +1065,6 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     setMatchDraft(draft);
     setSheet("match");
   }
-  const likes = Math.max(p.likes, serverLikes) + pendingShown;
   const shares = Math.max(p.shares, serverShares);
   // The PK sheet gets out of the way as soon as the other host is connected side by side.
   const battleId = battle?.id ?? null;
@@ -1099,8 +1099,7 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
     const online = () => {
       if (gone) return;
       join();
-      if (pendingTaps.current > 0 && !flushTimer.current)
-        flushTimer.current = setTimeout(() => void flushRef.current(), 300);
+      likeBatch.current?.nudge();
     };
     window.addEventListener("online", online);
     return () => {
@@ -1506,22 +1505,33 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
   useEffect(() => {
     const diff = p.likes - seenLikes.current;
     seenLikes.current = Math.max(seenLikes.current, p.likes);
+    likeCount.setServer(p.likes);
     if (diff > 0) heartsRef.current?.float(diff);
-  }, [p.likes]);
-  useEffect(
-    () => () => {
-      if (flushTimer.current) clearTimeout(flushTimer.current);
-      const count = Math.min(30, pendingTaps.current);
-      if (count)
-        void authenticatedApi("live/interactions", {
-          op: "engage",
-          roomId,
-          kind: "tap",
-          count,
-        }).catch(() => {});
-    },
-    [roomId],
-  );
+  }, [p.likes, likeCount]);
+  useEffect(() => {
+    const send = (count: number) =>
+      authenticatedApi("live/interactions", { op: "engage", roomId, kind: "tap", count });
+    const batch = createLikeBatcher({
+      send: async (count) => engageSchema.parse(await send(count)),
+      isFinal: isFinalError,
+      online: () => navigator.onLine,
+      onAnswer: (r, pending) => {
+        likeCount.setPending(pending);
+        if (!r) return;
+        if (typeof r.mine === "number") myLikes.current = Math.max(myLikes.current, r.mine);
+        if (typeof r.likes === "number") {
+          seenLikes.current = Math.max(seenLikes.current, r.likes);
+          likeCount.setServer(r.likes);
+        }
+      },
+    });
+    likeBatch.current = batch;
+    return () => {
+      likeBatch.current = null;
+      const count = batch.stop();
+      if (count) void send(count).catch(() => {});
+    };
+  }, [roomId, likeCount]);
 
   // Own comments leave the pending list once the server's copy is in the room.
   useEffect(() => {
@@ -1703,54 +1713,22 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
       return false;
     }
   }
-  async function flushTaps() {
-    flushTimer.current = null;
-    const count = Math.min(30, pendingTaps.current);
-    if (!count) return;
-    try {
-      const r = engageSchema.parse(
-        await authenticatedApi("live/interactions", { op: "engage", roomId, kind: "tap", count }),
-      );
-      const accepted = r.accepted ?? 0;
-      if (typeof r.mine === "number") myLikes.current = Math.max(myLikes.current, r.mine);
-      pendingTaps.current = Math.max(0, pendingTaps.current - accepted);
-      setPendingShown(pendingTaps.current);
-      if (typeof r.likes === "number") {
-        const total = r.likes;
-        seenLikes.current = Math.max(seenLikes.current, total);
-        setServerLikes((l) => Math.max(l, total));
-      }
-      if (pendingTaps.current > 0) flushTimer.current = setTimeout(() => void flushTaps(), 450);
-    } catch (e) {
-      // A weak network or a busy moment keeps the likes (and their PK points) and sends them
-      // again; only a final answer (the LIVE ended, no access) drops them.
-      if (isFinalError(e)) {
-        pendingTaps.current = 0;
-        setPendingShown(0);
-      } else if (!flushTimer.current) {
-        flushTimer.current = setTimeout(() => void flushTaps(), navigator.onLine ? 1500 : 3000);
-      }
-    }
-  }
-  flushRef.current = flushTaps;
   /** One tap = one like, with a heart where the finger landed (or by the like button). */
   function tapLike(x?: number, y?: number, local = false) {
     haptic("tap");
-    pendingTaps.current = Math.min(300, pendingTaps.current + 1);
-    setPendingShown(pendingTaps.current);
+    const pending = likeBatch.current?.tap() ?? 0;
+    likeCount.setPending(pending);
     heartsRef.current?.float();
     const box = local ? { left: 0, top: 0 } : stageRef.current?.getBoundingClientRect();
     if (box && x !== undefined && y !== undefined)
       heartsRef.current?.tap(x - box.left, y - box.top);
     // Every 100 likes of your own in this LIVE gets a small celebration by the like count.
-    const mine = myLikes.current + pendingTaps.current;
+    const mine = myLikes.current + pending;
     const step = Math.floor(mine / 100) * 100;
     if (step >= 100 && step > milestoneAt.current && mine - step < 3) {
       milestoneAt.current = step;
       setMilestone({ id: Date.now(), count: step });
     }
-    // Sent quickly so PK scores move with the taps (the server accepts a batch every 400ms).
-    flushTimer.current ??= setTimeout(() => void flushTaps(), 350);
   }
   /** Only the host's picture (and the chat's empty space) is a like surface, TikTok style:
    *  a tap on a guest's tile opens that guest, and a tap on the PK opponent's side opens
@@ -2393,7 +2371,8 @@ export function CommunityRoom({ roomId }: { roomId: string }) {
                     <small>
                       {/* TikTok shows the LIVE's likes under the host's name, never their coins. */}
                       <span className="kt-room-host-likes" title={t("Likes")}>
-                        <Heart size={10} fill="currentColor" /> {compactNumber(likes, locale)}
+                        <Heart size={10} fill="currentColor" />{" "}
+                        <LikeCountText count={likeCount} locale={locale} />
                       </span>
                     </small>
                   </span>

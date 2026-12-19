@@ -24,6 +24,16 @@ const T = {
     ckb: () => "کرتە بکە بۆ سەیرکردن",
     ar: () => "اضغط للمشاهدة الآن",
   },
+  storyLike: {
+    en: (n) => `${n} liked your story`,
+    ckb: (n) => `${n} ستۆریەکەتی بەدڵ بوو`,
+    ar: (n) => `أعجب ${n} بقصتك`,
+  },
+  storyShare: {
+    en: (n) => `${n} shared your video to their story`,
+    ckb: (n) => `${n} ڤیدیۆکەتی خستە سەر ستۆریەکەی`,
+    ar: (n) => `شارك ${n} الفيديو الخاص بك في قصته`,
+  },
   follow: {
     en: (n) => `${n} started following you`,
     ckb: (n) => `${n} فۆڵۆی کردیت`,
@@ -153,6 +163,20 @@ export function pushMessage(row: PushRow, lang: PushLang): PushMessage | null {
         body: T.posted[lang](name),
         url: `/video/${row.body}`,
         tag: `post:${row.actor_id ?? row.body}`,
+      };
+    case "story_liked":
+      return {
+        title: app,
+        body: T.storyLike[lang](name),
+        url: row.actor_id ? `/profile/${row.actor_id}` : "/notifications",
+        tag: `story_like:${row.actor_id ?? row.id}`,
+      };
+    case "story_shared":
+      return {
+        title: app,
+        body: T.storyShare[lang](name),
+        url: UUID.test(row.body) ? `/video/${row.body}` : "/notifications",
+        tag: `n:${row.id}`,
       };
     case "video_like":
       return { title: app, body: T.like[lang](name), url: "/notifications", tag: "video_like" };

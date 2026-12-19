@@ -1,15 +1,24 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+  type RefObject,
+} from "react";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Clock,
   Eye,
   Film,
+  Heart,
   ImageIcon,
   ImagePlus,
   LoaderCircle,
   Mic,
   Music2,
+  Play,
   Plus,
   RefreshCw,
   Send,
@@ -20,7 +29,7 @@ import {
   X,
 } from "lucide-react";
 import { stories } from "@/lib/stories.functions";
-import type { FollowingLive, StoryGroup } from "@/lib/stories-schemas";
+import type { FollowingLive, StoryGroup, StoryItem } from "@/lib/stories-schemas";
 import { storyViewersSchema } from "@/lib/stories-schemas";
 import { compactNumber, timeAgo, uploadToVideos } from "@/lib/video-queries";
 import { useI18n } from "@/lib/i18n";
@@ -42,6 +51,7 @@ import { composeFrame } from "@/lib/photo-frame";
 import { SoundLink } from "./sound-link";
 import { SoundPicker } from "./sound-picker";
 import { SoundPill, SoundVolumes } from "./sound-volumes";
+import { haptic } from "@/lib/haptics";
 
 const IMAGE_MS = 5000;
 const MAX_VIDEO_SECONDS = 60;
@@ -294,6 +304,10 @@ function StoryViewer({
   const [duration, setDuration] = useState(IMAGE_MS);
   const [viewers, setViewers] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // Hearts given in this viewer: shown at once, before the next feed read confirms them.
+  const [likedNow, setLikedNow] = useState<Record<string, boolean>>({});
+  const [pop, setPop] = useState("");
+  const navigate = useNavigate();
   const seen = useRef(new Set<string>());
   const video = useRef<HTMLVideoElement>(null);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -389,6 +403,26 @@ function StoryViewer({
     if (back) prev();
     else next();
   }
+  const liked = story ? (likedNow[story.id] ?? story.liked ?? false) : false;
+  function toggleLike() {
+    if (!story || own) return;
+    const id = story.id;
+    const on = !liked;
+    setLikedNow((m) => ({ ...m, [id]: on }));
+    if (on) {
+      setPop(id);
+      haptic("tap");
+    }
+    stories({ data: { op: "like", story: id, on } }).catch(() =>
+      setLikedNow((m) => ({ ...m, [id]: !on })),
+    );
+  }
+  function openShared() {
+    if (!story?.shared) return;
+    const videoId = story.shared.video_id;
+    close();
+    void navigate({ to: "/video/$videoId", params: { videoId } });
+  }
   async function remove() {
     if (!story || !window.confirm(t("Delete this story?"))) return;
     setDeleting(true);
@@ -413,7 +447,18 @@ function StoryViewer({
           }}
           onContextMenu={(e) => e.preventDefault()}
         >
-          {story.media_type === "video" ? (
+          {story.shared ? (
+            <SharedStory
+              key={story.id}
+              shared={story.shared}
+              videoRef={video}
+              onOpen={openShared}
+              onDuration={(d) => setDuration(d)}
+              onProgress={(p) => setProgress(p)}
+              onEnd={next}
+              watchLabel={t("Watch video")}
+            />
+          ) : story.media_type === "video" ? (
             <video
               key={story.id}
               ref={video}
@@ -514,10 +559,28 @@ function StoryViewer({
             </span>
           </SoundLink>
         )}
+        {!own && (
+          <button
+            type="button"
+            className={`kt-story-like${liked ? " is-on" : ""}${pop === story.id ? " is-pop" : ""}`}
+            aria-pressed={liked}
+            aria-label={t(liked ? "Unlike story" : "Like story")}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={toggleLike}
+            onAnimationEnd={() => setPop("")}
+          >
+            <Heart size={26} fill={liked ? "currentColor" : "none"} strokeWidth={2.2} />
+          </button>
+        )}
         {own && (
           <div className="kt-story-own">
             <button type="button" onClick={() => setViewers(true)}>
               <Eye size={18} /> {compactNumber(story.views ?? 0, locale)}
+              {(story.likes ?? 0) > 0 && (
+                <span className="kt-story-own-likes">
+                  <Heart size={16} fill="currentColor" /> {compactNumber(story.likes ?? 0, locale)}
+                </span>
+              )}
             </button>
             <button
               type="button"
@@ -538,29 +601,109 @@ function StoryViewer({
   );
 }
 
+/**
+ * A video someone put on their story, TikTok style: the video plays in a rounded card over a
+ * soft blurred copy of its picture, with its author under it; a tap on the card opens the video.
+ */
+function SharedStory({
+  shared,
+  videoRef,
+  onOpen,
+  onDuration,
+  onProgress,
+  onEnd,
+  watchLabel,
+}: {
+  shared: NonNullable<StoryItem["shared"]>;
+  videoRef: RefObject<HTMLVideoElement | null>;
+  onOpen: () => void;
+  onDuration: (ms: number) => void;
+  onProgress: (p: number) => void;
+  onEnd: () => void;
+  watchLabel: string;
+}) {
+  const by = shared.author_username ? `@${shared.author_username}` : shared.author_name;
+  return (
+    <div className="kt-story-shared">
+      {shared.thumb_url && (
+        <img className="kt-story-backdrop" src={shared.thumb_url} alt="" aria-hidden="true" />
+      )}
+      <button
+        type="button"
+        className="kt-story-shared-card"
+        aria-label={watchLabel}
+        onPointerDown={(e) => e.stopPropagation()}
+        onPointerUp={(e) => e.stopPropagation()}
+        onClick={onOpen}
+      >
+        <video
+          ref={videoRef}
+          src={shared.video_url}
+          poster={shared.thumb_url ?? undefined}
+          playsInline
+          autoPlay
+          onLoadedMetadata={(e) =>
+            onDuration(Math.min(MAX_VIDEO_SECONDS, e.currentTarget.duration || 15) * 1000)
+          }
+          onTimeUpdate={(e) => {
+            const v = e.currentTarget;
+            const d = Math.min(MAX_VIDEO_SECONDS, v.duration || 15);
+            onProgress(Math.min(1, v.currentTime / d));
+            if (v.currentTime >= d) onEnd();
+          }}
+          onEnded={onEnd}
+        />
+        <span className="kt-story-shared-watch">
+          <Play size={12} fill="currentColor" /> {watchLabel}
+        </span>
+      </button>
+      <span className="kt-story-shared-by">
+        <Avatar src={shared.author_avatar} name={shared.author_name} size={22} />
+        <bdi>{by}</bdi>
+      </span>
+    </div>
+  );
+}
+
 function StoryViewers({ story }: { story: string }) {
   const { t, locale } = useI18n();
   const { data, isPending } = useQuery({
     queryKey: ["stories", "viewers", story],
     queryFn: async () =>
-      storyViewersSchema.parse(await stories({ data: { op: "viewers", story } })).viewers,
+      storyViewersSchema.parse(await stories({ data: { op: "viewers", story } })),
   });
   if (isPending) return <p className="kt-muted kt-center">{t("Loading…")}</p>;
-  if (!data?.length) return <p className="kt-muted kt-center">{t("No viewers yet")}</p>;
+  if (!data?.viewers.length) return <p className="kt-muted kt-center">{t("No viewers yet")}</p>;
   return (
-    <ul className="kt-story-viewers">
-      {data.map((v) => (
-        <li key={v.user_id}>
-          <Avatar src={v.avatar_url} name={v.name} size={38} />
-          <span>
-            <strong>
-              {v.name} <LevelBadge level={v.level} userId={v.user_id} />
-            </strong>
-            <small>{timeAgo(v.viewed_at, locale)}</small>
-          </span>
-        </li>
-      ))}
-    </ul>
+    <>
+      {(data.likes ?? 0) > 0 && (
+        <p className="kt-story-viewers-likes">
+          <Heart size={15} fill="currentColor" />{" "}
+          {t("Liked by {n}").replace("{n}", compactNumber(data.likes ?? 0, locale))}
+        </p>
+      )}
+      <ul className="kt-story-viewers">
+        {data.viewers.map((v) => (
+          <li key={v.user_id}>
+            <Avatar src={v.avatar_url} name={v.name} size={38} />
+            <span>
+              <strong>
+                {v.name} <LevelBadge level={v.level} userId={v.user_id} />
+              </strong>
+              <small>{timeAgo(v.viewed_at, locale)}</small>
+            </span>
+            {v.liked && (
+              <Heart
+                className="kt-story-viewer-heart"
+                size={18}
+                fill="currentColor"
+                aria-label={t("Like")}
+              />
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

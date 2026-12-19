@@ -23,6 +23,16 @@ export const storyRequestSchema = z.discriminatedUnion("op", [
     })
     .strict(),
   z.object({ op: z.enum(["view", "delete", "viewers"]), story: id }).strict(),
+  /** A heart on someone's story (additive). */
+  z.object({ op: z.literal("like"), story: id, on: z.boolean() }).strict(),
+  /** Put a public video (yours or someone else's) on your own story (additive). */
+  z
+    .object({
+      op: z.literal("share_video"),
+      video: id,
+      caption: z.string().trim().max(150).default(""),
+    })
+    .strict(),
 ]);
 export type StoryRequest = z.infer<typeof storyRequestSchema>;
 
@@ -37,6 +47,23 @@ export const storyItemSchema = z.object({
   views: z.number().nullable().optional(),
   /** The story's sound (additive). */
   sound: soundCardSchema.nullable().optional(),
+  /** Whether you liked it, and (only on your own stories) how many people did (additive). */
+  liked: z.boolean().optional(),
+  likes: z.number().nullable().optional(),
+  /** A video shared to this story (additive): the story plays the video's own file. */
+  shared: z
+    .object({
+      video_id: id,
+      video_url: z.string(),
+      thumb_url: z.string().nullable(),
+      duration: z.number().nullable(),
+      author_id: id,
+      author_name: z.string(),
+      author_username: z.string().nullable(),
+      author_avatar: z.string().nullable(),
+    })
+    .nullable()
+    .optional(),
 });
 export type StoryItem = z.infer<typeof storyItemSchema>;
 
@@ -76,6 +103,8 @@ export const storyViewersSchema = z.object({
       avatar_url: z.string().nullable(),
       level: z.number().nullable(),
       viewed_at: z.string(),
+      liked: z.boolean().optional(),
     }),
   ),
+  likes: z.number().optional(),
 });

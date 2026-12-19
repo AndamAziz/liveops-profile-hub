@@ -26,6 +26,7 @@ import {
   MoreHorizontal,
   Grid3x3,
   Heart,
+  CirclePlus,
   Bookmark,
   Plus,
   Settings as SettingsIcon,
@@ -849,6 +850,8 @@ const NOTIFICATION_ICONS: Record<string, ReactNode> = {
   live: <Radio size={18} />,
   live_started: <Radio size={18} />,
   video_posted: <Play size={18} />,
+  story_liked: <Heart size={18} />,
+  story_shared: <CirclePlus size={18} />,
   guest_invitation: <Users size={18} />,
   coins_received: <Coins size={18} />,
   host_share: <Coins size={18} />,
@@ -894,11 +897,18 @@ export function NotificationsPage() {
   const [filter, setFilter] = useState<"all" | "likes" | "comments" | "follows" | "live">("all");
   const match = (kind: string) =>
     filter === "all" ||
-    (filter === "likes" && kind === "video_like") ||
+    (filter === "likes" && (kind === "video_like" || kind === "story_liked")) ||
     (filter === "comments" && kind === "video_comment") ||
     (filter === "follows" && kind === "follow") ||
     (filter === "live" &&
-      !["video_like", "video_comment", "follow", "video_posted"].includes(kind));
+      ![
+        "video_like",
+        "video_comment",
+        "follow",
+        "video_posted",
+        "story_liked",
+        "story_shared",
+      ].includes(kind));
   const items = data.filter((n) => match(n.kind));
   const unread = data.filter((n) => !n.read_at);
   const liveHosts = useLiveHosts();
@@ -989,7 +999,10 @@ export function NotificationsPage() {
                   ) {
                     void cache.invalidateQueries({ queryKey: ["community-history"] });
                     void navigate({ to: "/wallet" });
-                  } else if (n.kind === "video_posted" && UUID_RE.test(n.body ?? ""))
+                  } else if (
+                    (n.kind === "video_posted" || n.kind === "story_shared") &&
+                    UUID_RE.test(n.body ?? "")
+                  )
                     void navigate({ to: "/video/$videoId", params: { videoId: n.body! } });
                   else if (n.kind === "live_started" && room)
                     void navigate({ to: "/room/$roomId", params: { roomId: room } });

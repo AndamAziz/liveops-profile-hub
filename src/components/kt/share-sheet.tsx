@@ -2,12 +2,13 @@ import { canShareNatively, copyText, shareLink } from "@/lib/share";
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link2, Share, Flag, Trash2, Download, Check } from "lucide-react";
+import { Link2, Share, Flag, Trash2, Download, Check, CirclePlus } from "lucide-react";
 import { videos } from "@/lib/videos.functions";
 import type { VideoItem } from "@/lib/videos-schemas";
 import { useI18n } from "@/lib/i18n";
 import { Sheet } from "./sheet";
 import { ProfilePreview } from "../profile-preview";
+import { canShareToStory, ShareToStorySheet } from "./story-share";
 
 type Channel = "copy" | "native" | "whatsapp" | "telegram" | "facebook" | "x" | "other";
 
@@ -17,6 +18,8 @@ export function ShareSheet({ video, onClose }: { video: VideoItem | null; onClos
   const navigate = useNavigate();
   const [copied, setCopied] = useState(false);
   const [report, setReport] = useState<string | null>(null);
+  // "Add to story" opens its own sheet beside this one (sheets are never nested).
+  const [toStory, setToStory] = useState<VideoItem | null>(null);
   const url =
     video && typeof window !== "undefined" ? `${window.location.origin}/video/${video.id}` : "";
   const text = video?.caption.slice(0, 120) || "Kurd Tik";
@@ -61,6 +64,21 @@ export function ShareSheet({ video, onClose }: { video: VideoItem | null; onClos
     <>
       <Sheet open={Boolean(video)} onOpenChange={(o) => !o && onClose()} title={t("Share to")}>
         <div className="kt-share-row">
+          {canShareToStory(video) && (
+            <button
+              type="button"
+              className="kt-share-target is-story"
+              onClick={() => {
+                setToStory(video);
+                onClose();
+              }}
+            >
+              <span>
+                <CirclePlus />
+              </span>
+              {t("Add to story")}
+            </button>
+          )}
           <button
             type="button"
             className="kt-share-target"
@@ -150,6 +168,7 @@ export function ShareSheet({ video, onClose }: { video: VideoItem | null; onClos
         </div>
       </Sheet>
       <ProfilePreview id={report} onClose={() => setReport(null)} />
+      <ShareToStorySheet video={toStory} onClose={() => setToStory(null)} />
     </>
   );
 }

@@ -10,11 +10,29 @@ import { videosPublicUrl } from "./storage-url";
 
 let lastSweep = 0;
 
+/** A shared video's storage paths become addresses (story_feed gives paths). */
+function sharedCard(v: Record<string, unknown> | null | undefined) {
+  if (!v) return null;
+  const url = videosPublicUrl((v["video_path"] as string | null) ?? null);
+  if (!url) return null;
+  return {
+    video_id: v["video_id"],
+    video_url: url,
+    thumb_url: videosPublicUrl((v["thumb_path"] as string | null) ?? null),
+    duration: v["duration"] == null ? null : Number(v["duration"]),
+    author_id: v["author_id"],
+    author_name: v["author_name"] ?? "",
+    author_username: v["author_username"] ?? null,
+    author_avatar: v["author_avatar"] ?? null,
+  };
+}
+
 /** story_feed gives each story's sound with its cover as a storage path: make it an address. */
 function withSoundCards(data: unknown) {
   if (!Array.isArray(data)) return data;
   for (const g of data as { stories?: Record<string, unknown>[] }[])
     for (const st of g.stories ?? []) {
+      if ("shared" in st) st["shared"] = sharedCard(st["shared"] as Record<string, unknown> | null);
       const s = st["sound"] as Record<string, unknown> | null | undefined;
       if (!s) continue;
       st["sound"] = {
@@ -104,6 +122,27 @@ export async function storyOperation(actor: string, data: StoryRequest) {
     if (media.soundId)
       await db.from("stories").update({ sound_id: media.soundId }).eq("id", created.id);
     return created;
+  }
+  if (data.op === "like") {
+    const r = await db.rpc("story_like", { _actor: actor, _story: data.story, _on: data.on });
+    if (r.error) throw new Error("Story unavailable");
+    return { liked: data.on };
+  }
+  if (data.op === "share_video") {
+    const r = await db.rpc("story_share_video", {
+      _actor: actor,
+      _video: data.video,
+      _caption: data.caption,
+    });
+    if (r.error)
+      throw new Error(
+        r.error.code === "P0001"
+          ? "Story limit reached"
+          : r.error.code === "22023"
+            ? "Video unavailable"
+            : "Unable to post story",
+      );
+    return z.object({ id: z.uuid(), again: z.boolean() }).parse(r.data);
   }
   const r = await db.rpc("story_action", { _actor: actor, _action: data.op, _story: data.story });
   if (r.error) throw new Error("Story unavailable");

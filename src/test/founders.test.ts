@@ -15,7 +15,7 @@ describe("founders are the owner's choice", () => {
     expect(adminFounderSchema.parse({ id: "1", username: "kurdtik" }).avatar_url).toBeNull();
   });
 
-  it("no longer promises the badge to everyone in the reset notices", () => {
+  it("no longer promises the badge in the reset notices (only founders' 10,000 coins)", () => {
     for (const lang of ["en", "ckb", "ar"] as const)
       for (const kind of ["coin_reset_soon", "coin_reset_done"]) {
         const m = pushMessage(
@@ -29,7 +29,7 @@ describe("founders are the owner's choice", () => {
           },
           lang,
         );
-        expect(JSON.stringify(m)).not.toMatch(/Founder|دامەزرێنەر|المؤسس/);
+        expect(JSON.stringify(m)).not.toMatch(/badge|نیشانە|شارة/i);
       }
   });
 });

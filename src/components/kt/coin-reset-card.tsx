@@ -67,7 +67,7 @@ export function CoinResetCard({
           <li>
             <Coins size={18} />
             <span>
-              {t("Every wallet goes back to {n} coins.").replace(
+              {t("Test coins are removed from every wallet. Founders get {n} coins.").replace(
                 "{n}",
                 COIN_RESET_STARTER.toLocaleString("en"),
               )}

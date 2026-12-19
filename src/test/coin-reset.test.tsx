@@ -57,5 +57,10 @@ describe("end of the free test coins", () => {
     )!;
     expect(done.body).toBe("+10,000 coins · balance 10,000");
     expect(done.url).toBe("/wallet");
+    // Everyone but the founders ends at 0 coins (founders-only reset, 19 Dec 2026).
+    expect(soon.body).toContain("دامەزرێنەران");
+    const cleared = pushMessage({ ...row, kind: "coin_reset_done", body: "cleared" }, "en")!;
+    expect(cleared.title).toBe("The test period ended: test coins were removed");
+    expect(cleared.body).toBe("");
   });
 });

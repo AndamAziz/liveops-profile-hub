@@ -38,7 +38,7 @@ describe("one-time coin reset card", () => {
   it("shows once on the main pages and remembers Got it", () => {
     const r = show("/home");
     expect(screen.getByRole("dialog").textContent).toContain(
-      "Every wallet goes back to 10,000 coins.",
+      "Test coins are removed from every wallet. Founders get 10,000 coins.",
     );
     expect(screen.getByText("Your level stays as it is.")).toBeTruthy();
     fireEvent.click(screen.getByText("Got it"));

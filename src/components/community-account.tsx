@@ -1036,6 +1036,13 @@ export function NotificationsPage() {
                       {t("The test period ended: your 10,000 coins are here")}
                     </span>
                   </span>
+                ) : n.kind === "coin_reset_done" && n.body === "cleared" ? (
+                  <span className="kt-note-main">
+                    <strong>{t("Test coins ended")}</strong>
+                    <span className="is-wrap">
+                      {t("The test period ended: test coins were removed")}
+                    </span>
+                  </span>
                 ) : n.kind === "coin_reset_soon" ? (
                   <span className="kt-note-main">
                     <strong>
@@ -1044,7 +1051,9 @@ export function NotificationsPage() {
                         : t("Test coins end on {date}").replace("{date}", coinResetDay(locale))}
                     </strong>
                     <span className="is-wrap">
-                      {t("Every wallet goes back to {n} coins.").replace("{n}", "10,000")}
+                      {t(
+                        "Test coins are removed from every wallet. Founders get {n} coins.",
+                      ).replace("{n}", "10,000")}
                     </span>
                   </span>
                 ) : n.kind === "cashout_paid" && cashPaid(n.body ?? "") ? (

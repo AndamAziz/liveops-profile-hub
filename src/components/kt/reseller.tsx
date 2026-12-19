@@ -7,6 +7,7 @@ import {
   ClipboardPaste,
   Coins,
   Loader2,
+  MapPin,
   RotateCcw,
   Send,
   Store,
@@ -18,6 +19,8 @@ import { useI18n } from "@/lib/i18n";
 import { timeAgo } from "@/lib/video-queries";
 import {
   cleanUsername,
+  groupByPlace,
+  RESELLER_PLACE_NAMES,
   RESELLER_AMOUNTS,
   RESELLER_MAX,
   resellerError,
@@ -103,21 +106,31 @@ export function ResellerCorner({ username }: { username: string | null }) {
             <li>{t("Send it to a reseller below and pay them")}</li>
             <li>{t("The coins arrive in your wallet at once")}</li>
           </ol>
-          <div className="kt-rs-list">
-            {others.map((r) => (
-              <Link
-                key={r.id}
-                to="/profile/$userId"
-                params={{ userId: r.id }}
-                className="kt-rs-row"
-              >
-                <PersonLine p={r} />
-                <span className="kt-rs-tag">
-                  <Store size={13} /> {t("Reseller")}
-                </span>
-              </Link>
-            ))}
-          </div>
+          {groupByPlace(others).map((g, _i, all) => (
+            <div key={g.place} className="kt-rs-place">
+              {(all.length > 1 || g.place !== "other") && (
+                <h3 className="kt-rs-city">
+                  <MapPin size={14} />
+                  {g.place === "other" ? t("Other cities") : t(RESELLER_PLACE_NAMES[g.place])}
+                </h3>
+              )}
+              <div className="kt-rs-list">
+                {g.people.map((r) => (
+                  <Link
+                    key={r.id}
+                    to="/profile/$userId"
+                    params={{ userId: r.id }}
+                    className="kt-rs-row"
+                  >
+                    <PersonLine p={r} />
+                    <span className="kt-rs-tag">
+                      <Store size={13} /> {t("Reseller")}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </section>

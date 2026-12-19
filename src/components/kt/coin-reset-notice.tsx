@@ -19,7 +19,7 @@ export function CoinResetNotice({ now = Date.now() }: { now?: number }) {
         </strong>
         <p>
           {t(
-            "On that day every wallet goes back to {n} coins. Everyone here now gets the Founder badge.",
+            "On that day test coins are removed from every wallet. Founders get {n} coins.",
           ).replace("{n}", COIN_RESET_STARTER.toLocaleString("en"))}
         </p>
       </div>

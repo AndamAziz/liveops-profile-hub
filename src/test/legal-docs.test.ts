@@ -32,6 +32,13 @@ describe("legal pages", () => {
     expect(safety).toMatch(/report/i);
   });
 
+  it("say that pictures and comments are checked", () => {
+    expect(JSON.stringify(legalDoc("privacy", "en"))).toMatch(
+      /checked automatically on our own server/,
+    );
+    expect(JSON.stringify(legalDoc("terms", "en"))).toMatch(/refused before they are posted/);
+  });
+
   it("set the music rules and say what happens to sounds", () => {
     const terms = JSON.stringify(legalDoc("terms", "en"));
     expect(terms).toMatch(/right to use/);

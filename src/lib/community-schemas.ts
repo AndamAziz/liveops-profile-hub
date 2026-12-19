@@ -3,6 +3,7 @@ import { saveLinksSchema } from "./profile-links";
 import { adminResellerOps, resellerOps } from "./reseller";
 import { adminCashoutOps, cashoutOps } from "./cashout";
 import { adminMusicOps } from "./admin-music";
+import { adminWordOps } from "./word-filter";
 
 const id = z.uuid();
 export const communityProfileSchema = z
@@ -67,6 +68,8 @@ export const communityRequestSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("verify_status") }).strict(),
   z.object({ op: z.literal("verify_request") }).strict(),
   z.object({ op: z.literal("blocked") }).strict(),
+  /** Let someone back into all your LIVEs (host_live_unblock). */
+  z.object({ op: z.literal("live_unblock"), target: id }).strict(),
   z.object({ op: z.literal("close_account"), confirmation: z.literal("DELETE") }).strict(),
   z
     .object({
@@ -234,6 +237,18 @@ export const adminCommunitySchema = z.discriminatedUnion("op", [
   /** Blue tick requests from level 69 members: list them, approve or decline one. */
   z.object({ op: z.literal("verify_requests") }).strict(),
   z.object({ op: z.literal("verify_decide"), id, approve: z.boolean() }).strict(),
+  /** The Founder badge, chosen by the owner: list founders, give or take it by username. */
+  z.object({ op: z.literal("founders") }).strict(),
+  z
+    .object({
+      op: z.literal("founder_set"),
+      username: z
+        .string()
+        .trim()
+        .regex(/^@?[A-Za-z0-9_]{3,34}$/),
+      on: z.boolean(),
+    })
+    .strict(),
   /** Android app notifications: Firebase status, and saving its two files (Admin → Integrations). */
   z.object({ op: z.literal("firebase") }).strict(),
   z
@@ -246,6 +261,7 @@ export const adminCommunitySchema = z.discriminatedUnion("op", [
   ...adminResellerOps,
   ...adminCashoutOps,
   ...adminMusicOps,
+  ...adminWordOps,
 ]);
 export type AdminCommunityRequest = z.infer<typeof adminCommunitySchema>;
 

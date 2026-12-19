@@ -13,6 +13,31 @@ export function cleanUsername(raw: string): string {
   return /^[A-Za-z0-9_]{3,34}$/.test(s) ? s.toLowerCase() : "";
 }
 
+/** Cities a reseller can be listed under (same list as resellers_place_check). */
+export const RESELLER_PLACES = ["erbil", "sulaimani", "duhok", "kirkuk", "europe"] as const;
+export type ResellerPlace = (typeof RESELLER_PLACES)[number];
+export const RESELLER_PLACE_NAMES: Record<ResellerPlace, string> = {
+  erbil: "Erbil",
+  sulaimani: "Sulaymaniyah",
+  duhok: "Duhok",
+  kirkuk: "Kirkuk",
+  europe: "Europe",
+};
+
+/** Resellers grouped by city in the fixed order, then those without a city ("other"). */
+export function groupByPlace<T extends { place?: string | null }>(
+  people: readonly T[],
+): { place: ResellerPlace | "other"; people: T[] }[] {
+  const known = new Set<string>(RESELLER_PLACES);
+  const groups = [...RESELLER_PLACES, "other" as const].map((place) => ({
+    place,
+    people: people.filter((p) =>
+      place === "other" ? !p.place || !known.has(p.place) : p.place === place,
+    ),
+  }));
+  return groups.filter((g) => g.people.length > 0);
+}
+
 export const resellerPersonSchema = z.object({
   id: z.string(),
   username: z.string(),
@@ -20,6 +45,7 @@ export const resellerPersonSchema = z.object({
   avatar_url: z.string().nullable().default(null),
   verified: z.boolean().nullable().default(false),
   level: z.number().nullable().default(0),
+  place: z.string().nullable().default(null),
 });
 export type ResellerPerson = z.infer<typeof resellerPersonSchema>;
 
@@ -93,6 +119,13 @@ export const adminResellerOps = [
   z.object({ op: z.literal("resellers") }).strict(),
   z
     .object({ op: z.literal("reseller_set"), username: usernameInput, active: z.boolean() })
+    .strict(),
+  z
+    .object({
+      op: z.literal("reseller_place"),
+      userId: z.uuid(),
+      place: z.enum([...RESELLER_PLACES, ""]),
+    })
     .strict(),
 ] as const;
 

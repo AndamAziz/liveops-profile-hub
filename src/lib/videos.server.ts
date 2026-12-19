@@ -3,6 +3,7 @@ import type { VideoItem, VideoRequest } from "./videos-schemas";
 import type { SoundCard } from "./sounds-schemas";
 import { extractHashtags, rankScore } from "./videos-schemas";
 import { videosPublicUrl } from "./storage-url";
+import { WORDS_MESSAGE } from "./word-filter";
 
 /**
  * Short-video operations. Every call runs after the caller identity was verified by the
@@ -646,18 +647,19 @@ async function run(db: Db, actor: string, data: VideoRequest) {
         .is("deleted_at", null)
         .gte("created_at", new Date(Date.now() - 60_000).toISOString());
       if ((flood.count ?? 0) >= 60) throw new Error("Please wait before sending another message");
-      const row = check(
-        await db
-          .from("video_comments")
-          .insert({
-            video_id: data.video,
-            author_id: actor,
-            body: data.body,
-            parent_id: data.parent ?? null,
-          })
-          .select("id")
-          .single(),
-      ) as Row;
+      const added = await db
+        .from("video_comments")
+        .insert({
+          video_id: data.video,
+          author_id: actor,
+          body: data.body,
+          parent_id: data.parent ?? null,
+        })
+        .select("id")
+        .single();
+      // A blocked word (deploy/moderation/word-filter.sql): the comment is not saved.
+      if (added.error?.message === "Comment filtered") throw new Error(WORDS_MESSAGE);
+      const row = check(added) as Row;
       await notify(db, actor, String(v["author_id"]), "video_comment", "Commented on your video");
       return { ok: true, id: String(row["id"]) };
     }
@@ -720,6 +722,44 @@ async function run(db: Db, actor: string, data: VideoRequest) {
         soundId: null,
         mediaKind: "video",
       };
+      // Every picture is looked at before anything is made or shown (src/lib/media-check.ts):
+      // the video (or each photo) and its cover picture. A refused post is deleted at once.
+      {
+        const { checkOrRemove, storageUrl } = await import("./media-check.server");
+        const uploads = [data.videoPath, data.thumbPath, ...photos].filter((p): p is string =>
+          Boolean(p),
+        );
+        await checkOrRemove(
+          db as unknown as SupabaseClient,
+          actor,
+          [
+            ...(data.videoPath
+              ? [
+                  {
+                    url: storageUrl("videos", data.videoPath),
+                    kind: "video" as const,
+                    place: "video" as const,
+                  },
+                ]
+              : []),
+            ...photos.map((p) => ({
+              url: storageUrl("videos", p),
+              kind: "image" as const,
+              place: "photos" as const,
+            })),
+            ...(data.thumbPath && !photos.includes(data.thumbPath)
+              ? [
+                  {
+                    url: storageUrl("videos", data.thumbPath),
+                    kind: "image" as const,
+                    place: "thumb" as const,
+                  },
+                ]
+              : []),
+          ],
+          { bucket: "videos", paths: uploads },
+        );
+      }
       // Photos become a video and an added sound is mixed in, on this server (ffmpeg).
       if (photos.length || data.soundId) {
         const { publishMedia } = await import("./sounds.server");

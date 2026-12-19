@@ -71,6 +71,7 @@ import { giftFailCount } from "@/lib/gift-failures";
 import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { avatarErrorKey, uploadAvatar } from "@/lib/avatar-upload";
+import { REFUSED_MESSAGE } from "@/lib/media-check";
 import { UserShell } from "./user-shell";
 import { ProfilePreview } from "./profile-preview";
 import { useRoomLayer } from "@/lib/room-layer";
@@ -78,6 +79,7 @@ import { LevelBadge } from "./level-badge";
 import { LanguagePicker } from "./language-picker";
 import { useLiveHosts } from "@/lib/live-hosts";
 import { Avatar } from "./kt/avatar";
+import { BlockedPeople } from "./kt/blocked-people";
 import { VideoGrid } from "./kt/video-grid";
 import { StoriesBar, StoryRingAvatar } from "./kt/stories";
 import { LevelProgram } from "./kt/level-program";
@@ -512,7 +514,13 @@ function ProfileEditor({ onDone }: { onDone: () => void }) {
       await cache.invalidateQueries({ queryKey: ["community-directory"] });
       await cache.invalidateQueries({ queryKey: ["community-profile"] });
       setPhotoNote({ ok: true, text: url ? "Photo saved" : "Photo removed" });
-    } catch {
+    } catch (e) {
+      // A refused photo was deleted on the server: the one before comes back.
+      if (e instanceof Error && e.message === REFUSED_MESSAGE) {
+        setP((v) => ({ ...v, avatar_url: before }));
+        setPhotoNote({ ok: false, text: REFUSED_MESSAGE });
+        return;
+      }
       // The photo stays chosen; the Save button below tries again with everything else.
       if (!url) setP((v) => ({ ...v, avatar_url: before }));
       setPhotoNote({ ok: false, text: "Could not save the photo. Tap Save." });
@@ -553,7 +561,9 @@ function ProfileEditor({ onDone }: { onDone: () => void }) {
       await cache.invalidateQueries({ queryKey: ["community-profile"] });
       onDone();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("Try again"));
+      if (e instanceof Error && e.message === REFUSED_MESSAGE)
+        setP((v) => ({ ...v, avatar_url: data.self.avatar_url }));
+      setError(e instanceof Error ? t(e.message) : t("Try again"));
     } finally {
       setBusy(false);
     }
@@ -1023,7 +1033,14 @@ export function NotificationsPage() {
                       +{topUp(n.body ?? "")!.amount.toLocaleString("en")} {t("Coins")}
                     </strong>
                     <span className="is-wrap">
-                      {t("The test period ended: your gift and the Founder badge are here")}
+                      {t("The test period ended: your 10,000 coins are here")}
+                    </span>
+                  </span>
+                ) : n.kind === "coin_reset_done" && n.body === "cleared" ? (
+                  <span className="kt-note-main">
+                    <strong>{t("Test coins ended")}</strong>
+                    <span className="is-wrap">
+                      {t("The test period ended: test coins were removed")}
                     </span>
                   </span>
                 ) : n.kind === "coin_reset_soon" ? (
@@ -1035,8 +1052,8 @@ export function NotificationsPage() {
                     </strong>
                     <span className="is-wrap">
                       {t(
-                        "Every wallet goes back to 10,000 coins, and everyone here now gets the Founder badge.",
-                      )}
+                        "Test coins are removed from every wallet. Founders get {n} coins.",
+                      ).replace("{n}", "10,000")}
                     </span>
                   </span>
                 ) : n.kind === "cashout_paid" && cashPaid(n.body ?? "") ? (
@@ -1297,9 +1314,10 @@ export function AccountPage() {
     queryFn: async () => {
       const r = await community({ data: { op: "blocked" } });
       if (!("blocked" in r)) throw new Error("Unavailable");
-      return r.blocked;
+      return { people: r.blocked, live: r.live ?? [] };
     },
   });
+  const [liveBusy, setLiveBusy] = useState("");
   return (
     <UserShell>
       <div className="kt-page kt-narrow">
@@ -1405,7 +1423,7 @@ export function AccountPage() {
           <h2 className="kt-card-title">
             <ShieldBan size={18} /> {t("Blocked users")}
           </h2>
-          {blocked.data?.map((b) => (
+          {blocked.data?.people.map((b) => (
             <div key={b.blocked_id} className="kt-toggle-row">
               <span>{b.profiles?.display_name || b.profiles?.username}</span>
               <button
@@ -1421,7 +1439,29 @@ export function AccountPage() {
               </button>
             </div>
           ))}
-          {blocked.data?.length === 0 && <p className="kt-muted">{t("No results")}</p>}
+          {blocked.data?.people.length === 0 && !blocked.data.live.length && (
+            <p className="kt-muted">{t("No results")}</p>
+          )}
+          {Boolean(blocked.data?.live.length) && (
+            <>
+              <h3 className="kt-blocked-head">{t("Blocked from your LIVE")}</h3>
+              <BlockedPeople
+                busy={liveBusy}
+                people={(blocked.data?.live ?? []).map((p) => ({
+                  ...p,
+                  blocked: true,
+                  muted: false,
+                }))}
+                onUndo={(id) => {
+                  setLiveBusy(`${id}:unblock`);
+                  void run({ data: { op: "live_unblock", target: id } })
+                    .then(() => blocked.refetch())
+                    .catch(() => undefined)
+                    .finally(() => setLiveBusy(""));
+                }}
+              />
+            </>
+          )}
         </section>
         <section className="kt-card">
           <button

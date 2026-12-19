@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { authenticatedApi } from "./community-queries";
+import { REFUSED_MESSAGE } from "./media-check";
 
 /** The host's last LIVE background picture, offered again on the next Go LIVE. */
 const KEY = "kt-live-background";
@@ -156,7 +157,9 @@ export async function setRoomBackground(roomId: string, url: string | null) {
       kind: "background",
       background: url,
     });
-  } catch {
+  } catch (e) {
+    if (e instanceof Error && e.message === "reason:media_refused")
+      throw new BackgroundError(REFUSED_MESSAGE);
     throw new BackgroundError("Could not set the picture on your LIVE. Try again.");
   }
 }

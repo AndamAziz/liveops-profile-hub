@@ -72,7 +72,7 @@ const privacyEn: PolicyDoc = {
       title: "5. How we use information",
       list: [
         "To run the app: accounts, profiles, videos, LIVE, chat, gifts, wallet, levels and games.",
-        "To keep people safe: moderation, reports, blocking, preventing fraud, spam and abuse, and enforcing our Terms.",
+        "To keep people safe: moderation, reports, blocking, preventing fraud, spam and abuse, and enforcing our Terms. Pictures and videos are checked automatically on our own server before they are shown, and comments are checked against a list of words that are not allowed.",
         "To send notifications you asked for (for example when someone you follow goes LIVE).",
         "To fix problems and improve quality (for example LIVE sound).",
         "To meet legal duties.",
@@ -182,7 +182,7 @@ const privacyCkb: PolicyDoc = {
       title: "5. زانیارییەکان بۆچی بەکاردێن",
       list: [
         "بۆ کارکردنی ئەپەکە: هەژمار، پرۆفایل، ڤیدیۆ، لایڤ، چات، دیاری، جزدان، لێڤڵ و یارییەکان.",
-        "بۆ پاراستنی خەڵک: چاودێری، ڕاپۆرت، بلۆک، ڕێگرتن لە فێڵ و سپام و خراپ بەکارهێنان، و جێبەجێکردنی مەرجەکان.",
+        "بۆ پاراستنی خەڵک: چاودێری، ڕاپۆرت، بلۆک، ڕێگرتن لە فێڵ و سپام و خراپ بەکارهێنان، و جێبەجێکردنی مەرجەکان. وێنە و ڤیدیۆکان پێش ئەوەی پیشان بدرێن لەسەر سێرڤەری خۆمان بە شێوەی خۆکار دەپشکنرێن، و کۆمێنتەکان لەگەڵ لیستێکی وشەی ڕێگەپێنەدراو بەراورد دەکرێن.",
         "بۆ ناردنی ئەو ئاگادارکردنەوانەی خۆت داوات کردوون (بۆ نموونە کاتێک کەسێک کە فۆڵۆوت کردووە لایڤ دەکات).",
         "بۆ چاککردنی کێشەکان و باشترکردنی کوالیتی (بۆ نموونە دەنگی لایڤ).",
         "بۆ جێبەجێکردنی ئەرکە یاساییەکان.",
@@ -292,7 +292,7 @@ const privacyAr: PolicyDoc = {
       title: "5. كيف نستخدم المعلومات",
       list: [
         "لتشغيل التطبيق: الحسابات، الملفات الشخصية، الفيديو، البث، الدردشة، الهدايا، المحفظة، المستويات والألعاب.",
-        "لحماية الناس: الإشراف، البلاغات، الحظر، منع الاحتيال والرسائل المزعجة والإساءة، وتطبيق الشروط.",
+        "لحماية الناس: الإشراف، البلاغات، الحظر، منع الاحتيال والرسائل المزعجة والإساءة، وتطبيق الشروط. تُفحص الصور والفيديوهات تلقائيًا على خادمنا الخاص قبل عرضها، وتُقارن التعليقات بقائمة كلمات غير مسموح بها.",
         "لإرسال الإشعارات التي طلبتها (مثلًا عندما يبدأ شخص تتابعه بثًا).",
         "لإصلاح المشاكل وتحسين الجودة (مثل صوت البث).",
         "للوفاء بالالتزامات القانونية.",
@@ -352,7 +352,7 @@ const privacyAr: PolicyDoc = {
 
 const termsEn: PolicyDoc = {
   title: "Terms of Use",
-  updated: "Last updated: 17 December 2026",
+  updated: "Last updated: 18 December 2026",
   intro:
     "These terms are the agreement between you and Kurd Tik for using the app and https://tik.andam.uk. By creating an account or using Kurd Tik you accept them, together with the Privacy Policy and the Coins & Gifts Policy.",
   shortTitle: "In short",
@@ -410,7 +410,7 @@ const termsEn: PolicyDoc = {
     {
       title: "7. Reports, moderation and closing accounts",
       text: [
-        "Anyone can report a profile, video, comment or LIVE. We may remove content, limit features, end a LIVE, or suspend or close an account that breaks these terms or the law, and we may tell the authorities when someone's safety is at risk. You may stop using Kurd Tik and delete your account at any time.",
+        "Anyone can report a profile, video, comment or LIVE. We may remove content, limit features, end a LIVE, or suspend or close an account that breaks these terms or the law, and we may tell the authorities when someone's safety is at risk. Pictures and videos that are not suitable for everyone (nudity, sexual content, including swimwear and underwear photos) are refused before they are posted, and comments with words that are not allowed are not sent. You may stop using Kurd Tik and delete your account at any time.",
       ],
     },
     {
@@ -437,7 +437,7 @@ const termsEn: PolicyDoc = {
 
 const termsCkb: PolicyDoc = {
   title: "مەرجەکانی بەکارهێنان",
-  updated: "دوایین نوێکردنەوە: 17ی کانوونی یەکەمی 2026",
+  updated: "دوایین نوێکردنەوە: 18ی کانوونی یەکەمی 2026",
   intro:
     "ئەم مەرجانە ڕێککەوتنی نێوان تۆ و کورد تیکن بۆ بەکارهێنانی ئەپەکە و https://tik.andam.uk. بە دروستکردنی هەژمار یان بەکارهێنانی کورد تیک ئەمانە قبووڵ دەکەیت، لەگەڵ سیاسەتی تایبەتمەندی و سیاسەتی کۆین و دیاری.",
   shortTitle: "بە کورتی",
@@ -495,7 +495,7 @@ const termsCkb: PolicyDoc = {
     {
       title: "7. ڕاپۆرت، چاودێری و داخستنی هەژمار",
       text: [
-        "هەر کەسێک دەتوانێت پرۆفایل، ڤیدیۆ، کۆمێنت یان لایڤێک ڕاپۆرت بکات. دەتوانین ناوەڕۆک لابەرین، تایبەتمەندی سنووردار بکەین، لایڤێک کۆتایی پێبهێنین، یان ئەو هەژمارەی ئەم مەرجانە یان یاسا دەشکێنێت ڕابگرین یان دایبخەین، و کاتێک سەلامەتی کەسێک لە مەترسیدایە ئاگاداری دەسەڵاتداران بکەینەوە. تۆش هەر کاتێک بتەوێت دەتوانیت واز لە کورد تیک بهێنیت و هەژمارەکەت بسڕیتەوە.",
+        "هەر کەسێک دەتوانێت پرۆفایل، ڤیدیۆ، کۆمێنت یان لایڤێک ڕاپۆرت بکات. دەتوانین ناوەڕۆک لابەرین، تایبەتمەندی سنووردار بکەین، لایڤێک کۆتایی پێبهێنین، یان ئەو هەژمارەی ئەم مەرجانە یان یاسا دەشکێنێت ڕابگرین یان دایبخەین، و کاتێک سەلامەتی کەسێک لە مەترسیدایە ئاگاداری دەسەڵاتداران بکەینەوە. ئەو وێنە و ڤیدیۆیانەی بۆ هەمووان گونجاو نین (ڕووتی، ناوەڕۆکی سێکسی، لەوانە وێنەی جلی مەلە و جلی ژێرەوە) پێش بڵاوبوونەوە ڕەت دەکرێنەوە، و ئەو کۆمێنتانەی وشەی ڕێگەپێنەدراویان تێدایە نانێردرێن. تۆش هەر کاتێک بتەوێت دەتوانیت واز لە کورد تیک بهێنیت و هەژمارەکەت بسڕیتەوە.",
       ],
     },
     {
@@ -522,7 +522,7 @@ const termsCkb: PolicyDoc = {
 
 const termsAr: PolicyDoc = {
   title: "شروط الاستخدام",
-  updated: "آخر تحديث: 17 ديسمبر 2026",
+  updated: "آخر تحديث: 18 ديسمبر 2026",
   intro:
     "هذه الشروط هي الاتفاق بينك وبين كورد تيك لاستخدام التطبيق وموقع https://tik.andam.uk. بإنشاء حساب أو استخدام كورد تيك فإنك توافق عليها، مع سياسة الخصوصية وسياسة العملات والهدايا.",
   shortTitle: "باختصار",
@@ -580,7 +580,7 @@ const termsAr: PolicyDoc = {
     {
       title: "7. البلاغات والإشراف وإغلاق الحسابات",
       text: [
-        "يمكن لأي شخص الإبلاغ عن ملف شخصي أو فيديو أو تعليق أو بث. قد نزيل المحتوى أو نقيّد الميزات أو ننهي بثًا أو نوقف أو نغلق حسابًا يخالف هذه الشروط أو القانون، وقد نبلغ السلطات عندما تكون سلامة شخص في خطر. يمكنك التوقف عن استخدام كورد تيك وحذف حسابك في أي وقت.",
+        "يمكن لأي شخص الإبلاغ عن ملف شخصي أو فيديو أو تعليق أو بث. قد نزيل المحتوى أو نقيّد الميزات أو ننهي بثًا أو نوقف أو نغلق حسابًا يخالف هذه الشروط أو القانون، وقد نبلغ السلطات عندما تكون سلامة شخص في خطر. تُرفض قبل النشر الصور والفيديوهات غير المناسبة للجميع (العري، والمحتوى الجنسي، بما في ذلك صور ملابس السباحة والملابس الداخلية)، ولا تُرسل التعليقات التي تحتوي على كلمات غير مسموح بها. يمكنك التوقف عن استخدام كورد تيك وحذف حسابك في أي وقت.",
       ],
     },
     {

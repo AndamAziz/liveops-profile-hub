@@ -6,7 +6,9 @@ import { adminCommunitySchema } from "./community-schemas";
 import { z } from "zod";
 import { adminResellerSchema } from "./reseller";
 import { adminVerifyRowSchema } from "./verify-request";
+import { adminFounderSchema } from "./founders";
 import { adminCashoutSchema, cashoutReason, cashoutSettingsSchema } from "./cashout";
+import { mediaRefusalsSchema } from "./word-filter";
 
 export const adminCommunity = createServerFn({ method: "POST" })
   .middleware([adminAccess])
@@ -121,9 +123,17 @@ export const adminCommunity = createServerFn({ method: "POST" })
       if (r.error) throw new Error("Unable to save the rate");
       return r.data as { rate: number };
     }
-    if (data.op === "resellers" || data.op === "reseller_set") {
-      // Coin resellers: list or add/remove one by username (admin-checked, audited).
+    if (data.op === "resellers" || data.op === "reseller_set" || data.op === "reseller_place") {
+      // Coin resellers: list, add/remove one by username, or set their city (admin-checked, audited).
       const sb = db as unknown as SupabaseClient;
+      if (data.op === "reseller_place") {
+        const r = await sb.rpc("admin_set_reseller_place", {
+          _actor: context.userId,
+          _user: data.userId,
+          _place: data.place,
+        });
+        if (r.error) throw new Error("Unable to save the city");
+      }
       if (data.op === "reseller_set") {
         const r = await sb.rpc("admin_set_reseller", {
           _actor: context.userId,
@@ -136,6 +146,21 @@ export const adminCommunity = createServerFn({ method: "POST" })
       const r = await sb.rpc("admin_resellers", { _actor: context.userId });
       if (r.error) throw new Error("Unable to load resellers");
       return { resellers: z.array(adminResellerSchema).parse(r.data ?? []) };
+    }
+    if (data.op === "founders" || data.op === "founder_set") {
+      // Founder badge (owner's choice, admin-checked, audited).
+      const sb = db as unknown as SupabaseClient;
+      const r =
+        data.op === "founder_set"
+          ? await sb.rpc("admin_set_founder", {
+              _actor: context.userId,
+              _username: data.username,
+              _on: data.on,
+            })
+          : await sb.rpc("admin_founders", { _actor: context.userId });
+      if (r.error)
+        throw new Error(r.error.code === "P0002" ? "User not found" : "Unable to save founder");
+      return { founders: z.array(adminFounderSchema).parse(r.data ?? []) };
     }
     if (data.op === "verify_requests" || data.op === "verify_decide") {
       // Blue tick requests (admin-checked; approving gives the tick through the audited action).
@@ -212,6 +237,47 @@ export const adminCommunity = createServerFn({ method: "POST" })
           strip: data.strip,
         });
       return m.adminSounds(sb, context.userId, data.q, data.kind);
+    }
+    if (
+      data.op === "words" ||
+      data.op === "word_add" ||
+      data.op === "word_remove" ||
+      data.op === "word_test"
+    ) {
+      // Admin -> Words: the blocked-word list for every comment, and the last refused pictures
+      // (service-only admin-checked functions, deploy/moderation/word-filter.sql).
+      const sb = db as unknown as SupabaseClient;
+      if (data.op === "word_add") {
+        const { defaultMode } = await import("./word-filter");
+        const r = await sb.rpc("admin_word_add", {
+          _actor: context.userId,
+          _word: data.word,
+          _mode: data.mode ?? defaultMode(data.word),
+        });
+        if (r.error)
+          throw new Error(r.error.code === "22023" ? "This word can't be added" : "Unable to save");
+        return { ok: true };
+      }
+      if (data.op === "word_remove") {
+        const r = await sb.rpc("admin_word_remove", { _actor: context.userId, _word: data.word });
+        if (r.error) throw new Error("Unable to save");
+        return { ok: true };
+      }
+      if (data.op === "word_test") {
+        const r = await sb.rpc("admin_word_test", { _actor: context.userId, _text: data.text });
+        if (r.error) throw new Error("Unable to check");
+        return z.object({ hit: z.string().nullable(), norm: z.string() }).parse(r.data);
+      }
+      const { blockedWordSchema } = await import("./word-filter");
+      const [w, m] = await Promise.all([
+        sb.rpc("admin_blocked_words", { _actor: context.userId, _q: data.q }),
+        sb.rpc("admin_media_refusals", { _actor: context.userId, _limit: 50 }),
+      ]);
+      if (w.error || m.error) throw new Error("Unable to load");
+      return {
+        words: z.array(blockedWordSchema).parse(w.data ?? []),
+        media: mediaRefusalsSchema.parse(m.data),
+      };
     }
     if (data.op === "coin_grant") {
       // Credits a member's wallet by username: ledger row + audit log, retry-safe by key.

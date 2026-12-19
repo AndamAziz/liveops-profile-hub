@@ -5,6 +5,7 @@ import { verifyStatusSchema } from "./verify-request";
 import { welcomeSchema } from "./welcome";
 const visibility = z.enum(["everyone", "followers", "only_me"]).catch("everyone");
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { liveBlocksSchema } from "@/lib/room-blocks";
 import type { Database } from "@/integrations/supabase/types";
 import type { CommunityRequest } from "./community-schemas";
 import {
@@ -84,6 +85,19 @@ export async function communityOperation(
         avatar.hash
       )
         throw new Error("Use your own uploaded profile photo");
+      // A new profile photo is looked at first (src/lib/media-check.ts); the same photo saved
+      // again with a new name or bio is not checked twice.
+      const now = await db.from("profiles").select("avatar_url").eq("id", actor).single();
+      if (now.data?.avatar_url !== p.avatar_url) {
+        const { avatarPath, checkOrRemove } = await import("./media-check.server");
+        const path = avatarPath(p.avatar_url);
+        await checkOrRemove(
+          db as unknown as SupabaseClient,
+          actor,
+          [{ url: p.avatar_url, kind: "image", place: "avatar" }],
+          { bucket: "profile-avatars", paths: path ? [path] : [] },
+        );
+      }
     }
     const r = await db.rpc("update_community_profile", {
       _actor: actor,
@@ -236,6 +250,12 @@ export async function communityOperation(
         pic.hash
       )
         throw new Error("Use your own uploaded picture");
+      const { avatarPath, checkOrRemove } = await import("./media-check.server");
+      const path = avatarPath(data.url);
+      await checkOrRemove(sb, actor, [{ url: data.url, kind: "image", place: "cover" }], {
+        bucket: "profile-avatars",
+        paths: path ? [path] : [],
+      });
     }
     const r = await sb.rpc("set_profile_cover", { _actor: actor, _url: data.url ?? "" });
     if (r.error) throw new Error("Unable to save the cover photo");
@@ -467,15 +487,29 @@ export async function communityOperation(
         })),
     };
   }
+  if (data.op === "live_unblock") {
+    // LIVE blocks follow the host to every LIVE (host_live_blocks); this lifts one everywhere.
+    const r = await (db as unknown as SupabaseClient).rpc("host_live_unblock", {
+      _actor: actor,
+      _target: data.target,
+    });
+    if (r.error) throw new Error("Unable to unblock");
+    return { ok: true as const };
+  }
   if (data.op === "blocked") {
-    const r = await db
-      .from("user_blocks")
-      .select("blocked_id,profiles!user_blocks_blocked_id_fkey(display_name,username)")
-      .eq("blocker_id", actor)
-      .order("created_at", { ascending: false })
-      .limit(100);
+    // Also the people blocked from your LIVEs (additive `live`, host_live_blocks): a block made
+    // in a LIVE once showed in no list at all.
+    const [r, live] = await Promise.all([
+      db
+        .from("user_blocks")
+        .select("blocked_id,profiles!user_blocks_blocked_id_fkey(display_name,username)")
+        .eq("blocker_id", actor)
+        .order("created_at", { ascending: false })
+        .limit(100),
+      (db as unknown as SupabaseClient).rpc("my_live_blocks", { _actor: actor }),
+    ]);
     if (r.error) throw new Error("Unable to load blocked users");
-    return { blocked: r.data };
+    return { blocked: r.data, live: liveBlocksSchema.parse(live.error ? [] : (live.data ?? [])) };
   }
   if (data.op === "room") {
     // The three reads run together: opening a LIVE waits for the slowest, not for all three.

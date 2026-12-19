@@ -12,8 +12,14 @@ vi.mock("@tanstack/react-router", async (orig) => ({
   useNavigate: () => () => Promise.resolve(),
 }));
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RoomSettings } from "@/components/community-room";
 import { publishStage, registerStage } from "@/lib/stage-control";
+
+function Queries({ children }: { children: React.ReactNode }) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+}
 
 const room = "7d6f3c2e-1111-4a5b-9c8d-000000000009";
 const base = {
@@ -81,7 +87,7 @@ describe("Room controls and My seat", () => {
   });
 
   it("opens the rarer settings in one small panel under the tools", async () => {
-    render(<RoomSettings {...base} isHost onAir onReact={() => {}} />);
+    render(<RoomSettings {...base} isHost onAir onReact={() => {}} />, { wrapper: Queries });
     expect(screen.queryByPlaceholderText("Words separated by commas")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Keyword filters" }));
     const words = screen.getByPlaceholderText("Words separated by commas") as HTMLInputElement;
@@ -97,15 +103,37 @@ describe("Room controls and My seat", () => {
       keywords: ["spam", "scam"],
       enabled: true,
     });
-    // Unblock replaces it (one panel at a time); its buttons wait for a real user ID.
+    // Unblock replaces it (one panel at a time) with everyone blocked or muted in this LIVE.
+    const blockedId = "6d3147cc-1111-4a5b-9c8d-000000000001";
+    api.mockImplementation(async (_path: string, body: { op: string }) =>
+      body.op === "room_blocked"
+        ? {
+            people: [
+              {
+                id: blockedId,
+                name: "Snow",
+                username: "snow",
+                avatar: null,
+                blocked: true,
+                muted_until: null,
+              },
+            ],
+          }
+        : {},
+    );
     fireEvent.click(screen.getByRole("button", { name: "Unblock" }));
     expect(screen.queryByPlaceholderText("Words separated by commas")).toBeNull();
-    const unmute = screen.getByRole("button", { name: "Unmute" });
-    expect(unmute).toBeDisabled();
-    fireEvent.change(screen.getByRole("textbox", { name: "User ID" }), {
-      target: { value: "6d3147cc-1111-4a5b-9c8d-000000000001" },
+    expect(await screen.findByText("Snow")).toBeTruthy();
+    const unblock = screen.getAllByRole("button", { name: "Unblock" }).at(-1)!;
+    await act(async () => {
+      fireEvent.click(unblock);
     });
-    expect(unmute).toBeEnabled();
+    expect(api).toHaveBeenCalledWith("live/interactions", {
+      op: "control",
+      roomId: room,
+      action: "unblock",
+      targetId: blockedId,
+    });
   });
 
   it("turns comments off and on with one round switch", async () => {

@@ -81,6 +81,8 @@ import { community } from "@/lib/community.functions";
 import { isFinalError } from "@/lib/query-retry";
 import { translate } from "@/lib/translate.functions";
 import { deviceLanguage, type TranslateResponse } from "@/lib/translate-schemas";
+import { BlockedPeople } from "./kt/blocked-people";
+import { roomBlockedListSchema } from "@/lib/room-blocks";
 import { CommentMenu } from "./kt/comment-menu";
 import { LikeHearts, type LikeHeartsHandle } from "./kt/like-hearts";
 import { LikeMilestone } from "./kt/like-milestone";
@@ -208,11 +210,13 @@ import { useSharingScreen } from "@/lib/screen-share";
 import { useWakeLock } from "@/hooks/use-wake-lock";
 import { markWatched } from "@/lib/recent-lives";
 import { createChatSender } from "@/lib/chat-send";
+import { WORDS_MESSAGE } from "@/lib/word-filter";
 import { RoomLayerContext, pushView, type LayerView, type RoomLayerApi } from "@/lib/room-layer";
 import { RoomLayer } from "./kt/room-layer";
 
 /** What a refused comment tells its writer (the server's 403/409 are muted, off or filtered). */
 function chatError(message: string) {
+  if (message === "reason:words") return WORDS_MESSAGE;
   return message === "Action not permitted" ? "This comment can't be sent right now" : message;
 }
 
@@ -5783,11 +5787,10 @@ export function RoomSettings({
   const [sidePick, setSidePick] = useState(false);
   void opponentMuted;
   void opponent;
-  /** The one small panel open under the tools: blocked words, or unmute/unblock by ID. */
+  /** The one small panel open under the tools: blocked words, or who is blocked/muted. */
   const [panel, setPanel] = useState<"" | "words" | "unblock">("");
   const [filters, setFilters] = useState(keywords.join(", "));
   const [comments, setComments] = useState(enabled);
-  const [target, setTarget] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   async function run(action: string, extra: Record<string, unknown>) {
@@ -5963,27 +5966,7 @@ export function RoomSettings({
         )}
         {panel === "unblock" && !seatOnly && (
           <div className="kt-tools-panel">
-            <small>{t("Unmute or unblock by user ID")}</small>
-            <input
-              dir="ltr"
-              value={target}
-              aria-label={t("User ID")}
-              placeholder="00000000-0000-0000-0000-000000000000"
-              onChange={(e) => setTarget(e.target.value.trim())}
-            />
-            <div>
-              {(["unmute", "unblock"] as const).map((a) => (
-                <button
-                  key={a}
-                  type="button"
-                  className="kt-btn kt-btn-ghost kt-btn-sm"
-                  disabled={!z.uuid().safeParse(target).success}
-                  onClick={() => void run(a, { targetId: target })}
-                >
-                  {t(a === "unmute" ? "Unmute" : "Unblock")}
-                </button>
-              ))}
-            </div>
+            <RoomBlockedPanel roomId={roomId} onDone={onDone} />
           </div>
         )}
       </div>
@@ -5994,6 +5977,62 @@ export function RoomSettings({
         </p>
       )}
     </div>
+  );
+}
+
+/** Everyone blocked or muted in this LIVE, each let back with one tap (owner: a blocked
+ * viewer showed in no list, and the only way back was typing their user ID). */
+function RoomBlockedPanel({ roomId, onDone }: { roomId: string; onDone: () => void }) {
+  const { t } = useI18n();
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const list = useQuery({
+    queryKey: ["room-blocked", roomId],
+    queryFn: async () => {
+      const r = await authenticatedApi("live/interactions", { op: "room_blocked", roomId });
+      return roomBlockedListSchema.parse((r as { people?: unknown }).people);
+    },
+  });
+  const undo = async (id: string, action: "unblock" | "unmute") => {
+    setBusy(`${id}:${action}`);
+    setError("");
+    try {
+      await authenticatedApi("live/interactions", {
+        op: "control",
+        roomId,
+        action,
+        targetId: id,
+      });
+      await list.refetch();
+      onDone();
+    } catch {
+      setError(t("Try again"));
+    } finally {
+      setBusy("");
+    }
+  };
+  if (list.isPending) return <LoaderCircle className="spinner" size={20} />;
+  if (list.isError) return <p className="kt-error">{t("Try again")}</p>;
+  return (
+    <>
+      <BlockedPeople
+        busy={busy}
+        onUndo={(id, a) => void undo(id, a)}
+        people={list.data.map((p) => ({
+          id: p.id,
+          name: p.name,
+          username: p.username,
+          avatar: p.avatar,
+          blocked: p.blocked,
+          muted: Boolean(p.muted_until),
+        }))}
+      />
+      {error && (
+        <p role="alert" className="kt-error">
+          {error}
+        </p>
+      )}
+    </>
   );
 }
 

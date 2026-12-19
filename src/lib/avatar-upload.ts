@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { BackgroundError, shrinkPhoto } from "./live-background";
+import { REFUSED_MESSAGE } from "./media-check";
 
 const BUCKET = "profile-avatars";
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -28,6 +29,7 @@ export async function uploadAvatar(userId: string, file: File): Promise<string> 
 
 /** Message (an i18n key) for any failure while choosing a profile photo. */
 export function avatarErrorKey(e: unknown) {
+  if (e instanceof Error && e.message === REFUSED_MESSAGE) return REFUSED_MESSAGE;
   return e instanceof BackgroundError ? e.message : "Try again";
 }
 

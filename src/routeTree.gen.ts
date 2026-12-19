@@ -51,6 +51,7 @@ import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authen
 import { Route as AuthenticatedAdminTransactionsRouteImport } from './routes/_authenticated/admin/transactions'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin/users'
 import { Route as AuthenticatedAdminWalletsRouteImport } from './routes/_authenticated/admin/wallets'
+import { Route as AuthenticatedAdminWordsRouteImport } from './routes/_authenticated/admin/words'
 import { Route as AuthenticatedFollowsUserIdRouteImport } from './routes/_authenticated/follows.$userId'
 import { Route as AuthenticatedLiveReportRoomIdRouteImport } from './routes/_authenticated/live-report.$roomId'
 import { Route as AuthenticatedProfileUserIdRouteImport } from './routes/_authenticated/profile.$userId'
@@ -297,6 +298,11 @@ const AuthenticatedAdminWalletsRoute =
     path: '/wallets',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedAdminWordsRoute = AuthenticatedAdminWordsRouteImport.update({
+  id: '/words',
+  path: '/words',
+  getParentRoute: () => AuthenticatedAdminRouteRoute,
+} as any)
 const AuthenticatedFollowsUserIdRoute =
   AuthenticatedFollowsUserIdRouteImport.update({
     id: '/follows/$userId',
@@ -463,6 +469,7 @@ export interface FileRoutesByFullPath {
   '/admin/transactions': typeof AuthenticatedAdminTransactionsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/admin/wallets': typeof AuthenticatedAdminWalletsRoute
+  '/admin/words': typeof AuthenticatedAdminWordsRoute
   '/follows/$userId': typeof AuthenticatedFollowsUserIdRoute
   '/live-report/$roomId': typeof AuthenticatedLiveReportRoomIdRoute
   '/profile/$userId': typeof AuthenticatedProfileUserIdRoute
@@ -529,6 +536,7 @@ export interface FileRoutesByTo {
   '/admin/transactions': typeof AuthenticatedAdminTransactionsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/admin/wallets': typeof AuthenticatedAdminWalletsRoute
+  '/admin/words': typeof AuthenticatedAdminWordsRoute
   '/follows/$userId': typeof AuthenticatedFollowsUserIdRoute
   '/live-report/$roomId': typeof AuthenticatedLiveReportRoomIdRoute
   '/profile/$userId': typeof AuthenticatedProfileUserIdRoute
@@ -597,6 +605,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/transactions': typeof AuthenticatedAdminTransactionsRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/_authenticated/admin/wallets': typeof AuthenticatedAdminWalletsRoute
+  '/_authenticated/admin/words': typeof AuthenticatedAdminWordsRoute
   '/_authenticated/follows/$userId': typeof AuthenticatedFollowsUserIdRoute
   '/_authenticated/live-report/$roomId': typeof AuthenticatedLiveReportRoomIdRoute
   '/_authenticated/profile/$userId': typeof AuthenticatedProfileUserIdRoute
@@ -665,6 +674,7 @@ export interface FileRouteTypes {
     | '/admin/transactions'
     | '/admin/users'
     | '/admin/wallets'
+    | '/admin/words'
     | '/follows/$userId'
     | '/live-report/$roomId'
     | '/profile/$userId'
@@ -731,6 +741,7 @@ export interface FileRouteTypes {
     | '/admin/transactions'
     | '/admin/users'
     | '/admin/wallets'
+    | '/admin/words'
     | '/follows/$userId'
     | '/live-report/$roomId'
     | '/profile/$userId'
@@ -798,6 +809,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/transactions'
     | '/_authenticated/admin/users'
     | '/_authenticated/admin/wallets'
+    | '/_authenticated/admin/words'
     | '/_authenticated/follows/$userId'
     | '/_authenticated/live-report/$roomId'
     | '/_authenticated/profile/$userId'
@@ -1150,6 +1162,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminWalletsRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/admin/words': {
+      id: '/_authenticated/admin/words'
+      path: '/words'
+      fullPath: '/admin/words'
+      preLoaderRoute: typeof AuthenticatedAdminWordsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/_authenticated/follows/$userId': {
       id: '/_authenticated/follows/$userId'
       path: '/follows/$userId'
@@ -1330,6 +1349,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminTransactionsRoute: typeof AuthenticatedAdminTransactionsRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
   AuthenticatedAdminWalletsRoute: typeof AuthenticatedAdminWalletsRoute
+  AuthenticatedAdminWordsRoute: typeof AuthenticatedAdminWordsRoute
 }
 
 const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren =
@@ -1350,6 +1370,7 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminTransactionsRoute: AuthenticatedAdminTransactionsRoute,
     AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
     AuthenticatedAdminWalletsRoute: AuthenticatedAdminWalletsRoute,
+    AuthenticatedAdminWordsRoute: AuthenticatedAdminWordsRoute,
   }
 
 const AuthenticatedAdminRouteRouteWithChildren =

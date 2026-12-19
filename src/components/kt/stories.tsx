@@ -6,6 +6,7 @@ import {
   type PointerEvent,
   type RefObject,
 } from "react";
+import { createPortal } from "react-dom";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
@@ -434,7 +435,9 @@ function StoryViewer({
     }
   }
 
-  return (
+  // Drawn straight into <body>: opened from a profile picture, the viewer once sat inside the
+  // profile header, whose avatar rules (76px, a thick border) and stacking leaked into it.
+  return createPortal(
     <div className="kt-story-viewer" role="dialog" aria-modal="true" aria-label={t("Stories")}>
       <div className="kt-story-frame">
         <div
@@ -597,8 +600,15 @@ function StoryViewer({
       <Sheet open={viewers} onOpenChange={setViewers} title={t("Seen by")}>
         {viewers && <StoryViewers story={story.id} />}
       </Sheet>
-    </div>
+    </div>,
+    document.body,
   );
+}
+
+/** The shared video's card keeps the video's own shape, from a tall 9:16 to a square. */
+export function cardShape(width?: number | null, height?: number | null) {
+  if (!width || !height) return 9 / 16;
+  return Math.min(1, Math.max(9 / 16, width / height));
 }
 
 /**
@@ -623,8 +633,9 @@ function SharedStory({
   watchLabel: string;
 }) {
   const by = shared.author_username ? `@${shared.author_username}` : shared.author_name;
+  const shape = cardShape(shared.width, shared.height);
   return (
-    <div className="kt-story-shared">
+    <div className="kt-story-shared" style={{ "--card-ar": shape } as CSSProperties}>
       {shared.thumb_url && (
         <img className="kt-story-backdrop" src={shared.thumb_url} alt="" aria-hidden="true" />
       )}

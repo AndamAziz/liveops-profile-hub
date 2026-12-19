@@ -11,7 +11,7 @@ vi.mock("@tanstack/react-router", async (orig) => ({
 }));
 
 import { stories } from "@/lib/stories.functions";
-import { StoryRingAvatar } from "@/components/kt/stories";
+import { StoryRingAvatar, cardShape } from "@/components/kt/stories";
 import { ShareToStorySheet, canShareToStory } from "@/components/kt/story-share";
 import { pushMessage } from "@/lib/push-text";
 import { storyItemSchema } from "@/lib/stories-schemas";
@@ -111,6 +111,20 @@ describe("Videos shared to stories", () => {
     expect(document.querySelector(".kt-story-shared-by")?.textContent).toContain("@hawre");
     fireEvent.click(screen.getByRole("button", { name: "Watch video" }));
     expect(navigate).toHaveBeenCalledWith({ to: "/video/$videoId", params: { videoId: V } });
+  });
+
+  it("opens over the whole page, outside the profile header, so its styles never reach the viewer", async () => {
+    openViewer(group({ media_path: `shared/${V}`, media_type: "video", shared }));
+    fireEvent.click(await screen.findByRole("button", { name: /Stories/ }));
+    const viewer = document.querySelector(".kt-story-viewer");
+    expect(viewer?.parentElement).toBe(document.body);
+  });
+
+  it("keeps the video's own shape for the card, from 9:16 up to square", () => {
+    expect(cardShape(null, null)).toBeCloseTo(9 / 16);
+    expect(cardShape(720, 1280)).toBeCloseTo(9 / 16);
+    expect(cardShape(1080, 1350)).toBeCloseTo(0.8);
+    expect(cardShape(1920, 1080)).toBe(1);
   });
 
   it("parses a shared story item from the server", () => {

@@ -5881,3 +5881,7 @@ html.kt-pip .kt-mod-notice{display:none!important}
 .kt-story-share-note{margin:0;text-align:center;font-size:12.5px}
 .kt-story-share-done{display:flex;align-items:center;justify-content:center;gap:8px;height:46px;margin:0;font-size:15px;font-weight:750;color:#2fd47a}
 .kt-story-media .kt-story-shared-by img{object-fit:cover}
+/* The shared video's card keeps the video's own shape (9:16 up to square, --card-ar) and always fits between the header and the heart */
+.kt-story-shared-card{aspect-ratio:var(--card-ar,.5625);width:min(72%,calc((100svh - 250px) * var(--card-ar,.5625)))}
+@media (min-width:700px){.kt-story-shared-card{width:min(72%,calc((min(94svh,900px) - 250px) * var(--card-ar,.5625)))}}
+.kt-story-shared-by .kt-avatar{flex:none}

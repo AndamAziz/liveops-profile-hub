@@ -20,6 +20,8 @@ function sharedCard(v: Record<string, unknown> | null | undefined) {
     video_url: url,
     thumb_url: videosPublicUrl((v["thumb_path"] as string | null) ?? null),
     duration: v["duration"] == null ? null : Number(v["duration"]),
+    width: v["width"] == null ? null : Number(v["width"]),
+    height: v["height"] == null ? null : Number(v["height"]),
     author_id: v["author_id"],
     author_name: v["author_name"] ?? "",
     author_username: v["author_username"] ?? null,

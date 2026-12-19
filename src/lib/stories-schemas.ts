@@ -57,6 +57,8 @@ export const storyItemSchema = z.object({
       video_url: z.string(),
       thumb_url: z.string().nullable(),
       duration: z.number().nullable(),
+      width: z.number().nullable().optional(),
+      height: z.number().nullable().optional(),
       author_id: id,
       author_name: z.string(),
       author_username: z.string().nullable(),
